@@ -326,6 +326,9 @@ const CheckIn: React.FC<Props> = ({ raceUuid, waveNum, categories, slots }) => {
           >⋯</button>
           {isChecked && !hasStatus && <div className={styles.checkMark}>✓</div>}
           <div className={styles.checkTileBib}>{rider.bibNumber}</div>
+          <div className={styles.tileName} dir="auto" title={`${rider.firstName} ${rider.lastName}`}>
+            {rider.firstName} {rider.lastName}
+          </div>
           <div className={styles.tileStanding}>S{st ?? "–"}</div>
           {hasStatus && <div className={styles.tileStatusBadge}>{rider.status}</div>}
           {renderBib(rider, true)}
