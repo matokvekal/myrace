@@ -57,6 +57,11 @@ export async function gotoRaceMode(page: Page, mode: "Create" | "Race" | "Live" 
     await expect(page.getByTestId("wave-sheet")).toHaveCount(0);
   }
   await page.getByTestId("race-menu-btn").click();
+  // Create hides Results (nothing to show before the race); reach it through Race, as a user would.
+  if (key === "results" && !(await page.getByTestId("race-nav-results").isVisible().catch(() => false))) {
+    await page.getByTestId("race-nav-race").click();
+    await page.getByTestId("race-menu-btn").click();
+  }
   await page.getByTestId(`race-nav-${key}`).click();
   // Race opens on the full timeline; open the current wave's bottom sheet
   // (a completed wave opens none, a fully running one goes to Live).
@@ -210,8 +215,6 @@ export async function setStatusAtCheckIn(
 ): Promise<void> {
   const row = checkInRow(page, bib);
   await row.getByRole("button", { name: "Status" }).click();
-  // Scoped to the modal — the row itself also carries a one-tap DNS button, so
-  // a bare getByText("DNS") is ambiguous.
   const modal = page.locator('[class*="modalbottom"]').first();
   await expect(modal).toBeVisible();
   await modal.getByText(status, { exact: true }).click();

@@ -32,8 +32,8 @@ test.describe("In-app messages", () => {
     await expect(card(page, bib)).toHaveAttribute("data-cooldown", "true");
     // …while a too-early lap typed as a bib is refused, and the commissaire is told why.
     await page.clock.fastForward(30 * 1000);
-    await page.getByLabel("Bib").fill(String(bib));
-    await page.getByLabel("Bib").press("Enter");
+    await page.getByLabel("Bib", { exact: true }).fill(String(bib));
+    await page.getByLabel("Bib", { exact: true }).press("Enter");
     await page.clock.fastForward(500);
     await expect(page.getByText(/Wait \d+s before next lap/)).toBeVisible();
     await expect(card(page, bib)).toHaveAttribute("data-laps", new RegExp(`^${done + 1}/`));
@@ -45,8 +45,8 @@ test.describe("In-app messages", () => {
     await page.clock.fastForward(5 * 60 * 1000);
     await tap(page, bib);
     await page.clock.fastForward(30 * 1000);
-    await page.getByLabel("Bib").fill(String(bib));
-    await page.getByLabel("Bib").press("Enter");
+    await page.getByLabel("Bib", { exact: true }).fill(String(bib));
+    await page.getByLabel("Bib", { exact: true }).press("Enter");
     await page.clock.fastForward(500);
 
     const toast = page.getByText(/Wait \d+s before next lap/);
