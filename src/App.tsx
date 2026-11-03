@@ -25,6 +25,7 @@ const HeatPage = lazy(() => import("./app/race/[id]/heat/[heatId]/page"));
 const StandingPage = lazy(() => import("./app/race/[id]/standing/[heatId]/page"));
 const ResultsPage = lazy(() => import("./app/race/[id]/results/ResultsPage"));
 const BoardPage = lazy(() => import("./app/race/[id]/board/BoardPage"));
+const TeamPage = lazy(() => import("./app/race/[id]/team/TeamPage"));
 // Loaded on demand like the routes, so the IndexedDB helper stays out of the
 // eager bundle. It reads the shared DB-health flag set by initIndexedDB().
 const DbUpdateNotice = lazy(() =>
@@ -79,7 +80,8 @@ export default function App() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/landing2" element={<LandingV2Page />} />
-          <Route path="/login" element={<LoginPage />} />
+          {/* One sign-in: the server account. Old /login links land there. */}
+          <Route path="/login" element={serverConfigured ? <Navigate to="/account" replace /> : <LoginPage />} />
           <Route path="/otp" element={<OtpPage />} />
           <Route path="/loginerror" element={<LoginErrorPage />} />
           <Route path="/main" element={<MainPage />} />
@@ -92,6 +94,7 @@ export default function App() {
           <Route path="/race/:id/standing/:heatId" element={<StandingPage />} />
           <Route path="/race/:id/results" element={<ResultsPage />} />
           <Route path="/race/:id/board" element={<BoardPage />} />
+          {serverConfigured && <Route path="/race/:id/team" element={<TeamPage />} />}
           {serverConfigured && <Route path="/account" element={<LiveAccountPage />} />}
           {serverConfigured && <Route path="/invite/:token" element={<LiveInvitePage />} />}
           <Route path="*" element={<Navigate to="/" replace />} />

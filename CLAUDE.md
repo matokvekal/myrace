@@ -22,7 +22,8 @@ Read this file first, then drill into the specific doc as needed.
 | Rider data structure + store | `docs/rider-data.md` |
 | Race data structure + store | `docs/race-data.md` |
 | Category data structure + store | `docs/category-data.md` |
-| GitHub Pages deployment (CI, custom domain, SPA routing) | `docs/github-pages.md` |
+| Production deployment (one Linux server: app in `/var/www/commissaire`, API = PM2 `server-commissaire` :5000, same domain; manual releases) | `docs/server/deployment.md` |
+| Old GitHub Pages setup (no longer used for production) | `docs/github-pages.md` |
 | Cloud sync, per-race roles, Supabase (numbered doc set) | `docs/cloud/0-START.md` |
 | All CSV field types | `src/app/types/csv.types.ts` — `RiderFieldKey` type |
 | All core types | `src/app/types/types.ts` |
@@ -314,6 +315,11 @@ still open).
 ### Check-In changes report
 - Status changes and bib edits at Check-In, and riders added by hand, go through
   `logCheckInChange` (`stores/checkInChangesStore.ts`) into the race's audit log.
+- Late entries: each Check-In category has the same add-rider icon and form as
+  CREATE > Riders (`QuickAddRider`), until the wave starts. Who may add is ONE rule,
+  `canAddRider` (`ADD_RIDER` + the role's `riders.create`), used by both screens;
+  the save goes through `addNewRider`, which sends a shared race's rider to the
+  server first and refuses what the role doesn't allow.
 - The wave card shows a warning triangle with the count when there are changes
   (needs `EDIT_RACE`); it opens `raceMode/CheckInChanges`. The log is per device
   (OPFS), so changes made on another phone don't appear here.
@@ -387,9 +393,53 @@ still open).
   behind a confirm. It's view-only — results stay in the Results tab.
 
 ### Results column picker
-- The Results toolbar has a "Columns" menu; Bib/Laps/Time/Status toggle, Place and
-  Name always show. Choice persists in localStorage (`resultsVisibleFields`). Rows
-  are flexbox so hiding a column reflows and gives the name room.
+- The Results toolbar has a "Columns" menu; Bib/Laps/Time/Gap/Speed/Status toggle,
+  Place and Name always show. Choice persists in localStorage (`resultsVisibleFields`).
+- Each row is a card: position, bib and full name (wraps, never cut), then every
+  chosen field, labelled. Layout is decided per category block by a container
+  query (`results-cat`): narrow → fields under the name, wrapping; ≥600px → one
+  line, fields in aligned min-width columns. Never hide a chosen field.
+- Sort (Place default, Time, Name, Bib), Wave and Category live in ONE closed-by-
+  default menu (filter icon, `results-filter-btn`); no chip bar, no permanent pills.
+
+### Board & Results: live refresh (client only)
+- Both read the local stores; a shared race's changes arrive over the app's ONE
+  Socket.IO connection (`race:changes`). `useLiveRaceRoom` (`services/live/
+  liveRaceRoom.ts`) joins the race's room on direct loads too.
+- `catchUp` is deduplicated per race (one in flight + one follow-up). The HTTP
+  fallback runs only while the socket is down, the tab is visible and the race can
+  still change (not finalized / not all categories finished). Returning to a tab
+  catches up only if the socket missed something.
+- Refresh button (`board-refresh`, `results-refresh`): shared race → catch-up since
+  the last applied seq; local race → re-read IndexedDB, no network.
+- Board: no wave filter (every wave; `?wave=N` only scrolls to it); "All results (N)"
+  / "Top 5" replaces the old +/- per category.
+- Limitation: viewers must be signed-in race members; there is no anonymous
+  read-only feed on the server, so public mass viewing needs a backend change.
+
+### Sign-in and where a new race is saved
+- ONE sign-in system: the Commissaire server account (`/account`, `liveClient` session).
+  The side menu's Register / Login opens `/account`, Logout calls `auth.logout()` and keeps
+  every race on the device; `/login` redirects there. The old `/login`, `/otp`, `appStore`
+  sign-up and `services/Auth.ts` are dead code (not reachable with a server configured).
+- Create Race signed in: `saveRace` AWAITS `persistNewRace` (≤20 s) and the toast says
+  "saved to the server" ONLY after the server answered; otherwise "saved on this device
+  only. <reason>" and it keeps retrying (queue `commissaire.live.pendingPublish.v2`, per
+  account — never published under another account). New races go up without categories
+  (`publishRace(…, { allowEmpty: true })`); Team → Share still requires categories.
+- Created signed out, or older local races: never uploaded automatically. The race page
+  badge (`LocalOnlyBadge`) offers "Sign in to save" / "Save to server" (`saveRaceToServer`).
+- `publishRace` runs once per race at a time (in-tab map + Web Locks across tabs): two
+  uploads of an empty race would create two server races.
+- Start-list import into a SHARED race (wizard): `importIntoSharedRace` sends ONE
+  `RidersImported` with the riders AND the missing categories, waits for the server, and
+  only then catches the race up — nothing is written locally before. `importCheck.ts`
+  runs the server's rules first (duplicate bib, bib already in race, no category, field
+  limits) and names the rows; keep it in step with `newRider` (its test checks).
+  Categories are built by `utils/categoriesFromRiders.ts` for local and shared races
+  alike; the store's category builders still skip shared races. Other importers go
+  through the bridge, which applies the same check and adds the categories to the Action.
+- `tests/race-persistence.spec.ts` needs a real API (`E2E_API_URL`); skipped otherwise.
 
 ### Terms & Conditions (landing-page acceptance)
 - Content lives in `legal/terms.ts` (the ONLY file to edit; it's a DRAFT, not

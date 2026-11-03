@@ -26,6 +26,8 @@ import { authorizeAction, type EffectiveAccess, type MemberPermissions } from ".
 import { PROTOCOL_VERSION, type RaceAction } from "../../../shared/race/actions";
 import type { MemberRole } from "../../../shared/race/roles";
 import { RACE_INFO_FIELDS, RIDER_IDENTITY_FIELDS, type RaceState, type SharedCategory, type SharedRace, type SharedRider } from "../../../shared/race/state";
+import { buildCategoriesFromRiders, riderCategoryKey } from "@/utils/categoriesFromRiders";
+import { describeProblems, importProblems, type ImportProblem } from "./importCheck";
 import { applyingRemote, LIVE_ACCESS_EVENT, LIVE_LINKS_KEY, readLinks, setLiveBridge, type LiveBridge, type LiveLink } from "./liveBridge";
 
 const SERVER = String(import.meta.env.VITE_SERVER_URL ?? "").replace(/\/$/, "");
@@ -68,6 +70,8 @@ interface LiveState {
   openRace: string | null;
   sync: Record<string, RaceSync>;
   access: Record<string, AccessSummary>;
+  /** New races still waiting to upload: the last error, by local race uuid. */
+  publishErrors: Record<string, string>;
 }
 
 export const useLiveStore = create<LiveState>(() => ({
@@ -78,6 +82,7 @@ export const useLiveStore = create<LiveState>(() => ({
   openRace: null,
   sync: {},
   access: {},
+  publishErrors: {},
 }));
 
 const syncOf = (local: string): RaceSync => useLiveStore.getState().sync[local] ?? { pending: 0, notApplied: [], revoked: false, lastSyncAt: null };
@@ -417,7 +422,7 @@ export async function flush(local: string): Promise<void> {
     const left = await outboxList(local);
     pendingRiders.set(local, new Set(left.map((e) => (e.action.payload as { riderUuid?: string }).riderUuid).filter((u): u is string => !!u)));
     setSync(local, { pending: left.length, lastSyncAt: Date.now() });
-    if (left.length === 0 && !socket?.connected && useLiveStore.getState().openRace === local) await catchUp(local);
+    if (left.length === 0 && fallbackNeeded(local)) await catchUp(local);
   } finally {
     flushing.delete(local);
   }
@@ -525,10 +530,25 @@ const bridge: LiveBridge = {
     const local = (after[0] ?? before[0])?.raceUuid;
     if (!local || !linkOf(local)) return true;
     const actions: RaceAction[] = [];
+    let newCategories: CategoryProps[] = [];
+    if (kind === "import") {
+      // The server refuses the whole import for one bad rider: refuse it here, by row, before any write.
+      const problems = importProblems(after, [], useRiderStore.getState().riders.filter((r) => r.raceUuid === local));
+      if (problems.length) {
+        toast.error(describeProblems(problems), { toastId: "import-refused", autoClose: false });
+        return false;
+      }
+      // The categories the riders need go in the same Action (the store's category builders skip shared races).
+      const race = useRaceStore.getState().races.find((r) => r.uuid === local);
+      const have = new Set(useCategoryStore.getState().categories.filter((c) => c.raceUuid === local).map((c) => riderCategoryKey({ category: c.name, subCategory: c.subCategory })));
+      newCategories = buildCategoriesFromRiders(after, local, race?.autoColor !== false)
+        .filter((c) => !have.has(riderCategoryKey({ category: c.name, subCategory: c.subCategory })))
+        .map((c) => ({ ...c, uuid: crypto.randomUUID() }));
+    }
     if (kind === "add" || kind === "import") {
       for (const r of after) r.uuid ??= crypto.randomUUID();
       if (kind === "add") actions.push(...after.map((r) => draft(local, "RiderAdded", { rider: toNewRider(r) })));
-      else actions.push(draft(local, "RidersImported", { riders: after.map(toNewRider), categories: [] }));
+      else actions.push(draft(local, "RidersImported", { riders: after.map(toNewRider), categories: newCategories.map(toNewCategory) }));
     } else if (kind === "delete") {
       for (const r of before) if (r.uuid) actions.push(draft(local, "RiderDeleted", { riderUuid: r.uuid }));
     } else {
@@ -555,6 +575,8 @@ const bridge: LiveBridge = {
     if (!actions.length) return true;
     if (!allowed(local, actions, kind === "add" || kind === "import" ? after : [])) return false;
     for (const a of actions) void dispatchAction(local, a.type, a.payload as Record<string, unknown>);
+    // Locally too, as the server will create them (not sent again: they are in the Action).
+    if (newCategories.length) void applyingRemote(() => useCategoryStore.getState().upsertCategories(newCategories));
     return true;
   },
 
@@ -695,8 +717,52 @@ async function adoptOfficial(local: string) {
   }
 }
 
-/** Everything since the last applied sequence (or a fresh snapshot when far behind). */
-export async function catchUp(local: string): Promise<void> {
+/**
+ * Everything since the last applied sequence (or a fresh snapshot when far behind).
+ * One request per race at a time: calls made while one runs share ONE follow-up
+ * (a burst of gap messages or Refresh taps costs two requests, not one each).
+ */
+const catchUpRuns = new Map<string, Promise<void>>();
+const catchUpAgain = new Set<string>();
+export function catchUp(local: string): Promise<void> {
+  const running = catchUpRuns.get(local);
+  if (running) {
+    catchUpAgain.add(local);
+    return running;
+  }
+  const run = (async () => {
+    try {
+      do {
+        catchUpAgain.delete(local);
+        await catchUpOnce(local);
+      } while (catchUpAgain.has(local));
+    } finally {
+      catchUpRuns.delete(local);
+    }
+  })();
+  catchUpRuns.set(local, run);
+  return run;
+}
+
+/** Nothing more can happen in this race: finalized, or every category finished. */
+function raceComplete(local: string): boolean {
+  if (useRaceStore.getState().races.find((r) => r.uuid === local)?.finalized) return true;
+  const cats = useCategoryStore.getState().categories.filter((c) => c.raceUuid === local && !c.ignored);
+  return cats.length > 0 && cats.every((c) => c.status === "finished");
+}
+
+/** Without the live socket, fall back to HTTP only when someone is looking and the race can still change. */
+const fallbackNeeded = (local: string) =>
+  !socket?.connected && document.visibilityState === "visible" && useLiveStore.getState().openRace === local && !raceComplete(local);
+
+/** Manual Refresh: what changed since the last applied sequence (one request, deduplicated). */
+export async function refreshRace(local: string): Promise<boolean> {
+  if (!linkOf(local) || !session) return false;
+  await catchUp(local);
+  return true;
+}
+
+async function catchUpOnce(local: string): Promise<void> {
   const link = linkOf(local);
   if (!link || !session) return;
   try {
@@ -826,8 +892,31 @@ export async function openLiveRace(local: string | null): Promise<void> {
 // ---------------------------------------------------------------------------
 // Publish, My Races, join
 
-/** Shares a local race (before any wave started). The Device's ids become the shared ones. */
-export async function publishRace(local: string): Promise<string> {
+/**
+ * Shares a local race (before any wave started). The Device's ids become the shared ones.
+ * A new race (`allowEmpty`) may go up with no categories yet: they follow as Actions.
+ */
+export function publishRace(local: string, opts: { allowEmpty?: boolean } = {}): Promise<string> {
+  // One upload per race at a time — in this tab (the retry timer and "Save to server"
+  // can meet) and across tabs (Web Locks). The server cannot tell two uploads of an
+  // empty race apart, so a second one would create a duplicate race.
+  const running = publishingRaces.get(local);
+  if (running) return running;
+  const once = async () => {
+    const link = linkOf(local);
+    if (link && opts.allowEmpty) return link.serverRaceUuid; // another upload just finished
+    return publishRaceOnce(local, opts);
+  };
+  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  // (this TS lib types request() as Promise<Promise<T>>; .then flattens it)
+  const locked = locks ? locks.request(`commissaire.publish.${local}`, once).then((v) => v) : once();
+  const run = locked.finally(() => publishingRaces.delete(local));
+  publishingRaces.set(local, run);
+  return run;
+}
+const publishingRaces = new Map<string, Promise<string>>();
+
+async function publishRaceOnce(local: string, { allowEmpty = false }: { allowEmpty?: boolean }): Promise<string> {
   if (!session) throw new LiveApiError(401, "unauthorized", "Sign in to share a race");
   if (linkOf(local)) throw new LiveApiError(409, "already_published", "This race is already shared");
   if (local === DEMO_RACE_UUID) throw new LiveApiError(400, "demo_race", "The demo race can't be shared — create a race for your event");
@@ -838,7 +927,7 @@ export async function publishRace(local: string): Promise<string> {
   const cats = useCategoryStore.getState().categories.filter((c) => c.raceUuid === local);
   const riders = useRiderStore.getState().riders.filter((r) => r.raceUuid === local);
   if (cats.some((c) => c.status && c.status !== "upcoming")) throw new LiveApiError(409, "already_started", "Share the race before the first wave starts");
-  if (cats.length === 0) throw new LiveApiError(400, "no_categories", "Add categories before sharing the race");
+  if (cats.length === 0 && !allowEmpty) throw new LiveApiError(400, "no_categories", "Add categories before sharing the race");
   // Give every record its shared id, locally first (not through the bridge: the race is not linked yet).
   const catsWithUuid = cats.map((c) => ({ ...c, uuid: c.uuid ?? crypto.randomUUID() }));
   const ridersWithUuid = riders.map((r) => ({ ...r, uuid: r.uuid ?? crypto.randomUUID() }));
@@ -867,28 +956,91 @@ export async function publishRace(local: string): Promise<string> {
 // New races go to the server automatically
 
 /**
- * Races created on this Device that still have to be published. Only races
- * created after this was introduced are ever added (by Create Race), so
- * existing local races are never uploaded without the owner asking.
+ * Races created on this Device while signed in that still have to be published,
+ * with the account that created them. Only Create Race adds to it, so existing
+ * local races (and races created signed out) are never uploaded without the
+ * owner asking — they get "Save to server" on the race page instead. A queued
+ * race is only ever published under the account that created it.
+ *
+ * The older key (`commissaire.live.pendingPublish`, plain uuids, filled signed
+ * out too) is no longer read: those races are offered "Save to server".
  */
-export const PENDING_PUBLISH_KEY = "commissaire.live.pendingPublish";
-const readPending = (): string[] => {
+export const PENDING_PUBLISH_KEY = "commissaire.live.pendingPublish.v2";
+type PendingEntry = { local: string; userId: string };
+const readPendingEntries = (): PendingEntry[] => {
   try {
     const v = JSON.parse(localStorage.getItem(PENDING_PUBLISH_KEY) ?? "[]");
-    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+    return Array.isArray(v) ? v.filter((x) => typeof x?.local === "string" && typeof x?.userId === "string") : [];
   } catch {
     return [];
   }
 };
-const writePending = (list: string[]) => localStorage.setItem(PENDING_PUBLISH_KEY, JSON.stringify([...new Set(list)]));
+const writePendingEntries = (list: PendingEntry[]) =>
+  localStorage.setItem(PENDING_PUBLISH_KEY, JSON.stringify(list.filter((e, i) => list.findIndex((o) => o.local === e.local) === i)));
+const removePending = (local: string) => writePendingEntries(readPendingEntries().filter((e) => e.local !== local));
+/** The queued races of the signed-in account (uuids). */
+const readPending = (): string[] => (session ? readPendingEntries().filter((e) => e.userId === session!.user.id).map((e) => e.local) : []);
 export const isPendingPublish = (local: string) => readPending().includes(local);
 
-/** A new race persists to the server: now when signed in, otherwise as soon as the user signs in. */
-export async function persistNewRace(local: string): Promise<boolean> {
-  if (local === DEMO_RACE_UUID || linkOf(local)) return !!linkOf(local);
-  writePending([...readPending(), local]);
-  await publishPending();
-  return !!linkOf(local);
+/** Why a queued new race is not on the server yet (the last failed upload), shown on the race page. */
+const setPublishError = (local: string, message: string | null) =>
+  useLiveStore.setState((s) => {
+    const publishErrors = { ...s.publishErrors };
+    if (message) publishErrors[local] = message;
+    else delete publishErrors[local];
+    return { publishErrors };
+  });
+
+/** Where a new race is stored after Create Race. Only "server" means it is in the database. */
+export type NewRaceStorage =
+  | { stored: "server"; serverRaceUuid: string }
+  | { stored: "device"; reason: "signed_out" | "failed" | "timeout"; message: string };
+
+/**
+ * A new race persists to the server when the user is signed in (retried in the
+ * background after a failure). Signed out it stays on this device until the
+ * owner taps "Save to server" after signing in. Resolves with where the race
+ * actually is, never "server" unless the server answered with the created race.
+ */
+export async function persistNewRace(local: string, timeoutMs = 20_000): Promise<NewRaceStorage> {
+  const done = (): NewRaceStorage | null => {
+    const l = linkOf(local);
+    return l ? { stored: "server", serverRaceUuid: l.serverRaceUuid } : null;
+  };
+  if (local === DEMO_RACE_UUID) return { stored: "device", reason: "failed", message: "The demo race stays on this device" };
+  const linked = done();
+  if (linked) return linked;
+  if (!session) return { stored: "device", reason: "signed_out", message: "Sign in, then use Save to server on the race page" };
+  writePendingEntries([...readPendingEntries(), { local, userId: session.user.id }]);
+  const attempt = (async () => {
+    await publishPending();
+    // An upload already in progress may have started before this race was queued.
+    if (!done()) await publishPending();
+  })();
+  const timedOut = await Promise.race([attempt.then(() => false), new Promise<boolean>((r) => setTimeout(() => r(true), timeoutMs))]);
+  const now = done();
+  if (now) return now;
+  if (timedOut) return { stored: "device", reason: "timeout", message: "The server did not answer in time; still trying" };
+  if (!session) return { stored: "device", reason: "signed_out", message: "Your session ended. Sign in, then use Save to server on the race page" };
+  return { stored: "device", reason: "failed", message: useLiveStore.getState().publishErrors[local] ?? "The server did not save the race" };
+}
+
+/**
+ * "Save to server" on a local race (created signed out, or before this
+ * existed): the owner's explicit choice, so nothing is uploaded without it.
+ * The local race and its data stay as they are; it only becomes linked.
+ */
+export async function saveRaceToServer(local: string): Promise<string> {
+  try {
+    const serverRaceUuid = await publishRace(local, { allowEmpty: true });
+    removePending(local);
+    setPublishError(local, null);
+    return serverRaceUuid;
+  } catch (e) {
+    const message = e instanceof TypeError ? "No connection to the server" : e instanceof Error ? e.message : String(e);
+    setPublishError(local, message);
+    throw new Error(message);
+  }
 }
 
 let publishing: Promise<void> | null = null;
@@ -900,23 +1052,96 @@ export function publishPending(): Promise<void> {
     if (useRaceStore.getState().races.length === 0) await useRaceStore.getState().getRaces();
     for (const local of readPending()) {
       if (linkOf(local)) {
-        writePending(readPending().filter((x) => x !== local));
+        removePending(local);
         continue;
       }
       if (!useRaceStore.getState().races.some((r) => r.uuid === local)) continue; // not loaded here — keep it
       try {
-        await publishRace(local);
-        writePending(readPending().filter((x) => x !== local));
+        await publishRace(local, { allowEmpty: true });
+        removePending(local);
+        setPublishError(local, null);
       } catch (e) {
         // Offline / server down: retried by the sync timer. A race that started
         // before it could be published can no longer be (the owner is told on the race page).
-        console.warn("[live] new race not published yet", local, e instanceof Error ? e.message : e);
+        const message = e instanceof Error ? e.message : String(e);
+        setPublishError(local, e instanceof TypeError ? "No connection to the server" : message);
+        console.warn("[live] new race not published yet", local, message);
       }
     }
   })().finally(() => {
     publishing = null;
   });
   return publishing;
+}
+
+// ---------------------------------------------------------------------------
+// Start-list import into a shared race
+
+/** The import was refused before anything was written or sent; `problems` name the rows. */
+export class ImportRefused extends Error {
+  constructor(readonly problems: ImportProblem[], message = describeProblems(problems)) {
+    super(message);
+  }
+}
+
+/** Last import sent per race: a retry of the same file reuses its actionId (the server answers it once). */
+const lastImport = new Map<string, { fingerprint: string; actionId: string }>();
+
+/**
+ * Imports a start list into a SHARED race as ONE `RidersImported` Action that
+ * carries the riders AND the categories they need (only the missing ones), and
+ * waits for the server. Nothing is written on this device until the server
+ * applied it; then the race is caught up, so riders and categories arrive here
+ * exactly as every other device gets them. A refusal names the rows.
+ */
+export async function importIntoSharedRace(local: string, riders: RiderProps[], rowNumbers: number[]): Promise<{ riders: number; categories: number }> {
+  const link = linkOf(local);
+  if (!link) throw new Error("Not a shared race");
+  if (!session) throw new ImportRefused([], "Nothing was imported. Sign in to import into this race.");
+
+  const fingerprint = JSON.stringify(riders.map((r) => [r.bibNumber, r.firstName, r.lastName, r.category, r.heat]));
+  const retry = lastImport.get(local)?.fingerprint === fingerprint ? lastImport.get(local)!.actionId : null;
+
+  await flush(local); // earlier changes first, in order
+  await catchUp(local); // check against what the server has now
+  const existingRiders = useRiderStore.getState().riders.filter((r) => r.raceUuid === local);
+  if (!retry) {
+    const problems = importProblems(riders, rowNumbers, existingRiders);
+    if (problems.length) throw new ImportRefused(problems);
+  }
+
+  const withUuid = riders.map((r) => ({ ...r, uuid: r.uuid ?? crypto.randomUUID() }));
+  const race = useRaceStore.getState().races.find((r) => r.uuid === local);
+  const haveCategory = new Set(useCategoryStore.getState().categories.filter((c) => c.raceUuid === local).map((c) => riderCategoryKey({ category: c.name, subCategory: c.subCategory })));
+  const categories = buildCategoriesFromRiders(withUuid, local, race?.autoColor !== false)
+    .filter((c) => !haveCategory.has(riderCategoryKey({ category: c.name, subCategory: c.subCategory })))
+    .map((c) => ({ ...c, uuid: crypto.randomUUID() }));
+
+  const actionId = retry ?? crypto.randomUUID();
+  lastImport.set(local, { fingerprint, actionId });
+  const action = {
+    actionId, raceUuid: link.serverRaceUuid, type: "RidersImported",
+    payload: { riders: withUuid.map(toNewRider), categories: categories.map(toNewCategory) },
+    deviceTime: localIso(Date.now()), clockOffsetMs, deviceId: deviceId(), protocolVersion: PROTOCOL_VERSION,
+  } as RaceAction;
+
+  let result: { applied: boolean; reason: string | null } | undefined;
+  try {
+    ({ results: [result] } = await api<{ results: { applied: boolean; reason: string | null }[] }>("POST", `/races/${link.serverRaceUuid}/actions`, { actions: [action] }));
+  } catch (e) {
+    if (e instanceof LiveApiError && e.status === 426) useLiveStore.setState({ needsUpdate: true });
+    // Unanswered: it may or may not have arrived. A retry of the same file reuses this actionId.
+    const why = e instanceof TypeError ? "No connection to the server" : e instanceof Error ? e.message : String(e);
+    throw new ImportRefused([], `Nothing was imported. ${why}. Try again.`);
+  }
+  if (!result?.applied) {
+    lastImport.delete(local);
+    const why = REASON_TEXT[result?.reason ?? ""] ?? result?.reason ?? "refused";
+    throw new ImportRefused([], `Nothing was imported. The server refused the import (${why}).`);
+  }
+  lastImport.delete(local);
+  await catchUp(local);
+  return { riders: withUuid.length, categories: categories.length };
 }
 
 export interface MyRace {
@@ -1032,6 +1257,11 @@ export function startLive() {
     void flushAll();
   });
   window.addEventListener("offline", () => useLiveStore.setState({ online: false }));
+  // Back on a hidden tab: catch up only if the live socket missed something meanwhile.
+  document.addEventListener("visibilitychange", () => {
+    const open = useLiveStore.getState().openRace;
+    if (open && linkOf(open) && fallbackNeeded(open)) void catchUp(open);
+  });
   setInterval(() => {
     void flushAll();
     void publishPending();
