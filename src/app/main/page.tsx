@@ -1,5 +1,6 @@
 import { useState, useEffect, Suspense, lazy } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import CreateRaceGate, { type GateState } from "./components/createRaceGate/CreateRaceGate";
 import { useTranslation } from "react-i18next";
 import styles from "./main.module.css";
 import AddRace from "./addRace/AddRace";
@@ -24,6 +25,8 @@ import {
 } from "lucide-react";
 // Multi-user (only with a configured server): My shared races and invitations.
 const SharedRacesSection = lazy(() => import("../live/SharedRacesSection"));
+// The signed-in account's races from the server, every visit, with a visible state.
+const AccountSync = lazy(() => import("../live/AccountSync"));
 const serverConfigured = !!import.meta.env.VITE_SERVER_URL;
 
 type SortKey = "date" | "name" | "status";
@@ -54,6 +57,40 @@ const MainPage = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [addNewRace, setAddNewRace] = useState(false);
+  // Create Race needs an account (races live in the cloud): signed out → sign in
+  // first; signed in → this account's races are synced, THEN the form opens.
+  const [gate, setGate] = useState<GateState>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const syncThenCreate = async () => {
+    const live = await import("@/services/live/liveClient");
+    setGate({ kind: "syncing" });
+    try {
+      await live.syncMyRaces();
+      setGate(null);
+      setAddNewRace(true);
+    } catch (e) {
+      setGate({ kind: "error", message: e instanceof Error ? e.message : String(e) });
+    }
+  };
+  const requestCreate = async () => {
+    if (!serverConfigured) return setAddNewRace(true); // a build without a server: local app
+    const live = await import("@/services/live/liveClient");
+    if (!live.isSignedIn()) {
+      navigate(`/account?reason=create&next=${encodeURIComponent("/main?create=1")}`);
+      return;
+    }
+    await syncThenCreate();
+  };
+  // Back from sign-in with ?create=1: continue to Create Race (only when signed in — no loop).
+  // A normal visit syncs through <AccountSync> (every visit, visible state).
+  useEffect(() => {
+    if (!serverConfigured) return;
+    if (searchParams.get("create") !== "1") return;
+    void import("@/services/live/liveClient").then((live) => {
+      setSearchParams((p) => { p.delete("create"); return p; }, { replace: true });
+      if (live.isSignedIn()) void syncThenCreate();
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [showDownload, setShowDownload] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [search, setSearch] = useState("");
@@ -62,7 +99,23 @@ const MainPage = () => {
   const [riderCounts, setRiderCounts] = useState<Record<string, number>>({});
   const [loaded, setLoaded] = useState(false);
   const [loadingDemo, setLoadingDemo] = useState(false);
-  const { races, getRaces, updateRace, deleteRace } = useRaceStore();
+  const { races: deviceRaces, getRaces, updateRace, deleteRace } = useRaceStore();
+  // Race Access Rules: list only the signed-in account's races (a device can be
+  // shared by accounts) plus races never uploaded. Local builds list everything.
+  const [visibleToAccount, setVisibleToAccount] = useState<{ fn: (uuid: string) => boolean } | null>(null);
+  useEffect(() => {
+    if (!serverConfigured) return;
+    let unsub = () => {};
+    void import("@/services/live/liveClient").then((live) => {
+      const refresh = () => setVisibleToAccount({ fn: live.raceVisibleToAccount });
+      refresh();
+      unsub = live.useLiveStore.subscribe((s, prev) => {
+        if (s.accountRacesVersion !== prev.accountRacesVersion || s.user?.id !== prev.user?.id) refresh();
+      });
+    });
+    return () => unsub();
+  }, []);
+  const races = !serverConfigured ? deviceRaces : visibleToAccount ? deviceRaces.filter((r) => visibleToAccount.fn(r.uuid)) : [];
   const deleteRidersByRace = useRiderStore((s) => s.deleteRidersByRace);
 
   useEffect(() => {
@@ -152,9 +205,11 @@ const MainPage = () => {
   return (
     <div className={styles.main}>
       <HeaderMain />
+      <CreateRaceGate state={gate} onRetry={() => void syncThenCreate()} onCancel={() => setGate(null)} />
       {serverConfigured && (
         <Suspense fallback={null}>
-          <div style={{ padding: "8px 16px 0" }}>
+          <div style={{ padding: "8px 16px 0", display: "flex", flexDirection: "column", gap: 8 }}>
+            <AccountSync />
             <SharedRacesSection />
           </div>
         </Suspense>
@@ -165,7 +220,7 @@ const MainPage = () => {
           {/* invited users land here with no local races yet */}
           <CloudRacesSection />
           <EmptyRaces
-            onCreateRace={() => setAddNewRace(true)}
+            onCreateRace={() => void requestCreate()}
             onLoadDemo={handleLoadDemo}
             loadingDemo={loadingDemo}
           />
@@ -183,7 +238,7 @@ const MainPage = () => {
                 variant="success"
                 size="md"
                 className={styles.addBtn}
-                onClick={() => setAddNewRace(true)}
+                onClick={() => void requestCreate()}
               >
                 <Plus width={15} height={15} />
                 {t("main.add", "Add")}
@@ -287,7 +342,7 @@ const MainPage = () => {
                 <button className={styles.seeAllBtn} onClick={() => setShowAll(true)}>
                   {t("main.seeAll", "See All")}
                 </button>
-                <button className={styles.addTileBtn} onClick={() => setAddNewRace(true)}>
+                <button className={styles.addTileBtn} onClick={() => void requestCreate()}>
                   <Plus width={13} height={13} />
                   {t("main.add", "Add")}
                 </button>

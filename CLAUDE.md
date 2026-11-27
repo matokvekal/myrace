@@ -1,6 +1,6 @@
 # Commissaire — App Overview for Agents
 
-**Last Updated:** 2026-07-25  
+**Last Updated:** 2026-11-04 (see HANDOFF.md for the current state of work)  
 **Tech Stack:** React + Vite + React Router v6, TypeScript, Zustand, IndexedDB (`idb`)
 
 > Note: uses `[id]` folder names and `layout.tsx` but is NOT Next.js — routing is React Router v6.
@@ -22,6 +22,7 @@ Read this file first, then drill into the specific doc as needed.
 | Rider data structure + store | `docs/rider-data.md` |
 | Race data structure + store | `docs/race-data.md` |
 | Category data structure + store | `docs/category-data.md` |
+| Server tests (unit always; database tests only on a dedicated `*_test` cloud DB) | `docs/server/testing.md` |
 | Production deployment (one Linux server: app in `/var/www/commissaire`, API = PM2 `server-commissaire` :5000, same domain; manual releases) | `docs/server/deployment.md` |
 | Old GitHub Pages setup (no longer used for production) | `docs/github-pages.md` |
 | Cloud sync, per-race roles, Supabase (numbered doc set) | `docs/cloud/0-START.md` |
@@ -60,7 +61,6 @@ src/
 
 public/data/
 ├── dictionary_csv.json           # Field keywords (bib, first_name, club, etc.)
-├── dictionary_clubs.json         # Club name mappings
 └── README.md
 ```
 
@@ -96,7 +96,7 @@ public/data/
 
 ### Completed Features
 - CSV import wizard (4-step: upload → mapping → preview → import)
-- Club dictionary system (multi-term, Hebrew + English)
+- Club dictionary: UI removed 2026-11-04 (seed file never existed, only the wizard applied it); store + rowToRider hook kept for existing entries
 - Middle name field in rider model
 - Column mapping templates (save/load)
 - RaceMode with StartManager, CheckIn, LiveBoard
@@ -178,8 +178,10 @@ still open).
 - Every action in the log carries `prevRider` (exact pre-tap snapshot) +
   `prevOrderIndex`. Undo restores from the snapshot — never rebuild state from
   `lapsDetails`, that drops `elapsedTimeFromStart` and `position_category`.
-- Status buttons are ordered DNF → DSQ → DNS everywhere (`RiderLiveModal`,
-  `StatusModal`); out-statuses come before the internal ones.
+- Status buttons are ordered DNF → DSQ → DNS (`RiderLiveModal`, `StatusModal`);
+  out-statuses come before the internal ones. Check-In offers DSQ (left) | DNS (right)
+  and "Standing" only as a way back (`StatusModal` never offers Standing to a standing
+  rider). Bibs are edited with the pencil next to the number, phones included.
 - The action log (`riderActions`) is the complete arrival record and is PERSISTED
   per wave to localStorage (`commissaire.actionLog.${raceUuid}:heat:${heatId}`) so
   a mid-wave reload restores it. `useLapRecording` takes `persistKey`; it hydrates
@@ -215,6 +217,28 @@ still open).
   main side menu AND the live screen's settings gear (`VoiceSettingsModal`, now
   titled "Live Settings") and the heat page must pick up the change without a
   remount.
+
+### Live screen readability, filter, Recap (2026-11-04)
+- Rider cards pick their ink from the category colour (`data-ink` dark/light in
+  `RacingRider`, WCAG crossover 0.179, not 0.5). Contrast is typography only —
+  ink colour, weight, a fine engraved/drop shadow; NO plates, pills or boxes behind
+  the counters (tried, rejected: it broke the card design). PRO keeps its pink
+  lettering on deep colours and uses deep ink + a lighter bottom gloss on light ones.
+- Category filter options = the wave's categories that have riders of this race
+  (`heat/[heatId]/liveFilter.ts`), with counts; stale choices drop on wave change.
+- Recap mode is toggled from the Wave info sheet (tap the wave chip), not the
+  filter panel. Finish Wave is an outlined button; the typed FINISH confirm stays.
+
+### Finish Wave / starting a wave while another runs
+- Live's Finish Wave confirm is `heat/[heatId]/FinishWaveModal.tsx` ("Finish This Wave?",
+  summary, typed FINISH, Confirm Finish, short celebration). `finishWaveFromLive`
+  returns true when it finished; the modal closes itself via a ref'd onClose (Live
+  re-renders every second — a plain onClose dep restarts the timer forever).
+- One wave at a time is still enforced by StartManager + the engine. The UI never
+  blocks silently: `utils/activeWave.runningWaveOtherThan` names the running wave;
+  the Race card's Start (and a card tap that would open Start) shows
+  `WaveBlockedNotice` (Back to Race / Go to Active Wave); on the Start screen the
+  Start buttons stay tappable and open the same notice, plus a banner (both layouts).
 
 ### Card cover (heat page)
 - How long a tapped card stays washed out: 10 s / 30 s / 2 min / 4 min, default 10 s
@@ -260,6 +284,11 @@ still open).
 - Riders still on the road become **finishers on the laps they completed**, never
   DNF — same rule as `closeOutRiderOnTrack` in StartManager. DNF is a human
   classification; never infer it from the clock. DNF/DSQ/DNS are preserved.
+  Riders of a wave/category that never started become **DNS**, and that category is
+  closed "not started". ONE rule, `shared/race/finalPlan.ts` `planFinalization`, used
+  by the confirmation modal (shows the exact lists first), the local finalize and the
+  server finalize transaction; Finish Wave (`waveFinish.planWaveFinish` + engine
+  `WaveFinished`) applies the same rule to its wave.
 - **The lock is enforced in the STORES, not the UI** (`utils/raceLock.ts`).
   `ridersStore` (add/insert/update/patch/updateAll/delete/deleteByRace),
   `categoryStore` (upsert/update/rebuild/recolour) and `racesStore.updateRace`
@@ -309,6 +338,10 @@ still open).
   started or finished in time, has a bib problem, or its Check-In isn't done;
   otherwise light green. DNF/DNS riders alone don't turn a wave red. Time checks
   use the race date, so a future race isn't judged by today's clock.
+- Running wave card actions: Live is the big solid-green primary button and Finish a small red
+  outline; once everyone is in (started, nobody on course, no start group waiting) "Finish Wave"
+  becomes the big solid-red button and Live goes small. Primary buttons are 30 px tall to fit the
+  fixed `--row-actions` row (34 px) — keep them within it or update `cardHeight`.
 - Diagonal stripes only on the Check-In button (red until done, then green) and on
   a finished wave's card (green).
 
@@ -417,6 +450,23 @@ still open).
 - Limitation: viewers must be signed-in race members; there is no anonymous
   read-only feed on the server, so public mass viewing needs a backend change.
 
+### Local ids and waves (missing rider cards, 2026-11-04)
+- Every local rider/category/race id comes from `newLocalId()` (`utils/localId.ts`).
+  IndexedDB and the Live board are keyed by `id`: a duplicate overwrites/hides a rider.
+  Never `Date.now() + i` or `Date.now()*1000 + random` again. `loadSnapshot` drops
+  riders sharing an id and lets the server snapshot restore each once (one-time
+  `link.idRepair` reload per shared race; skipped while actions are pending).
+- A category without a wave (`heat` empty) gets its wave from start times in the app.
+  The server starts categories by wave, so Start first saves the derived waves
+  (`freezeDerivedWaves`, all at once so nothing renumbers), and the engine starts a
+  named wave-less category and gives it the wave.
+
+### Import mapping: start / wave / class
+- Wave (`heat`) is auto-mapped only from an explicit wave header (`גל`, wave, heat).
+  `מקצה` is the category; `שעת זינוק` is the start time; a bare `זינוק` is mapped to
+  start time only when its values are clock times, else left for the user (it can be
+  a start group). `autoMapColumns(headers, sampleRows)`.
+
 ### Sign-in and where a new race is saved
 - ONE sign-in system: the Commissaire server account (`/account`, `liveClient` session).
   The side menu's Register / Login opens `/account`, Logout calls `auth.logout()` and keeps
@@ -427,8 +477,27 @@ still open).
   only. <reason>" and it keeps retrying (queue `commissaire.live.pendingPublish.v2`, per
   account — never published under another account). New races go up without categories
   (`publishRace(…, { allowEmpty: true })`); Team → Share still requires categories.
-- Created signed out, or older local races: never uploaded automatically. The race page
+- Signed-out screen is `live/SignInForm.tsx`: Sign in / New account (repeat password +
+  show/hide eye, proper `autoComplete` so phones save the password) / Forgot password.
+  Emailed codes (`sendEmailCode` in `server/src/auth/auth.ts`) go ONLY to registered
+  emails, max 3 per address per 24 h (`EMAIL_CODES_PER_DAY`), 60 s apart; a failed send
+  isn't counted. `/auth/password-reset/confirm` sets the new password, marks the email
+  verified and signs out other devices. Production with `MAIL_TRANSPORT=log` answers 503
+  instead of pretending the email was sent.
+- **Creating a race needs an account** (server builds): Create Race signed out → `/account?reason=create&next=/main?create=1`
+  (explanation shown). Signed in → `syncMyRaces()` (download unlinked server races, catch up linked ones —
+  matched by server uuid, no duplicates) behind `CreateRaceGate` (error + Retry), THEN the form. `saveRace` keeps
+  a new race only once the server has it: refused / no connection → `discardUnsavedNewRace` + error, form stays
+  (Done = retry); only a slow server (timeout) keeps it queued. Browsing needs an account (guests only open shared links); a build
+  without a server still creates local races. A normal sign-in lands on My Races, which syncs on every visit (`AccountSync`); `SharedRacesSection` lists only server races not yet on this device.
+- Older local races (created before this): never uploaded automatically. The race page
   badge (`LocalOnlyBadge`) offers "Sign in to save" / "Save to server" (`saveRaceToServer`).
+  The Info tab opens with the server panel (`live/RaceServerAction.tsx`): orange rail + "Upload Race
+  to Server" while local; green rail + sync state once linked, and (owner) ONE publish status button
+  (`live/PublishControl.tsx`): solid red "Not published" / green "Published"; it opens a small modal
+  with `PublicLink` (Publish/Unpublish, link, Copy, Share). The race header uses the same button (compact). The Share Race modal (local races) reuses `UploadPrompt` and
+  `PublicLink` (`live/PublicLink.tsx`): a local race never calls the share API, it shows "Race not uploaded yet" + upload,
+  then the link in place. Share errors go through `shareErrorText` (no bare "Not found").
 - `publishRace` runs once per race at a time (in-tab map + Web Locks across tabs): two
   uploads of an empty race would create two server races.
 - Start-list import into a SHARED race (wizard): `importIntoSharedRace` sends ONE
@@ -439,7 +508,77 @@ still open).
   Categories are built by `utils/categoriesFromRiders.ts` for local and shared races
   alike; the store's category builders still skip shared races. Other importers go
   through the bridge, which applies the same check and adds the categories to the Action.
-- `tests/race-persistence.spec.ts` needs a real API (`E2E_API_URL`); skipped otherwise.
+- `tests/race-persistence.spec.ts` and `tests/cloud-sync.spec.ts` (PC ↔ phone sync) need a real API (`E2E_API_URL`); skipped otherwise.
+- Dead-code check: `npx knip` (2026-11-04 cleanup removed 33 unreferenced files and 13 unused deps). Shared-code exports look unused to knip only because `server/` is outside its scan.
+
+### Account isolation on one device (0.1.15 security fix)
+- `public/sw.js` NEVER caches or answers `/api/*` or `/socket.io/*` (`isPrivate`). Before v3 it
+  served same-origin GETs cache-first, so a phone replayed a previous account's `/me` (wrong email
+  shown), race list and snapshots. v3 calls `skipWaiting()` on install (security), and `activate`
+  copies only static entries out of old caches before deleting them. Bump `CACHE_VERSION` on change.
+- Server: every `/api` response is `Cache-Control: no-store` + `Vary: Authorization` (`app.ts`).
+- Client: `api()` fetches with `cache: "no-store"`; `purgeApiCache()` (Cache Storage) runs at
+  start-up `/me`, sign-in, sign-out and before every `syncMyRaces`.
+- The displayed user must be the token's account: `tokenSubject()` (JWT `sub`) — a stored or
+  fetched profile for another id is dropped/refused (`stale_profile`).
+- Signing in as a different account than `commissaire.live.lastUserId` runs `clearAccountState`
+  (per-race access cache, sync, publish errors, open race). Races on the device stay.
+- `raceVisibleToAccount`: an account with no server list yet sees only never-uploaded races, never
+  another account's downloaded ones. `setLink` always records the race for the signed-in account.
+- My Races sync: `live/AccountSync.tsx` on the main screen runs `syncMyRaces` on EVERY visit and on
+  account change (no more once-per-session), shows syncing / synced N / failed + Retry.
+  `syncMyRaces` is single-flight, stops if the account changes, and one failing race doesn't stop the rest.
+- Tests: `services/live/__tests__/accountIsolation.test.ts`, `components/pwa/__tests__/serviceWorker.test.ts`,
+  `server/test/no-store.test.ts`.
+
+### Race Access Rules (current phase, 2026-11-04)
+- **Owner only writes.** `server/src/races/access.ts` `WRITES_OWNER_ONLY()` (env
+  `COMMISSAIRE_MEMBER_WRITES=1` turns role-based member writes back on — only the
+  multi-user DB suite uses it). Non-owner members get read-only access (`phaseAccess`),
+  so the app hides write controls and the server refuses each of their Actions. Live
+  (`heat/[heatId]`) requires `canOnScreen(race, "live", "update")`. Roles/multi-user
+  management are FUTURE scope — don't build them.
+- **Guests (signed out, server builds):** `live/AccountOnly.tsx` guards `/main` and every
+  `/race/*` route → `/account?reason=guest&next=…`. A guest reads ONE race only through
+  its share link `/share/:token` (`app/share/SharePage.tsx`, standalone: plain fetches of
+  `/api/v1/public/*`, no session, no socket, no IndexedDB). Tabs: Info, Riders,
+  Categories, Schedule, Board, Results.
+- **Share links:** `server/src/public/shareToken.ts` — `base64url(uuid).HMAC` (stable,
+  no table; `SHARE_LINK_SECRET`, default derived from `JWT_ACCESS_SECRET` — changing it
+  breaks every link). A link opens ONLY a **published**, not deleted race
+  (`races."publishedAt"`); unpublish → 404 at once. Owner: `GET /races/:uuid/share-link`,
+  `PUT /races/:uuid/publication {published}`; UI `live/ShareRace.tsx` (Publish/Unpublish,
+  Copy, Share). Public data = `projectPublicState` (no join code, owner id, phone,
+  comments, check-in, IDs).
+- **Guest polling:** `shared/race/guestPolling.ts` is the ONE rule (client stops, server
+  answers 410 `polling_closed`): open until the race is finished or 24 h after its
+  scheduled start (race date + earliest of race/category start time, Asia/Jerusalem;
+  dates `YYYY-MM-DD` or `DD/MM/YYYY`). Every 10 s, paused while the tab is hidden.
+- **My Races** lists only the signed-in account's races (+ never-uploaded ones):
+  `raceVisibleToAccount` / `commissaire.live.accountRaces.<userId>`.
+
+### Race deletion (never hard delete)
+- `DELETE /races/:uuid` never removes rows. Owner + ACTIVE race → soft delete
+  (`deletedAt`, also unpublished); everyone gets `410 race_deleted` (from
+  `loadMembership`), the socket `race:revoked {deleted:true}`, and `GET /races` lists it
+  in `removed` → devices call `removeDeletedRace` (link, outbox, local data). FINISHED
+  race, or any member's delete → hidden for that user only (`race_hidden`).
+- Client: `liveClient.deleteSharedRace` — offline deletes are queued
+  (`commissaire.live.pendingDeletes.<userId>`) and sync never re-downloads them; queued
+  Actions of a deleted race are dropped (an offline device can't restore it).
+- Migration `server/sql/010-race-deletion-publishing.sql` (additive). The API refuses to
+  start until it is applied (`REQUIRED_TABLES` has `race_hidden`).
+
+### Releases: never ship a stale build
+- 0.1.12 shipped an OLD `server/dist` (pack-release copied whatever was there). Now
+  `server/deploy/pack-release.sh` requires HEAD == <sha> and a clean `server/` +
+  `src/shared/`, deletes `dist/`, rebuilds, and refuses to pack unless every line of
+  `server/deploy/release-markers.txt` is in `dist/server.js`. `pack-web-release.sh`
+  checks HEAD, a clean tree, dist newer than the last source commit and
+  `web-release-markers.txt`. Add a marker line for every new route/feature.
+- Build the web app from PowerShell with `$env:VITE_SERVER_URL='/'` (Git Bash rewrites `/`).
+- Never edit a published release; fixes go in a new version. Deploys are done by the
+  Linux production agent from a GitHub release — never from this machine.
 
 ### Terms & Conditions (landing-page acceptance)
 - Content lives in `legal/terms.ts` (the ONLY file to edit; it's a DRAFT, not
@@ -490,6 +629,6 @@ still open).
 
 ### Important Constraints
 - CSV import fields: `bib, first_name, middle_name, last_name, full_name, club, category, gender, heat, start_time, total_laps, position, points, federation, race_day`
-- Club dictionary: manual JSON or in-app ClubDictionaryManager
+- Club dictionary: no UI; `clubDictionaryStore` entries (if any) are still applied by the import wizard
 - Hebrew + English support required (use `dir="auto"` on text elements)
-- No database yet — all data is local IDB (planned: Phase 4)
+- Local data is IndexedDB; shared races sync with the Commissaire server (cloud PostgreSQL). Tests never use the production DB.

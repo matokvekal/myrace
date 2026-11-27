@@ -39,9 +39,10 @@ import { jokerResolveBlock } from "./jokerResolve";
 import { activeCategories, withoutIgnoredRiders } from "@/utils/ignoredWaves";
 import { planWaveFinish } from "@/utils/waveFinish";
 import { useRecapMode, RECAP_MIN_LAP_SECONDS } from "./useRecapMode";
-import DeleteConfirmModal from "@/components/ui/DeleteConfirmModal";
-import { Bike, List, ChevronDown } from "lucide-react";
-import { canViewScreen, isLiveRace, liveAllows, liveDispatch } from "@/services/live/liveBridge";
+import { liveFilterOptions } from "./liveFilter";
+import FinishWaveModal from "./FinishWaveModal";
+import { Bike, List, ChevronDown, Flag } from "lucide-react";
+import { canOnScreen, isLiveRace, liveAllows, liveDispatch } from "@/services/live/liveBridge";
 import { AuditLogService } from "@/services/auditLog/auditLogService";
 // Shared races: the sync state where it matters most (offline / waiting to send).
 const SyncBadge = lazy(() => import("../../../../live/SyncBadge"));
@@ -129,10 +130,11 @@ const Heat: React.FC = () => {
     if (currentRace?.finalized) navigate(`/race/${raceUuid}`, { replace: true });
   }, [currentRace?.finalized, navigate, raceUuid]);
 
-  // Shared race: join its live room, and leave the screen if this member may not view Live.
+  // Shared race: join its live room. Live is race MANAGEMENT: only a member who may record
+  // on it (the owner, in this phase) stays here; others follow the race on Board/Results.
   useEffect(() => {
     if (!isLiveRace(raceUuid)) return;
-    if (!canViewScreen(raceUuid, "live")) {
+    if (!canOnScreen(raceUuid, "live", "update")) {
       navigate(`/race/${raceUuid}`, { replace: true });
       return;
     }
@@ -166,11 +168,22 @@ const Heat: React.FC = () => {
   // then finished, then not-started LAST. Not-started categories have no cards on
   // Live, so they're shown greyed-out and can't be selected — you can only filter
   // to categories that have started (user request).
-  const filterCategories = useMemo(() => {
-    const rank = (status?: string) =>
-      status === "running" ? 0 : status === "finished" ? 1 : 2;
-    return [...waveCategories].sort((a, b) => rank(a.status) - rank(b.status));
-  }, [waveCategories]);
+  // Only categories that actually have riders in THIS wave (and this race): a
+  // category the schedule places here but with nobody in it (e.g. all its riders
+  // are in another wave, or it has none) is not a filter option. Recomputed on
+  // wave change and whenever riders change.
+  const filterCategories = useMemo(
+    () => liveFilterOptions(waveCategories, riders, raceUuid),
+    [waveCategories, riders, raceUuid]
+  );
+  // Drop filter choices that are no longer options (wave switched, riders moved).
+  useEffect(() => {
+    const valid = new Set(filterCategories.map(({ cat }) => catKey(cat.name, cat.subCategory)));
+    setFilterCats((prev) => {
+      const next = new Set([...prev].filter((k) => valid.has(k)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [filterCategories]);
 
   const filteredRiders = useMemo(
     () => {
@@ -478,9 +491,10 @@ const Heat: React.FC = () => {
   );
   const waveStillRacing = waveAllRiders.filter((r) => r.raceStatus === "running" && !["DNF", "DSQ", "DNS"].includes(r.status)).length;
   const waveAllFinished = waveCategories.length > 0 && waveCategories.every((c) => c.status === "finished");
-  const finishWaveFromLive = async () => {
-    if (finishingWaveRef.current || waveAllFinished || heatId == null) return; // no double execution
-    if (!liveAllows(raceUuid, "WaveFinished", { heat: heatId })) return;
+  /** Same finish as before; returns true once the wave was finished (the modal then celebrates and closes itself). */
+  const finishWaveFromLive = async (): Promise<boolean> => {
+    if (finishingWaveRef.current || waveAllFinished || heatId == null) return false; // no double execution
+    if (!liveAllows(raceUuid, "WaveFinished", { heat: heatId })) return false;
     finishingWaveRef.current = true;
     try {
       const now = new Date();
@@ -489,6 +503,7 @@ const Heat: React.FC = () => {
       for (const cat of plan.categories) await useCategoryStore.getState().updateCategory(cat);
       if (plan.finalized.length > 0) await updateAllRiders(plan.finalized);
       if (plan.closedOut.length > 0) await updateAllRiders(plan.closedOut);
+      if (plan.markedDNS.length > 0) await updateAllRiders(plan.markedDNS); // never-started categories: DNS
       if (currentRace) {
         AuditLogService.log({
           race: currentRace,
@@ -505,7 +520,7 @@ const Heat: React.FC = () => {
         });
       }
       toast.success(`Wave ${heatId} finished — ${plan.closedOut.length} rider${plan.closedOut.length === 1 ? "" : "s"} still racing marked as finished (administrative).`);
-      setShowFinishWave(false);
+      return true;
     } finally {
       finishingWaveRef.current = false;
     }
@@ -844,14 +859,21 @@ const Heat: React.FC = () => {
       )}
 
       {showFinishWave && heatId != null && (
-        <DeleteConfirmModal
-          title={`Finish Wave ${heatId}?`}
-          description={`Wave ${heatId}: ${waveAllRiders.length} rider${waveAllRiders.length === 1 ? "" : "s"}, ${waveStillRacing} still racing. All remaining active riders in this wave will be marked as finished (administrative — no finish time is invented; their recorded laps and times are kept). Other waves are not affected.`}
-          confirmWord="FINISH"
-          confirmLabel="Finish Wave"
-          busyLabel="Finishing…"
+        <FinishWaveModal
+          wave={heatId}
+          raceName={currentRace?.name}
+          startTime={currentWave?.startTime ?? null}
+          categories={startedWaveCats.map((c) => `${c.name}${c.subCategory ? ` · ${c.subCategory}` : ""}`)}
+          summary={{
+            total: waveAllRiders.length,
+            finished: waveAllRiders.filter((r) => r.raceStatus === "finished" && !["DNF", "DSQ", "DNS"].includes(r.status)).length,
+            onCourse: waveStillRacing,
+            dnf: waveAllRiders.filter((r) => r.status === "DNF").length,
+            dsq: waveAllRiders.filter((r) => r.status === "DSQ").length,
+            dns: waveAllRiders.filter((r) => r.status === "DNS").length,
+          }}
           onConfirm={finishWaveFromLive}
-          onCancel={() => setShowFinishWave(false)}
+          onClose={() => setShowFinishWave(false)}
         />
       )}
 
@@ -892,6 +914,18 @@ const Heat: React.FC = () => {
                 {cat.laps && <span className={styles.waveModalLaps}>{cat.laps} laps</span>}
               </div>
             ))}
+            {/* RECAP (re-entering passages after the fact) lives here, off the filters:
+                an occasional tool, not a way to filter the board. */}
+            <div className={styles.filterDivider} />
+            <label className={styles.filterPanelRow}>
+              <input
+                type="checkbox"
+                data-testid="recap-btn"
+                checked={recap.active}
+                onChange={() => (recap.active ? exitRecap() : recap.enter())}
+              />
+              <span>Recap mode <span className={styles.filterStatusTag}>6-min duplicate check, ends after 30 s idle</span></span>
+            </label>
           </div>
         </div>
       )}
@@ -1084,7 +1118,7 @@ const Heat: React.FC = () => {
                   title={startedWaveCats.length === 0 ? "This wave has not started" : "Finish this wave now"}
                   onClick={() => setShowFinishWave(true)}
                 >
-                  Finish Wave {heatId}
+                  <Flag size={15} aria-hidden="true" /> Finish Wave {heatId}
                 </button>
               )
             )}
@@ -1108,7 +1142,7 @@ const Heat: React.FC = () => {
                 <span>{t("heat.allCategories", "All categories")}</span>
               </label>
               <div className={styles.filterDivider} />
-              {filterCategories.map((cat) => {
+              {filterCategories.map(({ cat, riders: catRiderCount }) => {
                 const running = cat.status === "running";
                 const finished = cat.status === "finished";
                 const notStarted = !running && !finished;
@@ -1128,21 +1162,11 @@ const Heat: React.FC = () => {
                     <span>{cat.name}{cat.subCategory ? ` · ${cat.subCategory}` : ""}</span>
                     {notStarted && <span className={styles.filterStatusTag}>{t("heat.notStarted", "not started")}</span>}
                     {finished && <span className={styles.filterStatusTagDone}>{t("heat.finished", "finished")}</span>}
+                    <span className={styles.filterLapTag} data-testid={`filter-count-${cat.id}`}>{catRiderCount} riders</span>
                     {cat.laps && <span className={styles.filterLapTag}>{cat.laps}L</span>}
                   </label>
                 );
               })}
-              <div className={styles.filterDivider} />
-              {/* RECAP: off the main screen, still available here */}
-              <label className={styles.filterPanelRow}>
-                <input
-                  type="checkbox"
-                  data-testid="recap-btn"
-                  checked={recap.active}
-                  onChange={() => (recap.active ? exitRecap() : recap.enter())}
-                />
-                <span>Recap mode <span className={styles.filterStatusTag}>6-min duplicate check, ends after 30 s idle</span></span>
-              </label>
             </div>
           </div>
         )}

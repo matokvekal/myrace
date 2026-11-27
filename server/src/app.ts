@@ -10,6 +10,7 @@ import { directoryRouter } from "./directory/routes.js";
 import { ApiError, logger } from "./lib/core.js";
 import { invitationsRouter, membersRouter, myInvitationsRouter } from "./members/routes.js";
 import { preferencesRouter } from "./preferences/routes.js";
+import { publicRouter } from "./public/routes.js";
 import { racesRouter } from "./races/routes.js";
 import { resultsRouter } from "./results/routes.js";
 
@@ -21,6 +22,13 @@ export function createApp() {
   app.use(cors({ origin: env.CORS_ORIGINS.length ? env.CORS_ORIGINS : true, credentials: true }));
   app.use(express.json({ limit: "10mb" })); // a published start list with course maps
   app.use(pinoHttp({ logger, autoLogging: env.NODE_ENV !== "test" }));
+  // Account data must never be cached (browser, service worker, proxy): an answer
+  // for one account's token must not be replayed to another on the same device.
+  app.use("/api", (_req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    res.vary("Authorization");
+    next();
+  });
 
   app.get("/api/v1/health", async (_req, res) => {
     await db.one("SELECT 1");
@@ -31,6 +39,8 @@ export function createApp() {
   app.get("/api/v1/time", (_req, res) => res.json({ now: Date.now() }));
 
   app.use("/api/v1/auth", authRouter);
+  // Guests: read-only, one race per share link, no account (public/routes.ts).
+  app.use("/api/v1/public", publicRouter);
   app.use("/api/v1/me/invitations", myInvitationsRouter);
   app.use("/api/v1/me", directoryRouter);
   app.use("/api/v1/me", preferencesRouter);

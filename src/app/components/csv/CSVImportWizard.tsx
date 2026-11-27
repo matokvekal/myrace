@@ -29,6 +29,7 @@ import MultiDayDialog from "./MultiDayDialog";
 // actually chooses "scan" (BUGS.md #1).
 const ImageCapture = lazy(() => import("@/components/importImage/ImageCapture"));
 import styles from "./csvImportWizard.module.css";
+import { newLocalId } from "@/utils/localId";
 
 type WizardStep = "upload" | "mapping" | "preview" | "importing";
 
@@ -75,7 +76,7 @@ export default function CSVImportWizard({
         ? await (await import("@/utils/xlsxParser")).parseXLSXFile(file)
         : await parseCSVFile(file);
       setParseResult(result);
-      const autoMappings = await autoMapColumns(result.headers);
+      const autoMappings = await autoMapColumns(result.headers, result.rows);
       setSuggestedName(file.name.replace(/\.(xlsx?|csv)$/i, ""));
 
       if (template) {
@@ -105,7 +106,7 @@ export default function CSVImportWizard({
   // Photo-OCR source: same handoff as handleFileUpload, minus file parsing
   const handleOcrParsed = async (result: CSVParseResult) => {
     setParseResult(result);
-    const autoMappings = await autoMapColumns(result.headers);
+    const autoMappings = await autoMapColumns(result.headers, result.rows);
     setSuggestedName("Scanned start list");
     setColumnMappings(autoMappings);
     setScanMode(false);
@@ -176,7 +177,7 @@ export default function CSVImportWizard({
         const newUuid = crypto.randomUUID();
         const newRace: RaceProps = {
           ...currentRace,
-          id: Date.now() + i,
+          id: newLocalId(),
           uuid: newUuid,
           name: `${currentRace.name} - ${day}`,
           createdAt: new Date(),

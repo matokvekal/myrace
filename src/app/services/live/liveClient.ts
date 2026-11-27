@@ -27,13 +27,17 @@ import { PROTOCOL_VERSION, type RaceAction } from "../../../shared/race/actions"
 import type { MemberRole } from "../../../shared/race/roles";
 import { RACE_INFO_FIELDS, RIDER_IDENTITY_FIELDS, type RaceState, type SharedCategory, type SharedRace, type SharedRider } from "../../../shared/race/state";
 import { buildCategoriesFromRiders, riderCategoryKey } from "@/utils/categoriesFromRiders";
+import { duplicateIds, newLocalId } from "@/utils/localId";
 import { describeProblems, importProblems, type ImportProblem } from "./importCheck";
 import { applyingRemote, LIVE_ACCESS_EVENT, LIVE_LINKS_KEY, readLinks, setLiveBridge, type LiveBridge, type LiveLink } from "./liveBridge";
 
 const SERVER = String(import.meta.env.VITE_SERVER_URL ?? "").replace(/\/$/, "");
 const API = `${SERVER}/api/v1`;
-const SESSION_KEY = "commissaire.live.session";
-const ACCESS_KEY = (local: string) => `commissaire.live.access.${local}`;
+import { SESSION_EVENT, SESSION_KEY } from "../../live/sessionPresence";
+const ACCESS_KEY_PREFIX = "commissaire.live.access.";
+const ACCESS_KEY = (local: string) => `${ACCESS_KEY_PREFIX}${local}`;
+/** The account last signed in on this device: a different one clears the per-account state. */
+const LAST_USER_KEY = "commissaire.live.lastUserId";
 const DEVICE_KEY = "commissaire.live.deviceId";
 
 // ---------------------------------------------------------------------------
@@ -72,6 +76,8 @@ interface LiveState {
   access: Record<string, AccessSummary>;
   /** New races still waiting to upload: the last error, by local race uuid. */
   publishErrors: Record<string, string>;
+  /** Bumped when the signed-in account's race list changes (My Races filter). */
+  accountRacesVersion: number;
 }
 
 export const useLiveStore = create<LiveState>(() => ({
@@ -83,6 +89,7 @@ export const useLiveStore = create<LiveState>(() => ({
   sync: {},
   access: {},
   publishErrors: {},
+  accountRacesVersion: 0,
 }));
 
 const syncOf = (local: string): RaceSync => useLiveStore.getState().sync[local] ?? { pending: 0, notApplied: [], revoked: false, lastSyncAt: null };
@@ -98,20 +105,53 @@ interface Session {
   user: LiveUser;
 }
 
+/**
+ * The account the access token was issued to (JWT `sub`): the only identity the
+ * server ever acts as. The displayed user must always be this account; a profile
+ * for any other id is stale (e.g. a cached GET /me from a previous account) and is
+ * never shown. Null when the token is not a JWT (tests) or can't be read.
+ */
+export function tokenSubject(token: string | undefined | null): string | null {
+  try {
+    const part = token?.split(".")[1];
+    if (!part) return null;
+    const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
+    const json = JSON.parse(atob(b64.padEnd(Math.ceil(b64.length / 4) * 4, "="))) as { sub?: unknown };
+    return typeof json.sub === "string" || typeof json.sub === "number" ? String(json.sub) : null;
+  } catch {
+    return null;
+  }
+}
+/** Does this profile belong to the account the session's token was issued to? */
+const profileMatchesToken = (s: Session | null, u: { id: string } | null | undefined): boolean => {
+  const sub = tokenSubject(s?.accessToken);
+  return !sub || (!!u && String(u.id) === sub);
+};
+
 let session: Session | null = (() => {
   try {
-    return JSON.parse(localStorage.getItem(SESSION_KEY) ?? "null") as Session | null;
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY) ?? "null") as Session | null;
+    // A session whose stored profile is another account's (written from a cached
+    // /me before this fix): keep the tokens, drop the wrong profile; /me refills it.
+    if (s && !profileMatchesToken(s, s.user)) {
+      const fixed: Session = { ...s, user: { id: tokenSubject(s.accessToken)!, email: null, name: "", identities: [] } };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(fixed));
+      return fixed;
+    }
+    return s;
   } catch {
     return null;
   }
 })();
 useLiveStore.setState({ user: session?.user ?? null });
+if (session) localStorage.setItem(LAST_USER_KEY, String(session.user.id));
 
 function saveSession(s: Session | null) {
   session = s;
   if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
   else localStorage.removeItem(SESSION_KEY);
   useLiveStore.setState({ user: s?.user ?? null });
+  window.dispatchEvent(new Event(SESSION_EVENT)); // route guards (live/sessionPresence.ts)
 }
 
 export class LiveApiError extends Error {
@@ -147,14 +187,26 @@ async function refreshTokens(): Promise<boolean> {
 }
 
 export async function api<T = unknown>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
-  const r = await fetch(API + path, {
-    method,
-    headers: { "content-type": "application/json", ...(session ? { authorization: `Bearer ${session.accessToken}` } : {}) },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let r: Response;
+  try {
+    r = await fetch(API + path, {
+      method,
+      headers: { "content-type": "application/json", ...(session ? { authorization: `Bearer ${session.accessToken}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store", // account data: never from the HTTP cache
+    });
+  } catch {
+    throw new LiveApiError(0, "offline", "No connection to the server");
+  }
   if (r.status === 401 && retry && session && (await refreshTokens())) return api<T>(method, path, body, false);
   const text = await r.text();
-  const data = text ? JSON.parse(text) : null;
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    // An HTML error page from a proxy (502, maintenance) instead of the API's JSON.
+    throw new LiveApiError(r.status, "bad_response", `The server isn't answering properly (${r.status}). Try again in a minute.`);
+  }
   if (!r.ok) {
     const e = (data as { error?: { code?: string; message?: string } })?.error;
     throw new LiveApiError(r.status, e?.code ?? "error", e?.message ?? `Request failed (${r.status})`);
@@ -163,12 +215,50 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
 }
 
 type AuthResponse = { accessToken: string; refreshToken: string; user: LiveUser };
+export type CodeSent = { sent: boolean; remainingToday: number; resendAfterSeconds: number };
 const signedIn = (r: AuthResponse) => {
+  // Another account than the last one on this device: drop the previous account's
+  // per-race state (owner flags, sync, upload errors, open race) before anything loads.
+  const prev = localStorage.getItem(LAST_USER_KEY);
+  if (prev && prev !== String(r.user.id)) clearAccountState();
+  localStorage.setItem(LAST_USER_KEY, String(r.user.id));
   saveSession({ accessToken: r.accessToken, refreshToken: r.refreshToken, user: r.user });
+  void purgeApiCache();
   void flushAll();
   void publishPending();
   return r.user;
 };
+
+/**
+ * Removes every cached API response from Cache Storage. The service worker of
+ * 0.1.14 and older cached same-origin GETs, /api/* included, whoever was signed
+ * in (a previous account's /me, race list and snapshots). Run at start-up, sign-in,
+ * sign-out and before every race-list sync, so no account gets another's response.
+ */
+export async function purgeApiCache(): Promise<void> {
+  try {
+    if (typeof caches === "undefined") return;
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name);
+      for (const req of await cache.keys()) {
+        if (/\/(api|socket\.io)\//.test(new URL(req.url).pathname)) await cache.delete(req);
+      }
+    }
+  } catch {
+    /* Cache Storage unavailable (private mode): nothing is cached there either */
+  }
+}
+
+/** Per-account state that must not survive a switch to another account. Races on the device stay. */
+function clearAccountState() {
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i);
+    if (k?.startsWith(ACCESS_KEY_PREFIX)) localStorage.removeItem(k);
+  }
+  socket?.disconnect();
+  socket = null;
+  useLiveStore.setState({ access: {}, sync: {}, publishErrors: {}, openRace: null });
+}
 
 export const deviceId = (): string => {
   let id = localStorage.getItem(DEVICE_KEY);
@@ -185,7 +275,12 @@ export const auth = {
   login: async (email: string, password: string) =>
     signedIn(await api<AuthResponse>("POST", "/auth/login", { email, password, deviceId: deviceId() })),
   google: async (idToken: string) => signedIn(await api<AuthResponse>("POST", "/auth/google", { idToken, deviceId: deviceId() })),
-  requestEmailCode: (email: string) => api("POST", "/auth/email-code", { email }),
+  requestEmailCode: (email: string) => api<CodeSent>("POST", "/auth/email-code", { email }),
+  /** Forgot password: emails a code to a registered address (3 a day, 60 s apart). */
+  requestPasswordReset: (email: string) => api<CodeSent>("POST", "/auth/password-reset", { email }),
+  /** Sets the new password with the emailed code, and signs in. */
+  confirmPasswordReset: async (email: string, code: string, password: string) =>
+    signedIn(await api<AuthResponse>("POST", "/auth/password-reset/confirm", { email, code, password, deviceId: deviceId() })),
   verifyEmailCode: async (email: string, code: string, name?: string) =>
     signedIn(await api<AuthResponse>("POST", "/auth/email-code/verify", { email, code, name, deviceId: deviceId() })),
   smsEnabled: async () => (await api<{ enabled: boolean }>("GET", "/auth/sms-code/enabled")).enabled,
@@ -198,14 +293,19 @@ export const auth = {
     socket?.disconnect();
     socket = null;
     saveSession(null);
+    await purgeApiCache();
   },
+  /** Refreshes the profile: only ever the token's own account (a stale cached /me is refused). */
   me: async () => {
+    await purgeApiCache();
     const u = await api<LiveUser>("GET", "/me");
+    if (!profileMatchesToken(session, u)) throw new LiveApiError(409, "stale_profile", "Profile does not match the signed-in account");
     if (session) saveSession({ ...session, user: u });
     return u;
   },
   updateName: async (name: string) => {
     const u = await api<LiveUser>("PATCH", "/me", { name });
+    if (!profileMatchesToken(session, u)) throw new LiveApiError(409, "stale_profile", "Profile does not match the signed-in account");
     if (session) saveSession({ ...session, user: u });
     return u;
   },
@@ -220,9 +320,139 @@ const writeLinks = (links: Record<string, LiveLink>) => localStorage.setItem(LIV
 const linkOf = (local: string): LiveLink | undefined => readLinks()[local];
 function setLink(local: string, patch: Partial<LiveLink> & { serverRaceUuid?: string }) {
   const links = readLinks();
+  const isNew = !links[local];
   const cur = links[local] ?? { serverRaceUuid: patch.serverRaceUuid!, lastSeq: 0, linkedAt: new Date().toISOString() };
   links[local] = { ...cur, ...patch };
   writeLinks(links);
+  // A race linked while signed in is one of this account's races (created, published or downloaded).
+  const known = accountRaces();
+  if (isNew && session) rememberAccountRaces([...(known ?? []), links[local].serverRaceUuid]);
+}
+
+// ---------------------------------------------------------------------------
+// Which races on this device belong to the signed-in account. A device can be
+// used by several accounts: My Races lists only this account's server races
+// (plus races that were never uploaded). Learned from GET /races and from every
+// race this account links; unknown (never synced here) = show them all.
+
+const ACCOUNT_RACES_KEY = (userId: string) => `commissaire.live.accountRaces.${userId}`;
+function accountRaces(): string[] | null {
+  const uid = session?.user.id;
+  if (!uid) return null;
+  try {
+    return JSON.parse(localStorage.getItem(ACCOUNT_RACES_KEY(uid)) ?? "null") as string[] | null;
+  } catch {
+    return null;
+  }
+}
+function rememberAccountRaces(serverUuids: string[]) {
+  const uid = session?.user.id;
+  if (!uid) return;
+  localStorage.setItem(ACCOUNT_RACES_KEY(uid), JSON.stringify([...new Set(serverUuids)]));
+  useLiveStore.setState((s) => ({ accountRacesVersion: s.accountRacesVersion + 1 }));
+}
+
+/** May this local race be listed for the signed-in account? Signed out: no race is listed. */
+export function raceVisibleToAccount(local: string): boolean {
+  if (!session) return false;
+  const link = readLinks()[local];
+  if (!link) return true; // only on this device (never uploaded)
+  // Unknown (this account never synced here): none of the device's server races,
+  // they may be another account's, until the server's list arrives.
+  const mine = accountRaces();
+  return mine !== null && mine.includes(link.serverRaceUuid);
+}
+
+export interface ShareInfo {
+  url: string;
+  published: boolean;
+}
+const shareUrl = (token: string) => `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, "")}/share/${token}`;
+
+/** The race's public read-only share link and whether it is published (owner only). The link works only while published. */
+export async function shareLink(local: string): Promise<ShareInfo> {
+  const link = readLinks()[local];
+  if (!link) throw new LiveApiError(400, "not_shared", "Save this race to the server first, then share it.");
+  const r = await api<{ token: string; published: boolean }>("GET", `/races/${link.serverRaceUuid}/share-link`);
+  return { url: shareUrl(r.token), published: r.published };
+}
+
+/** Publish / unpublish the race (owner only). Unpublishing revokes public access at once. */
+export async function setRacePublished(local: string, published: boolean): Promise<ShareInfo> {
+  const link = readLinks()[local];
+  if (!link) throw new LiveApiError(400, "not_shared", "Save this race to the server first.");
+  const r = await api<{ token: string; published: boolean }>("PUT", `/races/${link.serverRaceUuid}/publication`, { published });
+  return { url: shareUrl(r.token), published: r.published };
+}
+
+// ---------------------------------------------------------------------------
+// Deleting a shared race. The server never removes rows: the owner's delete of an
+// active race soft-deletes it for everyone; a finished race (or a member's delete)
+// is hidden for this user only. Offline, the delete is queued and the local copy
+// goes at once; sync never re-downloads a race with a queued delete.
+
+const PENDING_DELETES_KEY = () => `commissaire.live.pendingDeletes.${session?.user.id ?? "anon"}`;
+function readPendingDeletes(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(PENDING_DELETES_KEY()) ?? "[]") as string[];
+  } catch {
+    return [];
+  }
+}
+const writePendingDeletes = (list: string[]) => localStorage.setItem(PENDING_DELETES_KEY(), JSON.stringify([...new Set(list)]));
+
+const isRaceDeleted = (err: unknown) => err instanceof LiveApiError && err.status === 410 && err.code === "race_deleted";
+
+/** Remove a deleted (or hidden) shared race from this device: link, queued Actions, access cache and local data. */
+export async function removeDeletedRace(local: string): Promise<void> {
+  const queued = await outboxList(local);
+  await outboxDelete(queued.map((e) => e.actionId));
+  detachRace(local);
+  localStorage.removeItem(ACCESS_KEY(local));
+  const cats = useCategoryStore.getState().categories.filter((c) => c.raceUuid === local);
+  // Not linked any more, so the sync bridge sends nothing for these deletes. Race first (lifts a finalized lock).
+  await useRaceStore.getState().deleteRace(local);
+  for (const c of cats) await useCategoryStore.getState().deleteCategory(c.id);
+  await useRiderStore.getState().deleteRidersByRace(local);
+}
+
+/** Delete (owner, active race) or hide (finished race / member) a shared race; works offline (queued). */
+export async function deleteSharedRace(local: string): Promise<"race" | "hidden" | "queued"> {
+  const link = readLinks()[local];
+  if (!link) return "hidden";
+  let outcome: "race" | "hidden" | "queued";
+  try {
+    const r = await api<{ deleted: "race" | "hidden" }>("DELETE", `/races/${link.serverRaceUuid}`);
+    outcome = r.deleted;
+  } catch (err) {
+    if (isRaceDeleted(err) || (err instanceof LiveApiError && err.status === 404)) outcome = "race";
+    else if (err instanceof LiveApiError && err.status === 0) {
+      writePendingDeletes([...readPendingDeletes(), link.serverRaceUuid]);
+      outcome = "queued";
+    } else throw err;
+  }
+  await removeDeletedRace(local);
+  return outcome;
+}
+
+let flushingDeletes: Promise<void> | null = null;
+function flushPendingDeletes(): Promise<void> {
+  if (!session) return Promise.resolve();
+  flushingDeletes ??= (async () => {
+    try {
+      for (const serverUuid of readPendingDeletes()) {
+        try {
+          await api("DELETE", `/races/${serverUuid}`);
+        } catch (err) {
+          if (err instanceof LiveApiError && err.status === 0) return; // still offline: keep the queue
+        }
+        writePendingDeletes(readPendingDeletes().filter((u) => u !== serverUuid));
+      }
+    } finally {
+      flushingDeletes = null;
+    }
+  })();
+  return flushingDeletes;
 }
 export const localUuidOf = (serverRaceUuid: string): string | null =>
   Object.entries(readLinks()).find(([, l]) => l.serverRaceUuid === serverRaceUuid)?.[0] ?? null;
@@ -402,6 +632,10 @@ export async function flush(local: string): Promise<void> {
       } catch (err) {
         if (err instanceof LiveApiError && err.status === 426) useLiveStore.setState({ needsUpdate: true });
         if (err instanceof LiveApiError && err.status === 404) setSync(local, { revoked: true });
+        if (isRaceDeleted(err)) {
+          await removeDeletedRace(local); // deleted by its owner: nothing queued here can bring it back
+          return;
+        }
         break; // keep everything queued; retry later
       }
       const done: string[] = [];
@@ -437,7 +671,6 @@ export const pendingCount = async (local: string) => (await outboxList(local)).l
 // ---------------------------------------------------------------------------
 // Local ↔ server records
 
-const newLocalId = () => Date.now() * 1000 + Math.floor(Math.random() * 1000);
 const toDate = (v: unknown) => (typeof v === "string" ? new Date(v) : v);
 
 const RIDER_DEFAULTS: Omit<RiderProps, "id" | "raceUuid"> = {
@@ -762,16 +995,27 @@ export async function refreshRace(local: string): Promise<boolean> {
   return true;
 }
 
+const ID_REPAIR_VERSION = 1;
+
 async function catchUpOnce(local: string): Promise<void> {
   const link = linkOf(local);
   if (!link || !session) return;
   try {
-    const ch = await api<ChangeSet & { snapshot?: boolean }>("GET", `/races/${link.serverRaceUuid}/changes?afterSeq=${link.lastSeq}`);
-    if (ch.snapshot) await loadSnapshot(local);
-    else await applyChanges(local, ch);
+    if (link.idRepair !== ID_REPAIR_VERSION && syncOf(local).pending === 0) {
+      // Once per race: older builds could give two riders the same local id, which
+      // hid one of them (overwritten in IndexedDB, one card on Live). A full reload
+      // from the server puts every rider back exactly once.
+      await loadSnapshot(local);
+      setLink(local, { idRepair: ID_REPAIR_VERSION });
+    } else {
+      const ch = await api<ChangeSet & { snapshot?: boolean }>("GET", `/races/${link.serverRaceUuid}/changes?afterSeq=${link.lastSeq}`);
+      if (ch.snapshot) await loadSnapshot(local);
+      else await applyChanges(local, ch);
+    }
     await api("POST", `/races/${link.serverRaceUuid}/sync`, { deviceId: deviceId(), lastSeq: linkOf(local)!.lastSeq, pendingCount: syncOf(local).pending });
   } catch (err) {
     if (err instanceof LiveApiError && err.status === 404) setSync(local, { revoked: true });
+    if (isRaceDeleted(err)) await removeDeletedRace(local);
   }
 }
 
@@ -802,11 +1046,26 @@ async function loadSnapshot(local: string): Promise<void> {
   if (rs.lastFetchedRaceUuid !== local) await rs.getRiders(local);
   const currentRiders = useRiderStore.getState().riders.filter((r) => r.raceUuid === local);
   const keep = new Set(snap.riders.map((r) => r.uuid));
-  for (const r of currentRiders) if (!r.uuid || !keep.has(r.uuid)) await applyingRemote(() => useRiderStore.getState().deleteRider(r.id));
+  // Riders sharing a local id (older builds) can't be told apart by the store: drop them
+  // here and let the snapshot add each one back once, with a unique id.
+  // Never one with a queued change: the snapshot skips those, so it would not come back.
+  const pendingUuids = pendingRiders.get(local) ?? new Set<string>();
+  const dupIds = duplicateIds(currentRiders);
+  for (const r of currentRiders) if (dupIds.has(r.id) && (!r.uuid || pendingUuids.has(r.uuid) || !keep.has(r.uuid))) dupIds.delete(r.id);
+  for (const id of dupIds) await applyingRemote(() => useRiderStore.getState().deleteRider(id));
+  for (const r of currentRiders) {
+    if (dupIds.has(r.id)) continue;
+    if (!r.uuid || !keep.has(r.uuid)) await applyingRemote(() => useRiderStore.getState().deleteRider(r.id));
+  }
   await useCategoryStore.getState().getCategories(local);
   const currentCats = useCategoryStore.getState().categories.filter((c) => c.raceUuid === local);
   const keepCats = new Set(snap.categories.map((c) => c.uuid));
-  for (const c of currentCats) if (!c.uuid || !keepCats.has(c.uuid)) await applyingRemote(() => useCategoryStore.getState().deleteCategory(c.id));
+  const dupCatIds = duplicateIds(currentCats);
+  for (const id of dupCatIds) await applyingRemote(() => useCategoryStore.getState().deleteCategory(id));
+  for (const c of currentCats) {
+    if (dupCatIds.has(c.id)) continue;
+    if (!c.uuid || !keepCats.has(c.uuid)) await applyingRemote(() => useCategoryStore.getState().deleteCategory(c.id));
+  }
   await applyChanges(local, { ...snap, seq: snap.lastSeq });
   setLink(local, { lastSeq: snap.lastSeq });
 }
@@ -855,7 +1114,8 @@ function ensureSocket(): Socket | null {
     const local = localUuidOf(msg.raceUuid);
     if (!local) return;
     setSync(local, { revoked: true });
-    toast.warn(msg.deleted ? "The owner deleted this shared race." : "Your access to this shared race was removed.", { toastId: `revoked-${local}` });
+    toast.warn(msg.deleted ? "The owner deleted this race." : "Your access to this shared race was removed.", { toastId: `revoked-${local}` });
+    if (msg.deleted) void removeDeletedRace(local);
   });
   return socket;
 }
@@ -866,6 +1126,7 @@ async function joinRoom(local: string) {
   const r = (await socket.emitWithAck("join", { raceUuid: link.serverRaceUuid })) as { ok: boolean; lastSeq?: number; access?: AccessSummary; error?: string };
   if (!r.ok) {
     setSync(local, { revoked: true });
+    if (r.error === "race_deleted") await removeDeletedRace(local);
     return;
   }
   if (r.access) cacheAccess(local, r.access);
@@ -1151,8 +1412,11 @@ export interface MyRace {
 }
 
 export async function myRaces(): Promise<MyRace[]> {
-  const r = await api<{ races: { race: Partial<SharedRace>; access: AccessSummary }[] }>("GET", "/races");
-  return r.races.map((x) => ({ ...x, localRaceUuid: localUuidOf(x.race.uuid!) }));
+  return (await myRacesWithRemoved()).races;
+}
+async function myRacesWithRemoved(): Promise<{ races: MyRace[]; removed: string[] }> {
+  const r = await api<{ races: { race: Partial<SharedRace>; access: AccessSummary }[]; removed?: string[] }>("GET", "/races");
+  return { races: r.races.map((x) => ({ ...x, localRaceUuid: localUuidOf(x.race.uuid!) })), removed: r.removed ?? [] };
 }
 
 /** Downloads a shared race onto this Device (or refreshes it) and returns its local uuid. */
@@ -1254,6 +1518,7 @@ export function startLive() {
   setLiveBridge(bridge);
   window.addEventListener("online", () => {
     useLiveStore.setState({ online: true });
+    void flushPendingDeletes();
     void flushAll();
   });
   window.addEventListener("offline", () => useLiveStore.setState({ online: false }));
@@ -1265,10 +1530,91 @@ export function startLive() {
   setInterval(() => {
     void flushAll();
     void publishPending();
+    void flushPendingDeletes();
   }, 15_000);
   if (session) {
     void auth.me().catch(() => {});
     void flushAll();
     void publishPending();
   }
+}
+
+// ---------------------------------------------------------------------------
+// Create Race (signed in): sync first, server-only new races
+
+/**
+ * Brings every server race of the signed-in account onto this device before a
+ * new race is created: races not here yet are downloaded and linked; races
+ * already here (linked) are caught up — matched by server uuid, so nothing is
+ * downloaded twice and local queued changes are kept. Throws when the list
+ * can't be fetched or a race can't be downloaded.
+ */
+export interface SyncResult {
+  downloaded: number;
+  updated: number;
+  /** Races of this account on the server (after removed / pending deletes). */
+  total: number;
+  /** Races that could not be downloaded or caught up (the rest still synced). */
+  failed: { serverRaceUuid: string; name: string; reason: string }[];
+}
+
+let syncing: Promise<SyncResult> | null = null;
+/** One race-list sync at a time (sign-in, main screen and Create Race share it). */
+export function syncMyRaces(): Promise<SyncResult> {
+  syncing ??= syncMyRacesOnce().finally(() => {
+    syncing = null;
+  });
+  return syncing;
+}
+
+async function syncMyRacesOnce(): Promise<SyncResult> {
+  if (!session) throw new LiveApiError(401, "signed_out", "Sign in first");
+  const account = session.user.id;
+  await purgeApiCache(); // never a race list cached under another account
+  await flushPendingDeletes();
+  const { races: all, removed } = await myRacesWithRemoved();
+  if (session?.user.id !== account) throw new LiveApiError(409, "account_changed", "The account changed during sync");
+  // Deleted by the owner, or hidden by me: remove this device's copy (never re-download it).
+  for (const serverUuid of removed) {
+    const local = localUuidOf(serverUuid);
+    if (local) await removeDeletedRace(local);
+  }
+  const pendingDel = new Set(readPendingDeletes());
+  const list = all.filter((r) => !pendingDel.has(r.race.uuid ?? ""));
+  rememberAccountRaces(list.map((r) => r.race.uuid).filter((u): u is string => !!u));
+  const result: SyncResult = { downloaded: 0, updated: 0, total: list.length, failed: [] };
+  for (const r of list) {
+    const serverRaceUuid = r.race.uuid;
+    if (!serverRaceUuid) continue;
+    if (session?.user.id !== account) break; // signed out / switched meanwhile
+    const local = localUuidOf(serverRaceUuid);
+    try {
+      if (local) {
+        // Matched by server uuid: no duplicate; queued local changes are kept and sent.
+        await catchUp(local);
+        result.updated++;
+      } else {
+        await openSharedRace(serverRaceUuid);
+        result.downloaded++;
+      }
+    } catch (e) {
+      result.failed.push({ serverRaceUuid, name: r.race.name ?? "Race", reason: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  return result;
+}
+
+/**
+ * A new race the server did not take: remove it from this device and from the
+ * upload queue, so no local-only race is left behind (Create Race needs the cloud).
+ */
+export async function discardUnsavedNewRace(local: string): Promise<void> {
+  if (linkOf(local)) return; // it did reach the server after all: keep it
+  removePending(local);
+  // Not linked, so the sync bridge sends nothing for these deletes. Race before
+  // riders (deleting the race lifts any lock for the cleanup — see CLAUDE.md).
+  const cats = useCategoryStore.getState().categories.filter((c) => c.raceUuid === local);
+  for (const c of cats) await useCategoryStore.getState().deleteCategory(c.id);
+  await useRaceStore.getState().deleteRace(local);
+  await useRiderStore.getState().deleteRidersByRace(local);
 }
