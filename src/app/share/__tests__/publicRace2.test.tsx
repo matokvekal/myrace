@@ -507,13 +507,23 @@ describe("TV broadcast mode", () => {
   });
 
   it("RACE on TV and exit back to the page", async () => {
-    mount(`/share/${TOKEN}?view=tv`);
+    // A link that names the RACE tab keeps the single RACE view (a link with no tab is the automatic Race TV).
+    mount(`/share/${TOKEN}?view=tv&tab=race`);
     await flush();
     expect(screen.getByTestId("tv-active-wave").textContent).toMatch(/Wave 1/);
     expect(screen.getAllByTestId("tv-schedule-row")).toHaveLength(2);
     fireEvent.click(screen.getByTestId("tv-exit"));
-    expect(where).toBe(`/share/${TOKEN}`);
+    expect(where).toBe(`/share/${TOKEN}?tab=race`);
     expect(screen.getByTestId("share-page")).toBeTruthy();
+  });
+
+  it("a TV link with no tab is the automatic Race TV; the Race button switches to the single view", async () => {
+    mount(`/share/${TOKEN}?view=tv`);
+    await flush();
+    expect(screen.getByTestId("tv-auto")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("tv-tab-race"));
+    expect(screen.queryByTestId("tv-auto")).toBeNull();
+    expect(screen.getByTestId("tv-race")).toBeTruthy();
   });
 });
 

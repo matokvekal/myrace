@@ -264,7 +264,8 @@ describe("feed freshness", () => {
 });
 
 describe("LIVE refresh rule", () => {
-  const race = { status: "running", date: new Date().toISOString().slice(0, 10), time: "00:00" };
+  // The race day is "today" in the race's own zone (Asia/Jerusalem, as guestPolling): a UTC date is a day off for 2 h every night.
+  const race = { status: "running", date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date()), time: "00:00" };
   it("20 s only with the LIVE tab and a running wave; other tabs unchanged", () => {
     expect(publicRefreshDelay(true, race, [{ status: "running" }], Date.now(), { liveTab: true })).toBe(PUBLIC_REFRESH_LIVE_MS);
     expect(PUBLIC_REFRESH_LIVE_MS).toBe(10_000);

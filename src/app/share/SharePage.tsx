@@ -150,6 +150,7 @@ function SpectatorRace({ token }: { token: string }) {
   if (tv) {
     return (
       <BroadcastView
+        auto={!params.has("tab")}
         race={race}
         tab={tab}
         waves={waves}

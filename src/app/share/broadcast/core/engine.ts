@@ -1,0 +1,58 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { buildPlaylist, dwellFor } from "./scheduler";
+import type { BroadcastConfig, BroadcastSnapshot, SceneDefinition, SceneId } from "./types";
+
+/** Keeps the last snapshot that had content: an empty / failed refresh never blanks the screen (it is shown as stale). */
+export function pickDisplayed(prev: BroadcastSnapshot | null, next: BroadcastSnapshot): BroadcastSnapshot {
+  const empty = next.categories.length === 0 && next.waves.length === 0;
+  if (empty && prev && (prev.categories.length > 0 || prev.waves.length > 0)) {
+    return { ...prev, freshness: next.freshness === "fresh" ? "stale" : next.freshness, now: next.now };
+  }
+  return next;
+}
+
+export function useLastGood(snapshot: BroadcastSnapshot): BroadcastSnapshot {
+  const ref = useRef<BroadcastSnapshot | null>(null);
+  const out = pickDisplayed(ref.current, snapshot);
+  ref.current = out;
+  return out;
+}
+
+/**
+ * Runs the rotation: which scene is on air, for how long, and what happens when one fails (it is skipped for the rest of
+ * the round and the next one airs; the playlist is never empty). Timers keep waiting while the tab is hidden.
+ */
+export function useBroadcastEngine(snapshot: BroadcastSnapshot, config: BroadcastConfig, scenes: readonly SceneDefinition[]) {
+  const [failed, setFailed] = useState<ReadonlySet<SceneId>>(new Set());
+  const playlist = useMemo(() => buildPlaylist(snapshot, config, scenes, failed), [snapshot, config, scenes, failed]);
+  const [index, setIndex] = useState(0);
+  const safeIndex = index % playlist.length;
+  const current: SceneId = playlist[safeIndex] ?? "fallback";
+
+  useEffect(() => {
+    if (playlist.length <= 1) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const arm = () => {
+      timer = setTimeout(() => {
+        if (typeof document !== "undefined" && document.hidden) return arm();
+        setIndex((i) => (i + 1) % playlist.length);
+      }, dwellFor(current, config));
+    };
+    arm();
+    return () => clearTimeout(timer);
+  }, [current, safeIndex, playlist.length, config]);
+
+  // A scene that failed is forgiven after a while (the data may be fine now).
+  useEffect(() => {
+    if (failed.size === 0) return;
+    const t = setTimeout(() => setFailed(new Set()), 60_000);
+    return () => clearTimeout(t);
+  }, [failed]);
+
+  const onSceneError = useCallback((id: SceneId) => {
+    setFailed((f) => (f.has(id) ? f : new Set([...f, id])));
+    setIndex(0);
+  }, []);
+
+  return { current, playlist, onSceneError };
+}

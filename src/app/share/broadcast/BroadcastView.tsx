@@ -8,7 +8,7 @@
  * is flagged. Controls (tabs, fullscreen, exit) appear only on pointer/keyboard use;
  * Escape (outside fullscreen) leaves TV mode.
  */
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Maximize, Minimize, X } from "lucide-react";
 import type { SharedCategory, SharedRace } from "../../../shared/race/state";
 import type { CategoryApprovalView, ResultsApprovalView } from "../../../shared/race/approval";
@@ -20,6 +20,7 @@ import { BroadcastLive } from "./BroadcastLeaderboard";
 import { BroadcastRace } from "./BroadcastRace";
 import { BroadcastResults } from "./BroadcastResults";
 import { useRecentActivity, useWakeLock } from "./useBroadcast";
+import { AutoBroadcast } from "./core/AutoBroadcast";
 import styles from "./broadcast.module.css";
 
 /** Browser fullscreen — only works from a user gesture (a click); failures are ignored. */
@@ -50,10 +51,32 @@ export function BroadcastView(props: {
   clockOffsetMs: number;
   freshness: FeedFreshness;
   updatedAt: number | null;
+  /** Race TV rotates its scenes by itself (default when the link names no tab); picking a tab switches to that one view. */
+  auto?: boolean;
   onSelectTab: (t: ShareTab) => void;
   onExit: () => void;
 }) {
-  const { race, tab, onSelectTab, onExit } = props;
+  const { race, tab, onExit } = props;
+  const [autoMode, setAutoMode] = useState(!!props.auto);
+  const onSelectTab = (t: ShareTab) => {
+    setAutoMode(false);
+    props.onSelectTab(t);
+  };
+  const snapshotInput = useMemo(
+    () => ({
+      race: props.race,
+      waves: props.waves,
+      categories: props.categories,
+      ridersByCat: props.ridersByCat,
+      categoriesByKey: props.categoriesByKey,
+      approvals: props.approvals,
+      resultsApproval: props.resultsApproval,
+      clockOffsetMs: props.clockOffsetMs,
+      freshness: props.freshness,
+      updatedAt: props.updatedAt,
+    }),
+    [props.race, props.waves, props.categories, props.ridersByCat, props.categoriesByKey, props.approvals, props.resultsApproval, props.clockOffsetMs, props.freshness, props.updatedAt],
+  );
   const active = useRecentActivity();
   useWakeLock(true);
 
@@ -77,8 +100,10 @@ export function BroadcastView(props: {
   const fullscreen = typeof document !== "undefined" && !!document.fullscreenElement;
 
   return (
-    <div className={styles.tv} data-testid="tv-view" data-tab={tab} data-freshness={props.freshness} data-idle={active ? undefined : "true"}>
-      {tab === "live" ? (
+    <div className={styles.tv} data-testid="tv-view" data-tab={autoMode ? "auto" : tab} data-freshness={props.freshness} data-idle={active ? undefined : "true"}>
+      {autoMode ? (
+        <AutoBroadcast input={snapshotInput} />
+      ) : tab === "live" ? (
         <BroadcastLive {...common} />
       ) : tab === "results" ? (
         <BroadcastResults {...common} categories={props.categories} ridersByCat={props.ridersByCat} approvals={props.approvals} resultsApproval={props.resultsApproval} />
@@ -86,8 +111,11 @@ export function BroadcastView(props: {
         <BroadcastRace {...common} />
       )}
       <nav className={styles.controls} data-visible={active ? "true" : undefined} aria-label="Broadcast controls">
+        <button type="button" aria-pressed={autoMode} onClick={() => setAutoMode(true)} data-testid="tv-tab-auto">
+          Auto
+        </button>
         {TABS.map((t) => (
-          <button key={t.key} type="button" aria-pressed={tab === t.key} onClick={() => onSelectTab(t.key)} data-testid={`tv-tab-${t.key}`}>
+          <button key={t.key} type="button" aria-pressed={!autoMode && tab === t.key} onClick={() => onSelectTab(t.key)} data-testid={`tv-tab-${t.key}`}>
             {t.label}
           </button>
         ))}
