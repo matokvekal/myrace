@@ -540,11 +540,20 @@
 
 
 /* ── UCI 80% / LAPPED alert ─────────────────────────────────────────────────
-   A short, finite pulse (4 beats) to catch the eye, then a steady ring while the alert
-   stays relevant. No endless animation on Live cards. The card itself is unchanged. */
+   A short, finite pulse (4 beats) to catch the eye, then a steady ring while the alert stays relevant.
+   The pulse runs on a PSEUDO-ELEMENT, never on the card itself: the card's own `animation` belongs to the tap
+   confirmation flash (.flash) and the ON TRACK pulse (.onTrack), and must keep working on an alerted card.
+   No endless animation on Live cards. */
 .uciAlerted {
   outline: 3px solid #e5484d;
   outline-offset: 1px;
+}
+.uciAlerted::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
   animation: uciAlertPulse 1.1s ease-in-out 4;
 }
 
@@ -571,5 +580,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .uciAlerted { animation: none; }
+  .uciAlerted::before { animation: none; }
 }

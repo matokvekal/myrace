@@ -9,8 +9,9 @@ import RacingRider, { sameCardProps } from "../../../categories/racingRider/Raci
 import FinishRider from "../../../categories/finishRider/FinishRider";
 import RiderLiveModal from "../RiderLiveModal";
 import { useUciAlerts } from "../useUciAlerts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { decideRemoval } from "@/utils/uciRemoval";
-import { resetTickers } from "@/utils/liveTicker";
 import { makeCategory, makeRider } from "@/test/factories";
 import type { RiderProps } from "@/types/types";
 
@@ -24,7 +25,6 @@ const racer = (id: number, mins: number[], over: Partial<RiderProps> = {}) =>
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(T0 + 40 * MIN);
-  resetTickers();
 });
 afterEach(() => vi.useRealTimers());
 
@@ -189,7 +189,7 @@ describe("useUciAlerts", () => {
     expect(result.current.has(2)).toBe(true);
     expect(result.current.has(12)).toBe(false); // Masters enabled nothing
   });
-  it("the clock-based alert appears by itself as time passes (5 s shared clock), without any new crossing", () => {
+  it("the clock-based alert appears by itself as time passes (5 s timer), without any new crossing", () => {
     const cats = [makeCategory({ name: "Elite", status: "running", laps: 6, rule80: true })];
     const lead = racer(1, [10, 20]);
     const slow = racer(2, [11]); // 8 min behind the leader's lap 2 at minute 28
@@ -198,5 +198,49 @@ describe("useUciAlerts", () => {
     expect(result.current.has(2)).toBe(false);
     act(() => { vi.setSystemTime(T0 + 29 * MIN); vi.advanceTimersByTime(6_000); });
     expect(result.current.has(2)).toBe(true);
+  });
+
+  it("the Live page is NOT asked to re-render by the timer while nothing changed (and the Map stays the same object)", () => {
+    const cats = [makeCategory({ name: "Elite", status: "running", laps: 6, rule80: true, ruleLapped: true })];
+    const riders = [leader(), lagging()];
+    let renders = 0;
+    const { result } = renderHook(() => { renders++; return useUciAlerts(cats, riders); });
+    const first = result.current;
+    const before = renders;
+    act(() => { vi.advanceTimersByTime(60_000); }); // twelve timer beats, no new data
+    expect(renders).toBe(before);
+    expect(result.current).toBe(first);
+  });
+
+  it("a category without a rule starts no timer at all", () => {
+    const spy = vi.spyOn(globalThis, "setInterval");
+    const off = [makeCategory({ name: "Elite", status: "running", laps: 6 })];
+    renderHook(() => useUciAlerts(off, [leader(), lagging()]));
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("honours the race's first-finish-all-finish switch for the final-lap exception, like the card's bell and flag", () => {
+    // Elite, 3 laps. The leader has finished all 3, so with first-finish-all-finish every other rider finishes at the
+    // next crossing (the group's finish phase): no 80% alert. Switched off, only a rider's OWN final lap exempts.
+    const cats = [makeCategory({ name: "Elite", status: "running", laps: 3, rule80: true })];
+    const lead = racer(1, [10, 20, 30], { raceStatus: "finished" });
+    const slow = racer(2, [25]); // one lap done, 15 minutes behind the leader at lap 1
+    vi.setSystemTime(T0 + 45 * MIN);
+    const on = renderHook(() => useUciAlerts(cats, [lead, slow], true)).result.current;
+    const off = renderHook(() => useUciAlerts(cats, [lead, slow], false)).result.current;
+    expect(on.has(2)).toBe(false);
+    expect(off.has(2)).toBe(true);
+    // undefined = on, as everywhere else in the app
+    expect(renderHook(() => useUciAlerts(cats, [lead, slow])).result.current.has(2)).toBe(false);
+  });
+});
+
+describe("alert styling never replaces the card's own animations", () => {
+  it("the alert class sets no `animation` itself (it would silence the tap flash and the ON TRACK pulse); the pulse is on a pseudo-element", () => {
+    const css = readFileSync(join(process.cwd(), "src/app/race/[id]/categories/racingRider/racingRider.module.css"), "utf8");
+    const rule = (sel: string) => css.slice(css.indexOf(`${sel} {`), css.indexOf("}", css.indexOf(`${sel} {`)));
+    expect(rule(".uciAlerted")).not.toMatch(/animation/);
+    expect(rule(".uciAlerted::before")).toMatch(/animation: uciAlertPulse [\d.]+s ease-in-out 4;/); // finite: 4 beats
+    expect(css).not.toMatch(/animation:[^;]*infinite[^;]*uciAlert|uciAlert[^;]*infinite/);
   });
 });

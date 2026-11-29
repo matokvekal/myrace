@@ -1394,3 +1394,49 @@ button.libRow:hover {
   gap: 6px;
   cursor: pointer;
 }
+
+/* "?" help button next to each UCI rule checkbox, and the two blocks of the help dialog */
+.uciHelpBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--border-card, #d9e7fb);
+  border-radius: 50%;
+  background: var(--surface-1, #fff);
+  color: var(--brand-strong, #3f86e7);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+.uciHelpBtn:hover { background: var(--surface-2, #eef4ff); }
+
+.uciHelpBlock {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid #dbe5f5;
+  border-radius: 10px;
+  background: #f7faff;
+}
+.uciHelpTag {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.uciHelpTag[data-kind="official"] { background: #e3edff; color: #1d4ba0; }
+.uciHelpTag[data-kind="policy"] { background: #fff1d6; color: #8a5a00; }
+.uciHelpMeta { margin: 4px 0 8px; font-size: 12px; color: #5a6b86; }
+.uciHelpSection { margin-top: 8px; }
+.uciHelpHeading { margin: 0 0 3px; font-size: 13px; color: #14243c; }
+.uciHelpText { margin: 0 0 6px; }
+.uciHelpList { margin: 0 0 6px; padding-left: 18px; }
+.uciHelpList li { margin-bottom: 2px; }
+.uciHelpLink { display: inline-block; margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--brand-strong, #3f86e7); }

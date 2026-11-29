@@ -226,7 +226,7 @@ const Heat: React.FC = () => {
   );
 
   // UCI 80% / LAPPED alerts of this wave's categories (empty, and no clock, when no category enabled a rule).
-  const uciAlerts = useUciAlerts(waveCategories, filteredRiders);
+  const uciAlerts = useUciAlerts(waveCategories, filteredRiders, isLeaderFinishAll(currentRace));
 
   const getCatColor = (rider: RiderProps): string => {
     const cat = categories.find((c) => riderInCategory(rider, c));

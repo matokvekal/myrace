@@ -15,8 +15,10 @@
  *    has completed at least two laps more than the rider" at that moment (the rider is certainly
  *    more than a lap behind). It is a candidate to confirm, never a decision.
  *  - Both are tested only for riders still racing, never for DNF/DSQ/DNS or an already removed rider.
+ *  - Crossings are compared as absolute times, and the first-lap time is the leader's own lap (its start to its
+ *    first crossing). A category whose riders start at different moments is judged on that same basis.
  */
-import { groupPhase, riderPhase, type PhaseRider } from "../finishPhases";
+import { groupPhase, NO_GROUP_PHASE, riderPhase, type PhaseRider } from "../finishPhases";
 import type { RemovalRule } from "./types";
 
 export interface DetectRider {
@@ -34,6 +36,8 @@ export interface DetectCategory {
   laps: number | null | undefined;
   rule80: boolean;
   ruleLapped: boolean;
+  /** race.leaderFinishAll (undefined = on). Off = no group bell / finish phase, exactly as on the card. */
+  leaderFinishAll?: boolean;
 }
 
 export interface UciAlert {
@@ -95,7 +99,7 @@ export function detectUciAlerts(cat: DetectCategory, riders: readonly DetectRide
   // Final-lap exception and group phases come from the same machine as the bell / flag on the card.
   const laps = cat.laps && cat.laps > 0 ? cat.laps : 0;
   const phaseRiders: PhaseRider[] = riders.map((r) => ({ laps, crossings: crossingsOf(r), finished: r.raceStatus === "finished", out: OUT.has(r.status) || !!r.removedRule }));
-  const group = groupPhase(phaseRiders);
+  const group = cat.leaderFinishAll === false ? NO_GROUP_PHASE : groupPhase(phaseRiders);
 
   for (const [i, r] of riders.entries()) {
     if (OUT.has(r.status) || r.removedRule || r.raceStatus !== "running") continue;

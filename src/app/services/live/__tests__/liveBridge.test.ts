@@ -179,7 +179,9 @@ describe("UCI removal on a shared race", () => {
     await settle();
     rows = await outbox();
     expect(rows.map((e) => e.action.type)).toEqual(["RiderRemoved", "RiderRemoved"]);
-    expect(rows[1].action.payload).toEqual({ riderUuid: RIDER, rule: null });
+    // The outbox is keyed by action id, so its order is not the order of sending: compare the pair as a set.
+    const payloads = rows.map((e) => e.action.payload).sort((a, b) => String(a.rule).localeCompare(String(b.rule)));
+    expect(payloads).toEqual([{ riderUuid: RIDER, rule: null }, { riderUuid: RIDER, rule: "pct80" }]);
   });
 
   it("an update that does not touch the removal sends no RiderRemoved (and a rider that never had the fields is not 'removed')", async () => {

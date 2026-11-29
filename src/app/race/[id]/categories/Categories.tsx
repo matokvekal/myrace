@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useEffect } from "react";
-import { UciRulesField } from "./UciRulesField";
+import { UciRulesField, type UciRuleId } from "./UciRulesField";
+import { UciRuleHelpModal } from "./UciRuleHelpModal";
 import styles from "./categories.module.css";
 import Button from "@/components/ui/Button";
 import { Plus, Minus, Edit2, Check, X, Users, Bell, Flag } from "lucide-react";
@@ -35,6 +36,7 @@ const Categories: React.FC<CategoriesProps> = ({ raceUuid }) => {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editForm, setEditForm] = useState<Partial<CategoryProps>>({});
   const [colorOpen, setColorOpen] = useState(false);
+  const [helpRule, setHelpRule] = useState<UciRuleId | null>(null); // the "?" dialog of a UCI rule (works whether or not it is enabled)
   const [editError, setEditError] = useState("");
   const [showRidersFor, setShowRidersFor] = useState<CategoryProps | null>(null);
   // New Category needs only a name and a colour; laps 5 and wave 1 are the existing defaults.
@@ -687,6 +689,17 @@ const Categories: React.FC<CategoriesProps> = ({ raceUuid }) => {
                           rule80={!!editForm.rule80}
                           ruleLapped={!!editForm.ruleLapped}
                           onChange={(patch) => setEditForm({ ...editForm, ...patch })}
+                          renderHelp={(rule) => (
+                            <button
+                              type="button"
+                              className={styles.uciHelpBtn}
+                              aria-label={rule === "pct80" ? "About the UCI 80% rule" : "About the UCI lapped-rider rule"}
+                              data-testid={rule === "pct80" ? "uci-help-80" : "uci-help-lapped"}
+                              onClick={() => setHelpRule(rule)}
+                            >
+                              ?
+                            </button>
+                          )}
                         />
                       </div>
                     )}
@@ -705,6 +718,8 @@ const Categories: React.FC<CategoriesProps> = ({ raceUuid }) => {
           })}
         </div>
       )}
+
+      {helpRule && <UciRuleHelpModal rule={helpRule} onClose={() => setHelpRule(null)} />}
 
       {showRidersFor && (
         <CategoryRidersModal
