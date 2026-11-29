@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { canOnScreen, isLiveRace, liveAllows, liveDispatch } from "@/services/live/liveBridge";
+import { canAmendResults, canOnScreen, isLiveRace, liveAllows, liveDispatch } from "@/services/live/liveBridge";
+import AmendResult from "./AmendResult";
 import useRaceStore from "@/stores/racesStore";
 import { RiderProps } from "@/types/types";
 import styles from "./results.module.css";
@@ -11,8 +12,8 @@ import styles from "./results.module.css";
  * Sends the Actions the server already checks (LapCountCorrection, StatusCorrection); offline
  * they wait in the outbox, and a refused one is kept for review, never lost.
  *
- * Hidden: local races, a final race (corrections then go through Amend), a rider whose wave
- * hasn't started. Every change asks first. "Clear" is offered only to undo DNF/DSQ/DNS — never
+ * Hidden: local races, a rider whose wave
+ * hasn't started; a final race shows the Amend form instead (AmendResult, owner / admin). Every change asks first. "Clear" is offered only to undo DNF/DSQ/DNS — never
  * on a rider who finished or is still standing, because clearing puts a rider back on course.
  *
  * Undo (0.2 decision): the rider's latest lap correction still in effect can be undone. That
@@ -46,7 +47,10 @@ const OUT: OutStatus[] = ["DNF", "DSQ", "DNS"]; // project order: DNF → DSQ �
 
 export default function ResultCorrection({ raceUuid, rider }: { raceUuid: string; rider: RiderProps }) {
   const finalized = useRaceStore((s) => !!s.races.find((r) => r.uuid === raceUuid)?.finalized);
-  if (!isLiveRace(raceUuid) || finalized || !rider.uuid || rider.raceStatus === "upcoming" || !canOnScreen(raceUuid, "results", "update")) return null;
+  if (!isLiveRace(raceUuid) || !rider.uuid || rider.raceStatus === "upcoming") return null;
+  // An OFFICIAL race is not reopened: the owner / an admin amends it (new signed version, reason required).
+  if (finalized) return canAmendResults(raceUuid) ? <AmendResult key={`${rider.lapsCounter}:${rider.status}`} raceUuid={raceUuid} rider={rider} /> : null;
+  if (!canOnScreen(raceUuid, "results", "update")) return null;
   // Re-mount when the count or status changes on another device, so the form never shows stale values.
   return <CorrectionForm key={`${rider.lapsCounter}:${rider.status}`} raceUuid={raceUuid} rider={rider} />;
 }

@@ -171,6 +171,15 @@ export const canOnScreen = (localRaceUuid: string, screen: string, op: "create" 
 };
 
 /**
+ * May this member amend an OFFICIAL result (feature 3)? The owner, or an admin (who sees Team and updates Results).
+ * UI only: the server checks the owner / full-scope admin rule on every amendment.
+ */
+export const canAmendResults = (localRaceUuid: string): boolean => {
+  const a = readLiveAccess(localRaceUuid);
+  return !!a && (a.isOwner || (!!a.screens.team?.view && !!a.screens.results?.update));
+};
+
+/**
  * Does deleting this race remove it for everyone? Only for its original creator (0.2) — anyone
  * else (the owner after a transfer, a member) only removes it from their own list. Local races
  * and older servers without `isCreator`: the owner, as before.

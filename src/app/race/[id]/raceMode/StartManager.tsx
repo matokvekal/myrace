@@ -352,6 +352,8 @@ const StartManager: React.FC<Props> = ({ raceUuid, waveNum, categories, simple =
   // Starting alongside a wave still on course needs an explicit confirmation (default: one wave at a time).
   const [overlapOk, setOverlapOk] = useState(overlapConfirmed);
   const [pendingGroup, setPendingGroup] = useState<StartGroup | null>(null);
+  // The confirmation holds only while the other wave is still racing; once it is over, a later start asks again.
+  useEffect(() => { if (!otherWaveRunning) setOverlapOk(false); }, [otherWaveRunning]);
   const [countdown, setCountdown] = useState<{ groupId: string; seconds: number } | null>(null);
 const [editingStartId, setEditingStartId] = useState<string | null>(null);
   // 0.3.6: start groups / start times are schedule configuration (owner, admin) — judges only start.

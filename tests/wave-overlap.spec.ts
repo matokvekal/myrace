@@ -14,8 +14,8 @@ const racingCount = (page: Page) => page.locator('[data-testid^="racing-rider-"]
 async function waitWave2Started(page: Page) {
   const backdrop = page.getByTestId("sheet-backdrop");
   if (await backdrop.isVisible().catch(() => false)) await backdrop.click({ position: { x: 5, y: 5 } });
-  if (!(await page.getByTestId("wave-act-finish-2").isVisible().catch(() => false))) await gotoRaceMode(page, "Race");
-  await expect(page.getByTestId("wave-act-finish-2")).toBeVisible({ timeout: 15_000 });
+  // No navigation here: the start writes its categories and riders one after the other and a reload would cut it.
+  await expect(page.getByTestId("wave-act-finish-2")).toBeVisible({ timeout: 20_000 });
 }
 
 async function openWave2StartScreen(page: Page) {

@@ -10,11 +10,13 @@ const bridge = vi.hoisted(() => ({
   live: true,
   canResults: true,
   allows: true,
+  canAmend: false,
   dispatch: vi.fn(async () => "id"),
 }));
 vi.mock("@/services/live/liveBridge", () => ({
   isLiveRace: () => bridge.live,
   canOnScreen: (_r: string, screen: string, op: string) => screen === "results" && op === "update" && bridge.canResults,
+  canAmendResults: () => bridge.canAmend,
   liveAllows: () => bridge.allows,
   liveDispatch: bridge.dispatch,
 }));
@@ -44,6 +46,7 @@ beforeEach(() => {
   bridge.live = true;
   bridge.canResults = true;
   bridge.allows = true;
+  bridge.canAmend = false;
   bridge.dispatch.mockReset();
   bridge.dispatch.mockResolvedValue("id");
   raceState.finalized = false;

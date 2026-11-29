@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import styles from "./raceMode.module.css";
 import { CategoryProps } from "@/types/types";
 import StartManager from "./StartManager";
@@ -51,6 +51,8 @@ const RaceMode: React.FC<Props> = ({ raceUuid, categories }) => {
   const [blockedStart, setBlockedStart] = useState<{ wave: number; active: number } | null>(null);
   // The commissaire confirmed starting this wave alongside the running one (carried into its Start sheet).
   const [overlapWave, setOverlapWave] = useState<number | null>(null);
+  // A confirmation never outlives its Start sheet: closing the sheet forgets it.
+  useEffect(() => { if (!sheet) setOverlapWave(null); }, [sheet]);
   const startBlockedBy = (w: number): number | null =>
     waveStatusMap.get(w) === "upcoming" ? runningWaveOtherThan(categories, w) : null;
   const openWave = (w: number) => {

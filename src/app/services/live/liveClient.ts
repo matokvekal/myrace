@@ -1275,6 +1275,25 @@ async function adoptOfficial(local: string) {
   }
 }
 
+/** A direct correction of an official result (feature 3): what the server's amend accepts. */
+export interface AmendCorrection {
+  type: "LapCountCorrection" | "StatusCorrection" | "RiderRemoved";
+  payload: Record<string, unknown>;
+}
+
+/**
+ * Amend an OFFICIAL result after an appeal: the server applies the corrections, issues official version n+1 (signed,
+ * chained to the previous one) and withdraws the approval of the categories whose result changed. Then this device
+ * catches up and adopts the new official record. Returns the new official version number.
+ */
+export async function amendShared(local: string, reason: string, corrections: AmendCorrection[]): Promise<number> {
+  await flush(local); // anything queued reaches the server first
+  const { official } = await team.amend(local, reason, [], corrections);
+  await catchUp(local);
+  await adoptOfficial(local);
+  return Number((official as Record<string, unknown>).officialVersion);
+}
+
 /**
  * Everything since the last applied sequence (or a fresh snapshot when far behind).
  * One request per race at a time: calls made while one runs share ONE follow-up
@@ -2022,8 +2041,8 @@ export const team = {
   approveCategory: (local: string, categoryUuid: string, confirm: string) =>
     api<{ approval: CategoryApprovalView | null }>("POST", `/races/${linkOf(local)!.serverRaceUuid}/categories/${encodeURIComponent(categoryUuid)}/approval`, { confirm }),
   finalize: (local: string) => api<{ official: Record<string, unknown> }>("POST", `/races/${linkOf(local)!.serverRaceUuid}/finalize`),
-  amend: (local: string, reason: string, includeActionIds: string[]) =>
-    api<{ official: Record<string, unknown> }>("POST", `/races/${linkOf(local)!.serverRaceUuid}/amend`, { reason, includeActionIds }),
+  amend: (local: string, reason: string, includeActionIds: string[], corrections: AmendCorrection[] = []) =>
+    api<{ official: Record<string, unknown> }>("POST", `/races/${linkOf(local)!.serverRaceUuid}/amend`, { reason, includeActionIds, corrections }),
   official: (local: string) => api<{ versions: Record<string, unknown>[]; publicKey: string | null }>("GET", `/races/${linkOf(local)!.serverRaceUuid}/official`),
   deleteRace: (local: string) => api("DELETE", `/races/${linkOf(local)!.serverRaceUuid}`),
   /** 0.2: owner switches judges' writes on/off for this race; access arrives over the socket. */

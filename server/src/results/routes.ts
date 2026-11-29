@@ -4,7 +4,9 @@
  *  - GET  /races/:raceUuid/results  — live classification per category (filtered per member).
  *  - POST /races/:raceUuid/finalize — owner: closes every open wave (riders on track finish on
  *    their completed laps, never DNF), computes the result and issues official version 1.
- *  - POST /races/:raceUuid/amend    — owner: accepts listed late Actions and issues version n+1.
+ *  - POST /races/:raceUuid/amend    — owner or a full-scope admin: accepts listed late Actions and/or applies direct
+ *    corrections (lap count, status, UCI removal) after an appeal, and issues version n+1 (feature 3). Only the
+ *    categories whose result changed lose their approval.
  *  - GET  /races/:raceUuid/official — every version, with the server signature.
  *
  * The record is the app's RaceFinalization (SHA-256 token over the payload) plus
@@ -19,12 +21,13 @@ import { authed, loadUser, requireAuth } from "../auth/auth.js";
 import { db, type Db, tx } from "../db/pool.js";
 import { ApiError, logger, route, sha256 } from "../lib/core.js";
 import { publishChanges, type CommittedChanges } from "../realtime/socket.js";
-import { projectRider } from "../../../src/shared/race/access.js";
+import { canApproveRaceResults, projectRider } from "../../../src/shared/race/access.js";
 import { PROTOCOL_VERSION, type RaceAction } from "../../../src/shared/race/actions.js";
-import { actionTime, applyAction, categoryKey } from "../../../src/shared/race/engine.js";
+import { actionHeat, actionTime, applyAction, categoryKey } from "../../../src/shared/race/engine.js";
 import { planFinalization } from "../../../src/shared/race/finalPlan.js";
 import type { RaceState, SharedRider } from "../../../src/shared/race/state.js";
 import { raceNotFound, requireMember, requireOwner } from "../races/access.js";
+import { applyCorrection } from "./corrections.js";
 import { checkUndoTarget, rederive } from "../races/actions.js";
 import { loadState, saveChanges } from "../races/repo.js";
 import { invalidateChangedApprovals } from "../races/approvals.js";
@@ -224,9 +227,17 @@ resultsRouter.post("/finalize", route(async (req, res) => {
 }));
 
 resultsRouter.post("/amend", route(async (req, res) => {
-  const body = z.object({ reason: z.string().trim().min(3).max(500), includeActionIds: z.array(z.string().uuid()).max(1000).default([]) }).parse(req.body);
+  const body = z.object({
+    reason: z.string().trim().min(3).max(500),
+    includeActionIds: z.array(z.string().uuid()).max(1000).default([]),
+    // Feature 3: direct corrections after an appeal. Only the kinds a results judge may already make.
+    corrections: z.array(z.object({ type: z.enum(["LapCountCorrection", "StatusCorrection", "RiderRemoved"]), payload: z.record(z.string(), z.unknown()) })).max(50).default([]),
+  }).parse(req.body);
   const m = await requireMember(db, raceUuidOf(req), authed(req).userId);
-  requireOwner(m);
+  // The owner, or an admin with the whole race in scope (the same people who may approve the results).
+  if (!m.isOwner && !canApproveRaceResults({ ...m, trial: m.trialUntil !== null })) {
+    throw new ApiError(403, "forbidden", "Only the race owner or an admin can amend the official results");
+  }
   const me = await loadUser(db, m.userId);
   const commit = emptyCommit(m.raceUuid);
   let finalState: RaceState | null = null;
@@ -270,9 +281,31 @@ resultsRouter.post("/amend", route(async (req, res) => {
       r.changes.riders.forEach((x) => commit.riders.add(x));
       r.changes.categories.forEach((x) => commit.categories.add(x));
     }
+    // Direct corrections: each is checked like a live action (shape, the member's rights, the engine's rules) and applied
+    // NOW as a normal applied event, so the log shows who corrected what, and when. Any refusal rejects the whole amendment.
+    const correctionIds: string[] = [];
+    for (const c of body.corrections) {
+      const out = applyCorrection(state, m.access, c, m.raceUuid);
+      if (!out.ok) throw new ApiError(out.status, out.code, out.message);
+      const { action, changes } = out;
+      const cseq = await appendServerEvent(d, m.raceUuid, m.userId, c.type, { ...c.payload, amendReason: body.reason }, actionHeat(state, action));
+      // A fresh UCI removal carries the event sequence (its deterministic tie-breaker).
+      if (c.type === "RiderRemoved") {
+        const rider = state.riders[String(c.payload.riderUuid)];
+        if (rider?.removedRule && rider.removedSeq == null) {
+          rider.removedSeq = cseq;
+          commit.riders.add(rider.uuid);
+        }
+      }
+      correctionIds.push(action.actionId);
+      changes.rederive.forEach((x) => rederiveSet.add(x));
+      changes.riders.forEach((x) => commit.riders.add(x));
+    }
+    if (body.includeActionIds.length === 0 && body.corrections.length === 0) throw new ApiError(400, "invalid", "Nothing to amend: include held-back actions or make a correction");
+
     const nextVersion = prev.officialVersion + 1;
     // The amendment row must exist before re-deriving, so the included laps count.
-    const seq = await appendServerEvent(d, m.raceUuid, m.userId, "Amended", { version: nextVersion, prevToken: prev.token, reason: body.reason, includeActionIds: included }, null);
+    const seq = await appendServerEvent(d, m.raceUuid, m.userId, "Amended", { version: nextVersion, prevToken: prev.token, reason: body.reason, includeActionIds: included, correctionActionIds: correctionIds }, null);
     await d.query(
       `INSERT INTO official_versions ("raceUuid", "officialVersion", version, by, nonce, payload, token, "riderCount", "categoryCount", "issuedBy", signature, "keyId", "atSeq", "prevToken", reason, "includeActionIds")
        VALUES ($1, $2, '', '', '', '', '', 0, 0, $3, '', '', $4, $5, $6, $7)`,
@@ -292,7 +325,7 @@ resultsRouter.post("/amend", route(async (req, res) => {
     const invalidatedSeq = await invalidateChangedApprovals(d, state, m.userId, "Amended");
     commit.seq = Math.max(seq, invalidatedSeq);
     finalState = state;
-    return { officialVersion: nextVersion, prevToken: prev.token, reason: body.reason, includeActionIds: included, ...rec };
+    return { officialVersion: nextVersion, prevToken: prev.token, reason: body.reason, includeActionIds: included, correctionActionIds: correctionIds, ...rec };
   });
   if (finalState) await publishChanges(finalState, commit);
   res.status(201).json({ official: record });

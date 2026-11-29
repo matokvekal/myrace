@@ -177,9 +177,10 @@ const Heat: React.FC = () => {
   // Another wave that is still racing (an overlap the commissaire confirmed at the start): its riders stay reachable
   // from here, with their own crossings recorded on THEIR wave's Live screen.
   const otherRunningWaves = useMemo(() => {
+    const running = scheduleWaves.filter((w) => w.waveNum !== heatId && w.status === "running");
+    if (running.length === 0) return []; // the default case: no schedule rebuild on every lap
     const schedule = buildSchedule(categories, DEFAULT_WAVE_GAP_MINUTES);
-    return scheduleWaves
-      .filter((w) => w.waveNum !== heatId && w.status === "running")
+    return running
       .map((w) => {
         const cats = [...(schedule.get(w.waveNum)?.values() ?? [])].flat();
         const onCourse = storeRiders.filter(
