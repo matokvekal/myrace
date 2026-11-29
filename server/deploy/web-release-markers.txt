@@ -55,3 +55,6 @@ results-approve
 commissaire.myRiders.v1.
 share-star
 live-window-warning
+tv-auto
+race-filter
+min-lap-seconds

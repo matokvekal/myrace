@@ -25,7 +25,7 @@ async function mock(page: Page, updates: unknown[][]) {
   let n = 0;
   await page.route(`${SERVER}/api/v1/**`, (r) => r.fulfill({ status: 401, json: { error: { code: "unauthorized" } } }));
   await page.route(`${SERVER}/api/v1/public/races/${TOKEN}`, (r) =>
-    r.fulfill({ json: { lastSeq: 5, serverTime: Date.now(), polling, race: { uuid: "R", name: "Motion Cup", date: new Date().toISOString().slice(0, 10), time: "00:00", location: "Ben Shemen", status: "running", lastSeq: 5 }, categories, riders: field() } }));
+    r.fulfill({ json: { lastSeq: 5, serverTime: Date.now(), polling, race: { uuid: "R", name: "Motion Cup", date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date()), time: "00:00", location: "Ben Shemen", status: "running", lastSeq: 5 }, categories, riders: field() } }));
   await page.route(`${SERVER}/api/v1/public/races/${TOKEN}/changes*`, (r) => {
     const riders = updates[n++];
     return r.fulfill({ json: riders ? { lastSeq: 5 + n, serverTime: Date.now(), polling, riders } : { lastSeq: 5 + n, serverTime: Date.now(), polling, unchanged: true } });

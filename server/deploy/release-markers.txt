@@ -52,3 +52,5 @@ identity_header
 results-approval
 races/:token/seq
 liveWindowEndsAt
+RiderRemoved
+correction_refused
