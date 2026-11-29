@@ -103,12 +103,12 @@ function buildRecord(state: RaceState, by: string, officialVersion: number, prev
 }
 
 /** A server-written Action in the log (close-out, Finalized, Amended). */
-async function appendServerEvent(d: Db, raceUuid: string, userId: string, type: string, payload: unknown, heat: number | null): Promise<number> {
+async function appendServerEvent(d: Db, raceUuid: string, userId: string, type: string, payload: unknown, heat: number | null, actionId?: string): Promise<number> {
   const s = await d.one<{ lastSeq: number }>(`UPDATE races SET "lastSeq" = "lastSeq" + 1 WHERE uuid = $1 RETURNING "lastSeq"`, [raceUuid]);
   await d.query(
     `INSERT INTO race_events ("actionId", "raceUuid", seq, type, payload, heat, "deviceTime", "clockOffsetMs", "eventAt", "deviceId", "protocolVersion", "userId", applied)
      VALUES ($1, $2, $3, $4, $5, $6, now(), 0, now(), 'server', $7, $8, true)`,
-    [randomUUID(), raceUuid, s!.lastSeq, type, JSON.stringify(payload), heat, PROTOCOL_VERSION, userId],
+    [actionId ?? randomUUID(), raceUuid, s!.lastSeq, type, JSON.stringify(payload), heat, PROTOCOL_VERSION, userId],
   );
   return s!.lastSeq;
 }
@@ -288,7 +288,7 @@ resultsRouter.post("/amend", route(async (req, res) => {
       const out = applyCorrection(state, m.access, c, m.raceUuid);
       if (!out.ok) throw new ApiError(out.status, out.code, out.message);
       const { action, changes } = out;
-      const cseq = await appendServerEvent(d, m.raceUuid, m.userId, c.type, { ...c.payload, amendReason: body.reason }, actionHeat(state, action));
+      const cseq = await appendServerEvent(d, m.raceUuid, m.userId, c.type, { ...c.payload, amendReason: body.reason }, actionHeat(state, action), action.actionId);
       // A fresh UCI removal carries the event sequence (its deterministic tie-breaker).
       if (c.type === "RiderRemoved") {
         const rider = state.riders[String(c.payload.riderUuid)];

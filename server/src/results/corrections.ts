@@ -29,6 +29,17 @@ export type CorrectionOutcome =
 export function applyCorrection(state: RaceState, access: EffectiveAccess, input: CorrectionInput, raceUuid: string, nowIso = new Date().toISOString()): CorrectionOutcome {
   const bad = payloadError(input.type, input.payload);
   if (bad) return { ok: false, status: 400, code: "invalid", message: `Correction refused: ${bad}` };
+  // A correction that would change nothing is refused: it must not issue a new signed official version.
+  const rider = typeof input.payload.riderUuid === "string" ? state.riders[input.payload.riderUuid] : undefined;
+  if (rider) {
+    const p = input.payload as Record<string, unknown>;
+    const same =
+      (input.type === "LapCountCorrection" && rider.lapsCounter === p.laps) ||
+      (input.type === "StatusCorrection" && rider.status === (p.status === "running" ? "standing" : p.status)) ||
+      (input.type === "RiderRemoved" && p.rule === null && !rider.removedRule) ||
+      (input.type === "RiderRemoved" && p.rule !== null && rider.removedRule === p.rule);
+    if (same) return { ok: false, status: 409, code: "correction_refused", message: "The correction changes nothing" };
+  }
   const action = { actionId: randomUUID(), raceUuid, type: input.type, payload: input.payload, deviceTime: nowIso, clockOffsetMs: 0, deviceId: "server-amend", protocolVersion: PROTOCOL_VERSION } as RaceAction;
   const auth = authorizeAction(access, action, state);
   if (!auth.ok) {

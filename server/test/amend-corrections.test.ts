@@ -81,4 +81,20 @@ describe("applyCorrection", () => {
     // A finisher cannot be newly removed any more (the engine only removes a rider still racing).
     expect(applyCorrection(state, owner(), { type: "RiderRemoved", payload: { riderUuid: e2.uuid, rule: "pct80" } }, RACE)).toMatchObject({ ok: false, status: 409 });
   });
+
+  it("refuses a correction that changes nothing (no new signed version for a no-op)", () => {
+    const { state, e1 } = officialRace();
+    expect(applyCorrection(state, owner(), { type: "LapCountCorrection", payload: { riderUuid: e1.uuid, laps: 3 } }, RACE)).toMatchObject({ ok: false, status: 409, code: "correction_refused" });
+    expect(applyCorrection(state, owner(), { type: "StatusCorrection", payload: { riderUuid: e1.uuid, status: "running" } }, RACE)).toMatchObject({ ok: false, status: 409 }); // already standing
+    expect(applyCorrection(state, owner(), { type: "RiderRemoved", payload: { riderUuid: e1.uuid, rule: null } }, RACE)).toMatchObject({ ok: false, status: 409 }); // not removed
+    expect(applyCorrection(state, owner(), { type: "StatusCorrection", payload: { riderUuid: e1.uuid, status: "DSQ" } }, RACE).ok).toBe(true);
+    expect(applyCorrection(state, owner(), { type: "StatusCorrection", payload: { riderUuid: e1.uuid, status: "DSQ" } }, RACE)).toMatchObject({ ok: false, status: 409 }); // twice
+  });
+
+  it("the action it returns carries the id the route stores on the event (the audit trail points at a real row)", () => {
+    const { state, e1 } = officialRace();
+    const out = applyCorrection(state, owner(), { type: "StatusCorrection", payload: { riderUuid: e1.uuid, status: "DNF" } }, RACE);
+    expect(out.ok && /^[0-9a-f-]{36}$/.test(out.action.actionId)).toBe(true);
+  });
 });
+

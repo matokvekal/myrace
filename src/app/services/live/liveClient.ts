@@ -1290,8 +1290,21 @@ export async function amendShared(local: string, reason: string, corrections: Am
   await flush(local); // anything queued reaches the server first
   const { official } = await team.amend(local, reason, [], corrections);
   await catchUp(local);
-  await adoptOfficial(local);
-  return Number((official as Record<string, unknown>).officialVersion);
+  // Stamp the local copy with the version the server just answered (not a refetch that could fail and leave the old seal).
+  const o = official as Record<string, unknown>;
+  const race = useRaceStore.getState().races.find((r) => r.uuid === local);
+  if (race && o.token) {
+    await applyingRemote(() =>
+      useRaceStore.getState().updateRace({
+        ...race,
+        finalized: {
+          version: String(o.version), algo: "SHA-256", at: new Date(String(o.at)).toISOString(), by: String(o.by), nonce: String(o.nonce),
+          payload: String(o.payload), token: String(o.token), riderCount: Number(o.riderCount), categoryCount: Number(o.categoryCount),
+        },
+      }),
+    );
+  }
+  return Number(o.officialVersion);
 }
 
 /**

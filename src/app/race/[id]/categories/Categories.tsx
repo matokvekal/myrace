@@ -14,7 +14,7 @@ import { getCategoryLocks } from "@/utils/categoryLocks";
 import { finishGroupLabel } from "@/utils/finishGroups";
 import { normalizeColor } from "@/utils/bibColors";
 import BibBadge from "@/components/ui/BibBadge";
-import { formatMinLap, LEGACY_MIN_LAP_SECONDS, MIN_LAP_CHOICES } from "@/utils/minLap";
+import { MinLapControl } from "./MinLapControl";
 import { isLeaderFinishAll } from "@/utils/linkedGroups";
 import { PREDEFINED_CATEGORY_TEMPLATES } from "@/constants/categoryTemplates";
 import { AuditLogService } from "@/services/auditLog/auditLogService";
@@ -443,19 +443,13 @@ const Categories: React.FC<CategoriesProps> = ({ raceUuid }) => {
         />
         <span className={styles.allNote}>all categories</span>
       </label>
-      <label className={styles.formLine} title="A rider's next passage counts only after this long. New races: 3 min. Applies to all categories.">
+      <label className={styles.formLine} title="A rider's next passage counts only after this long. Off = every tap counts. New races: 3 min. Applies to all categories.">
         <span className={styles.fieldLabel}>Min lap time</span>
-        <select
-          className={styles.ruleSelect}
-          data-testid="min-lap-seconds"
-          value={race.minLapSeconds ?? LEGACY_MIN_LAP_SECONDS}
+        <MinLapControl
+          value={race.minLapSeconds}
           disabled={!!race.finalized}
-          onChange={(e) => void updateRace({ ...race, minLapSeconds: Number(e.target.value) })}
-        >
-          {[...new Set([...MIN_LAP_CHOICES, race.minLapSeconds ?? LEGACY_MIN_LAP_SECONDS])].sort((a, b) => a - b).map((sec) => (
-            <option key={sec} value={sec}>{formatMinLap(sec)}</option>
-          ))}
-        </select>
+          onChange={(seconds) => void updateRace({ ...race, minLapSeconds: seconds })}
+        />
         <span className={styles.allNote}>all categories</span>
       </label>
     </>

@@ -54,3 +54,13 @@ describe("WaveStarted overlap (feature 2)", () => {
   });
 });
 
+describe("minimum lap setting (feature 4): the existing range, 0 = off", () => {
+  const change = (minLapSeconds: unknown) => payloadError("SettingChanged", { changes: { minLapSeconds } });
+  it("accepts 0 (off), the quick choices, the old choices and the engine's maximum", () => {
+    for (const v of [0, 60, 180, 300, 600, 30, 90, 3600]) expect(change(v), String(v)).toBeNull();
+  });
+  it("refuses a negative, fractional, non-numeric or too large value", () => {
+    for (const v of [-1, 1.5, "180", null, 3601]) expect(change(v), String(v)).not.toBeNull();
+  });
+});
+
