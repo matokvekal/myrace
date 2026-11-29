@@ -22,6 +22,8 @@ export const newCategory = z.strictObject({
   importOrder: nullable(z.number().int()),
   bibColor: nullable(hexColor),
   bibTextColor: nullable(hexColor),
+  rule80: z.boolean().optional(),
+  ruleLapped: z.boolean().optional(),
 });
 
 export const newRider = z.strictObject({
@@ -82,6 +84,8 @@ const payloads = {
         linkedFinish: z.boolean().nullable(),
         isConnected: z.boolean().nullable(),
         ignored: z.boolean(),
+        rule80: z.boolean(),
+        ruleLapped: z.boolean(),
         bibColor: hexColor.nullable(),
         bibTextColor: hexColor.nullable(),
       })

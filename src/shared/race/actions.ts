@@ -80,13 +80,13 @@ export type RiderNameField = (typeof RIDER_NAME_FIELDS)[number];
 export type StatusCorrectionValue = "standing" | "running" | "DNF" | "DSQ" | "DNS";
 
 /** Category fields a `CategoryEdited` may change. */
-export type CategoryEditableField = "name" | "laps" | "heat" | "startTime" | "color" | "linkGroup" | "linkedFinish" | "isConnected" | "ignored" | "bibColor" | "bibTextColor";
+export type CategoryEditableField = "name" | "laps" | "heat" | "startTime" | "color" | "linkGroup" | "linkedFinish" | "isConnected" | "ignored" | "bibColor" | "bibTextColor" | "rule80" | "ruleLapped";
 /** Fields of a category a Start commissaire may change (start times, wave assignment). */
 export const START_EDITABLE_CATEGORY_FIELDS = ["startTime", "heat"] as const satisfies readonly CategoryEditableField[];
 
 /** A category as created by `CategoryAdded` / `RidersImported` (uuid made on the Device). */
 export type NewCategory = Pick<SharedCategory, "uuid" | "name" | "subCategory" | "laps" | "heat" | "startTime" | "color" | "linkGroup" | "importOrder"> &
-  Partial<Pick<SharedCategory, "bibColor" | "bibTextColor">>;
+  Partial<Pick<SharedCategory, "bibColor" | "bibTextColor" | "rule80" | "ruleLapped">>;
 /**
  * Phase 2 (Smart Rider Import): a bib the organizer changed at import because it was a
  * duplicate. Audit only — the rider in `riders` already carries `correctedBib`; the

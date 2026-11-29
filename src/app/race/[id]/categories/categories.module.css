@@ -1376,3 +1376,21 @@ button.libRow:hover {
 :root[data-skin="gaming"] .catForm .cpOption:not(:disabled) {
   border-radius: 50% !important;
 }
+
+/* UCI Rules group (category edit form, More section) */
+.uciRules {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.uciRule {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.uciCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}

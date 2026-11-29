@@ -115,6 +115,9 @@ export async function importRaceFromXlsx(file: File): Promise<ImportResult> {
     ignored: parseBool(row.ignored),
     bibColor: parseNullableStr(row.bibColor),
     bibTextColor: parseNullableStr(row.bibTextColor),
+    // Added with 016 (UCI rules); older exports simply lack the columns → off.
+    rule80: parseBool(row.rule80),
+    ruleLapped: parseBool(row.ruleLapped),
   }));
 
   // ── Riders ──────────────────────────────────────────────────────

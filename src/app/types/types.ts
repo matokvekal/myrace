@@ -199,6 +199,10 @@ export interface CategoryProps {
   linkGroup?: string;
   /** Wave ignored by the organizer: kept, but out of starts, laps, positions and results. */
   ignored?: boolean;
+  /** UCI 80% rule enabled for this category (default off): enables the alert and the removal button only. */
+  rule80?: boolean;
+  /** UCI lapped-rider rule enabled for this category (default off). */
+  ruleLapped?: boolean;
   /** Default bib background / text colour for this category's riders ("#RRGGBB"). */
   bibColor?: string | null;
   bibTextColor?: string | null;

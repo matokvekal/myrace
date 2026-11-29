@@ -929,7 +929,7 @@ function toLocalCategory(s: SharedCategory, local: string, existing?: CategoryPr
     lapsCounter: 0, riders: null, isConnected: false, ...(existing ?? {}),
     uuid: s.uuid, raceUuid: local, name: s.name, subCategory: s.subCategory, laps: s.laps, startTime: s.startTime, color: s.color,
     heat: s.heat, status: s.status ?? "upcoming", linkedFinish: s.linkedFinish ?? undefined, linkGroup: s.linkGroup ?? undefined,
-    ignored: s.ignored ?? false, bibColor: s.bibColor ?? null, bibTextColor: s.bibTextColor ?? null,
+    ignored: s.ignored ?? false, rule80: s.rule80 ?? false, ruleLapped: s.ruleLapped ?? false, bibColor: s.bibColor ?? null, bibTextColor: s.bibTextColor ?? null,
     finishedAt: s.finishedAt ?? undefined, startedAt: s.startedAt ?? undefined, importOrder: s.importOrder ?? undefined, id: existing?.id ?? newLocalId(),
   } as CategoryProps;
 }
@@ -957,6 +957,7 @@ const toNewCategory = (c: CategoryProps) => ({
   uuid: c.uuid!, name: c.name, subCategory: c.subCategory ?? null, laps: c.laps ?? null, heat: c.heat ?? null,
   startTime: c.startTime ?? null, color: c.color ?? null, linkGroup: c.linkGroup ?? null, importOrder: c.importOrder ?? null,
   bibColor: c.bibColor ?? null, bibTextColor: c.bibTextColor ?? null,
+  rule80: !!c.rule80, ruleLapped: !!c.ruleLapped,
 });
 
 /** Shared-shape state of a local race, for checking permissions on the Device. */
@@ -1085,6 +1086,8 @@ const bridge: LiveBridge = {
           if (!sameValue(prev[f], next[f])) changes[f] = next[f] ?? null;
         }
         if (!!prev.ignored !== !!next.ignored) changes.ignored = !!next.ignored;
+        if (!!prev.rule80 !== !!next.rule80) changes.rule80 = !!next.rule80;
+        if (!!prev.ruleLapped !== !!next.ruleLapped) changes.ruleLapped = !!next.ruleLapped;
         if (Object.keys(changes).length) actions.push(draft(local, "CategoryEdited", { categoryUuid: prev.uuid, changes }));
       }
     }

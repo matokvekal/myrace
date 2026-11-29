@@ -17,7 +17,7 @@ export const RACE_COLUMNS = [
 
 export const CATEGORY_COLUMNS = [
   "uuid", "raceUuid", "name", "subCategory", "laps", "startTime", "isConnected", "color", "heat", "status",
-  "linkedFinish", "linkGroup", "ignored", "bibColor", "bibTextColor", "startedAt", "finishedAt", "importOrder",
+  "linkedFinish", "linkGroup", "ignored", "rule80", "ruleLapped", "bibColor", "bibTextColor", "startedAt", "finishedAt", "importOrder",
 ] as const;
 
 export const RIDER_COLUMNS = [

@@ -114,7 +114,7 @@ racesRouter.post("/publish", route(async (req, res) => {
     state.categories[c.uuid] = {
       uuid: c.uuid, raceUuid, name: c.name, subCategory: c.subCategory ?? null, laps: c.laps ?? null, startTime: c.startTime ?? null,
       isConnected: false, color: c.color ?? null, heat: c.heat ?? null, status: "upcoming", linkedFinish: null,
-      linkGroup: c.linkGroup ?? null, ignored: false, bibColor: c.bibColor ?? null, bibTextColor: c.bibTextColor ?? null,
+      linkGroup: c.linkGroup ?? null, ignored: false, rule80: c.rule80 ?? false, ruleLapped: c.ruleLapped ?? false, bibColor: c.bibColor ?? null, bibTextColor: c.bibTextColor ?? null,
       startedAt: null, finishedAt: null, importOrder: c.importOrder ?? null,
     } satisfies SharedCategory;
   }

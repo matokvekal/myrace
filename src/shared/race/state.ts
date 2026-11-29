@@ -123,6 +123,10 @@ export interface SharedCategory {
   linkGroup: string | null;
   /** Wave ignored by the organizer: kept with its riders, left out of starts, laps, positions and results. */
   ignored: boolean;
+  /** UCI 80% rule enabled for this category (migration 016; default off). Enables alerts + the removal button only. */
+  rule80: boolean;
+  /** UCI lapped-rider rule enabled for this category (migration 016; default off). */
+  ruleLapped: boolean;
   /** Default bib background / text colour of the category's riders ("#RRGGBB"; null = not set). */
   bibColor: string | null;
   bibTextColor: string | null;

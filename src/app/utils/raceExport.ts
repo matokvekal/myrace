@@ -181,7 +181,7 @@ export async function exportRaceToXlsx(
   const catHeaders = [
     "id", "raceUuid", "name", "subCategory", "color", "laps", "heat",
     "startTime", "status", "linkedFinish", "finishedAt", "lapsCounter", "riders",
-    "importOrder", "linkGroup", "ignored", "bibColor", "bibTextColor"
+    "importOrder", "linkGroup", "ignored", "bibColor", "bibTextColor", "rule80", "ruleLapped"
   ];
   const catData = [catHeaders, ...categories.map((c) => catHeaders.map((h) => safeStr(c[h as keyof CategoryProps])))];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(catData), "Categories");

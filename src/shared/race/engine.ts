@@ -413,7 +413,7 @@ export function applyAction(state: RaceState, action: RaceAction, atMs: number):
       state.categories[n.uuid] = {
         uuid: n.uuid, raceUuid: state.race.uuid, name: n.name, subCategory: n.subCategory ?? null, laps: n.laps ?? null,
         startTime: n.startTime ?? null, isConnected: false, color: n.color ?? null, heat: n.heat ?? null, status: "upcoming",
-        linkedFinish: null, linkGroup: n.linkGroup ?? null, ignored: false, bibColor: n.bibColor ?? null, bibTextColor: n.bibTextColor ?? null,
+        linkedFinish: null, linkGroup: n.linkGroup ?? null, ignored: false, rule80: n.rule80 ?? false, ruleLapped: n.ruleLapped ?? false, bibColor: n.bibColor ?? null, bibTextColor: n.bibTextColor ?? null,
         startedAt: null, finishedAt: null, importOrder: n.importOrder ?? null,
       };
       ch.categories.add(n.uuid);
@@ -484,7 +484,7 @@ export function applyAction(state: RaceState, action: RaceAction, atMs: number):
         state.categories[n.uuid] = {
           uuid: n.uuid, raceUuid: state.race.uuid, name: n.name, subCategory: n.subCategory ?? null, laps: n.laps ?? null,
           startTime: n.startTime ?? null, isConnected: false, color: n.color ?? null, heat: n.heat ?? null, status: "upcoming",
-          linkedFinish: null, linkGroup: n.linkGroup ?? null, ignored: false, bibColor: n.bibColor ?? null, bibTextColor: n.bibTextColor ?? null,
+          linkedFinish: null, linkGroup: n.linkGroup ?? null, ignored: false, rule80: n.rule80 ?? false, ruleLapped: n.ruleLapped ?? false, bibColor: n.bibColor ?? null, bibTextColor: n.bibTextColor ?? null,
           startedAt: null, finishedAt: null, importOrder: n.importOrder ?? null,
         };
         ch.categories.add(n.uuid);

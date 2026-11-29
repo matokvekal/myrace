@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from "react";
+import { UciRulesField } from "./UciRulesField";
 import styles from "./categories.module.css";
 import Button from "@/components/ui/Button";
 import { Plus, Minus, Edit2, Check, X, Users, Bell, Flag } from "lucide-react";
@@ -682,6 +683,11 @@ const Categories: React.FC<CategoriesProps> = ({ raceUuid }) => {
                           />
                           <BibBadge rider={{ bibNumber: 123, bibColor: null, bibTextColor: null, raceUuid, category: "", subCategory: null }} category={{ bibColor: normalizeColor(editForm.bibColor), bibTextColor: normalizeColor(editForm.bibTextColor) }} />
                         </div>
+                        <UciRulesField
+                          rule80={!!editForm.rule80}
+                          ruleLapped={!!editForm.ruleLapped}
+                          onChange={(patch) => setEditForm({ ...editForm, ...patch })}
+                        />
                       </div>
                     )}
 
