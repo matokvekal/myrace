@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { applyAction, deriveRider, rankRiders, type RiderMark } from "../engine";
+import { applyAction, deriveRider, groupPhaseOf, rankRiders, type RiderMark } from "../engine";
 import { authorizeAction, effectiveAccess } from "../access";
 import { categoryResultFingerprint } from "../approval";
 import { makeAction, makeCategory, makeRaceState, makeRider, resetHarnessIds, T0 } from "../testing";
@@ -227,3 +227,51 @@ describe("authorization and approvals", () => {
     expect(categoryResultFingerprint(state, cat.uuid)).toBe(plain);
   });
 });
+
+describe("taps for a removed rider", () => {
+  it("a crossing AFTER the removal is refused visibly (locked); one timed BEFORE it (an offline lap arriving late) is accepted; a lap-count correction is accepted", () => {
+    const { state, list } = setup();
+    remove(state, list[0], "pct80", T0 + 20 * MIN);
+    const lapAt = (min: number) => applyAction(state, makeAction("AddLap", { riderUuid: list[0].uuid }, { atMs: T0 + min * MIN }), T0 + min * MIN);
+    expect(lapAt(25)).toEqual({ applied: false, reason: "locked" });
+    expect(applyAction(state, makeAction("RiderFinished", { riderUuid: list[0].uuid }, { atMs: T0 + 26 * MIN }), T0 + 26 * MIN)).toEqual({ applied: false, reason: "locked" });
+    expect(lapAt(12).applied).toBe(true);
+    expect(applyAction(state, makeAction("LapCountCorrection", { riderUuid: list[0].uuid, laps: 3 }, { atMs: T0 + 40 * MIN }), T0 + 40 * MIN).applied).toBe(true);
+    // a rider who is not removed is accepted at any time, as before
+    expect(applyAction(state, makeAction("AddLap", { riderUuid: list[1].uuid }, { atMs: T0 + 25 * MIN }), T0 + 25 * MIN).applied).toBe(true);
+  });
+});
+
+describe("a removed rider and the group's bell / finish", () => {
+  it("never supplies the bell (or the finish) to the other riders of the category; reinstating gives it back", () => {
+    const { state, cat, list } = setup({ rule80: true, ruleLapped: true }, 3);
+    state.categories[cat.uuid].laps = 3;
+    // A rides two laps (laps - 1: the group bell), B and C have not crossed yet
+    deriveRider(state, list[0].uuid, [lap(T0 + 8 * MIN), lap(T0 + 16 * MIN)]);
+    expect(groupPhaseOf(state, state.categories[cat.uuid], list[1].uuid).bellAt).toBe(T0 + 16 * MIN);
+    remove(state, list[0], "lapped", T0 + 17 * MIN);
+    deriveRider(state, list[0].uuid, [lap(T0 + 8 * MIN), lap(T0 + 16 * MIN)]);
+    expect(groupPhaseOf(state, state.categories[cat.uuid], list[1].uuid).bellAt).toBeNull();
+    remove(state, state.riders[list[0].uuid], null, T0 + 18 * MIN);
+    deriveRider(state, list[0].uuid, [lap(T0 + 8 * MIN), lap(T0 + 16 * MIN)]);
+    expect(groupPhaseOf(state, state.categories[cat.uuid], list[1].uuid).bellAt).toBe(T0 + 16 * MIN);
+  });
+});
+
+describe("a removed rider who is later marked DNF / DSQ / DNS", () => {
+  it("is unclassified (DNF behaviour unchanged); clearing the status brings the removal and its place back", () => {
+    const { state, list } = setup({ rule80: true, ruleLapped: true }, 3);
+    list.forEach((r, i) => Object.assign(state.riders[r.uuid], { raceStatus: "running", lapsCounter: 3, timeArrive: new Date(T0 + (30 + i) * MIN).toISOString() }));
+    remove(state, list[0], "pct80", T0 + 40 * MIN);
+    rankRiders(state);
+    const place = state.riders[list[0].uuid].position_category;
+    expect(place).toBe(3);
+    state.riders[list[0].uuid].status = "DNF";
+    rankRiders(state);
+    expect(state.riders[list[0].uuid].position_category).toBe(0);
+    state.riders[list[0].uuid].status = "standing";
+    rankRiders(state);
+    expect(state.riders[list[0].uuid]).toMatchObject({ removedRule: "pct80", position_category: place });
+  });
+});
+

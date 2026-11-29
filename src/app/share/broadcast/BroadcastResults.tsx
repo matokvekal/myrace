@@ -10,6 +10,7 @@ import type { SharedCategory } from "../../../shared/race/state";
 import type { CategoryApprovalView, ResultsApprovalView } from "../../../shared/race/approval";
 import type { PublicRider } from "../usePublicRaceFeed";
 import { categoryKey, categoryLabel, isOutRider } from "../waves/activeWaves";
+import { removalLabel } from "../../../shared/race/classification/labels";
 import { filterResultCategories, filterResultRiders } from "../results/resultFilterRules";
 import { rankRiders } from "../results/officialOrder";
 import { BroadcastHeader } from "./BroadcastHeader";
@@ -96,8 +97,8 @@ export function BroadcastResults(
                       <span className={styles.last}>{r.lastName}</span>
                     </span>
                     <span className={`${styles.num} ${styles.laps}`}>{r.lapsCounter ?? 0}{current.category.laps ? `/${current.category.laps}` : ""}</span>
-                    <span className={`${styles.num} ${styles.time}`}>{r.elapsedTimeFromStart || "—"}</span>
-                    <span className={styles.statusCol}><span className={styles.chip} data-status={isOutRider(r) ? r.status : "FINISHED"}>{isOutRider(r) ? r.status : "FINISHED"}</span></span>
+                    <span className={`${styles.num} ${styles.time}`}>{r.removedRule && !isOutRider(r) ? "—" : r.elapsedTimeFromStart || "—"}</span>
+                    <span className={styles.statusCol}><span className={styles.chip} data-status={isOutRider(r) ? r.status : r.removedRule ? "REMOVED" : "FINISHED"}>{isOutRider(r) ? r.status : r.removedRule ? removalLabel(r, current.category.laps ?? r.totalLaps) : "FINISHED"}</span></span>
                   </li>
                 ))}
               </ol>

@@ -98,7 +98,8 @@ export function groupPhaseOf(state: RaceState, c: SharedCategory, except?: Rider
         laps: effectiveTotalLaps(cat, r),
         crossings: r.lapsDetails.slice(0, r.lapsCounter).map((l) => Date.parse(l.endTime)).filter((t) => Number.isFinite(t)).sort((a, b) => a - b),
         finished: r.raceStatus === "finished",
-        out: OUT.has(r.status),
+        // A rider removed under the UCI rules is off the course: never a trigger for the group's bell or finish.
+        out: OUT.has(r.status) || !!r.removedRule,
       });
     }
   }
@@ -312,6 +313,9 @@ export function applyAction(state: RaceState, action: RaceAction, atMs: number):
       const r = rider(p.riderUuid);
       if (!r) return notApplied("invalid");
       if (isIgnored(categoryOfRider(state, r))) return notApplied("locked"); // ignored wave: no timing
+      // UCI removal: a crossing AFTER the removal cannot count, so it is refused visibly (listed as "not applied")
+      // instead of looking accepted. One timed before the removal (an offline lap that arrives late) still counts.
+      if ((action.type === "AddLap" || action.type === "RiderFinished") && r.removedRule && r.removedAt != null && atMs > r.removedAt) return notApplied("locked");
       if (action.type === "LapCountCorrection" && (!Number.isInteger(action.payload.laps) || action.payload.laps < 0)) return notApplied("invalid");
       ch.rederive.add(r.uuid);
       return { applied: true, changes: ch };

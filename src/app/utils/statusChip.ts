@@ -1,3 +1,5 @@
+import { removalLabel } from "../../shared/race/classification/labels";
+import type { RemovalRule } from "../../shared/race/classification/types";
 import { STATUS_LABEL } from "./statusLabels";
 
 export type CategoryChipStatus = "upcoming" | "running" | "finished" | null | undefined;
@@ -32,10 +34,12 @@ export function getWaveStatusInfo(categoryStatuses: CategoryChipStatus[]): Statu
 }
 
 /** Rider progress chip: not started / running / finish / DNF / DNS / DSQ */
-export function getRiderStatusInfo(rider: { status?: string | null; raceStatus?: string | null }): StatusChipInfo {
+export function getRiderStatusInfo(rider: { status?: string | null; raceStatus?: string | null; removedRule?: RemovalRule | null; lapsCounter?: number | null; totalLaps?: number | null }): StatusChipInfo {
   if (rider.status === "DNF") return { label: "DNF", color: "#ff7830" };
   if (rider.status === "DNS") return { label: "DNS", color: "#e05585" };
   if (rider.status === "DSQ") return { label: "DSQ", color: "#8250c8" };
+  // UCI removal (80% / LAPPED): classified, so not a DNF-style chip; shows the rule and the laps down.
+  if (rider.removedRule) return { label: removalLabel(rider, rider.totalLaps) ?? "Removed", color: "#e0a030" };
   if (rider.raceStatus === "finished") return { label: "Finish", color: "#3edda4" };
   if (rider.raceStatus === "running") return { label: "Running", color: "#63a6fc" };
   return { label: "Not Started", color: "#9aa5b8" };

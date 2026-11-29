@@ -652,3 +652,45 @@ describe("switching between spectator links in one browser", () => {
     expect(document.body.textContent).toMatch(/Race not available/);
   });
 });
+
+describe("UCI removal (80% / LAPPED) on the public pages", () => {
+  const removedRiders = () => [
+    rider("a", 11, "Elite", [10, 21, 31], { raceStatus: "finished", status: "standing", position_category: 1, elapsedTimeFromStart: "31:00" }),
+    rider("b", 12, "Elite", [10, 20], { raceStatus: "finished", status: "standing", position_category: 2, removedRule: "lapped", removedLaps: 2, removedAt: T0 + 22 * 60_000 }),
+    rider("c", 13, "Elite", [11], { raceStatus: "finished", status: "standing", position_category: 3, removedRule: "pct80", removedLaps: 1, removedAt: T0 + 21 * 60_000 }),
+    rider("d", 14, "Elite", [12], { raceStatus: "finished", status: "DNF", position_category: 0 }),
+  ];
+
+  it("LIVE shows the rule and the laps down for a removed rider, DNF keeps its own status", async () => {
+    api.fetchPublicRace.mockImplementation(async () => snapshot({ riders: removedRiders() }));
+    mount(`/share/${TOKEN}?tab=live`);
+    await flush();
+    const labels = rowLabels();
+    expect(labels.find((l) => l.includes("bib 12"))).toMatch(/LAPPED \/ -1 LAP/);
+    expect(labels.find((l) => l.includes("bib 13"))).toMatch(/80% \/ -2 LAPS/);
+    expect(labels.find((l) => l.includes("bib 14"))).toMatch(/DNF/);
+    expect(labels.find((l) => l.includes("bib 14"))).not.toMatch(/80%|LAPPED/);
+    expect(labels.find((l) => l.includes("bib 11"))).not.toMatch(/80%|LAPPED/);
+  });
+
+  it("RESULTS lists the removed riders after the finisher, in the server's order, with their reason instead of a time", async () => {
+    api.fetchPublicRace.mockImplementation(async () => snapshot({ cats: cats("finished"), riders: removedRiders(), race: { status: "finished" } }));
+    mount(`/share/${TOKEN}?tab=results`);
+    await flush();
+    const rows = screen.getAllByTestId("share-rider-row").map((r) => r.textContent ?? "");
+    const order = rows.map((t) => (t.match(/R(\d\d)/) ?? [])[1]);
+    expect(order.slice(0, 4)).toEqual(["11", "12", "13", "14"]); // finisher, lapped (pos 2), 80% (pos 3), then the DNF
+    const removal = screen.getAllByTestId("share-removal").map((e) => e.textContent);
+    expect(removal).toEqual(["LAPPED / -1 LAP", "80% / -2 LAPS"]);
+    expect(rows[0]).toMatch(/31:00/); // the finisher still shows a time
+    expect(rows[1]).not.toMatch(/\d\d:\d\d$/); // a removed rider shows the reason, not a race time
+  });
+
+  it("a race without any removal renders exactly as before (no removal element anywhere)", async () => {
+    api.fetchPublicRace.mockImplementation(async () => snapshot({ cats: cats("finished"), race: { status: "finished" } }));
+    mount(`/share/${TOKEN}?tab=results`);
+    await flush();
+    expect(screen.queryAllByTestId("share-removal")).toHaveLength(0);
+  });
+});
+

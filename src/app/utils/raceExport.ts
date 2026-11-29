@@ -200,7 +200,9 @@ export async function exportRaceToXlsx(
     // Start-list data — without these a rider handed to another device loses
     // their seeding and the reference columns shown on the rider card.
     "standing", "uciPoints", "uciNumber", "extraFields",
-    "bibColor", "bibTextColor"
+    "bibColor", "bibTextColor",
+    // UCI removal (017); older apps ignore the extra columns.
+    "removedRule", "removedAt", "removedLaps", "removedSeq", "removedPolicy"
   ];
   const riderData = [
     riderHeaders,

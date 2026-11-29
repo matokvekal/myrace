@@ -22,6 +22,7 @@
  */
 import { riderElapsedMs } from "@/utils/timeUtils";
 import { STATUS_LABEL } from "@/utils/statusLabels";
+import { removalLabel } from "../../../shared/race/classification/labels";
 import type { SharedCategory } from "../../../shared/race/state";
 import type { PublicRider } from "../usePublicRaceFeed";
 import { categoryKey, isFinishedRider, isOutRider } from "../waves/activeWaves";
@@ -113,7 +114,8 @@ export function rankLive(riders: Iterable<PublicRider>, categories: Map<string, 
       totalLaps: category?.laps || r.totalLaps || null,
       elapsedMs: racing ? liveElapsedMs(r) : null,
       gap: { kind: "none" },
-      status: statusOf(r),
+      // UCI removal (80% / LAPPED): shown as the rule and the laps down; DNF/DSQ/DNS keep their own status.
+      status: (!out && removalLabel(r, category?.laps || r.totalLaps)) || statusOf(r),
       finished: isFinishedRider(r),
       category,
     });

@@ -98,4 +98,26 @@ describe("classification with removals: engine and app agree (1,000 scenarios)",
     }
     expect(compared).toBeGreaterThan(1000);
   }, 120_000);
+
+  it("normal riders of a category WITH removals keep exactly the relative order the legacy ranking gives them", () => {
+    let checked = 0;
+    for (const seed of seeds()) {
+      const sc = buildScenario(seed);
+      if (withRemovals(sc) === 0) continue;
+      const live = structuredClone(sc.state);
+      const legacy = structuredClone(sc.state);
+      rankRiders(live);
+      legacyRankRiders(legacy);
+      for (const cat of sc.categories.filter((c) => !c.ignored)) {
+        const inCat = (x: { category: string; subCategory: string | null }) => `${x.category}::${x.subCategory ?? ""}` === `${cat.name}::${cat.subCategory ?? ""}`;
+        const normal = Object.values(live.riders).filter((x) => inCat(x) && !x.removedRule && x.position_category > 0);
+        const byLive = normal.slice().sort((a, b) => a.position_category - b.position_category).map((x) => x.uuid);
+        const byLegacy = normal.slice().sort((a, b) => legacy.riders[a.uuid].position_category - legacy.riders[b.uuid].position_category).map((x) => x.uuid);
+        expect(byLive, `normal riders' relative order, seed ${seed}`).toEqual(byLegacy);
+        checked += normal.length;
+      }
+    }
+    expect(checked).toBeGreaterThan(5000);
+  }, 120_000);
 });
+
