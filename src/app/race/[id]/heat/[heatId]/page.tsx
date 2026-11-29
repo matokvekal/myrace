@@ -15,6 +15,9 @@ import { useVoiceSettingsStore } from "@/stores/voiceSettingsStore";
 import { RiderProps } from "@/types/types";
 import { formatTime, formatTimeWithLeadingZeroes, parseClockTime } from "../../../../utils/timeUtils";
 import { useLapRecording } from "./useLapRecording";
+import { useUciAlerts } from "./useUciAlerts";
+import { decideRemoval } from "@/utils/uciRemoval";
+import type { RemovalRule } from "../../../../../shared/race/classification/types";
 import { minLapMsFor } from "@/utils/minLap";
 import calculatePositions from "../../../../utils/calculatePosition";
 import { buildSchedule, DEFAULT_WAVE_GAP_MINUTES, riderInCategory, withCategoryLaps, getScheduleWaves } from "../../schedule/Schedule";
@@ -74,7 +77,7 @@ const Heat: React.FC = () => {
   const heatId = params?.heatId ? parseInt(params.heatId as string, 10) : null;
 
   const { races, getRaces } = useRaceStore();
-  const { riders: storeRiders, getRiders, updateRider, updateAllRiders } = useRiderStore();
+  const { riders: storeRiders, getRiders, updateRider, updateAllRiders, patchRiders } = useRiderStore();
   const { categories: storeCategories, getCategories } = useCategoryStore();
   // Ignored waves take no part in Live: no cards, no laps, no positions (data kept).
   // This race only: the store is a shared cache and can still hold another
@@ -221,6 +224,9 @@ const Heat: React.FC = () => {
     },
     [riders, raceUuid, waveCategories]
   );
+
+  // UCI 80% / LAPPED alerts of this wave's categories (empty, and no clock, when no category enabled a rule).
+  const uciAlerts = useUciAlerts(waveCategories, filteredRiders);
 
   const getCatColor = (rider: RiderProps): string => {
     const cat = categories.find((c) => riderInCategory(rider, c));
@@ -448,6 +454,62 @@ const Heat: React.FC = () => {
     }
 
     setContextRider(null);
+  };
+
+  // UCI 80% / LAPPED — the commissaire's decision (never automatic). Removing or reinstating is ONE store write; on
+  // a shared race the bridge sends ONE RiderRemoved Action and the server confirms time, laps, order and policy.
+  const handleUciRemoval = (shown: RiderProps, rule: RemovalRule | null) => {
+    if (!canForRace(raceUuid, "MARK_DNF")) {
+      toast.warn("No permission to change rider status");
+      return;
+    }
+    const rider = freshRider(shown);
+    const category = categories.find((c) => riderInCategory(rider, c));
+    const all = useRiderStore.getState().riders.filter((r) => r.raceUuid === raceUuid);
+    const decision = decideRemoval({
+      rider,
+      category,
+      rule,
+      removedInCategory: category ? all.filter((r) => r.removedRule && riderInCategory(r, category)) : [],
+      maxLocalSeq: Math.max(0, ...all.map((r) => r.removedSeq ?? 0)),
+      shared: isLiveRace(raceUuid), // a shared race: the server stamps the event sequence
+      nowMs: Date.now(),
+    });
+    if (!decision.ok) {
+      if (decision.reason === "rule_off") toast.warn("This UCI rule is not enabled for the category");
+      else if (decision.reason === "not_racing") toast.warn("Only a rider still racing can be removed");
+      return;
+    }
+    // Re-rank with the removal in place. The removed rider is written with their new place; only the riders whose
+    // place changed are patched IN PLACE (updateAllRiders would move them to the end and reshuffle the board).
+    const base = useRiderStore.getState().riders.filter((r) => r.raceUuid === raceUuid);
+    const ranked = calculatePositions(base.map((r) => (r.id === decision.rider.id ? decision.rider : r)));
+    const mine = ranked.find((r) => r.id === decision.rider.id);
+    const updated: RiderProps = mine ? { ...decision.rider, position_category: mine.position_category, position_race: mine.position_race } : decision.rider;
+    updateRider(updated);
+    const before = new Map(base.map((r) => [r.id, r]));
+    const moved = ranked.filter((r) => r.id !== updated.id && (before.get(r.id)?.position_category !== r.position_category || before.get(r.id)?.position_race !== r.position_race));
+    if (moved.length > 0) void patchRiders(moved);
+    if (currentRace) {
+      AuditLogService.log({
+        race: currentRace,
+        action: rule ? "UCI_REMOVE" : "UCI_REINSTATE",
+        screen: "Live",
+        entityType: "rider",
+        entityId: rider.bibNumber,
+        before: { removedRule: rider.removedRule ?? null },
+        after: { removedRule: updated.removedRule ?? null },
+        details: { category: rider.category, laps: rider.lapsCounter },
+      });
+    }
+    toast.success(rule ? `Bib ${rider.bibNumber} removed (${rule === "pct80" ? "80%" : "LAPPED"})` : `Bib ${rider.bibNumber} reinstated`);
+    setContextRider(null);
+  };
+
+  /** The UCI rules the rider's category enabled (both off = the menu is exactly as before). */
+  const uciRulesOf = (r: RiderProps) => {
+    const c = categories.find((x) => riderInCategory(r, x));
+    return { rule80: !!c?.rule80, ruleLapped: !!c?.ruleLapped };
   };
 
   const handleSaveComment = (rider: RiderProps, comment: string) => {
@@ -953,6 +1015,9 @@ const Heat: React.FC = () => {
           onClose={() => setContextRider(null)}
           onRevertLap={handleRevertLap}
           onStatusChange={handleStatusChange}
+          uciRules={uciRulesOf(contextRider)}
+          uciAlert={uciAlerts.get(contextRider.id)?.rule ?? null}
+          onUciRemove={handleUciRemoval}
           onFinishRace={finishRider}
           onSaveComment={handleSaveComment}
         />
@@ -1350,6 +1415,7 @@ const Heat: React.FC = () => {
                   isFlashing={flashingRiderId === rider.id}
                   isRecorded={pendingMoveSet.has(rider.id)}
                   raceEnded={isLeftOnTrack(rider)}
+                  uciAlert={uciAlerts.get(rider.id)?.rule ?? null}
                   onClick={tapCard}
                   onDoubleClick={openCard}
                   minLapMs={recap.active ? RECAP_MIN_LAP_SECONDS * 1000 : minLapMsFor(currentRace)}

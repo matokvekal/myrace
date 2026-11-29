@@ -50,7 +50,8 @@ function LiveRowImpl({ entry, delta, motion, version }: { entry: LiveEntry; delt
     <li
       className={styles.row}
       data-group={group}
-      data-finished={entry.finished ? "true" : undefined}
+      data-finished={entry.finished && !entry.removed ? "true" : undefined}
+      data-removed={entry.removed ? "true" : undefined}
       data-podium={position != null && position <= 3 ? String(position) : undefined}
       data-moved={arrow ? (arrow > 0 ? "up" : "down") : undefined}
       data-motion={motion?.kind}

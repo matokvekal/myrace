@@ -11,6 +11,12 @@ interface Props {
   onClose: () => void;
   onRevertLap: (rider: RiderProps) => void;
   onStatusChange: (rider: RiderProps, status: RiderProps["status"]) => void;
+  /** UCI rules enabled for the rider's category: each shows its removal button. Absent / both off = no UCI buttons. */
+  uciRules?: { rule80: boolean; ruleLapped: boolean };
+  /** The rule the detection suggests (highlights that button); the commissaire still decides. */
+  uciAlert?: "pct80" | "lapped" | null;
+  /** Remove under a rule, or reinstate (null). */
+  onUciRemove?: (rider: RiderProps, rule: "pct80" | "lapped" | null) => void;
   onSaveComment: (rider: RiderProps, comment: string) => void;
   /** Manually finish just this rider (no lap added, no category-wide effect). */
   onFinishRace?: (rider: RiderProps) => void;
@@ -23,6 +29,9 @@ const RiderLiveModal: React.FC<Props> = ({
   onClose,
   onRevertLap,
   onStatusChange,
+  uciRules,
+  uciAlert = null,
+  onUciRemove,
   onSaveComment,
   onFinishRace,
 }) => {
@@ -172,6 +181,28 @@ const RiderLiveModal: React.FC<Props> = ({
             </button>
           )}
           </div>
+          {onUciRemove && !isOut && (rider.removedRule || (rider.raceStatus === "running" && (uciRules?.rule80 || uciRules?.ruleLapped))) && (
+            <div className={styles.statusRow} data-testid="live-uci-row">
+              {rider.removedRule ? (
+                <button type="button" className={`${styles.actionBtn} ${styles.clear}`} data-testid="uci-reinstate" onClick={() => onUciRemove(rider, null)}>
+                  ↩ Reinstate ({rider.removedRule === "pct80" ? "80%" : "LAPPED"})
+                </button>
+              ) : (
+                <>
+                  {uciRules?.rule80 && (
+                    <button type="button" className={`${styles.actionBtn} ${styles.uci}`} data-testid="uci-remove-80" data-suggested={uciAlert === "pct80" ? "true" : undefined} title="Remove under the UCI 80% rule" onClick={() => onUciRemove(rider, "pct80")}>
+                      80%
+                    </button>
+                  )}
+                  {uciRules?.ruleLapped && (
+                    <button type="button" className={`${styles.actionBtn} ${styles.uci}`} data-testid="uci-remove-lapped" data-suggested={uciAlert === "lapped" ? "true" : undefined} title="Remove a lapped rider" onClick={() => onUciRemove(rider, "lapped")}>
+                      LAPPED
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
           {isOut && (
             <button className={`${styles.actionBtn} ${styles.clear}`} onClick={() => { onStatusChange(rider, "standing"); onClose(); }}>
               ✓ Clear

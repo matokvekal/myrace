@@ -98,7 +98,7 @@ export function BroadcastResults(
                     </span>
                     <span className={`${styles.num} ${styles.laps}`}>{r.lapsCounter ?? 0}{current.category.laps ? `/${current.category.laps}` : ""}</span>
                     <span className={`${styles.num} ${styles.time}`}>{r.removedRule && !isOutRider(r) ? "—" : r.elapsedTimeFromStart || "—"}</span>
-                    <span className={styles.statusCol}><span className={styles.chip} data-status={isOutRider(r) ? r.status : r.removedRule ? "REMOVED" : "FINISHED"}>{isOutRider(r) ? r.status : r.removedRule ? removalLabel(r, current.category.laps ?? r.totalLaps) : "FINISHED"}</span></span>
+                    <span className={styles.statusCol}><span className={styles.chip} data-status={isOutRider(r) ? r.status : r.removedRule ? "REMOVED" : "FINISHED"}>{isOutRider(r) ? r.status : r.removedRule ? removalLabel(r, current.category.laps || r.totalLaps) : "FINISHED"}</span></span>
                   </li>
                 ))}
               </ol>

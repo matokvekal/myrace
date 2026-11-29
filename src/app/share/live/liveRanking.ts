@@ -45,6 +45,8 @@ export interface LiveEntry {
   /** FINISHED / RUNNING / NOT STARTED, or DNF / DSQ / DNS. */
   status: string;
   finished: boolean;
+  /** Removed under the UCI 80% / LAPPED rules (classified, but not a finisher). */
+  removed: boolean;
   category: SharedCategory | null;
 }
 
@@ -117,6 +119,7 @@ export function rankLive(riders: Iterable<PublicRider>, categories: Map<string, 
       // UCI removal (80% / LAPPED): shown as the rule and the laps down; DNF/DSQ/DNS keep their own status.
       status: (!out && removalLabel(r, category?.laps || r.totalLaps)) || statusOf(r),
       finished: isFinishedRider(r),
+      removed: !out && !!r.removedRule,
       category,
     });
   }

@@ -25,6 +25,11 @@ interface Props {
   isRecorded?: boolean;
   raceEnded?: boolean;
   /**
+   * UCI 80% / LAPPED: this rider may have to be removed (derived from the crossings, never stored; the
+   * commissaire decides). null/absent = nothing to show: the card is exactly as before.
+   */
+  uciAlert?: "pct80" | "lapped" | null;
+  /**
    * A single tap, with the moment it happened (the card waits 300 ms to rule out a double-tap).
    * The card is memoized: pass STABLE callbacks (they receive the rider), not per-render closures.
    */
@@ -127,7 +132,7 @@ const SinceArrive: React.FC<{ baseline: number; active: boolean }> = ({ baseline
   return <>{formatTime(Math.max(0, now - baseline) / 1000)}</>;
 };
 
-const RacingRider: React.FC<Props> = ({ rider, color, phase: groupPhase, isFlashing = false, isRecorded = false, raceEnded = false, onClick, onDoubleClick, minLapMs }) => {
+const RacingRider: React.FC<Props> = ({ rider, color, phase: groupPhase, isFlashing = false, isRecorded = false, raceEnded = false, uciAlert = null, onClick, onDoubleClick, minLapMs }) => {
   const clickCountRef = useRef<number>(0);
   const clickTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { skin } = useSkin();
@@ -310,7 +315,8 @@ const RacingRider: React.FC<Props> = ({ rider, color, phase: groupPhase, isFlash
       data-cooldown={coolingDown ? "true" : undefined}
       data-covered={covered ? "true" : undefined}
       data-ink={ink}
-      className={`${styles.rider} ${glowClass} ${isRecorded || covered ? styles.recorded : ""} ${raceEnded ? styles.onTrack : ""}`}
+      className={`${styles.rider} ${glowClass} ${isRecorded || covered ? styles.recorded : ""} ${raceEnded ? styles.onTrack : ""} ${uciAlert ? styles.uciAlerted : ""}`}
+      data-uci-alert={uciAlert ?? undefined}
       style={{ background: bgStyle, "--glow-color": color } as React.CSSProperties}
       onClick={handleClick}
       onDoubleClick={(e) => { e.preventDefault(); }}
@@ -360,6 +366,11 @@ const RacingRider: React.FC<Props> = ({ rider, color, phase: groupPhase, isFlash
       {raceEnded && (
         <div className={styles.onTrackRibbon} title="Race ended — this rider is still on the track">
           ⚑ ON TRACK
+        </div>
+      )}
+      {uciAlert && (
+        <div className={styles.uciBadge} data-testid="uci-alert" data-rule={uciAlert} title={uciAlert === "lapped" ? "UCI lapped rider: the leader has lapped this rider. Double-tap to remove (the commissaire decides)." : "UCI 80% rule: this rider is 80% of the leader's first lap behind. Double-tap to remove (the commissaire decides)."}>
+          {uciAlert === "lapped" ? "LAPPED" : "80%"}
         </div>
       )}
       {showBell && (
@@ -433,6 +444,7 @@ export function sameCardProps(p: Props, n: Props): boolean {
     p.isFlashing === n.isFlashing &&
     p.isRecorded === n.isRecorded &&
     p.raceEnded === n.raceEnded &&
+    p.uciAlert === n.uciAlert &&
     p.minLapMs === n.minLapMs &&
     p.onClick === n.onClick &&
     p.onDoubleClick === n.onDoubleClick

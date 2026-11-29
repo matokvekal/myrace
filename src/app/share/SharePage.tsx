@@ -350,14 +350,14 @@ function ResultsTab({
                           <span className={styles.sub} dir="auto">{[r.team, `${r.lapsCounter ?? 0}${c.laps ? `/${c.laps}` : ""} laps`].filter(Boolean).join(" · ")}</span>
                         </span>
                         <span className={styles.time}>
-                          {out ? <span className={styles.outChip}>{r.status}</span> : r.removedRule ? <span className={styles.statusText} data-testid="share-removal" data-rule={r.removedRule}>{removalLabel(r, c.laps ?? r.totalLaps)}</span> : r.elapsedTimeFromStart || <span className={styles.statusText}>{riderStatus(r, state)}</span>}
+                          {out ? <span className={styles.outChip}>{r.status}</span> : r.removedRule ? <span className={styles.statusText} data-testid="share-removal" data-rule={r.removedRule}>{removalLabel(r, c.laps || r.totalLaps)}</span> : r.elapsedTimeFromStart || <span className={styles.statusText}>{riderStatus(r, state)}</span>}
                         </span>
                         <ChevronDown size={16} className={`${styles.chev} ${open ? styles.chevOpen : ""}`} aria-hidden="true" />
                       </button>
                     </li>
                     {open && (
                       <li className={styles.details} data-testid="share-rider-details">
-                        <p className={styles.detailStatus}>{r.removedRule && !out ? removalLabel(r, c.laps ?? r.totalLaps) : riderStatus(r, state)}</p>
+                        <p className={styles.detailStatus}>{r.removedRule && !out ? removalLabel(r, c.laps || r.totalLaps) : riderStatus(r, state)}</p>
                         <RiderLapTable rider={asBreakdownRider(r)} field={field} />
                       </li>
                     )}

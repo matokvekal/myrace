@@ -510,3 +510,5 @@
 .ring[data-kind="gain"] { color: #3ddc84; }
 .ring[data-kind="loss"] { color: #ff4d55; }
 @keyframes tvRing { 0%, 62% { opacity: 1; } 100% { opacity: 0; } }
+/* UCI removal (80% / LAPPED) on the TV results: classified, shown in amber */
+.chip[data-status="REMOVED"] { background: rgba(255, 179, 71, 0.16); color: var(--tv-amber); box-shadow: inset 0 0 0 0.08em rgba(255, 179, 71, 0.45); }

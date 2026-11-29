@@ -354,3 +354,6 @@
 .betweenWaves .betweenNote { font-size: 0.85rem; }
 :global([data-theme="dark"]) .betweenIcon,
 :global([data-theme="night"]) .betweenIcon { background: rgba(110, 224, 138, 0.14); color: #6ee08a; }
+/* UCI removal (80% / LAPPED): classified, not a finisher: amber instead of the finisher green */
+.row[data-removed="true"] .subStatus,
+.row[data-removed="true"] .status { color: #b7791f; }
