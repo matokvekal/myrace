@@ -26,6 +26,7 @@ export const RIDER_COLUMNS = [
   "federation", "uciNumber", "bibColor", "bibTextColor", "viewOrder", "raceStatus", "timeStartRace", "timeArrive", "lapsCounter", "lapsDetails",
   "totalLaps", "elapsedLastLap", "elapsedTimeFromStart", "distance", "position_start", "position_category",
   "position_race", "color", "createdAt", "updatedAt",
+  "removedRule", "removedAt", "removedLaps", "removedSeq", "removedPolicy",
 ] as const;
 
 const JSON_COLUMNS = new Set(["waveColors", "mapCenter", "trackPoints", "mapMarkers", "tracks", "lapsDetails"]);

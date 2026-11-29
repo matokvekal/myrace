@@ -68,7 +68,9 @@ export const publicKeyPem = () => createPublicKey(key()).export({ type: "spki", 
 const digest = (riders: SharedRider[]) =>
   [...riders]
     .sort((a, b) => a.uuid.localeCompare(b.uuid))
-    .map((r) => [r.uuid, r.bibNumber, r.lapsCounter ?? 0, r.status ?? "", r.raceStatus ?? "", r.position_category ?? 0, r.elapsedTimeFromStart ?? ""].join(":"))
+    .map((r) => [r.uuid, r.bibNumber, r.lapsCounter ?? 0, r.status ?? "", r.raceStatus ?? "", r.position_category ?? 0, r.elapsedTimeFromStart ?? "",
+      // UCI removal: appended ONLY for a removed rider (same rule as the app's digest), so older signed results still verify.
+      ...(r.removedRule ? ["rm", r.removedRule, r.removedLaps ?? 0, r.removedAt ?? 0, r.removedPolicy ?? ""] : [])].join(":"))
     .join(";");
 
 function buildRecord(state: RaceState, by: string, officialVersion: number, prevToken: string | null) {

@@ -255,6 +255,7 @@ const RIDER_PUBLIC_FIELDS = [
 const RIDER_RESULT_FIELDS = [
   "status", "raceStatus", "timeStartRace", "timeArrive", "lapsCounter", "lapsDetails", "totalLaps",
   "elapsedLastLap", "elapsedTimeFromStart", "distance", "position_start", "position_category", "position_race",
+  "removedRule", "removedAt", "removedLaps",
 ] as const satisfies readonly (keyof SharedRider)[];
 const RIDER_DETAIL_FIELDS = [
   "checked", "standing", "comment", "image", "chipNumber", "points", "uciPoints", "federation", "uciNumber",
@@ -414,6 +415,9 @@ export function authorizeAction(access: EffectiveAccess, action: RaceAction, sta
         : [["live", "update"], ["results", "update"]];
       return onRider(r.uuid, needs);
     }
+    case "RiderRemoved":
+      // Same people as a status change: they run Live or correct Results.
+      return onRider(action.payload.riderUuid, [["live", "update"], ["results", "update"]]);
     case "WaveStarted":
     case "WaveFinished":
       return onWave(action.payload.heat, [["start", "update"]]);

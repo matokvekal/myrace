@@ -18,6 +18,7 @@ import type {
   UserId,
 } from "./state";
 import type { MemberRole } from "./roles";
+import type { RemovalRule } from "./classification/types";
 import type { MemberPermissions } from "./access";
 
 /** Bumped on any incompatible change to an Action's shape (AD-17). */
@@ -29,6 +30,8 @@ export const ACTION_TYPES = [
   "RiderFinished",
   "LapCountCorrection",
   "StatusCorrection",
+  /** UCI 80% / LAPPED: the commissaire removes a rider under a rule, or reinstates them (rule null). */
+  "RiderRemoved",
   "WaveStarted",
   "WaveFinished",
   "CategoryFinished",
@@ -106,6 +109,7 @@ export interface ActionPayloads {
   RiderFinished: { riderUuid: RiderUuid };
   LapCountCorrection: { riderUuid: RiderUuid; laps: number };
   StatusCorrection: { riderUuid: RiderUuid; status: StatusCorrectionValue };
+  RiderRemoved: { riderUuid: RiderUuid; rule: RemovalRule | null };
   /** Start a wave, or only some of its categories (a start group). */
   WaveStarted: { heat: number; categoryUuids?: CategoryUuid[] };
   WaveFinished: { heat: number };

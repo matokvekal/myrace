@@ -1,4 +1,5 @@
 import { RiderProps } from "@/types/types";
+import { orderWithRemovals } from "../../shared/race/classification/rankWithRemovals";
 
 /**
  * Rank riders by finishing order and assign `position_category` / `position_race`.
@@ -56,8 +57,8 @@ const calculatePositions = (riders: RiderProps[]): RiderProps[] => {
       group.push(rider);
    }
    for (const group of groups.values()) {
-      group.sort(byPlace);
-      group.forEach((rider, index) => {
+      // UCI removals: orderWithRemovals hands back the SAME array when nobody in the category is removed.
+      orderWithRemovals(group.sort(byPlace)).forEach((rider, index) => {
          rider.position_category = index + 1;
       });
    }

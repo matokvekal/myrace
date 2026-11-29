@@ -35,6 +35,8 @@ export function categoryResultFingerprint(state: RaceState, categoryUuid: Catego
       r.uuid, r.bibNumber ?? null, r.firstName ?? "", r.middleName ?? "", r.lastName ?? "", r.team ?? "",
       r.status, r.raceStatus, r.lapsCounter ?? 0, r.elapsedTimeFromStart ?? null, r.position_category ?? null,
       (r.lapsDetails ?? []).map((l) => [l.lap, l.endTime ?? null]),
+      // UCI removal: part of the result ONLY when present, so every approval made before the feature still verifies.
+      ...(r.removedRule ? [[r.removedRule, r.removedLaps ?? null, r.removedAt ?? null, r.removedPolicy ?? null]] : []),
     ]);
   return JSON.stringify({ c: [c.uuid, c.name, c.subCategory ?? null, c.laps ?? null, c.ignored ?? false], riders });
 }

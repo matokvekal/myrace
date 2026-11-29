@@ -248,6 +248,16 @@ export interface RiderProps {
   /** Pre-race ranking/seeding order from the start list. NOT the bib number. */
   standing?: number | null;
   raceStatus: "finished" | "running" | "upcoming";
+  /** UCI 80% / LAPPED removal by the commissaire (null/undefined = not removed). A removed rider keeps status finished, never DNF. */
+  removedRule?: "pct80" | "lapped" | null;
+  /** Race-clock time (epoch ms) of the removal. */
+  removedAt?: number | null;
+  /** Laps completed at the removal. */
+  removedLaps?: number | null;
+  /** Server: race_events.seq of the removal; local races: a monotonic counter. Final tie-breaker. */
+  removedSeq?: number | null;
+  /** Classification policy version the category is ranked under. */
+  removedPolicy?: string | null;
   status: "standing" | "running" | "finished" | "DNF" | "DSQ" | "DNS";
   raceUuid: string;
   team: string | null;

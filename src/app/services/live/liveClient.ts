@@ -957,7 +957,8 @@ const toNewCategory = (c: CategoryProps) => ({
   uuid: c.uuid!, name: c.name, subCategory: c.subCategory ?? null, laps: c.laps ?? null, heat: c.heat ?? null,
   startTime: c.startTime ?? null, color: c.color ?? null, linkGroup: c.linkGroup ?? null, importOrder: c.importOrder ?? null,
   bibColor: c.bibColor ?? null, bibTextColor: c.bibTextColor ?? null,
-  rule80: !!c.rule80, ruleLapped: !!c.ruleLapped,
+  // Only when on: an app talking to a server without migration 016 keeps working for every category that never used them.
+  ...(c.rule80 ? { rule80: true } : {}), ...(c.ruleLapped ? { ruleLapped: true } : {}),
 });
 
 /** Shared-shape state of a local race, for checking permissions on the Device. */
@@ -1052,6 +1053,9 @@ const bridge: LiveBridge = {
         if (Object.keys(changes).length) actions.push(draft(local, "RiderEdited", { riderUuid: next.uuid, changes }));
         if (prev.checked !== next.checked) actions.push(draft(local, "RiderCheckedIn", { riderUuid: next.uuid, checked: !!next.checked }));
         if ((prev.comment ?? null) !== (next.comment ?? null)) actions.push(draft(local, "CommentSet", { riderUuid: next.uuid, comment: next.comment ?? null }));
+        if ((prev.removedRule ?? null) !== (next.removedRule ?? null)) {
+          actions.push(draft(local, "RiderRemoved", { riderUuid: next.uuid, rule: next.removedRule ?? null }));
+        }
         if (prev.status !== next.status && next.status !== "finished") {
           actions.push(draft(local, "StatusCorrection", { riderUuid: next.uuid, status: next.status }));
         }

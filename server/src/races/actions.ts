@@ -265,6 +265,14 @@ export async function processActions(raceUuid: string, userId: string, items: un
       const seq = await appendEvent(d, raceUuid, a, userId, heat, true, null, time);
       const ch = applied.changes;
       const touched = new Set<string>(ch.riders);
+      // UCI removal: the event sequence is the deterministic final tie-breaker of the classification policy.
+      if (a.type === "RiderRemoved") {
+        const removed = state.riders[a.payload.riderUuid];
+        if (removed?.removedRule && removed.removedSeq == null) {
+          removed.removedSeq = seq;
+          touched.add(removed.uuid);
+        }
+      }
       const toDerive = new Set(ch.rederive);
       if (a.type === "Undo" && targets) {
         const target = Object.values(targets)[0];

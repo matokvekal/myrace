@@ -52,6 +52,8 @@ export function riderResultsDigest(riders: RiderProps[]): string {
         r.raceStatus ?? "",
         r.position_category ?? 0,
         r.elapsedTimeFromStart ?? "",
+        // UCI removal: appended ONLY for a removed rider, so results signed before the feature still verify.
+        ...(r.removedRule ? ["rm", r.removedRule, r.removedLaps ?? 0, r.removedAt ?? 0, r.removedPolicy ?? ""] : []),
       ].join(":")
     )
     .join(";");

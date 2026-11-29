@@ -12,6 +12,8 @@
  * Story 2.3 and the local adapter in 2.5.
  */
 
+import type { RemovalRule } from "./classification/types";
+
 export type RaceUuid = string;
 export type RiderUuid = string;
 export type CategoryUuid = string;
@@ -184,6 +186,16 @@ export interface SharedRider {
   color: string | null;
   createdAt: string;
   updatedAt: string;
+  /** UCI 80% / LAPPED removal (migration 017). null/undefined = not removed. A removed rider keeps status `finished`, never DNF. */
+  removedRule?: RemovalRule | null;
+  /** Race-clock time (epoch ms) of the removal decision. */
+  removedAt?: number | null;
+  /** Laps completed at the removal (kept in step by deriveRider). */
+  removedLaps?: number | null;
+  /** race_events.seq of the removal: the deterministic final tie-breaker. */
+  removedSeq?: number | null;
+  /** Classification policy version the category is ranked under (frozen per category). */
+  removedPolicy?: string | null;
 }
 
 /** Fields a `RiderEdited` Action may change (Story 2.6, AD-19); never derived ones. */

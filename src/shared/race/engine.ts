@@ -24,6 +24,8 @@ import { RIDER_NAME_FIELDS, type RaceAction } from "./actions";
 import { RACE_INFO_FIELDS, RIDER_IDENTITY_FIELDS } from "./state";
 import type { CategoryUuid, LapDetail, RaceState, RiderUuid, SharedCategory, SharedRider } from "./state";
 import { crossingFinishes, groupPhase, NO_GROUP_PHASE, type GroupPhase, type PhaseRider } from "./finishPhases";
+import { NOT_REMOVED, removalPatch } from "./classification/removal";
+import { orderWithRemovals } from "./classification/rankWithRemovals";
 
 /** The legacy minimum (60 s); a race's own is raceMinLapMs(state). */
 export const MIN_LAP_MS = 60_000;
@@ -149,8 +151,12 @@ export function deriveRider(state: RaceState, riderUuid: RiderUuid, marks: reado
   // confirmed by a commissaire, so it neither is filtered nor filters the next tap.
   let lastTapped: number | null = null;
   let finished = false;
+  // UCI removal: once the commissaire removed the rider, later crossings no longer count (they stay in
+  // the log, and a reinstatement counts them again). A lap-count correction is a human decision and is kept.
+  const removedCutoff = r.removedRule && r.removedAt != null ? r.removedAt : null;
 
   for (const m of sorted) {
+    if (removedCutoff !== null && m.type !== "LapCountCorrection" && m.at > removedCutoff) continue;
     if (m.type === "LapCountCorrection") {
       // Sets the count as of this moment: earlier laps are absorbed, later ones count on.
       count = Math.max(0, Math.floor(m.laps ?? 0));
@@ -186,9 +192,10 @@ export function deriveRider(state: RaceState, riderUuid: RiderUuid, marks: reado
   const closedOut = r.status === "finished"; // wave closed while on track (StartManager close-out)
   const isOut = OUT.has(r.status);
   const started = startMs !== null;
+  const removed = !!r.removedRule; // taken off the course by the commissaire: out of the running board, still classified
   const raceStatus: SharedRider["raceStatus"] = isOut
     ? started || count > 0 ? "finished" : "upcoming"
-    : finished || closedOut
+    : finished || closedOut || removed
       ? "finished"
       : started
         ? "running"
@@ -203,6 +210,7 @@ export function deriveRider(state: RaceState, riderUuid: RiderUuid, marks: reado
     elapsedLastLap: last ? last.lapTime : null,
     elapsedTimeFromStart: last && startMs !== null ? formatTime((Date.parse(last.endTime) - startMs) / 1000) : null,
     raceStatus,
+    ...(removed ? { removedLaps: count } : {}),
   };
   let changed = false;
   for (const [k, v] of Object.entries(next)) {
@@ -232,7 +240,8 @@ export function rankRiders(state: RaceState): RiderUuid[] {
     const k = categoryKey(r.category, r.subCategory);
     groups.set(k, [...(groups.get(k) ?? []), r]);
   }
-  for (const g of groups.values()) g.sort(byPlace).forEach((r, i) => pos.set(r.uuid, [i + 1, 0]));
+  // orderWithRemovals returns the SAME array when nobody in the category is removed: no change for them.
+  for (const g of groups.values()) orderWithRemovals(g.sort(byPlace)).forEach((r, i) => pos.set(r.uuid, [i + 1, 0]));
   [...active].sort(byPlace).forEach((r, i) => pos.get(r.uuid)![1] = i + 1);
   const changed: RiderUuid[] = [];
   for (const r of Object.values(state.riders)) {
@@ -317,6 +326,37 @@ export function applyAction(state: RaceState, action: RaceAction, atMs: number):
       if (!r) return notApplied("invalid");
       const s = action.payload.status;
       r.status = s === "running" ? "standing" : s;
+      touch(r);
+      ch.rederive.add(r.uuid);
+      return { applied: true, changes: ch };
+    }
+
+    case "RiderRemoved": {
+      const r = rider(p.riderUuid);
+      if (!r) return notApplied("invalid");
+      const cat = categoryOfRider(state, r);
+      if (isIgnored(cat)) return notApplied("locked");
+      const rule = action.payload.rule;
+      if (rule === null) {
+        // Reinstatement: always allowed (even if the rule was switched off meanwhile); a rider who is not removed is a no-op.
+        if (!r.removedRule) return { applied: true, changes: ch };
+        Object.assign(r, NOT_REMOVED);
+        touch(r);
+        ch.rederive.add(r.uuid);
+        return { applied: true, changes: ch };
+      }
+      if (!cat) return notApplied("invalid");
+      // Only where the organizer enabled that rule for the category, and never for DNF/DSQ/DNS.
+      if ((rule === "pct80" && !cat.rule80) || (rule === "lapped" && !cat.ruleLapped)) return notApplied("locked");
+      if (OUT.has(r.status)) return notApplied("locked");
+      if (r.removedRule) {
+        // Correcting the rule of an existing removal keeps its time and order.
+        r.removedRule = rule;
+      } else {
+        if (r.raceStatus !== "running") return notApplied("locked"); // only a rider still on the course can be removed
+        const removedInCategory = ridersOfCategory(state, cat).filter((x) => !!x.removedRule);
+        Object.assign(r, removalPatch(rule, { atMs, lapsCounter: r.lapsCounter }, removedInCategory));
+      }
       touch(r);
       ch.rederive.add(r.uuid);
       return { applied: true, changes: ch };

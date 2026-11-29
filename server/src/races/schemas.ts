@@ -67,6 +67,7 @@ const payloads = {
   RiderFinished: z.strictObject({ riderUuid: uuid }),
   LapCountCorrection: z.strictObject({ riderUuid: uuid, laps: z.number().int().min(0).max(999) }),
   StatusCorrection: z.strictObject({ riderUuid: uuid, status: z.enum(["standing", "running", "DNF", "DSQ", "DNS"]) }),
+  RiderRemoved: z.strictObject({ riderUuid: uuid, rule: z.enum(["pct80", "lapped"]).nullable() }),
   WaveStarted: z.strictObject({ heat, categoryUuids: z.array(uuid).min(1).optional() }),
   WaveFinished: z.strictObject({ heat }),
   CategoryFinished: z.strictObject({ categoryUuid: uuid }),
