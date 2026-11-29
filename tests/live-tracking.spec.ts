@@ -2,8 +2,12 @@ import { test, expect, type Page } from "@playwright/test";
 
 /**
  * Hotfix 2026-11-23 — public LIVE in a real browser (public API MOCKED, nothing on a server is
- * touched): automatic 10 s refresh (also for a race dated days ago while a wave runs), tracking
+ * touched): automatic 10 s refresh while the race is inside its 24 h LIVE window, tracking
  * star (LIVE only, ranking unchanged, kept across reload), scroll position stable during updates.
+ *
+ * 1.2.1-rc.8 (35d5c36): the LIVE window is 24 h from the race start and a running wave no longer
+ * extends it, so this spec uses a race dated TODAY (race time zone). That a race past the window
+ * stops polling is covered by tests/live-window-expired.spec.ts.
  */
 const SERVER = process.env.E2E_SERVER_URL ?? "http://localhost:4999";
 test.use({ baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3001" });
@@ -21,14 +25,15 @@ const rider = (i: number, mins: number[]) => ({
 const field = () => Array.from({ length: N }, (_, i) => rider(i, [10, 20 + i / 60]));
 const categories = [{ uuid: "c1", raceUuid: "r", name: "Elite", subCategory: null, laps: 5, startTime: "09:00", heat: 1, status: "running", startedAt: T0, color: "#e53935", ignored: false, importOrder: 1 }];
 const polling = { open: true, endsAt: Date.now() + 3_600_000, intervalMs: 10_000 };
-const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString().slice(0, 10);
+// Today's date in the race's time zone (Asia/Jerusalem, as the LIVE window rule uses): always inside the 24 h window.
+const raceDateToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
 
 /** Each /changes answer takes the next update (rider lists); afterwards "unchanged". */
 async function mock(page: Page, updates: unknown[][]) {
   const calls: number[] = [];
   await page.route(`${SERVER}/api/v1/**`, (r) => r.fulfill({ status: 401, json: { error: { code: "unauthorized" } } }));
   await page.route(`${SERVER}/api/v1/public/races/${TOKEN}`, (r) =>
-    r.fulfill({ json: { lastSeq: 5, serverTime: Date.now(), polling, race: { uuid: "R", name: "Tracking Cup", date: daysAgo(5), time: "09:00", location: "Ben Shemen", status: "running", lastSeq: 5 }, categories, riders: field() } }));
+    r.fulfill({ json: { lastSeq: 5, serverTime: Date.now(), polling, race: { uuid: "R", name: "Tracking Cup", date: raceDateToday(), time: "09:00", location: "Ben Shemen", status: "running", lastSeq: 5 }, categories, riders: field() } }));
   await page.route(`${SERVER}/api/v1/public/races/${TOKEN}/changes*`, (r) => {
     calls.push(Date.now());
     const riders = updates[calls.length - 1];
@@ -45,7 +50,7 @@ for (const vp of [{ name: "PC", width: 1280, height: 860 }, { name: "phone", wid
   test.describe(`LIVE tracking (${vp.name})`, () => {
     test.use({ viewport: { width: vp.width, height: vp.height } });
 
-    test("auto refresh (race dated 5 days ago), stars keep order and follow riders, scroll stays put, reload keeps stars", async ({ page }) => {
+    test("auto refresh (race dated today, inside the 24 h LIVE window), stars keep order and follow riders, scroll stays put, reload keeps stars", async ({ page }) => {
       test.setTimeout(90_000);
       // Update 1: r50 (position 51) takes the lead; update 2: r55 too.
       const calls = await mock(page, [[rider(50, [10, 19, 28])], [rider(55, [10, 19, 27])]]);
