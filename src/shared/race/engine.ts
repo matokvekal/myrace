@@ -369,7 +369,10 @@ export function applyAction(state: RaceState, action: RaceAction, atMs: number):
     case "WaveStarted": {
       const heat = action.payload.heat;
       const running = Object.values(state.categories).find((c) => c.status === "running" && c.heat !== heat);
-      if (running) return notApplied("locked"); // one wave at a time
+      // One wave at a time is the default. Starting while another wave is on course needs the commissaire's explicit
+      // confirmation (payload.overlap): the riders of the earlier wave stay on their wave, nothing is closed for them.
+      const overlap = action.payload.overlap === true;
+      if (running && !overlap) return notApplied("locked");
       const wanted = action.payload.categoryUuids;
       // A category with no wave yet (heat null/0: the app derives its wave from the start
       // time) is started when the Device names it, and takes this wave from then on.
@@ -380,8 +383,9 @@ export function applyAction(state: RaceState, action: RaceAction, atMs: number):
         (c) => inWave(c) && !c.ignored && c.status !== "running" && c.status !== "finished" && (!wanted || wanted.includes(c.uuid)),
       );
       if (cats.length === 0) return { applied: true, changes: ch }; // first start wins; nothing left to start
-      // Close out riders of already-finished categories still on track (prior-wave sweep).
-      for (const r of Object.values(state.riders)) {
+      // Close out riders of already-finished categories still on track (prior-wave sweep). Never on a confirmed overlap:
+      // starting another wave must not close unfinished riders.
+      for (const r of overlap ? [] : Object.values(state.riders)) {
         if (r.raceStatus !== "running") continue;
         if (categoryOfRider(state, r)?.status === "finished") {
           if (!OUT.has(r.status)) r.status = "finished";

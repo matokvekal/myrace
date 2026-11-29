@@ -111,7 +111,8 @@ export interface ActionPayloads {
   StatusCorrection: { riderUuid: RiderUuid; status: StatusCorrectionValue };
   RiderRemoved: { riderUuid: RiderUuid; rule: RemovalRule | null };
   /** Start a wave, or only some of its categories (a start group). */
-  WaveStarted: { heat: number; categoryUuids?: CategoryUuid[] };
+  /** overlap: the commissaire explicitly confirmed starting this wave while another is still on course. Absent = one wave at a time. */
+  WaveStarted: { heat: number; categoryUuids?: CategoryUuid[]; overlap?: true };
   WaveFinished: { heat: number };
   CategoryFinished: { categoryUuid: CategoryUuid };
   CategoryAdded: { category: NewCategory };

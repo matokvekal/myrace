@@ -49,6 +49,8 @@ const RaceMode: React.FC<Props> = ({ raceUuid, categories }) => {
   // Start while an earlier wave is still on course: explain it here, before the
   // Start screen opens (the rule itself stays in StartManager + the server).
   const [blockedStart, setBlockedStart] = useState<{ wave: number; active: number } | null>(null);
+  // The commissaire confirmed starting this wave alongside the running one (carried into its Start sheet).
+  const [overlapWave, setOverlapWave] = useState<number | null>(null);
   const startBlockedBy = (w: number): number | null =>
     waveStatusMap.get(w) === "upcoming" ? runningWaveOtherThan(categories, w) : null;
   const openWave = (w: number) => {
@@ -249,6 +251,7 @@ const RaceMode: React.FC<Props> = ({ raceUuid, categories }) => {
           wave={blockedStart.wave}
           onBack={() => setBlockedStart(null)}
           onGoToActive={() => { const a = blockedStart.active; setBlockedStart(null); navigate(`/race/${raceUuid}/heat/${a}`); }}
+          onStartAnyway={() => { const w = blockedStart.wave; setBlockedStart(null); setOverlapWave(w); setSelectedWave(w); setSheetView("summary"); setSheet((s) => s ?? startSheetSize(w)); }}
         />
       )}
       {changesWave != null && (
@@ -273,7 +276,7 @@ const RaceMode: React.FC<Props> = ({ raceUuid, categories }) => {
           onView={(v) => { setSheetView(v); if (v === "summary") setSheet(startSheetSize(selectedWave)); }}
           renderStart={() =>
             canViewScreen(raceUuid, "start")
-              ? <StartManager raceUuid={raceUuid} waveNum={selectedWave} categories={waveCategories} simple onFixCheckIn={() => setSheetView("checkin")} onBackToRace={() => setSheet(null)} />
+              ? <StartManager key={`${selectedWave}:${overlapWave === selectedWave}`} raceUuid={raceUuid} waveNum={selectedWave} categories={waveCategories} simple overlapConfirmed={overlapWave === selectedWave} onFixCheckIn={() => setSheetView("checkin")} onBackToRace={() => setSheet(null)} />
               : deny
           }
           renderCheckIn={() =>

@@ -27,6 +27,8 @@ interface Props {
   onFixCheckIn?: () => void;
   /** "Back to Race" on the wave-in-progress notice (e.g. close the race-day sheet). */
   onBackToRace?: () => void;
+  /** The commissaire already confirmed starting this wave alongside the one still on course (Race card notice). */
+  overlapConfirmed?: boolean;
 }
 
 interface StartGroup {
@@ -318,7 +320,7 @@ const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
   );
 };
 
-const StartManager: React.FC<Props> = ({ raceUuid, waveNum, categories, simple = false, onFixCheckIn, onBackToRace }) => {
+const StartManager: React.FC<Props> = ({ raceUuid, waveNum, categories, simple = false, onFixCheckIn, onBackToRace, overlapConfirmed = false }) => {
   const navigate = useNavigate();
   const { updateCategory, categories: allCategories } = useCategoryStore();
   const { riders, updateAllRiders } = useRiderStore();
@@ -347,6 +349,9 @@ const StartManager: React.FC<Props> = ({ raceUuid, waveNum, categories, simple =
     [otherWaveRunning, allCategories, raceUuid, waveNum]
   );
   const [blockedNotice, setBlockedNotice] = useState(false);
+  // Starting alongside a wave still on course needs an explicit confirmation (default: one wave at a time).
+  const [overlapOk, setOverlapOk] = useState(overlapConfirmed);
+  const [pendingGroup, setPendingGroup] = useState<StartGroup | null>(null);
   const [countdown, setCountdown] = useState<{ groupId: string; seconds: number } | null>(null);
 const [editingStartId, setEditingStartId] = useState<string | null>(null);
   // 0.3.6: start groups / start times are schedule configuration (owner, admin) — judges only start.
@@ -585,9 +590,11 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
     return issues;
   };
 
-  const startGroup = async (group: StartGroup) => {
-    // Only one wave may run at a time.
-    if (otherWaveRunning) {
+  const startGroup = async (group: StartGroup, forceOverlap = false) => {
+    // One wave at a time unless the commissaire explicitly confirmed starting alongside the running one.
+    const overlapStart = otherWaveRunning && (overlapOk || forceOverlap);
+    if (otherWaveRunning && !overlapStart) {
+      setPendingGroup(group);
       setBlockedNotice(true);
       return;
     }
@@ -609,6 +616,7 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
     const startPayload = {
       heat: groupCats[0]?.heat ?? Number(waveNum),
       categoryUuids: groupCats.filter((c) => c.status === "upcoming" && c.uuid).map((c) => c.uuid!),
+      ...(overlapStart ? { overlap: true as const } : {}),
     };
     if (!liveAllows(raceUuid, "WaveStarted", startPayload)) return;
     if (isLiveRace(raceUuid) && startPayload.categoryUuids.length) void liveDispatch(raceUuid, "WaveStarted", startPayload);
@@ -649,7 +657,8 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
     // finished but who is still "running" (was on the road when the race ended)
     // is finalized now, so starting a new wave leaves no ghosts behind on Live.
     // They are credited as finishers on the laps they completed — never DNF.
-    for (const r of raceRiders()) {
+    // Never on a confirmed overlap: starting another wave must not close unfinished riders.
+    for (const r of overlapStart ? [] : raceRiders()) {
       if (r.raceStatus !== "running") continue;
       const cat = allCats.find((c) => riderInCategory(r, c));
       if (cat?.status === "finished") allUpdatedRiders.push(closeOutRiderOnTrack(r));
@@ -948,7 +957,9 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
     <>
       {otherWaveRunning && (
         <div className={styles.otherWaveBanner} data-testid="other-wave-banner">
-          {activeWave != null ? `Wave ${activeWave} is still in progress — finish it before starting Wave ${waveNum}.` : "Another wave is still in progress — finish it before starting this wave."}
+          {overlapOk
+            ? `Wave ${activeWave ?? ""} is still racing. Wave ${waveNum} will start alongside it; riders of both waves stay on their own wave.`
+            : activeWave != null ? `Wave ${activeWave} is still in progress — finish it before starting Wave ${waveNum}.` : "Another wave is still in progress — finish it before starting this wave."}
           {activeWave != null && (
             <button type="button" className={styles.otherWaveGo} onClick={() => navigate(`/race/${raceUuid}/heat/${activeWave}`)}>
               Go to Wave {activeWave}
@@ -963,6 +974,7 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
           wave={waveNum}
           onBack={() => { setBlockedNotice(false); onBackToRace?.(); }}
           onGoToActive={() => { setBlockedNotice(false); if (activeWave != null) navigate(`/race/${raceUuid}/heat/${activeWave}`); }}
+          onStartAnyway={pendingGroup ? () => { const g = pendingGroup; setBlockedNotice(false); setOverlapOk(true); setPendingGroup(null); void startGroup(g, true); } : undefined}
         />
       )}
     </>
@@ -1031,7 +1043,7 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
                       type="button"
                       data-testid="start-all"
                       className={`${styles.simpleBtn} ${styles.simpleStart} ${blocked ? styles.btnBlocked : ""}`}
-                      aria-disabled={blocked || otherWaveRunning}
+                      aria-disabled={blocked || (otherWaveRunning && !overlapOk)}
                       onClick={() => startGroup(group)}
                     >
                       <Play size={15} /> Start Now
@@ -1040,9 +1052,9 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
                       type="button"
                       className={`${styles.simpleBtn} ${blocked ? styles.btnBlocked : ""}`}
                       disabled={countdown?.groupId === group.id}
-                      aria-disabled={blocked || otherWaveRunning}
+                      aria-disabled={blocked || (otherWaveRunning && !overlapOk)}
                       onClick={() => {
-                        if (otherWaveRunning) { setBlockedNotice(true); return; }
+                        if (otherWaveRunning && !overlapOk) { setPendingGroup(group); setBlockedNotice(true); return; }
                         const errors = validateGroup(group);
                         if (errors.length > 0) { setStartError(errors); return; }
                         setCountdown({ groupId: group.id, seconds: 60 });
@@ -1512,11 +1524,11 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
                   {[30, 60, 120].map((sec) => (
                     <button
                       key={sec}
-                      className={`${styles.countdownBtn} ${totalIssues > 0 || otherWaveRunning ? styles.btnBlocked : ""}`}
-                      aria-disabled={totalIssues > 0 || otherWaveRunning}
+                      className={`${styles.countdownBtn} ${totalIssues > 0 || (otherWaveRunning && !overlapOk) ? styles.btnBlocked : ""}`}
+                      aria-disabled={totalIssues > 0 || (otherWaveRunning && !overlapOk)}
                       title={totalIssues > 0 ? "Resolve check-in / laps issues first" : undefined}
                       onClick={() => {
-                        if (otherWaveRunning) { setBlockedNotice(true); return; }
+                        if (otherWaveRunning && !overlapOk) { setPendingGroup(group); setBlockedNotice(true); return; }
                         const errors = validateGroup(group);
                         if (errors.length > 0) { setStartError(errors); return; }
                         setCountdown({ groupId: group.id, seconds: sec });
@@ -1527,8 +1539,8 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
                   ))}
                   <button
                     data-testid="start-all"
-                    className={`${styles.startBtn} ${totalIssues > 0 || otherWaveRunning ? styles.btnBlocked : ""}`}
-                    aria-disabled={totalIssues > 0 || otherWaveRunning}
+                    className={`${styles.startBtn} ${totalIssues > 0 || (otherWaveRunning && !overlapOk) ? styles.btnBlocked : ""}`}
+                    aria-disabled={totalIssues > 0 || (otherWaveRunning && !overlapOk)}
                     title={totalIssues > 0 ? "Resolve check-in / laps issues first" : undefined}
                     onClick={() => startGroup(group)}
                   >

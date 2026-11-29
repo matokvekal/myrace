@@ -174,6 +174,21 @@ const Heat: React.FC = () => {
     () => scheduleWaves.find((w) => w.waveNum === heatId),
     [scheduleWaves, heatId]
   );
+  // Another wave that is still racing (an overlap the commissaire confirmed at the start): its riders stay reachable
+  // from here, with their own crossings recorded on THEIR wave's Live screen.
+  const otherRunningWaves = useMemo(() => {
+    const schedule = buildSchedule(categories, DEFAULT_WAVE_GAP_MINUTES);
+    return scheduleWaves
+      .filter((w) => w.waveNum !== heatId && w.status === "running")
+      .map((w) => {
+        const cats = [...(schedule.get(w.waveNum)?.values() ?? [])].flat();
+        const onCourse = storeRiders.filter(
+          (r) => r.raceUuid === raceUuid && r.raceStatus === "running" && !["DNF", "DSQ", "DNS"].includes(r.status) && cats.some((c) => riderInCategory(r, c)),
+        ).length;
+        return { waveNum: w.waveNum, onCourse };
+      });
+  }, [scheduleWaves, categories, storeRiders, heatId, raceUuid]);
+
   const handleWaveChange = (nextHeatId: number) => {
     if (nextHeatId === heatId) return;
     navigate(`/race/${raceUuid}/heat/${nextHeatId}`);
@@ -1404,6 +1419,15 @@ const Heat: React.FC = () => {
             </button>
           </div>
 
+          {otherRunningWaves.length > 0 && (
+            <div className={styles.otherWaves} data-testid="live-other-waves">
+              {otherRunningWaves.map((w) => (
+                <button key={w.waveNum} type="button" className={styles.otherWaveBtn} data-testid={`live-other-wave-${w.waveNum}`} onClick={() => handleWaveChange(w.waveNum)}>
+                  Wave {w.waveNum} is still racing · {w.onCourse} on course →
+                </button>
+              ))}
+            </div>
+          )}
           <div className={styles.ridersWrapper}>
             <div className={styles.riderGrid}>
               {displayedRiders.map((rider) => (

@@ -1602,3 +1602,21 @@
   font-style: italic;
 }
 :root[data-skin="gaming"] .finishWaveBtn svg { color: #ff8fc7; }
+
+/* Another wave still racing (confirmed overlap): a quiet link to its Live screen */
+.otherWaves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 8px 6px;
+}
+.otherWaveBtn {
+  padding: 5px 10px;
+  border: 1px solid #f0cf7a;
+  border-radius: 999px;
+  background: #fff8e1;
+  color: #7a5200;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}

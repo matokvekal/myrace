@@ -42,3 +42,15 @@ describe("storage", () => {
     expect(code).toMatch(/INSERT INTO schema_migrations \(version\) VALUES \('016-uci-rule-flags'\) ON CONFLICT/);
   });
 });
+
+describe("WaveStarted overlap (feature 2)", () => {
+  const start = { heat: 2, categoryUuids: [U] };
+  it("accepts overlap: true only; a start without it is unchanged", () => {
+    expect(payloadError("WaveStarted", start)).toBeNull();
+    expect(payloadError("WaveStarted", { ...start, overlap: true })).toBeNull();
+    expect(payloadError("WaveStarted", { ...start, overlap: false })).not.toBeNull();
+    expect(payloadError("WaveStarted", { ...start, overlap: "yes" })).not.toBeNull();
+    expect(payloadError("WaveStarted", { heat: 2, overlaps: true })).not.toBeNull();
+  });
+});
+
