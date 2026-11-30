@@ -547,3 +547,18 @@
 }
 .sponsor img, .sponsor video { max-width: 100%; max-height: 5em; object-fit: contain; }
 @media (prefers-reduced-motion: reduce) { .tickerTrack { animation: none; padding-left: 1em; } }
+
+/* ---- scene transition: a veil in the page colour fades out when a scene changes (no layout impact) ---- */
+.sceneVeil {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: var(--tv-bg-2);
+  opacity: 0;
+  animation-name: tvVeil;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+@keyframes tvVeil { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sceneVeil { display: none; } }

@@ -138,3 +138,27 @@ describe("AutoBroadcast", () => {
     expect(screen.queryByTestId(/tv-slot-/)).toBeNull();
   });
 });
+
+describe("themes and transitions", () => {
+  it("an unknown theme falls back to the default; a theme only carries colour variables", async () => {
+    const { resolveTheme, TV_THEMES, themeStyle } = await import("../core/themes");
+    expect(resolveTheme("nope").id).toBe("default");
+    expect(resolveTheme(null).id).toBe("default");
+    expect(resolveTheme("night").id).toBe("night");
+    for (const t of TV_THEMES) for (const k of Object.keys(t.vars)) expect(k.startsWith("--tv-")).toBe(true);
+    expect((themeStyle("night") as Record<string, string>)["--tv-bg-2"]).toBeTruthy();
+  });
+
+  it("a scene change re-keys the transition veil; transitionMs 0 renders none", () => {
+    vi.useFakeTimers();
+    const { unmount } = render(<AutoBroadcast input={before} />);
+    const first = screen.getByTestId("tv-veil");
+    expect(first).toHaveStyle({ animationDuration: `${DEFAULT_BROADCAST_CONFIG.transitionMs}ms` });
+    act(() => { vi.advanceTimersByTime(DEFAULT_BROADCAST_CONFIG.dwellMs.beforeRace + 100); });
+    expect(screen.getByTestId("tv-veil")).not.toBe(first);
+    unmount();
+    render(<AutoBroadcast input={before} config={withConfig({ transitionMs: 0 })} />);
+    expect(screen.queryByTestId("tv-veil")).toBeNull();
+    vi.useRealTimers();
+  });
+});

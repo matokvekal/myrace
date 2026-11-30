@@ -35,7 +35,7 @@ Playwright (demo-race specs, mocked API): see the result line appended at the bo
 - A rider who has finished cannot be removed after the race is official; only reinstatement is possible then.
 - After an amendment, spectators with an already-open public page need a reload (polling had closed after Finish Race).
 - The client's amend control is shown to anyone with Team view + results update; the server enforces owner / full-scope admin (a mismatched user gets a 403).
-- Race TV: no theme registry, no animated transitions (instant swap), no Playwright spec for Auto mode, sponsors are static config only.
+- Race TV: themes (`theme=`), scene veil transition and `tvspeed=` preview are done; sponsors are static config only.
 - Dashboard: **horizontal previous/next race navigation inside Schedule and the NOT FINISHED mark for expired races were not built.** Home shows LIVE/UPCOMING and FINISHED sections; "See All" keeps the old search/sort/favorites list.
 - Min lap: values outside the quick choices (30 s, 90 s, …) remain reachable through "Other…".
 - A pre-existing test (`LIVE refresh rule`) used a UTC date for an Asia/Jerusalem race day and failed for two hours each night; the test was corrected, the app was not changed.

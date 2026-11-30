@@ -151,6 +151,8 @@ function SpectatorRace({ token }: { token: string }) {
     return (
       <BroadcastView
         auto={!params.has("tab")}
+        theme={params.get("theme")}
+        speed={Number(params.get("tvspeed")) || 1}
         race={race}
         tab={tab}
         waves={waves}

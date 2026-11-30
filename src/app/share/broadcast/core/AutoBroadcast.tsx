@@ -6,6 +6,7 @@ import { Ticker, SponsorSlot } from "./Chrome";
 import { buildSnapshot, type SnapshotInput } from "./snapshot";
 import { buildTicker } from "./ticker";
 import { DEFAULT_SCENES } from "../scenes/Scenes";
+import styles from "../broadcast.module.css";
 import type { BroadcastConfig, SceneDefinition } from "./types";
 
 /**
@@ -21,7 +22,8 @@ export function AutoBroadcast({ input, config = DEFAULT_BROADCAST_CONFIG, scenes
   if (!scene) return null;
   const Scene = scene.Component;
   return (
-    <div data-testid="tv-auto" data-scene={scene.id} style={{ display: "contents" }}>
+    <div data-testid="tv-auto" data-scene={scene.id} data-theme={config.theme} style={{ display: "contents" }}>
+      {config.transitionMs > 0 && <div key={scene.id} className={styles.sceneVeil} data-testid="tv-veil" style={{ animationDuration: `${config.transitionMs}ms` }} aria-hidden="true" />}
       <SceneBoundary sceneId={scene.id} onError={onSceneError}>
         <Scene snapshot={snapshot} />
       </SceneBoundary>

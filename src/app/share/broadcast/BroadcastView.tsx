@@ -21,6 +21,8 @@ import { BroadcastRace } from "./BroadcastRace";
 import { BroadcastResults } from "./BroadcastResults";
 import { useRecentActivity, useWakeLock } from "./useBroadcast";
 import { AutoBroadcast } from "./core/AutoBroadcast";
+import { withConfig } from "./core/config";
+import { themeStyle, resolveTheme } from "./core/themes";
 import styles from "./broadcast.module.css";
 
 /** Browser fullscreen — only works from a user gesture (a click); failures are ignored. */
@@ -53,6 +55,10 @@ export function BroadcastView(props: {
   updatedAt: number | null;
   /** Race TV rotates its scenes by itself (default when the link names no tab); picking a tab switches to that one view. */
   auto?: boolean;
+  /** Theme id (`theme=` in the TV link); unknown or missing = the default look. */
+  theme?: string | null;
+  /** Preview speed-up of the scene timings (`tvspeed=` in the link, 1..30). Default 1. */
+  speed?: number;
   onSelectTab: (t: ShareTab) => void;
   onExit: () => void;
 }) {
@@ -77,6 +83,14 @@ export function BroadcastView(props: {
     }),
     [props.race, props.waves, props.categories, props.ridersByCat, props.categoriesByKey, props.approvals, props.resultsApproval, props.clockOffsetMs, props.freshness, props.updatedAt],
   );
+  const theme = resolveTheme(props.theme);
+  const speed = Math.min(30, Math.max(1, Number(props.speed) || 1));
+  const config = useMemo(() => {
+    const base = withConfig({ theme: theme.id });
+    if (speed === 1) return base;
+    const dwellMs = Object.fromEntries(Object.entries(base.dwellMs).map(([k, v]) => [k, Math.max(300, Math.round(v / speed))])) as typeof base.dwellMs;
+    return withConfig({ theme: theme.id, dwellMs, transitionMs: Math.round(base.transitionMs / speed) });
+  }, [theme.id, speed]);
   const active = useRecentActivity();
   useWakeLock(true);
 
@@ -100,9 +114,9 @@ export function BroadcastView(props: {
   const fullscreen = typeof document !== "undefined" && !!document.fullscreenElement;
 
   return (
-    <div className={styles.tv} data-testid="tv-view" data-tab={autoMode ? "auto" : tab} data-freshness={props.freshness} data-idle={active ? undefined : "true"}>
+    <div className={styles.tv} data-testid="tv-view" data-tab={autoMode ? "auto" : tab} data-freshness={props.freshness} data-idle={active ? undefined : "true"} data-theme={theme.id} style={themeStyle(theme.id)}>
       {autoMode ? (
-        <AutoBroadcast input={snapshotInput} />
+        <AutoBroadcast input={snapshotInput} config={config} />
       ) : tab === "live" ? (
         <BroadcastLive {...common} />
       ) : tab === "results" ? (
