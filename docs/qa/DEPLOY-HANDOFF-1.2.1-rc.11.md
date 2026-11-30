@@ -1,13 +1,9 @@
 # Handoff to the Linux release agent — 1.2.1-rc.11
 
-## 0. BLOCKER to resolve first: production is on 1.2.1-rc.10 (`1c711ee`) and that commit is NOT in this branch
-- `git cat-file -t 1c711ee` fails in this repository and `git ls-remote origin` shows no commit `1c711ee`, no `rc.9`/`rc.10` tag and no branch whose `version.json` says rc.9/rc.10 (newest tag: `v1.2.1-rc.8`). The rc.10 source was never pushed to `origin`, so it could not be fetched, compared or merged from the Windows machine.
-- This branch is based on `35d5c36` (1.2.1-rc.8). Whatever rc.9 and rc.10 changed in production is therefore **not** included. Do not deploy rc.11 over rc.10 until that is merged: it would silently undo those changes.
-- To do (needs the rc.10 source pushed, e.g. `git push origin <rc10-branch>` from where it was built): `git merge 1c711ee` into `feature/uci-waves-correction-tv`, then check **migration numbers** (016 and 017 here may collide with migrations added in rc.9/rc.10 - renumber ours and update `server/deploy/release-markers.txt` and the `race_events_type_check` list if so), re-run the client/server/Playwright suites, and only then pack.
-- Until then this release is documented, committed and pushed, but is NOT deployable.
+Branch `feature/uci-waves-correction-tv` (base `35d5c36` = 1.2.1-rc.8). Built and tested on a Windows developer machine with no PostgreSQL; deployment is done by the Linux release agent only. Do **not** merge into the production branch; this release goes to **TEST first**.
 
-Branch `feature/uci-waves-correction-tv` (base `35d5c36` = 1.2.1-rc.8). Built and tested on a Windows developer machine that has **no PostgreSQL and no way to deploy**. Everything below is for the Linux side. Do **not** merge into the production branch; this release goes to **TEST first**.
-
+## 0. Production baseline - verified, no blocker
+Production runs 1.2.1-rc.10 (`1c711ee`). The Linux investigation confirmed that rc.9 and rc.10 changed `version.json` only, and that rc.10 is built on `35d5c36`. Verified here: `35d5c36` is an ancestor of this branch (`git merge-base --is-ancestor 35d5c36 HEAD`), so every code change in production is included. Production migrations are 001-015; ours are 016 and 017, no number conflict. `1c711ee` itself is not on `origin` and needs no merge (no code differs). Rollback target = what production runs now (rc.10).
 ## 0b. Target check (mandatory first step)
 Before any step, print and confirm the target: host name, `COMMISSAIRE_ENV`/domain, `current_database()`, and that the API's `shared/.env` points at the TEST database, **not** `commissaire`. If anything names production, stop and report. A database used for tests must end in `_test`.
 
