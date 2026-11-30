@@ -162,3 +162,16 @@ describe("themes and transitions", () => {
     vi.useRealTimers();
   });
 });
+
+describe("resilience (QA review)", () => {
+  it("even when the last-resort scene throws, something stays on air; a throwing eligible() just skips that scene", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const allBroken: SceneDefinition[] = DEFAULT_SCENES.map((s) => ({ ...s, Component: () => { throw new Error("boom"); } }));
+    render(<AutoBroadcast input={before} scenes={allBroken} />);
+    expect(screen.getByTestId("tv-scene-failed")).toHaveTextContent("Race TV");
+    spy.mockRestore();
+    const bad: SceneDefinition[] = DEFAULT_SCENES.map((s) => (s.id === "beforeRace" ? { ...s, eligible: () => { throw new Error("x"); } } : s));
+    expect(buildPlaylist(snap(before), DEFAULT_BROADCAST_CONFIG, bad)).not.toContain("beforeRace");
+    expect(buildPlaylist(snap(before), DEFAULT_BROADCAST_CONFIG, bad).length).toBeGreaterThan(0);
+  });
+});

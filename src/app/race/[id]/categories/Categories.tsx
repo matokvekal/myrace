@@ -443,7 +443,8 @@ const Categories: React.FC<CategoriesProps> = ({ raceUuid }) => {
         />
         <span className={styles.allNote}>all categories</span>
       </label>
-      <label className={styles.formLine} title="A rider's next passage counts only after this long. Off = every tap counts. New races: 3 min. Applies to all categories.">
+      {/* A div, not a label: a label would forward a tap on its text to the first chip ("Off"). */}
+      <div className={styles.formLine} role="group" aria-label="Min lap time" title="A rider's next passage counts only after this long. Off = every tap counts. New races: 3 min. Applies to all categories.">
         <span className={styles.fieldLabel}>Min lap time</span>
         <MinLapControl
           value={race.minLapSeconds}
@@ -451,7 +452,7 @@ const Categories: React.FC<CategoriesProps> = ({ raceUuid }) => {
           onChange={(seconds) => void updateRace({ ...race, minLapSeconds: seconds })}
         />
         <span className={styles.allNote}>all categories</span>
-      </label>
+      </div>
     </>
   ) : null;
 

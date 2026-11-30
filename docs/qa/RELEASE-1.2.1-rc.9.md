@@ -55,3 +55,6 @@ Playwright (demo-race specs, mocked API): see the result line appended at the bo
 
 ## Appendix — final Playwright run (2026-11-30)
 Full suite: **88 passed, 17 skipped (API-backed), 5 failed** — all five in `tests/live-motion.spec.ts`. Cause: the spec built the race day from a UTC date while the app judges it in Asia/Jerusalem, wrong for two hours every night (the run was at ~22:30 UTC). Spec corrected (test only); `live-motion.spec.ts` re-run: **7 passed**. No app change. The remaining specs were not re-run after that one-line spec fix (they do not use that date).
+
+## Appendix — independent QA review of features 4-6
+Defects found and fixed: (4) the Min lap row was a `<label>`, so tapping its text forwarded to the "Off" chip — now a `div` with a regression test; (5) a throwing last-resort scene left a blank screen — the boundary now shows a plain "Race TV" card; `eligible()` throwing is treated as not eligible; ticker/sponsors have their own boundary. Left as is (by design, documented): Recap mode keeps its own 6 min lap filter even when the race is set to Off; a stale "upcoming" race stays in the top row (with NOT FINISHED after 24 h), nothing is finished automatically.

@@ -14,6 +14,7 @@ export class SceneBoundary extends React.Component<{ sceneId: SceneId; onError: 
     if (prev.sceneId !== this.props.sceneId && this.state.failed) this.setState({ failed: false });
   }
   render() {
-    return this.state.failed ? <div data-testid="tv-scene-failed" /> : this.props.children;
+    // Never blank: even when the last-resort scene fails, a plain card stays on air.
+    return this.state.failed ? <div data-testid="tv-scene-failed" style={{ gridColumn: "1 / -1", gridRow: "1 / -1", display: "grid", placeItems: "center", fontWeight: 800, fontSize: "3em" }}>Race TV</div> : this.props.children;
   }
 }

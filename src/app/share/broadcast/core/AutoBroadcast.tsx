@@ -9,6 +9,16 @@ import { DEFAULT_SCENES } from "../scenes/Scenes";
 import styles from "../broadcast.module.css";
 import type { BroadcastConfig, SceneDefinition } from "./types";
 
+class ChromeBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 /**
  * Automatic Race TV: picks the scenes that make sense for where the race stands and rotates them. It reads the public
  * snapshot only; it never changes data or computes a result. One failing scene is skipped; the screen is never empty.
@@ -27,10 +37,13 @@ export function AutoBroadcast({ input, config = DEFAULT_BROADCAST_CONFIG, scenes
       <SceneBoundary sceneId={scene.id} onError={onSceneError}>
         <Scene snapshot={snapshot} />
       </SceneBoundary>
-      <Ticker items={ticker} speedPxPerSec={config.ticker.speedPxPerSec} />
-      {config.slots.map((slot) => (
-        <SponsorSlot key={slot.id} slot={slot} />
-      ))}
+      {/* Ticker and sponsors have their own boundary: a failure there never takes the scene down. */}
+      <ChromeBoundary>
+        <Ticker items={ticker} speedPxPerSec={config.ticker.speedPxPerSec} />
+        {config.slots.map((slot) => (
+          <SponsorSlot key={slot.id} slot={slot} />
+        ))}
+      </ChromeBoundary>
     </div>
   );
 }

@@ -88,4 +88,14 @@ describe("in the category form (the race-level setting, not a copy)", () => {
     await waitFor(() => expect(useRaceStore.getState().races[0].minLapSeconds).toBe(300));
     expect(useRaceStore.getState().races[0]).toMatchObject({ name: "Cup", uuid: RACE });
   });
+
+  it("tapping the row's label text never changes the setting (the row is not a <label> forwarding to Off)", async () => {
+    const user = userEvent.setup();
+    render(<Categories raceUuid={RACE} />);
+    await user.click(screen.getByRole("button", { name: "Edit Elite" }));
+    await user.click(screen.getByText("Min lap time"));
+    await user.click(screen.getAllByText("all categories").at(-1)!);
+    expect(useRaceStore.getState().races[0].minLapSeconds).toBe(60);
+    expect(screen.getByTestId("min-lap-60")).toHaveAttribute("aria-checked", "true");
+  });
 });

@@ -12,6 +12,15 @@ export const PHASE_ORDER: Record<BroadcastPhase, SceneId[]> = {
   finished: ["finalResults", "raceOverview"],
 };
 
+/** A scene that throws while deciding is simply not eligible. */
+function safeEligible(scene: SceneDefinition | undefined, snapshot: BroadcastSnapshot): boolean {
+  try {
+    return !!scene?.eligible(snapshot);
+  } catch {
+    return false;
+  }
+}
+
 /** The playlist for this moment. Pure: same snapshot + config + failures, same list. Never empty. */
 export function buildPlaylist(
   snapshot: BroadcastSnapshot,
@@ -20,7 +29,7 @@ export function buildPlaylist(
   failed: ReadonlySet<SceneId> = new Set(),
 ): SceneId[] {
   const byId = new Map(scenes.map((s) => [s.id, s]));
-  const airs = (id: SceneId) => !config.disabled.includes(id) && !failed.has(id) && !!byId.get(id)?.eligible(snapshot);
+  const airs = (id: SceneId) => !config.disabled.includes(id) && !failed.has(id) && safeEligible(byId.get(id), snapshot);
   const list = PHASE_ORDER[snapshot.phase].filter(airs);
   if (list.length > 0) return list;
   // Everything eligible failed or is switched off: the overview if it can still air, else the static card.
