@@ -51,6 +51,7 @@ describe("cloud PostgreSQL only", () => {
 
 describe("tests never reach production data", () => {
   const TEST_DB = "postgresql://commissaire_app:pw@db.commissaire.us:5432/commissaire_test?sslmode=require";
+  const LOCAL_TEST_DB = "postgresql://commissaire_test:commissaire_test@127.0.0.1:55432/commissaire_test";
   it("NODE_ENV=test requires skipping server/.env", () => {
     expect(() => parseEnv({ ...base, NODE_ENV: "test", DATABASE_URL: TEST_DB, COMMISSAIRE_SKIP_DOTENV: undefined })).toThrow(/must not read server\/\.env/);
   });
@@ -58,6 +59,43 @@ describe("tests never reach production data", () => {
     for (const url of [CLOUD, base.DATABASE_URL, "postgresql://u:p@db.commissaire.us/elnino", "postgresql://u:p@db.commissaire.us/commissaire_testing", "postgresql://u:p@db.commissaire.us/"]) {
       expect(() => parseEnv({ ...base, NODE_ENV: "test", DATABASE_URL: url }), url).toThrow(/dedicated test database/);
     }
-    expect(parseEnv({ ...base, NODE_ENV: "test", DATABASE_URL: TEST_DB }).DATABASE_URL).toBe(TEST_DB);
+    expect(parseEnv({ ...base, NODE_ENV: "test", DATABASE_URL: LOCAL_TEST_DB }).DATABASE_URL).toBe(LOCAL_TEST_DB);
+  });
+  it("a *_test database on another machine needs TEST_DATABASE_ALLOW_REMOTE=1 (a copied URL is never used by accident)", () => {
+    expect(() => parseEnv({ ...base, NODE_ENV: "test", DATABASE_URL: TEST_DB })).toThrow(/dedicated test database/);
+    expect(parseEnv({ ...base, NODE_ENV: "test", DATABASE_URL: TEST_DB, TEST_DATABASE_ALLOW_REMOTE: "1" }).DATABASE_URL).toBe(TEST_DB);
+  });
+});
+
+describe("isolated TEST deployment", () => {
+  const testEnv = {
+    ...base,
+    NODE_ENV: "production",
+    DEPLOYMENT_ENV: "test",
+    HOST: "127.0.0.1",
+    PORT: "5100",
+    DATABASE_URL: "postgresql://commissaire_test_app:secret@127.0.0.1:5432/commissire_test",
+    APP_URL: "https://test.commissaire.us",
+    CORS_ORIGINS: "https://test.commissaire.us",
+    MAIL_TRANSPORT: "log",
+    SMS_ENABLED: "false",
+    TRIAL_ACCESS_ENABLED: "false",
+  };
+
+  it("accepts only the dedicated local TEST backend configuration", () => {
+    expect(parseEnv(testEnv).DEPLOYMENT_ENV).toBe("test");
+  });
+
+  it.each([
+    ["production database", { DATABASE_URL: "postgresql://commissaire_test_app:secret@127.0.0.1:5432/commissaire" }],
+    ["remote database host", { DATABASE_URL: "postgresql://commissaire_test_app:secret@db.example:5432/commissire_test" }],
+    ["wrong database role", { DATABASE_URL: "postgresql://commissaire_app:secret@127.0.0.1:5432/commissire_test" }],
+    ["production port", { PORT: "5000" }],
+    ["production origin", { APP_URL: "https://commissaire.us", CORS_ORIGINS: "https://commissaire.us" }],
+    ["SMTP", { MAIL_TRANSPORT: "smtp", SMTP_URL: "smtp://mail.example" }],
+    ["SMS", { SMS_ENABLED: "true" }],
+    ["trial links", { TRIAL_ACCESS_ENABLED: "true" }],
+  ])("rejects %s", (_reason, overrides) => {
+    expect(() => parseEnv({ ...testEnv, ...overrides })).toThrow(/Invalid TEST deployment/);
   });
 });

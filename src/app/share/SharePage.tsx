@@ -1,154 +1,130 @@
 /**
- * The shared race page — what a GUEST sees when opening a race's share link
- * (/share/:token). Read-only and standalone: data comes only from the public
- * endpoints (services/live/publicRace.ts), never from the management API, the
- * local stores or IndexedDB, so nothing here can change a race.
+ * The public spectator page (0.3.4) — what anyone sees when opening a race's share
+ * link (/share/:token). No sign-in, read-only, standalone: data comes only from the
+ * public endpoints (services/live/publicRace.ts via usePublicRaceFeed), never from
+ * the management API, the local stores, IndexedDB or a socket, so nothing here can
+ * change a race.
  *
- * Tabs: Info · Riders · Categories · Schedule · Board · Results.
+ * 2.0: three tabs — RACE (default: active wave + schedule), RESULTS (official, only once the
+ * race is finished; Only Finishers / Filter by Wave) and LIVE (provisional standings of the
+ * running wave, computed in the browser). `?tab=race|results|live` (a 0.3.2 `?tab=board`
+ * link opens RACE); tab changes are history entries so Back/Forward work. `?view=tv` is the
+ * full-screen broadcast presentation (broadcast/), same data and rules.
  *
- * Guest polling (shared/race/guestPolling.ts, enforced by the server too):
- * starts when the page opens, runs while the race is active, stops when the
- * race is finished or 24 h after its scheduled start (the server then answers
- * 410 and the page loads the race one last time). Paused while the tab is hidden.
+ * 0.3.5: a category is APPROVED only when the server says so (a judge typed APPROVED and
+ * the result hasn't changed since); otherwise its rankings show as PROVISIONAL. The podium
+ * is shown only for APPROVED categories.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { Calendar, Clock, ExternalLink, MapPin, Radio, Search, Trophy, Users } from "lucide-react";
-import { fetchPublicChanges, fetchPublicRace, PublicApiError, type PublicPolling } from "@/services/live/publicRace";
-import { guestPollingOpen } from "../../shared/race/guestPolling";
-import type { SharedCategory, SharedRace, SharedRider } from "../../shared/race/state";
-import { safeHttpUrl } from "@/utils/safeUrl";
+import React, { Fragment, useEffect, useMemo, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { BadgeCheck, Calendar, ChevronDown, Clock, MapPin, Radio, RefreshCw, Trophy, Tv } from "lucide-react";
+import type { SharedCategory } from "../../shared/race/state";
+import type { CategoryApprovalView, ResultsApprovalView } from "../../shared/race/approval";
+import { ResultsStatusBadge } from "./results/ResultsStatusBadge";
+import type { RiderProps } from "@/types/types";
+import RiderLapTable from "../race/[id]/results/RiderLapTable";
+import { STATUS_LABEL } from "@/utils/statusLabels";
+import { removalLabel } from "../../shared/race/classification/labels";
+import { usePublicRaceFeed, type PublicRider } from "./usePublicRaceFeed";
+import { shareTabFromParam, type ShareTab } from "./publicRefresh";
+import { rememberOtherRace } from "./otherRaces";
 import styles from "./sharePage.module.css";
+import { ridersByCategory, summarizeWaves, categoryKey as waveCategoryKey } from "./waves/activeWaves";
+import { ActiveWaveStrip } from "./waves/ActiveWaveStrip";
+import { useTicker } from "./waves/raceClock";
+import { feedFreshness } from "./feedStatus";
+import { LiveTab } from "./live/LiveTab";
+import liveStyles from "./live/live.module.css";
+import { ResultsFilters } from "./results/ResultsFilters";
+import { filterResultCategories, filterResultRiders, NO_RESULTS_FILTER, resultWaves, type ResultsFilterState } from "./results/resultFilterRules";
+import resultStyles from "./results/results.module.css";
+import { rankRiders } from "./results/officialOrder";
+import { BroadcastView, enterFullscreen } from "./broadcast/BroadcastView";
+import { MyRidersContext, useMyRiders } from "./myRiders/myRiders";
 
-type Rider = Partial<SharedRider>;
-type Tab = "info" | "riders" | "categories" | "schedule" | "board" | "results";
-const TABS: { key: Tab; label: string }[] = [
-  { key: "info", label: "Info" },
-  { key: "riders", label: "Riders" },
-  { key: "categories", label: "Categories" },
-  { key: "schedule", label: "Schedule" },
-  { key: "board", label: "Board" },
+type Rider = PublicRider;
+const TABS: { key: ShareTab; label: string }[] = [
+  { key: "race", label: "Race" },
   { key: "results", label: "Results" },
+  { key: "live", label: "Live" },
 ];
 
 const OUT = ["DNF", "DSQ", "DNS"];
+const isOut = (r: Rider) => OUT.includes(String(r.status));
 const catKey = (name?: string | null, sub?: string | null) => `${name ?? ""}::${sub ?? ""}`;
 const fullName = (r: Rider) => [r.firstName, r.middleName, r.lastName].filter(Boolean).join(" ");
 const catLabel = (c: Pick<SharedCategory, "name" | "subCategory">) => (c.subCategory ? `${c.name} ${c.subCategory}` : c.name);
+const started = (c: SharedCategory) => c.status === "running" || c.startedAt != null;
 
-/** Classified first (by the server's category position), then on course by laps, then DNF/DSQ/DNS. */
-function rankRiders(list: Rider[]): Rider[] {
-  const score = (r: Rider) => (OUT.includes(String(r.status)) ? 2 : r.position_category ? 0 : 1);
-  return [...list].sort(
-    (a, b) =>
-      score(a) - score(b) ||
-      (a.position_category ?? 1e9) - (b.position_category ?? 1e9) ||
-      (b.lapsCounter ?? 0) - (a.lapsCounter ?? 0) ||
-      (a.bibNumber ?? 1e9) - (b.bibNumber ?? 1e9),
-  );
+// rankRiders (the RESULTS order) lives in results/officialOrder.ts, shared with the TV broadcast.
+
+type CatState = "upcoming" | "running" | "finished" | "unfinished";
+function categoryState(c: SharedCategory): CatState {
+  if (c.status === "running") return "running";
+  if ((c.status as string | null) === "unfinished") return "unfinished";
+  if (c.status === "finished" && c.startedAt != null) return "finished";
+  return "upcoming";
 }
 
-function statusText(r: Rider): string {
-  if (OUT.includes(String(r.status))) return String(r.status);
-  if (r.raceStatus === "finished" || r.status === "finished") return "Finished";
-  if (r.raceStatus === "running") return "On course";
-  return "Not started";
+/** NOT STARTED / STANDING (waiting in a started category) / RUNNING / FINISHED, or DNF/DSQ/DNS. */
+function riderStatus(r: Rider, cat: CatState): string {
+  if (isOut(r)) return String(r.status);
+  if (r.raceStatus === "finished" || r.status === "finished") return STATUS_LABEL.finished;
+  if (r.raceStatus === "running") return cat === "unfinished" ? STATUS_LABEL.unfinished : STATUS_LABEL.running;
+  return cat === "upcoming" ? STATUS_LABEL.upcoming : STATUS_LABEL.standing;
 }
 
-function categoryState(c: SharedCategory): string {
-  if (c.status === "running") return "Racing";
-  if (c.status === "finished") return c.startedAt != null ? "Finished" : "Not started";
-  return "Upcoming";
-}
+/** Remount per race: another race opened from Other Bike Races starts clean. */
+/** Screens wider than the largest tablet (iPad Pro landscape = 1366 px) open the TV screen by default. */
+export const TV_DEFAULT_MIN_WIDTH = 1367;
+const opensTvByDefault = () =>
+  typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(`(min-width: ${TV_DEFAULT_MIN_WIDTH}px)`).matches;
 
 export default function SharePage() {
   const { token = "" } = useParams();
-  const [race, setRace] = useState<Partial<SharedRace> | null>(null);
-  const [categories, setCategories] = useState<Map<string, SharedCategory>>(new Map());
-  const [riders, setRiders] = useState<Map<string, Rider>>(new Map());
-  const [polling, setPolling] = useState<PublicPolling | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [offline, setOffline] = useState(false);
-  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
-  const [tab, setTab] = useState<Tab>("board");
-  const seq = useRef(0);
+  return <SpectatorRace key={token} token={token} />;
+}
 
-  const loadAll = useCallback(async () => {
-    const r = await fetchPublicRace(token);
-    seq.current = r.lastSeq;
-    setRace(r.race);
-    setCategories(new Map(r.categories.map((c) => [c.uuid, c])));
-    setRiders(new Map(r.riders.filter((x) => x.uuid).map((x) => [x.uuid!, x])));
-    setPolling(r.polling);
-    setUpdatedAt(Date.now());
-    setOffline(false);
-  }, [token]);
-
-  // Open the race (always allowed — also once it is finished).
-  useEffect(() => {
-    let cancelled = false;
-    loadAll().catch((e) => {
-      if (!cancelled) setError(e instanceof PublicApiError && e.status === 404 ? "This race link is not valid or the race was removed." : e instanceof Error ? e.message : String(e));
+function SpectatorRace({ token }: { token: string }) {
+  const [params, setParams] = useSearchParams();
+  const tab = shareTabFromParam(params.get("tab"));
+  const tv = params.get("view") === "tv";
+  const feed = usePublicRaceFeed(token, { liveTab: tab === "live", resultsTab: tab === "results" });
+  // Hotfix: spectators star riders on LIVE to follow them (this browser only, per share link).
+  const myRiders = useMyRiders(token);
+  const { race, categories, riders, error, offline, updatedAt, refreshing, live } = feed;
+  // 2.0: a tab change is a history entry, so Back/Forward move between tabs.
+  const setParam = (key: string, value: string | null) =>
+    setParams((p) => {
+      const n = new URLSearchParams(p);
+      if (value == null) n.delete(key);
+      else n.set(key, value);
+      return n;
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [loadAll]);
-
-  const categoryList = useMemo(() => [...categories.values()], [categories]);
-  const live = !!polling?.open && !!race && guestPollingOpen(race, categoryList, Date.now());
-
-  // Guest polling: only while the race is active, paused while the tab is hidden.
+  // Wider than a tablet (TV, desktop): a bare link (no ?tab / ?view) opens the TV screen.
+  // Written into the URL (replace, no history entry), so Exit returns to the normal page.
+  const [autoTv] = useState(() => !params.has("view") && !params.has("tab") && opensTvByDefault());
   useEffect(() => {
-    if (!live || !polling) return;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let stopped = false;
-    const tick = async () => {
-      if (stopped) return;
-      if (document.visibilityState === "visible") {
-        try {
-          const ch = await fetchPublicChanges(token, seq.current);
-          setOffline(false);
-          setUpdatedAt(Date.now());
-          if (ch.full) {
-            seq.current = ch.lastSeq;
-            setRace(ch.race ?? null);
-            setCategories(new Map((ch.categories ?? []).map((c) => [c.uuid, c])));
-            setRiders(new Map((ch.riders ?? []).filter((x) => x.uuid).map((x) => [x.uuid!, x])));
-          } else if (!ch.unchanged) {
-            seq.current = ch.lastSeq;
-            if (ch.race) setRace(ch.race);
-            if (ch.categories?.length) setCategories((m) => { const n = new Map(m); for (const c of ch.categories!) n.set(c.uuid, c); return n; });
-            if (ch.riders?.length) setRiders((m) => { const n = new Map(m); for (const r of ch.riders!) if (r.uuid) n.set(r.uuid, r); return n; });
-          }
-          setPolling(ch.polling); // closes the loop when the race finished or the window ended
-          if (!ch.polling.open) return;
-        } catch (e) {
-          if (e instanceof PublicApiError && e.status === 410) {
-            // Live updates ended: load the race one last time, then stop.
-            await loadAll().catch(() => {});
-            setPolling((p) => (p ? { ...p, open: false } : p));
-            return;
-          }
-          setOffline(true); // keep trying while the race is active
-        }
-      }
-      timer = setTimeout(() => void tick(), polling.intervalMs);
-    };
-    timer = setTimeout(() => void tick(), polling.intervalMs);
-    const onVisible = () => {
-      if (document.visibilityState === "visible" && timer) {
-        clearTimeout(timer);
-        void tick();
-      }
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      stopped = true;
-      if (timer) clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [live, polling?.intervalMs, token, loadAll]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!autoTv) return;
+    setParams((p) => {
+      const n = new URLSearchParams(p);
+      n.set("view", "tv");
+      return n;
+    }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening the link
+  }, []);
+  const selectTab = (t: ShareTab) => setParam("tab", t);
+  const openTv = () => {
+    enterFullscreen(); // needs this click (user gesture)
+    setParam("view", "tv");
+  };
+
+  // Other Bike Races: remember this public race in this browser only (listed on My Races,
+  // never on the spectator page itself — it showed unrelated races under this one).
+  useEffect(() => {
+    if (!race?.name) return;
+    rememberOtherRace({ token, name: race.name, date: race.date ?? null, location: race.location ?? null });
+  }, [token, race?.name, race?.date, race?.location]);
 
   const ridersByCat = useMemo(() => {
     const m = new Map<string, Rider[]>();
@@ -161,11 +137,17 @@ export default function SharePage() {
 
   const sortedCats = useMemo(
     () =>
-      [...categoryList].sort(
+      [...categories].sort(
         (a, b) => (a.heat ?? 999) - (b.heat ?? 999) || String(a.startTime ?? "").localeCompare(String(b.startTime ?? "")) || (a.importOrder ?? 0) - (b.importOrder ?? 0) || a.name.localeCompare(b.name),
       ),
-    [categoryList],
+    [categories],
   );
+
+  // 2.0 shared model for RACE / LIVE / TV: waves from category.heat, categories by key.
+  const waves = useMemo(() => summarizeWaves(sortedCats, ridersByCategory(riders.values())), [sortedCats, riders]);
+  const categoriesByKey = useMemo(() => new Map(sortedCats.map((c) => [waveCategoryKey(c.name, c.subCategory), c])), [sortedCats]);
+  const now = useTicker(5_000, tab === "live" || tv);
+  const freshness = feedFreshness({ offline, updatedAt, delayMs: feed.delayMs, raceFinished: race?.status === "finished", now });
 
   if (error) {
     return (
@@ -181,9 +163,32 @@ export default function SharePage() {
   if (!race) return <div className={styles.page}><div className={styles.loading}>Loading race…</div></div>;
 
   const finished = race.status === "finished";
-  const liveLabel = finished ? "Final results" : live ? (offline ? "Reconnecting…" : "Live") : "Live updates ended";
+  if (tv) {
+    return (
+      <BroadcastView
+        auto={!params.has("tab")}
+        theme={params.get("theme")}
+        speed={Number(params.get("tvspeed")) || 1}
+        race={race}
+        tab={tab}
+        waves={waves}
+        categories={sortedCats}
+        ridersByCat={ridersByCat}
+        categoriesByKey={categoriesByKey}
+        approvals={feed.approvals}
+        resultsApproval={feed.resultsApproval}
+        clockOffsetMs={feed.clockOffsetMs}
+        freshness={freshness}
+        updatedAt={updatedAt}
+        onSelectTab={selectTab}
+        onExit={() => setParam("view", null)}
+      />
+    );
+  }
+  const liveLabel = finished ? "Race finished" : live ? (offline ? "Reconnecting…" : "Live") : "Live updates ended";
 
   return (
+    <MyRidersContext.Provider value={myRiders}>
     <div className={styles.page} data-testid="share-page">
       <header className={styles.header}>
         <div className={styles.brand}>Commissaire</div>
@@ -198,124 +203,212 @@ export default function SharePage() {
             {live ? <Radio size={13} /> : <Trophy size={13} />} {liveLabel}
           </span>
           {updatedAt && <span className={styles.updated}>Updated {new Date(updatedAt).toLocaleTimeString()}</span>}
-          <span className={styles.readOnly}>Read-only</span>
+          <button
+            type="button"
+            className={styles.refreshBtn}
+            onClick={() => feed.refresh()}
+            disabled={refreshing}
+            aria-label="Refresh"
+            title="Refresh"
+            data-testid="share-refresh"
+          >
+            <RefreshCw size={14} className={refreshing ? styles.spin : undefined} aria-hidden="true" />
+          </button>
+          <button type="button" className={`${styles.refreshBtn} ${liveStyles.tvBtn}`} onClick={openTv} aria-label="TV broadcast mode" title="TV broadcast mode" data-testid="share-tv">
+            <Tv size={14} aria-hidden="true" />
+          </button>
         </div>
       </header>
 
       <nav className={styles.tabs} role="tablist">
         {TABS.map((t) => (
-          <button key={t.key} role="tab" aria-selected={tab === t.key} className={tab === t.key ? styles.tabOn : styles.tab} onClick={() => setTab(t.key)} data-testid={`share-tab-${t.key}`}>
+          <button key={t.key} role="tab" aria-selected={tab === t.key} className={tab === t.key ? styles.tabOn : styles.tab} onClick={() => selectTab(t.key)} data-testid={`share-tab-${t.key}`}>
+            {t.key === "live" && waves.some((w) => w.state === "running") && <span className={liveStyles.tabLiveDot} aria-label="wave running" />}
             {t.label}
           </button>
         ))}
       </nav>
 
-      <main className={styles.content}>
-        {tab === "info" && <InfoTab race={race} riders={riders.size} categories={categoryList.length} />}
-        {tab === "riders" && <RidersTab riders={[...riders.values()]} />}
-        {tab === "categories" && <CategoriesTab categories={sortedCats} ridersByCat={ridersByCat} />}
-        {tab === "schedule" && <ScheduleTab categories={sortedCats} ridersByCat={ridersByCat} />}
-        {tab === "board" && <BoardTab categories={sortedCats.filter((c) => c.status === "running" || c.startedAt != null)} ridersByCat={ridersByCat} />}
-        {tab === "results" && <ResultsTab categories={sortedCats} ridersByCat={ridersByCat} />}
+      <main className={`${styles.content} ${tab === "live" ? liveStyles.wideContent : ""}`}>
+        <div className={styles.stack}>
+          {tab === "results" ? (
+            <ResultsTab categories={sortedCats} ridersByCat={ridersByCat} approvals={feed.approvals} resultsApproval={feed.resultsApproval} raceFinished={finished} onOpenLive={() => selectTab("live")} />
+          ) : tab === "live" ? (
+            <LiveTab
+              waves={waves}
+              categoriesByKey={categoriesByKey}
+              clockOffsetMs={feed.clockOffsetMs}
+              freshness={freshness}
+              updatedAt={updatedAt}
+              raceFinished={finished}
+              onOpenResults={() => selectTab("results")}
+            />
+          ) : (
+            <>
+              <ActiveWaveStrip waves={waves} clockOffsetMs={feed.clockOffsetMs} raceFinished={finished} onOpenLive={() => selectTab("live")} />
+              <RaceTab categories={sortedCats} ridersByCat={ridersByCat} />
+            </>
+          )}
+        </div>
       </main>
     </div>
+    </MyRidersContext.Provider>
   );
 }
 
 // ---------------------------------------------------------------------------
 
-function InfoTab({ race, riders, categories }: { race: Partial<SharedRace>; riders: number; categories: number }) {
-  const site = safeHttpUrl(race.site);
-  const rows: [string, React.ReactNode][] = [
-    ["Date", race.date],
-    ["Start time", race.time],
-    ["Location", race.location],
-    ["Type", race.raceType || race.type],
-    ["Level", race.level],
-    ["Organizer", race.orgenizer || race.owner],
-    ["Distance", race.distance ? `${race.distance} km` : null],
-    ["Categories", categories],
-    ["Riders", riders],
-  ];
-  return (
-    <section className={styles.card}>
-      {race.image && /^(https?:|data:image\/)/.test(race.image) && <img className={styles.cover} src={race.image} alt="" />}
-      <dl className={styles.infoList}>
-        {rows.filter(([, v]) => v !== null && v !== undefined && v !== "").map(([k, v]) => (
-          <div key={k} className={styles.infoRow}>
-            <dt>{k}</dt>
-            <dd dir="auto">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      {site && (
-        <a className={styles.siteLink} href={site} target="_blank" rel="noopener noreferrer">
-          <ExternalLink size={14} /> Race website
-        </a>
-      )}
-      {race.takanon && (
-        <details className={styles.rules}>
-          <summary>Race rules</summary>
-          <p dir="auto">{race.takanon}</p>
-        </details>
-      )}
-    </section>
-  );
-}
-
-function RidersTab({ riders }: { riders: Rider[] }) {
-  const [q, setQ] = useState("");
-  const list = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return riders
-      .filter((r) => !s || String(r.bibNumber ?? "").includes(s) || fullName(r).toLowerCase().includes(s) || String(r.team ?? "").toLowerCase().includes(s) || String(r.category ?? "").toLowerCase().includes(s))
-      .sort((a, b) => (a.bibNumber ?? 1e9) - (b.bibNumber ?? 1e9) || fullName(a).localeCompare(fullName(b)));
-  }, [riders, q]);
-  return (
-    <section>
-      <label className={styles.search}>
-        <Search size={16} aria-hidden="true" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search bib, name, team or category" dir="auto" />
-      </label>
-      <p className={styles.count}><Users size={14} /> {list.length} rider{list.length === 1 ? "" : "s"}</p>
-      <ul className={styles.list}>
-        {list.map((r) => (
-          <li key={r.uuid} className={styles.riderRow}>
-            <span className={styles.bib}>{r.bibNumber ?? "—"}</span>
-            <span className={styles.riderMain}>
-              <span className={styles.name} dir="auto">{fullName(r)}</span>
-              <span className={styles.sub} dir="auto">{[r.team, r.subCategory ? `${r.category} ${r.subCategory}` : r.category].filter(Boolean).join(" · ")}</span>
-            </span>
-            {OUT.includes(String(r.status)) && <span className={styles.outChip}>{r.status}</span>}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 const Swatch = ({ color }: { color: string | null }) => <span className={styles.swatch} style={{ background: color ?? "var(--border-card)" }} aria-hidden="true" />;
+const StateChip = ({ state }: { state: CatState }) => (
+  <span className={styles.stateChip} data-state={state}>{STATUS_LABEL[state]}</span>
+);
 
-function CategoriesTab({ categories, ridersByCat }: { categories: SharedCategory[]; ridersByCat: Map<string, Rider[]> }) {
+function ResultsTab({
+  categories,
+  ridersByCat,
+  approvals,
+  resultsApproval,
+  raceFinished,
+  onOpenLive,
+}: {
+  categories: SharedCategory[];
+  ridersByCat: Map<string, Rider[]>;
+  approvals: Map<string, CategoryApprovalView>;
+  resultsApproval: ResultsApprovalView | null;
+  raceFinished: boolean;
+  onOpenLive: () => void;
+}) {
+  // Before the race is officially finished only the categories the judges already APPROVED are published here;
+  // after Finish Race every category is shown (approved or provisional).
+  const withRiders = categories.filter(
+    (c) => (raceFinished || approvals.get(c.uuid)?.status === "approved") && (ridersByCat.get(catKey(c.name, c.subCategory)) ?? []).length > 0,
+  );
+  const [filter, setFilter] = useState("");
+  const [podium, setPodium] = useState(false);
+  const [podiumSize, setPodiumSize] = useState<Record<string, 3 | 5>>({});
+  const [openRider, setOpenRider] = useState<string | null>(null);
+  const [rf, setRf] = useState<ResultsFilterState>(NO_RESULTS_FILTER);
+
+  // 2.0: RESULTS is official only — before Finish Race, just the approved categories (none yet = pending note).
+  if (!raceFinished && withRiders.length === 0) return <ResultsPending onOpenLive={onOpenLive} />;
+  if (withRiders.length === 0) return <p className={styles.empty}>No results yet.</p>;
+  const visible = filterResultCategories(withRiders, ridersByCat, rf);
+  const shown = filter && visible.some((c) => c.uuid === filter) ? visible.filter((c) => c.uuid === filter) : visible;
+
   return (
-    <ul className={styles.list}>
-      {categories.map((c) => (
-        <li key={c.uuid} className={styles.catRow}>
-          <Swatch color={c.color} />
-          <span className={styles.riderMain}>
-            <span className={styles.name} dir="auto">{catLabel(c)}</span>
-            <span className={styles.sub}>
-              {[c.heat != null ? `Wave ${c.heat}` : null, c.startTime ? `Start ${c.startTime}` : null, c.laps ? `${c.laps} laps` : null, `${ridersByCat.get(catKey(c.name, c.subCategory))?.length ?? 0} riders`].filter(Boolean).join(" · ")}
-            </span>
-          </span>
-          <span className={styles.stateChip} data-state={c.status ?? "upcoming"}>{categoryState(c)}</span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ResultsStatusBadge approval={resultsApproval} testId="share-results-status" />
+      <ResultsFilters value={rf} waves={resultWaves(withRiders)} onChange={setRf} />
+      <div className={styles.toolbar}>
+        {visible.length > 1 && (
+          <select className={styles.catFilter} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Category" data-testid="share-category-filter">
+            <option value="">All categories</option>
+            {visible.map((c) => (
+              <option key={c.uuid} value={c.uuid}>{catLabel(c)}</option>
+            ))}
+          </select>
+        )}
+        <button type="button" className={`${styles.podiumToggle} ${podium ? styles.podiumToggleOn : ""}`} onClick={() => setPodium((v) => !v)} aria-pressed={podium} data-testid="share-podium-toggle">
+          <Trophy size={15} aria-hidden="true" /> Podium
+        </button>
+      </div>
+
+      {shown.length === 0 && <p className={styles.empty} data-testid="share-results-none">No riders match these filters.</p>}
+      {shown.map((c) => {
+        const state = categoryState(c);
+        const all = rankRiders(ridersByCat.get(catKey(c.name, c.subCategory)) ?? []);
+        const size = podiumSize[c.uuid] ?? 3;
+        const approval = approvals.get(c.uuid);
+        // The podium is published only once the category is APPROVED (0.3.5); rankings stay visible.
+        const showPodium = podium && !!approval;
+        // Filters hide rows only, after the official selection (podium eligibility unchanged).
+        const list = filterResultRiders(podium ? (approval ? all.filter((r) => !isOut(r) && r.position_category).slice(0, size) : []) : all, rf);
+        const field = all.map(asBreakdownRider);
+        return (
+          <section key={c.uuid} className={styles.card} data-testid="share-results-category">
+            <h2 className={styles.cardTitle}>
+              <Swatch color={c.color} /> <span dir="auto">{catLabel(c)}</span>
+              <span className={styles.titleChips}>
+                <StateChip state={state} />
+                {approval ? (
+                  <span className={styles.approved} title={`Approved ${new Date(approval.approvedAt).toLocaleString()}`} data-testid="share-approved">
+                    <BadgeCheck size={12} aria-hidden="true" /> Approved
+                  </span>
+                ) : (
+                  started(c) && <span className={styles.provisional} title="Results are provisional until approved by the judges" data-testid="share-provisional">Provisional</span>
+                )}
+              </span>
+            </h2>
+            {podium && !approval && (
+              <p className={styles.emptySmall} data-testid="share-podium-pending">The podium is shown once the judges approve this category's results.</p>
+            )}
+            {showPodium && (
+              <div className={styles.podiumBar}>
+                <span>Top {size}</span>
+                <button type="button" className={styles.linkBtn} onClick={() => setPodiumSize((m) => ({ ...m, [c.uuid]: size === 5 ? 3 : 5 }))} data-testid="share-podium-size">
+                  {size === 5 ? "Show top 3" : "Show top 5"}
+                </button>
+              </div>
+            )}
+            {showPodium && list.length === 0 && <p className={styles.emptySmall}>No classified riders yet.</p>}
+            <ol className={styles.list}>
+              {list.map((r, i) => {
+                const out = isOut(r);
+                const openId = `${c.uuid}:${r.uuid}`;
+                const open = openRider === openId;
+                const medal = showPodium && i < 3 ? [styles.rowGold, styles.rowSilver, styles.rowBronze][i] : "";
+                return (
+                  <Fragment key={r.uuid}>
+                    <li className={`${styles.resultItem} ${medal}`}>
+                      <button type="button" className={styles.resultRow} onClick={() => setOpenRider(open ? null : openId)} aria-expanded={open} data-testid="share-rider-row">
+                        <span className={styles.place}>{out ? "–" : r.position_category ?? "–"}</span>
+                        <span className={styles.bib}>{r.bibNumber ?? "—"}</span>
+                        <span className={styles.riderMain}>
+                          <span className={styles.name} dir="auto">{fullName(r)}</span>
+                          <span className={styles.sub} dir="auto">{[r.team, `${r.lapsCounter ?? 0}${c.laps ? `/${c.laps}` : ""} laps`].filter(Boolean).join(" · ")}</span>
+                        </span>
+                        <span className={styles.time}>
+                          {out ? <span className={styles.outChip}>{r.status}</span> : r.removedRule ? <span className={styles.statusText} data-testid="share-removal" data-rule={r.removedRule}>{removalLabel(r, c.laps || r.totalLaps)}</span> : r.elapsedTimeFromStart || <span className={styles.statusText}>{riderStatus(r, state)}</span>}
+                        </span>
+                        <ChevronDown size={16} className={`${styles.chev} ${open ? styles.chevOpen : ""}`} aria-hidden="true" />
+                      </button>
+                    </li>
+                    {open && (
+                      <li className={styles.details} data-testid="share-rider-details">
+                        <p className={styles.detailStatus}>{r.removedRule && !out ? removalLabel(r, c.laps || r.totalLaps) : riderStatus(r, state)}</p>
+                        <RiderLapTable rider={asBreakdownRider(r)} field={field} />
+                      </li>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </ol>
+          </section>
+        );
+      })}
+    </>
   );
 }
 
-function ScheduleTab({ categories, ridersByCat }: { categories: SharedCategory[]; ridersByCat: Map<string, Rider[]> }) {
+function ResultsPending({ onOpenLive }: { onOpenLive: () => void }) {
+  return (
+    <section className={resultStyles.pending} data-testid="share-results-pending">
+      <span className={resultStyles.pendingIcon} aria-hidden="true"><Trophy size={26} /></span>
+      <h2>Race in progress</h2>
+      <p>Results are published here once the race is officially finished. Follow the provisional standings on LIVE.</p>
+      <button type="button" className={resultStyles.followLive} onClick={onOpenLive} data-testid="share-follow-live">
+        Follow LIVE standings
+      </button>
+    </section>
+  );
+}
+
+/** The lap breakdown (shared with the app's Results) keys riders by `id`; public riders have only `uuid`. */
+function asBreakdownRider(r: Rider): RiderProps {
+  return { ...r, id: r.uuid, status: r.status ?? "standing", lapsCounter: r.lapsCounter ?? 0, lapsDetails: r.lapsDetails ?? [] } as unknown as RiderProps;
+}
+
+function RaceTab({ categories, ridersByCat }: { categories: SharedCategory[]; ridersByCat: Map<string, Rider[]> }) {
   const waves = useMemo(() => {
     const m = new Map<string, SharedCategory[]>();
     for (const c of categories) {
@@ -326,99 +419,43 @@ function ScheduleTab({ categories, ridersByCat }: { categories: SharedCategory[]
   }, [categories]);
   if (waves.length === 0) return <p className={styles.empty}>No schedule yet.</p>;
   return (
-    <div className={styles.stack}>
+    <>
       {waves.map(([wave, cats]) => {
         const starts = cats.map((c) => c.startTime).filter(Boolean).sort();
+        const states = cats.map(categoryState);
+        const waveState: CatState = states.includes("running") ? "running" : states.includes("unfinished") ? "unfinished" : states.every((s) => s === "finished") ? "finished" : "upcoming";
         return (
-          <section key={wave} className={styles.card}>
+          <section key={wave} className={styles.card} data-wave-state={waveState} data-testid="share-wave">
             <h2 className={styles.cardTitle}>
               {wave === "—" ? "Not scheduled" : `Wave ${wave}`}
               {starts[0] && <span className={styles.cardTitleSide}><Clock size={14} /> {starts[0]}</span>}
+              <span className={styles.titleChips}><StateChip state={waveState} /></span>
             </h2>
             <ul className={styles.list}>
-              {cats.map((c) => (
-                <li key={c.uuid} className={styles.catRow}>
-                  <Swatch color={c.color} />
-                  <span className={styles.riderMain}>
-                    <span className={styles.name} dir="auto">{catLabel(c)}</span>
-                    <span className={styles.sub}>{[c.startTime ? `Start ${c.startTime}` : null, c.laps ? `${c.laps} laps` : null, `${ridersByCat.get(catKey(c.name, c.subCategory))?.length ?? 0} riders`].filter(Boolean).join(" · ")}</span>
-                  </span>
-                  <span className={styles.stateChip} data-state={c.status ?? "upcoming"}>{categoryState(c)}</span>
-                </li>
-              ))}
+              {cats.map((c) => {
+                const list = ridersByCat.get(catKey(c.name, c.subCategory)) ?? [];
+                const done = list.filter((r) => !isOut(r) && (r.raceStatus === "finished" || r.status === "finished")).length;
+                const onCourse = list.filter((r) => r.raceStatus === "running" && !isOut(r)).length;
+                const state = categoryState(c);
+                const progress = state === "upcoming" ? null : `${done} finished${onCourse ? ` · ${onCourse} on course` : ""}`;
+                return (
+                  <li key={c.uuid} className={styles.catRow}>
+                    <Swatch color={c.color} />
+                    <span className={styles.riderMain}>
+                      <span className={styles.name} dir="auto">{catLabel(c)}</span>
+                      <span className={styles.sub}>
+                        {[c.startTime ? `Start ${c.startTime}` : null, c.laps ? `${c.laps} lap${c.laps === 1 ? "" : "s"}` : null, `${list.length} rider${list.length === 1 ? "" : "s"}`, progress].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    <StateChip state={state} />
+                  </li>
+                );
+              })}
             </ul>
           </section>
         );
       })}
-    </div>
+    </>
   );
 }
 
-function BoardTab({ categories, ridersByCat }: { categories: SharedCategory[]; ridersByCat: Map<string, Rider[]> }) {
-  if (categories.length === 0) return <p className={styles.empty}>No category has started yet. The board fills in once the race starts.</p>;
-  return (
-    <div className={styles.stack}>
-      {categories.map((c) => {
-        const list = rankRiders((ridersByCat.get(catKey(c.name, c.subCategory)) ?? []).filter((r) => r.status !== "DNS"));
-        return (
-          <section key={c.uuid} className={styles.card}>
-            <h2 className={styles.cardTitle}>
-              <Swatch color={c.color} /> <span dir="auto">{catLabel(c)}</span>
-              <span className={styles.stateChip} data-state={c.status ?? "upcoming"}>{categoryState(c)}</span>
-            </h2>
-            <ol className={styles.list}>
-              {list.map((r, i) => (
-                <li key={r.uuid} className={styles.resultRow}>
-                  <span className={styles.place}>{OUT.includes(String(r.status)) ? "–" : r.position_category ?? i + 1}</span>
-                  <span className={styles.bib}>{r.bibNumber ?? "—"}</span>
-                  <span className={styles.riderMain}>
-                    <span className={styles.name} dir="auto">{fullName(r)}</span>
-                    <span className={styles.sub}>
-                      {[`Lap ${r.lapsCounter ?? 0}${c.laps ? `/${c.laps}` : ""}`, r.elapsedTimeFromStart, statusText(r)].filter(Boolean).join(" · ")}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </section>
-        );
-      })}
-    </div>
-  );
-}
-
-function ResultsTab({ categories, ridersByCat }: { categories: SharedCategory[]; ridersByCat: Map<string, Rider[]> }) {
-  const withRiders = categories.filter((c) => (ridersByCat.get(catKey(c.name, c.subCategory)) ?? []).length > 0);
-  if (withRiders.length === 0) return <p className={styles.empty}>No results yet.</p>;
-  return (
-    <div className={styles.stack}>
-      {withRiders.map((c) => {
-        const list = rankRiders(ridersByCat.get(catKey(c.name, c.subCategory)) ?? []);
-        return (
-          <section key={c.uuid} className={styles.card}>
-            <h2 className={styles.cardTitle}>
-              <Swatch color={c.color} /> <span dir="auto">{catLabel(c)}</span>
-              <span className={styles.stateChip} data-state={c.status ?? "upcoming"}>{categoryState(c)}</span>
-            </h2>
-            <ol className={styles.list}>
-              {list.map((r) => {
-                const out = OUT.includes(String(r.status));
-                return (
-                  <li key={r.uuid} className={styles.resultRow}>
-                    <span className={styles.place}>{out ? "–" : r.position_category ?? "–"}</span>
-                    <span className={styles.bib}>{r.bibNumber ?? "—"}</span>
-                    <span className={styles.riderMain}>
-                      <span className={styles.name} dir="auto">{fullName(r)}</span>
-                      <span className={styles.sub} dir="auto">{[r.team, `${r.lapsCounter ?? 0} laps`].filter(Boolean).join(" · ")}</span>
-                    </span>
-                    <span className={styles.time}>{out ? <span className={styles.outChip}>{r.status}</span> : r.elapsedTimeFromStart ?? statusText(r)}</span>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
-        );
-      })}
-    </div>
-  );
-}

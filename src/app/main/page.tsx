@@ -1,5 +1,6 @@
-import { useState, useEffect, Suspense, lazy } from "react";
+import { useState, useEffect, useMemo, useRef, Suspense, lazy } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { toast } from "react-toastify";
 import CreateRaceGate, { type GateState } from "./components/createRaceGate/CreateRaceGate";
 import { useTranslation } from "react-i18next";
 import styles from "./main.module.css";
@@ -8,9 +9,12 @@ import HeaderMain from "./components/headerMain/HeaderMain";
 import EmptyRaces from "./components/emptyRaces/EmptyRaces";
 import RaceCard from "./components/raceCard/RaceCard";
 import RaceTile from "./components/raceTile/RaceTile";
+import RaceFilterModal from "./components/raceFilter/RaceFilterModal";
+import { FINISHED_PAGE, isFiltering, NO_FILTER, organizeRaces, yearsOf, type DashFilter } from "@/utils/raceDashboard";
 import DownloadRace from "./components/downloadRace/DownloadRace";
 import CloudRacesSection from "@/components/cloud/CloudRacesSection";
 import Button from "@/components/ui/Button";
+import { ListFilter, ChevronLeft, ChevronRight } from "lucide-react";
 import useRaceStore from "@/stores/racesStore";
 import useRiderStore from "@/stores/ridersStore";
 import { initIndexedDB } from "@/stores/indexDb/indexedDbHelper";
@@ -24,9 +28,10 @@ import {
   Search
 } from "lucide-react";
 // Multi-user (only with a configured server): My shared races and invitations.
-const SharedRacesSection = lazy(() => import("../live/SharedRacesSection"));
 // The signed-in account's races from the server, every visit, with a visible state.
 const AccountSync = lazy(() => import("../live/AccountSync"));
+// Public races opened through share links in this browser (localStorage only, 0.3.4).
+const OtherBikeRaces = lazy(() => import("../live/OtherBikeRaces"));
 const serverConfigured = !!import.meta.env.VITE_SERVER_URL;
 
 type SortKey = "date" | "name" | "status";
@@ -45,9 +50,6 @@ const parseRaceDate = (d: string | null | undefined): number => {
   const t = Date.parse(d);
   return Number.isNaN(t) ? 0 : t;
 };
-
-// How many recent races the home row shows before "See All" takes over
-const HOME_ROW_LIMIT = 10;
 
 const MainPage = () => {
   // Back on the race list: leave the open shared race's live room (its queue keeps syncing).
@@ -79,6 +81,11 @@ const MainPage = () => {
       navigate(`/account?reason=create&next=${encodeURIComponent("/main?create=1")}`);
       return;
     }
+    // Quick Trial Access: a trial judge works in one race and can't create races (the server refuses too).
+    if (live.isTrialUser()) {
+      toast.info(t("trial.noCreate", "Trial judges can't create races. Register for a free account to create your own."), { toastId: "trial-no-create" });
+      return;
+    }
     await syncThenCreate();
   };
   // Back from sign-in with ?create=1: continue to Create Race (only when signed in — no loop).
@@ -96,6 +103,9 @@ const MainPage = () => {
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<SortKey>("date");
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+  const [dashFilter, setDashFilter] = useState<DashFilter>(NO_FILTER);
+  const [showFilter, setShowFilter] = useState(false);
+  const [finishedShown, setFinishedShown] = useState(FINISHED_PAGE);
   const [riderCounts, setRiderCounts] = useState<Record<string, number>>({});
   const [loaded, setLoaded] = useState(false);
   const [loadingDemo, setLoadingDemo] = useState(false);
@@ -170,10 +180,19 @@ const MainPage = () => {
 
   const isEmpty = loaded && races.length === 0;
 
-  // Home row: most recent races only — the full list lives behind "See All"
-  const myRaces = [...races]
-    .sort((a, b) => (parseRaceDate(b.date) - parseRaceDate(a.date)) || (b.id - a.id))
-    .slice(0, HOME_ROW_LIMIT);
+  // Home: LIVE / UPCOMING always on top (all of them); FINISHED below, newest first, a page at a time (utils/raceDashboard.ts)
+  const activeRowRef = useRef<HTMLDivElement | null>(null);
+  /** Previous / next race of the LIVE + UPCOMING row (one tile at a time, snapping). */
+  const scrollActive = (dir: -1 | 1) => {
+    const row = activeRowRef.current;
+    if (!row) return;
+    const tile = row.firstElementChild as HTMLElement | null;
+    const step = (tile?.offsetWidth ?? 160) + 13;
+    if (typeof row.scrollBy === "function") row.scrollBy({ left: dir * step, behavior: "smooth" });
+    else row.scrollLeft += dir * step;
+  };
+  const dash = useMemo(() => organizeRaces(races, dashFilter), [races, dashFilter]);
+  const dashYears = useMemo(() => yearsOf(races), [races]);
 
   // Filtered + sorted for "See All" list — search matches name, location or date
   const q = search.trim().toLowerCase();
@@ -210,10 +229,12 @@ const MainPage = () => {
         <Suspense fallback={null}>
           <div style={{ padding: "8px 16px 0", display: "flex", flexDirection: "column", gap: 8 }}>
             <AccountSync />
-            <SharedRacesSection />
           </div>
         </Suspense>
       )}
+      <Suspense fallback={null}>
+        <OtherBikeRaces />
+      </Suspense>
 
       {isEmpty ? (
         <>
@@ -339,6 +360,9 @@ const MainPage = () => {
                 <span className={styles.sectionCount}>{races.length}</span>
               </div>
               <div className={styles.sectionActions}>
+                <button className={styles.seeAllBtn} onClick={() => setShowFilter(true)} aria-label={t("main.filter", "Filter races")} data-testid="dash-filter-open" data-active={isFiltering(dashFilter) ? "true" : undefined}>
+                  <ListFilter width={16} height={16} aria-hidden="true" />
+                </button>
                 <button className={styles.seeAllBtn} onClick={() => setShowAll(true)}>
                   {t("main.seeAll", "See All")}
                 </button>
@@ -349,8 +373,14 @@ const MainPage = () => {
               </div>
             </div>
 
-            <div className={styles.tileRow}>
-              {myRaces.map((race) => (
+            {dash.active.length > 1 && (
+              <div className={styles.dashNav} data-testid="dash-nav">
+                <button type="button" className={styles.seeAllBtn} onClick={() => scrollActive(-1)} aria-label={t("main.prevRace", "Previous race")} data-testid="dash-prev"><ChevronLeft width={16} height={16} aria-hidden="true" /></button>
+                <button type="button" className={styles.seeAllBtn} onClick={() => scrollActive(1)} aria-label={t("main.nextRace", "Next race")} data-testid="dash-next"><ChevronRight width={16} height={16} aria-hidden="true" /></button>
+              </div>
+            )}
+            <div className={styles.tileRow} data-testid="dash-active" ref={activeRowRef}>
+              {dash.active.map((race) => (
                 <RaceTile
                   key={race.uuid}
                   id={race.id}
@@ -369,7 +399,49 @@ const MainPage = () => {
                 />
               ))}
             </div>
+            {dash.active.length === 0 && (
+              <div className={styles.noResults} data-testid="dash-active-empty">
+                {isFiltering(dashFilter) ? t("main.noMatch", "No races match the filter") : t("main.noActive", "No live or upcoming races")}
+              </div>
+            )}
           </div>
+
+          {/* Finished: newest first, a page at a time */}
+          {dash.finished.length > 0 && (
+            <div className={styles.section} data-testid="dash-finished-section">
+              <div className={styles.sectionHeader}>
+                <div className={styles.sectionLeft}>
+                  <span className={styles.sectionTitle}>{t("main.finishedRaces", "Finished")}</span>
+                  <span className={styles.sectionCount}>{dash.finished.length}</span>
+                </div>
+              </div>
+              <div className={styles.tileRow} data-testid="dash-finished">
+                {dash.finished.slice(0, finishedShown).map((race) => (
+                  <RaceTile
+                    key={race.uuid}
+                    id={race.id}
+                    uuid={race.uuid}
+                    name={race.name}
+                    time={race.time}
+                    date={race.date}
+                    image={race.image}
+                    location={race.location}
+                    ridersCount={riderCounts[race.uuid] ?? 0}
+                    status={race.status}
+                    curentHeat={race.heat}
+                    isFavorite={race.isFavorite}
+                    finalized={Boolean(race.finalized)}
+                    onToggleFavorite={handleToggleFavorite}
+                  />
+                ))}
+              </div>
+              {dash.finished.length > finishedShown && (
+                <button className={styles.seeAllBtn} style={{ margin: "6px 16px 0" }} onClick={() => setFinishedShown((n) => n + FINISHED_PAGE)} data-testid="dash-finished-more">
+                  {t("main.showMore", "Show more")} ({dash.finished.length - finishedShown})
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Shared cloud races (renders nothing when cloud is off) */}
           <CloudRacesSection />
@@ -393,6 +465,8 @@ const MainPage = () => {
 
         </div>
       )}
+
+      {showFilter && <RaceFilterModal filter={dashFilter} years={dashYears} onChange={(f) => { setDashFilter(f); setFinishedShown(FINISHED_PAGE); }} onClose={() => setShowFilter(false)} />}
 
       {showDownload && (
         <DownloadRace

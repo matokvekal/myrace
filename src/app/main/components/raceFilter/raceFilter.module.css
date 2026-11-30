@@ -1,0 +1,46 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(10, 20, 40, 0.45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.sheet {
+  width: min(420px, 100%);
+  background: var(--surface-1, #fff);
+  color: var(--text-primary, #14243c);
+  border-radius: 16px 16px 0 0;
+  padding: 14px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.head { display: flex; align-items: center; justify-content: space-between; font-weight: 800; font-size: 15px; }
+.close { background: none; border: none; cursor: pointer; color: inherit; min-width: 36px; min-height: 36px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-card, #d9e7fb);
+  background: var(--surface-1, #fff);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--brand-strong, #3f86e7); border-color: var(--brand-strong, #3f86e7); color: #fff; }
+.row { display: flex; gap: 8px; }
+.row select, .name {
+  flex: 1;
+  min-height: 38px;
+  border: 1px solid var(--border-card, #d9e7fb);
+  border-radius: 10px;
+  padding: 0 10px;
+  background: var(--surface-1, #fff);
+  color: inherit;
+  font-size: 14px;
+}
+.clear { align-self: flex-end; background: none; border: none; color: var(--brand-strong, #3f86e7); font-weight: 800; cursor: pointer; min-height: 36px; }

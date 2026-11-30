@@ -22,6 +22,8 @@ export const newCategory = z.strictObject({
   importOrder: nullable(z.number().int()),
   bibColor: nullable(hexColor),
   bibTextColor: nullable(hexColor),
+  rule80: z.boolean().optional(),
+  ruleLapped: z.boolean().optional(),
 });
 
 export const newRider = z.strictObject({
@@ -47,7 +49,15 @@ export const newRider = z.strictObject({
   comment: nullable(text(1000)),
 });
 
-const riderIdentityChanges = newRider.omit({ uuid: true, standing: true, flag: true, uciPoints: true, image: true, comment: true }).partial();
+/** Phase 2: duplicate bibs renumbered at import (RidersImported and publish). Audit only. */
+export const bibCorrections = z.array(z.strictObject({
+  riderUuid: uuid,
+  originalBib: z.number().int().min(0).max(999999),
+  correctedBib: z.number().int().min(1).max(999999),
+  reason: z.string().trim().min(3).max(300),
+})).max(5000);
+
+const riderIdentityChanges =newRider.omit({ uuid: true, standing: true, flag: true, uciPoints: true, image: true, comment: true }).partial();
 
 const raceInfoShape = Object.fromEntries(RACE_INFO_FIELDS.map((f) => [f, z.unknown()])) as Record<(typeof RACE_INFO_FIELDS)[number], z.ZodUnknown>;
 
@@ -57,7 +67,8 @@ const payloads = {
   RiderFinished: z.strictObject({ riderUuid: uuid }),
   LapCountCorrection: z.strictObject({ riderUuid: uuid, laps: z.number().int().min(0).max(999) }),
   StatusCorrection: z.strictObject({ riderUuid: uuid, status: z.enum(["standing", "running", "DNF", "DSQ", "DNS"]) }),
-  WaveStarted: z.strictObject({ heat, categoryUuids: z.array(uuid).min(1).optional() }),
+  RiderRemoved: z.strictObject({ riderUuid: uuid, rule: z.enum(["pct80", "lapped"]).nullable() }),
+  WaveStarted: z.strictObject({ heat, categoryUuids: z.array(uuid).min(1).optional(), overlap: z.literal(true).optional() }),
   WaveFinished: z.strictObject({ heat }),
   CategoryFinished: z.strictObject({ categoryUuid: uuid }),
   CategoryAdded: z.strictObject({ category: newCategory }),
@@ -74,6 +85,8 @@ const payloads = {
         linkedFinish: z.boolean().nullable(),
         isConnected: z.boolean().nullable(),
         ignored: z.boolean(),
+        rule80: z.boolean(),
+        ruleLapped: z.boolean(),
         bibColor: hexColor.nullable(),
         bibTextColor: hexColor.nullable(),
       })
@@ -83,9 +96,21 @@ const payloads = {
   RiderAdded: z.strictObject({ rider: newRider }),
   RiderEdited: z.strictObject({ riderUuid: uuid, changes: z.strictObject(riderIdentityChanges.shape) }),
   RiderDeleted: z.strictObject({ riderUuid: uuid }),
-  RidersImported: z.strictObject({ riders: z.array(newRider).max(5000), categories: z.array(newCategory).max(500) }),
+  RidersImported: z.strictObject({
+    riders: z.array(newRider).max(5000),
+    categories: z.array(newCategory).max(500),
+    // Phase 2: duplicate bibs the organizer renumbered at import (audit; the engine checks them).
+    bibCorrections: bibCorrections.optional(),
+  }),
   RiderCheckedIn: z.strictObject({ riderUuid: uuid, checked: z.boolean() }),
   CommentSet: z.strictObject({ riderUuid: uuid, comment: text(1000).nullable() }),
+  RiderNameCorrected: z.strictObject({
+    riderUuid: uuid,
+    changes: z
+      .strictObject({ firstName: text(100).optional(), middleName: text(100).nullable().optional(), lastName: text(100).optional() })
+      .refine((c) => Object.keys(c).length > 0, "Nothing to correct"),
+    reason: z.string().trim().min(3).max(300),
+  }),
   RaceEdited: z.strictObject({ changes: z.strictObject(raceInfoShape).partial() }),
   SettingChanged: z.strictObject({ changes: z.strictObject({ leaderFinishAll: z.boolean(), autoColor: z.boolean(), minLapSeconds: z.number().int().min(0).max(3600) }).partial() }),
 } as const;

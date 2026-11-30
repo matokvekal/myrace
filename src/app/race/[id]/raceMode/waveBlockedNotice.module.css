@@ -81,3 +81,16 @@
 :global([data-theme="dark"]) .text { color: #e5e7eb; }
 :global([data-theme="dark"]) .back { background: #1f2937; color: #e5e7eb; border-color: #475569; }
 :global([data-theme="dark"]) .go { background: #e5e7eb; color: #0f172a; }
+/* Explicit, quiet escape hatch: starting alongside a wave that still has riders on course. */
+.overlapLink {
+  display: block;
+  margin: 12px auto 0;
+  padding: 4px 8px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+

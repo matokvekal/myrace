@@ -161,3 +161,34 @@ describe("store writes on a shared race", () => {
     expect(rows.find((e) => e.localRaceUuid === "local-race-2")?.action.raceUuid).toBe("00000000-0000-4000-8000-0000000000dd");
   });
 });
+
+describe("UCI removal on a shared race", () => {
+  it("a removal is ONE RiderRemoved Action (derived fields are never sent); a reinstatement is the same Action with rule null", async () => {
+    const r = useRiderStore.getState().riders[0];
+    await useRiderStore.getState().updateRider({
+      ...r, removedRule: "pct80", removedAt: 1_000, removedLaps: 2, removedSeq: 5, removedPolicy: "commissaire-removal-v1", raceStatus: "finished",
+    });
+    await settle();
+    let rows = await outbox();
+    expect(rows.map((e) => e.action.type)).toEqual(["RiderRemoved"]);
+    expect(rows[0].action.payload).toEqual({ riderUuid: RIDER, rule: "pct80" });
+    expect(rows[0].action.raceUuid).toBe(SERVER);
+
+    const removed = useRiderStore.getState().riders[0];
+    await useRiderStore.getState().updateRider({ ...removed, removedRule: null, removedAt: null, removedLaps: null, removedSeq: null, removedPolicy: null, raceStatus: "running" });
+    await settle();
+    rows = await outbox();
+    expect(rows.map((e) => e.action.type)).toEqual(["RiderRemoved", "RiderRemoved"]);
+    // The outbox is keyed by action id, so its order is not the order of sending: compare the pair as a set.
+    const payloads = rows.map((e) => e.action.payload).sort((a, b) => String(a.rule).localeCompare(String(b.rule)));
+    expect(payloads).toEqual([{ riderUuid: RIDER, rule: null }, { riderUuid: RIDER, rule: "pct80" }]);
+  });
+
+  it("an update that does not touch the removal sends no RiderRemoved (and a rider that never had the fields is not 'removed')", async () => {
+    const r = useRiderStore.getState().riders[0];
+    await useRiderStore.getState().updateRider({ ...r, comment: "hello", removedRule: null });
+    await settle();
+    expect((await outbox()).map((e) => e.action.type)).toEqual(["CommentSet"]);
+  });
+});
+

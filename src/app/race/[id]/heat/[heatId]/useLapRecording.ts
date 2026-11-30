@@ -13,6 +13,21 @@ import { isRiderIgnored } from "@/utils/ignoredWaves";
 import { AuditLogService } from "@/services/auditLog/auditLogService";
 import { maxBoardHoldMs, normalizeBoardHoldMs } from "@/stores/boardHoldStore";
 import { isLiveRace, liveAllows, liveDispatch, newActionId } from "@/services/live/liveBridge";
+import { LAP_UNDO_WINDOW_MS } from "../../../../../shared/race/actions";
+import { LOG_SAVE_DELAY_MS, REDO_STORAGE_PREFIX, loadStoredActions, pruneWaveStorage, saveStoredActions } from "./actionLogStorage";
+
+/**
+ * Shared race (0.3.3): a recorded lap / finish can be undone for 30 s only; the server
+ * enforces it on its own clock, this just says so instead of sending a refused Undo.
+ * Older mistakes are corrected in Results (audited lap correction).
+ */
+export function lapUndoExpired(raceUuid: string, recordedAt: Date | string | number | null | undefined, now = Date.now()): boolean {
+  if (!isLiveRace(raceUuid) || recordedAt == null) return false;
+  const t = new Date(recordedAt).getTime();
+  if (!Number.isFinite(t) || now - t <= LAP_UNDO_WINDOW_MS) return false;
+  toast.warn("Undo is possible for 30 seconds only. Correct older laps in Results.", { toastId: "undo-window" });
+  return true;
+}
 
 /**
  * The lap-recording core of the live heat screen (BUGS.md #29).
@@ -28,16 +43,10 @@ import { isLiveRace, liveAllows, liveDispatch, newActionId } from "@/services/li
 export const MIN_LAP_MS = 60 * 1000;
 
 /**
- * Persisted-log key prefix (BUGS.md #2). The action log is the complete,
- * chronological record of every arrival in a wave — the thing that settles a
- * disputed placing. It used to live only in React state, so a reload mid-wave
- * wiped it. We now mirror it to localStorage per wave.
+ * The action log is the complete, chronological record of every arrival in a wave — the
+ * thing that settles a disputed placing. It is mirrored to localStorage per wave so a
+ * reload mid-wave restores it (BUGS.md #2); see `actionLogStorage.ts` for what is stored.
  */
-const LOG_STORAGE_PREFIX = "commissaire.actionLog.";
-
-/** Manual-finish entries that were undone and can still be redone (per wave). */
-const REDO_STORAGE_PREFIX = "commissaire.finishRedo.";
-
 function loadPersistedRedo(key: string | null): RiderAction[] {
   if (!key || typeof localStorage === "undefined") return [];
   try {
@@ -48,17 +57,60 @@ function loadPersistedRedo(key: string | null): RiderAction[] {
   }
 }
 
-function loadPersistedActions(key: string | null): RiderAction[] {
-  if (!key || typeof localStorage === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(LOG_STORAGE_PREFIX + key);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as RiderAction[]) : [];
-  } catch {
-    return [];
-  }
+const loadPersistedActions = loadStoredActions;
+
+/** Logs of finalized / deleted races are removed once per app session (and when storage is full). */
+let prunedThisSession = false;
+function pruneFinishedRaceLogs(currentRace: string): void {
+  const races = useRaceStore.getState().races;
+  if (!races.some((r) => r.uuid === currentRace)) return; // races not loaded yet: judge nothing
+  const byUuid = new Map(races.map((r) => [r.uuid, r]));
+  pruneWaveStorage((uuid) => {
+    if (uuid === currentRace) return "unknown";
+    const r = byUuid.get(uuid);
+    return !r ? "gone" : r.finalized ? "finalized" : "active";
+  });
 }
+
+/**
+ * Which riders of a re-ranking must be written to IndexedDB.
+ *
+ * `calculatePositions` returns clones of `base` that differ ONLY in `position_category` /
+ * `position_race`. Writing all of them rewrote the whole race on every lap. A rider needs
+ * a write only when one of those two fields differs from what was last written: from
+ * `base` (the store snapshot the ranking was computed from), or — for the rider just
+ * changed — from `written`, the object already passed to `updateRider`.
+ * The in-memory update stays the full ranked list, exactly as before.
+ */
+export function rankingWrites(base: RiderProps[], ranked: RiderProps[], written: RiderProps): Set<number> {
+  const prev = new Map(base.map((r) => [r.id, r]));
+  prev.set(written.id, written);
+  const ids = new Set<number>();
+  for (const r of ranked) {
+    const p = prev.get(r.id);
+    if (!p || p.position_category !== r.position_category || p.position_race !== r.position_race) ids.add(r.id);
+  }
+  return ids;
+}
+
+/** Where a lap came from: a card tap (also Joker resolution), voice, or the Rapid Entry keypad. */
+export type LapSource = "click" | "voice" | "keypad";
+
+export interface RecordLapOptions {
+  /** No toasts — the caller shows the outcome itself (Rapid Entry history). */
+  quiet?: boolean;
+  /** When the entry was accepted (diagnostics only; the lap time is `atTime`). */
+  acceptedAt?: number;
+}
+
+/** What recordLap did. Callers that only tap may ignore it. */
+export type LapOutcome =
+  | { ok: true; actionId: string; lap: number; finished: boolean; liveActionId?: string }
+  | {
+      ok: false;
+      reason: "finished" | "ignoredWave" | "noPermission" | "doubleTap" | "tooSoon" | "refused";
+      waitSeconds?: number;
+    };
 
 export interface RiderAction {
   id: string;
@@ -67,7 +119,7 @@ export interface RiderAction {
   prevRider?: RiderProps;
   prevOrderIndex?: number;
   timestamp: number;
-  source: "click" | "voice";
+  source: LapSource;
   categoryColor: string;
   statusChange?: "DNF" | "DSQ" | "DNS" | "FINISH";
   /** Shared races: the AddLap / RiderFinished Action this entry sent (Undo targets it). */
@@ -83,8 +135,15 @@ interface Params {
    */
   persistKey: string | null;
   riders: RiderProps[];
+  /**
+   * The riders as they are in the store RIGHT NOW. A shared race applies other devices'
+   * laps to the store at any moment; the positions written after a tap must start from
+   * that state, not from the last render, or a just-arrived remote lap is overwritten
+   * (two judges tapping at once each lost the other's laps). Defaults to `riders`.
+   */
+  latestRiders?: () => RiderProps[];
   updateRider: (rider: RiderProps) => void;
-  updateAllRiders: (riders: RiderProps[]) => void;
+  updateAllRiders: (riders: RiderProps[], persistIds?: ReadonlySet<number>) => void;
   /** Km per lap, when the race defines a circuit length. */
   circuitKm: number | null;
   /** True when the rider's category has already been flagged off. */
@@ -98,7 +157,7 @@ interface Params {
    * board-wide trailing debounce and not a per-card delay.
    */
   boardHoldMs: number;
-  onLapRecorded?: (rider: RiderProps, catColor: string, source: "click" | "voice") => void;
+  onLapRecorded?: (rider: RiderProps, catColor: string, source: LapSource) => void;
   /** RECAP MODE: a longer duplicate-protection interval (ms) instead of the race's own. */
   minLapMsOverride?: number;
 }
@@ -107,6 +166,7 @@ export function useLapRecording({
   raceUuid,
   persistKey,
   riders,
+  latestRiders,
   updateRider,
   updateAllRiders,
   circuitKm,
@@ -153,12 +213,52 @@ export function useLapRecording({
   const persistKeyRef = useRef<string | null>(persistKey);
   const pendingHydrationRef = useRef<RiderAction[] | null>(null);
 
+  // Writes are batched: at most one per LOG_SAVE_DELAY_MS (a bunch of 20 taps used to
+  // re-serialize the whole log 20 times), plus a write when the page hides, the wave
+  // changes or the screen unmounts. Each pending write carries its own key, so it can
+  // never land under another wave's key. Losing at most the last second of LOG entries on
+  // a power cut is accepted: the laps themselves are already in IndexedDB / the outbox.
+  const pendingSaveRef = useRef<{ key: string; actions: RiderAction[] } | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushLogSave = useCallback((): void => {
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = null;
+    const p = pendingSaveRef.current;
+    if (!p) return;
+    pendingSaveRef.current = null;
+    const raceOfKey = p.key.split(":heat:")[0];
+    const result = saveStoredActions(p.key, p.actions, () => pruneFinishedRaceLogs(raceOfKey));
+    if (result === "failed") {
+      toast.warn("This device's storage is full: the Rider Log can't be kept for a reload. Laps are still recorded.", {
+        toastId: "action-log-storage-full",
+      });
+    }
+  }, []);
+
   useEffect(() => {
+    if (!prunedThisSession && raceUuid) {
+      prunedThisSession = true;
+      pruneFinishedRaceLogs(raceUuid);
+    }
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flushLogSave();
+    };
+    window.addEventListener("pagehide", flushLogSave);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("pagehide", flushLogSave);
+      document.removeEventListener("visibilitychange", onHide);
+      flushLogSave();
+    };
+  }, [flushLogSave, raceUuid]);
+
+  useEffect(() => {
+    flushLogSave(); // the previous wave's last entries go under the previous wave's key
     persistKeyRef.current = persistKey;
     const loaded = loadPersistedActions(persistKey);
     pendingHydrationRef.current = loaded;
     setRiderActions(loaded);
-  }, [persistKey]);
+  }, [persistKey, flushLogSave]);
 
   useEffect(() => {
     // Skip the write caused by hydration itself; only persist real changes.
@@ -169,12 +269,14 @@ export function useLapRecording({
     if (pendingHydrationRef.current !== null) return; // hydration in flight
     const key = persistKeyRef.current;
     if (!key || typeof localStorage === "undefined") return;
-    try {
-      localStorage.setItem(LOG_STORAGE_PREFIX + key, JSON.stringify(riderActions));
-    } catch {
-      /* quota / serialization — the log is a convenience, never block scoring. */
-    }
-  }, [riderActions]);
+    pendingSaveRef.current = { key, actions: riderActions };
+    if (!saveTimerRef.current) saveTimerRef.current = setTimeout(flushLogSave, LOG_SAVE_DELAY_MS);
+  }, [riderActions, flushLogSave]);
+
+  /** Every rider as the store holds them NOW (another judge's lap may have landed since the render). */
+  const allNow = (): RiderProps[] => latestRiders?.() ?? riders;
+  /** This rider as the store holds them NOW — never write back a stale render copy. */
+  const riderNow = (rider: RiderProps): RiderProps => allNow().find((r) => r.id === rider.id) ?? rider;
 
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastActionRef = useRef<{ riderId: number; timestamp: number } | null>(null);
@@ -251,18 +353,28 @@ export function useLapRecording({
    * so the recorded lap reflects when it actually happened, not when it was
    * resolved. Omit for a normal tap, which stamps "now" exactly as before.
    */
-  const recordLap = (rider: RiderProps, source: "click" | "voice" = "click", atTime?: Date): void => {
-    if ((rider.totalLaps > 0 && rider.lapsCounter >= rider.totalLaps) || rider.raceStatus === "finished") return;
+  const recordLap = (
+    tapped: RiderProps,
+    source: LapSource = "click",
+    atTime?: Date,
+    opts: RecordLapOptions = {},
+  ): LapOutcome => {
+    const say = opts.quiet ? null : toast;
+    // Start from the store, not the card that was tapped: a lap for this rider from
+    // another device may have arrived since the render (it then also counts for the
+    // minimum-lap check below, so both judges tapping the same rider make ONE lap).
+    const rider = riderNow(tapped);
+    if ((rider.totalLaps > 0 && rider.lapsCounter >= rider.totalLaps) || rider.raceStatus === "finished") return { ok: false, reason: "finished" };
 
     // An ignored wave records nothing (its riders are hidden from Live anyway).
     if (isRiderIgnored(rider, useCategoryStore.getState().categories)) {
-      toast.warn("This wave is ignored — restore it in Schedule to record laps");
-      return;
+      say?.warn("This wave is ignored — restore it in Schedule to record laps");
+      return { ok: false, reason: "ignoredWave" };
     }
 
     if (!canForRace(raceUuid, "MARK_LAP")) {
-      toast.warn("No permission to mark laps");
-      return;
+      say?.warn("No permission to mark laps");
+      return { ok: false, reason: "noPermission" };
     }
 
     const clickTime = atTime ?? new Date();
@@ -273,7 +385,7 @@ export function useLapRecording({
     // resolution would otherwise produce a negative (always-truthy) diff here
     // and get silently swallowed.
     if (lastActionRef.current && lastActionRef.current.riderId === rider.id) {
-      if (now - lastActionRef.current.timestamp < 500) return;
+      if (now - lastActionRef.current.timestamp < 500) return { ok: false, reason: "doubleTap" };
     }
 
     if (rider.timeArrive) {
@@ -281,17 +393,23 @@ export function useLapRecording({
       const minLapMs = minLapMsOverride ?? minLapMsFor(race);
       if (msSinceLast < minLapMs) {
         const remaining = Math.ceil((minLapMs - msSinceLast) / 1000);
-        toast.info(`Wait ${remaining}s before next lap`);
-        return;
+        say?.info(`Wait ${remaining}s before next lap`);
+        return { ok: false, reason: "tooSoon", waitSeconds: remaining };
       }
     }
 
     // Shared race: the member's role and scope must allow this lap before anything changes.
-    if (!liveAllows(raceUuid, "AddLap", { riderUuid: rider.uuid ?? "" })) return;
+    if (!liveAllows(raceUuid, "AddLap", { riderUuid: rider.uuid ?? "" })) return { ok: false, reason: "refused" };
     const liveActionId = isLiveRace(raceUuid) && rider.uuid ? newActionId() : undefined;
 
     const lapsCounter = (rider.lapsCounter || 0) + 1;
-    const raceStart = parseClockTime(rider.timeStartRace) ?? clickTime;
+    // Lap 1 starts at the wave's OFFICIAL start: a shared race's category.startedAt (server-
+    // aligned, what every other device and the server use). `timeStartRace` is only the
+    // starter's own uncorrected clock as "HH:MM:SS" — kept for local races / older data.
+    const startedAt = useCategoryStore.getState().categories.find(
+      (c) => c.raceUuid === rider.raceUuid && c.name === rider.category && (c.subCategory ?? null) === (rider.subCategory ?? null),
+    )?.startedAt;
+    const raceStart = (startedAt ? new Date(startedAt) : null) ?? parseClockTime(rider.timeStartRace) ?? clickTime;
     const lastLapStart = rider.timeArrive ? new Date(rider.timeArrive) : raceStart;
     const lapMs = clickTime.getTime() - lastLapStart.getTime();
     const lapTime = formatTime(lapMs / 1000);
@@ -312,7 +430,8 @@ export function useLapRecording({
       raceStatus: isFinished ? "finished" : "running",
     };
 
-    const allWithUpdated = riders.map((r) => (r.id === intermediateRider.id ? intermediateRider : r));
+    const base = allNow();
+    const allWithUpdated = base.map((r) => (r.id === intermediateRider.id ? intermediateRider : r));
     const sorted = calculatePositions(allWithUpdated);
     const positionAtLap = sorted.find((r) => r.id === rider.id)?.position_category ?? rider.position_category;
 
@@ -330,7 +449,7 @@ export function useLapRecording({
     // Shared race: the lap goes to the outbox at the tap's time (a Joker keeps its captured time).
     if (liveActionId) void liveDispatch(raceUuid, "AddLap", { riderUuid: rider.uuid! }, { actionId: liveActionId, atMs: clickTime.getTime() });
     updateRider(updatedRider);
-    updateAllRiders(finalSorted);
+    updateAllRiders(finalSorted, rankingWrites(base, finalSorted, updatedRider));
     logAnalyticsEvent("lap_recorded", { source, race_uuid: raceUuid });
     if (race) {
       AuditLogService.log({
@@ -339,7 +458,7 @@ export function useLapRecording({
         screen: "Heat",
         entityType: "rider",
         entityId: rider.bibNumber,
-        details: { lap: lapsCounter, lapTime, source, finished: isFinished },
+        details: { lap: lapsCounter, lapTime, source, finished: isFinished, ...(opts.acceptedAt != null ? { acceptedAt: new Date(opts.acceptedAt).toISOString() } : {}) },
       });
     }
 
@@ -380,9 +499,10 @@ export function useLapRecording({
 
     // `rider` here is still the pre-tap snapshot — keep it for an exact undo.
     const prevOrderIndex = displayOrder.indexOf(rider.id);
+    const actionId = `${rider.id}-${lapsCounter}-${actionTimestamp}`;
     setRiderActions((prev) => [
       {
-        id: `${rider.id}-${lapsCounter}-${actionTimestamp}`,
+        id: actionId,
         rider: updatedRider,
         prevRider: rider,
         prevOrderIndex: prevOrderIndex === -1 ? undefined : prevOrderIndex,
@@ -393,6 +513,7 @@ export function useLapRecording({
       },
       ...prev,
     ]);
+    return { ok: true, actionId, lap: lapsCounter, finished: isFinished, liveActionId };
   };
 
   /** Put a rider back exactly where they were before their last recorded lap. */
@@ -456,7 +577,8 @@ export function useLapRecording({
   };
 
   /** Undo a rider's most recent lap (from the rider modal). */
-  const revertLap = (rider: RiderProps): boolean => {
+  const revertLap = (shown: RiderProps): boolean => {
+    const rider = riderNow(shown);
     if (rider.lapsCounter <= 0) return false;
     if (!canForRace(raceUuid, "UNDO_EVENT")) {
       toast.warn("No permission to undo laps");
@@ -474,6 +596,7 @@ export function useLapRecording({
         toast.info("This lap is still being synced — try again in a moment");
         return false;
       }
+      if (lapUndoExpired(raceUuid, rider.lapsDetails?.[rider.lapsDetails.length - 1]?.endTime ?? snapshot?.timestamp)) return false;
       if (!liveAllows(raceUuid, "Undo", { targetActionId: target })) return false;
       void liveDispatch(raceUuid, "Undo", { targetActionId: target });
     }
@@ -487,19 +610,22 @@ export function useLapRecording({
     if (!action) return null;
 
     const riderIdStr = actionId.split("-")[0];
-    const rider = riders.find((r) => r.id === Number(riderIdStr));
+    const rider = allNow().find((r) => r.id === Number(riderIdStr));
 
     // A manual "Finish Race" adds no lap: undo is a straight restore of the exact
     // pre-finish snapshot, so every lap, time and position comes back untouched.
     if (action.statusChange === "FINISH") {
       if (!rider || !action.prevRider) return null;
       if (isLiveRace(raceUuid)) {
+        if (lapUndoExpired(raceUuid, action.timestamp)) return null;
         if (!action.liveActionId || !liveAllows(raceUuid, "Undo", { targetActionId: action.liveActionId })) return null;
         void liveDispatch(raceUuid, "Undo", { targetActionId: action.liveActionId });
       }
       const restored = { ...action.prevRider };
+      const base = allNow();
       updateRider(restored);
-      updateAllRiders(calculatePositions(riders.map((r) => (r.id === restored.id ? restored : r))));
+      const ranked = calculatePositions(base.map((r) => (r.id === restored.id ? restored : r)));
+      updateAllRiders(ranked, rankingWrites(base, ranked, restored));
       setRiderActions((prev) => prev.filter((a) => a.id !== actionId));
       setUndoneFinishes([action, ...undoneFinishes.filter((u) => u.id !== actionId)]);
       if (race) {
@@ -545,6 +671,7 @@ export function useLapRecording({
 
     if (isLiveRace(raceUuid)) {
       const target = action.liveActionId ?? action.rider.lapsDetails?.[action.rider.lapsDetails.length - 1]?.actionId;
+      if (lapUndoExpired(raceUuid, action.timestamp)) return null;
       if (!target || !liveAllows(raceUuid, "Undo", { targetActionId: target })) return null;
       void liveDispatch(raceUuid, "Undo", { targetActionId: target });
     }
@@ -625,7 +752,8 @@ export function useLapRecording({
    * flag, which requires a rider to have completed ALL laps (see linkedGroups).
    * Undo goes through `cancelAction` with the snapshot stored on the log entry.
    */
-  const finishRider = (rider: RiderProps): boolean => {
+  const finishRider = (tapped: RiderProps): boolean => {
+    const rider = riderNow(tapped);
     if (rider.raceStatus === "finished" || ["DNF", "DSQ", "DNS"].includes(rider.status)) return false;
     if (!canForRace(raceUuid, "MARK_LAP")) {
       toast.warn("No permission to finish riders");
@@ -643,13 +771,15 @@ export function useLapRecording({
       timeArrive: finishTime.toISOString(),
       elapsedTimeFromStart: formatTime((finishTime.getTime() - raceStart.getTime()) / 1000),
     };
-    const sorted = calculatePositions(riders.map((r) => (r.id === finished.id ? finished : r)));
+    const base = allNow();
+    const sorted = calculatePositions(base.map((r) => (r.id === finished.id ? finished : r)));
     const withPos: RiderProps = {
       ...finished,
       position_category: sorted.find((r) => r.id === rider.id)?.position_category ?? rider.position_category,
     };
     updateRider(withPos);
-    updateAllRiders(sorted.map((r) => (r.id === withPos.id ? withPos : r)));
+    const ranked = sorted.map((r) => (r.id === withPos.id ? withPos : r));
+    updateAllRiders(ranked, rankingWrites(base, ranked, withPos));
 
     if (race) {
       AuditLogService.log({
@@ -716,8 +846,10 @@ export function useLapRecording({
     }
     dropPendingMove(action.rider.id);
     const restored = { ...action.rider };
+    const base = allNow();
     updateRider(restored);
-    updateAllRiders(calculatePositions(riders.map((r) => (r.id === restored.id ? restored : r))));
+    const ranked = calculatePositions(base.map((r) => (r.id === restored.id ? restored : r)));
+    updateAllRiders(ranked, rankingWrites(base, ranked, restored));
     setUndoneFinishes(undoneFinishes.filter((u) => u.id !== actionId));
     setRiderActions((prev) => [{ ...redoAction, rider: restored, timestamp: Date.now() }, ...prev.filter((a) => a.id !== actionId)]);
     void recordRaceEvent({

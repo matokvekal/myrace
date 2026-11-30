@@ -24,10 +24,12 @@ import { DEMO_RACE_UUID, DEMO_LIVE_ONBOARD_KEY } from "@/utils/demoSeed";
 import useCloudRaceSync from "@/hooks/useCloudRaceSync";
 import { canForRace } from "@/services/cloud/permissions";
 import { isRaceFinalized } from "@/utils/raceLock";
-import { canViewScreen, isLiveRace, LIVE_ACCESS_EVENT } from "@/services/live/liveBridge";
+import { canViewScreen, isJudgeOnly, isLiveRace, LIVE_ACCESS_EVENT } from "@/services/live/liveBridge";
+import { useLiveRaceRoom } from "@/services/live/liveRaceRoom";
 // Multi-user (only with a configured server): sharing, members, sync state.
 const SyncBadge = lazy(() => import("../../live/SyncBadge"));
 const ShareRace = lazy(() => import("../../live/ShareRace"));
+const InviteJudges = lazy(() => import("../../live/InviteJudges"));
 const LocalOnlyBadge = lazy(() => import("../../live/LocalOnlyBadge"));
 const serverConfigured = !!import.meta.env.VITE_SERVER_URL;
 
@@ -78,6 +80,10 @@ const Race: React.FC = () => {
     return () => window.removeEventListener(LIVE_ACCESS_EVENT, onAccess);
   }, []);
   const live = isLiveRace(raceUuid);
+  // 0.3.3: every view of a shared race (RACE / Check-In included, not only LIVE) is in the race's
+  // live room, so other judges' changes (check-ins, statuses, bibs) arrive at once over the socket.
+  // SyncBadge did this only outside Race mode — a judge who lands on RACE never joined.
+  useLiveRaceRoom(raceUuid);
 
   // no-op unless this race is cloud-linked and the user is logged in
   useCloudRaceSync(raceUuid);
@@ -128,6 +134,15 @@ const Race: React.FC = () => {
     if (finalized && isRaceMode) setRaceModeRace(null);
   }, [finalized, isRaceMode, setRaceModeRace]);
 
+  // 0.3.2: a judge never sees Create (setup tabs, Info): the race opens on RACE,
+  // a finished race on its Results. Re-checked when access arrives (accessTick).
+  const judgeOnly = isJudgeOnly(raceUuid);
+  useEffect(() => {
+    if (!judgeOnly) return;
+    if (finalized) navigate(`/race/${raceUuid}/results`, { replace: true });
+    else if (!isRaceMode) setRaceModeRace(raceUuid);
+  }, [judgeOnly, finalized, isRaceMode, raceUuid, setRaceModeRace, navigate]);
+
   // Editing riders is impossible once finalized — leave the editor if it's open.
   useEffect(() => {
     if (finalized && ridersEdit) setRidersEdit(false);
@@ -146,7 +161,14 @@ const Race: React.FC = () => {
 
   return (
     <div className={styles.race}>
-      <HeaderRace />
+      <HeaderRace>
+        {/* RACE screen: the owner's Invite Judges (working access; public results are shared from Board / Results). */}
+        {serverConfigured && isRaceMode && race && (
+          <Suspense fallback={null}>
+            <InviteJudges raceUuid={raceUuid} raceName={race.name} />
+          </Suspense>
+        )}
+      </HeaderRace>
       {/* Hero (image + race card) belongs to Create only; Race mode goes straight to work. */}
       {!isRaceMode && (
       <div className={styles.top}>
@@ -258,7 +280,9 @@ const Race: React.FC = () => {
                 <Info
                   race={race}
                   onDeleteRace={async () => {
-                    if (!canForRace(raceUuid, "DELETE_RACE")) {
+                    // A shared race's delete is decided by the server (creator deletes, anyone
+                    // else only removes it from their own list), so no local permission check.
+                    if (!isLiveRace(raceUuid) && !canForRace(raceUuid, "DELETE_RACE")) {
                       alert("No permission to delete this race");
                       return;
                     }
@@ -272,6 +296,8 @@ const Race: React.FC = () => {
                       // hides it for this user. Offline, the delete is queued; the copy goes now.
                       const live = await import("@/services/live/liveClient");
                       try {
+                        // Not the creator, or a finished race: the server only hides it for this
+                        // user ("hidden"). The confirm already said so — no extra message.
                         await live.deleteSharedRace(raceUuid);
                       } catch (e) {
                         alert(`Could not delete the race: ${e instanceof Error ? e.message : String(e)}`);

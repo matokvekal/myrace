@@ -138,7 +138,7 @@ export const liveAllows = (localRaceUuid: string | null | undefined, type: strin
 export const LIVE_ACCESS_EVENT = "commissaire-live-access";
 
 /** The member's screen access for a shared race (cached by the live client), or null. */
-export function readLiveAccess(localRaceUuid: string): { isOwner: boolean; screens: Record<string, { view: boolean; create: boolean; update: boolean; delete: boolean }> } | null {
+export function readLiveAccess(localRaceUuid: string): { isOwner: boolean; isCreator?: boolean; memberWrites?: boolean; screens: Record<string, { view: boolean; create: boolean; update: boolean; delete: boolean }> } | null {
   if (!isLiveRace(localRaceUuid)) return null;
   try {
     return JSON.parse(localStorage.getItem(`commissaire.live.access.${localRaceUuid}`) ?? "null");
@@ -146,6 +146,17 @@ export function readLiveAccess(localRaceUuid: string): { isOwner: boolean; scree
     return null;
   }
 }
+
+/**
+ * 0.3.2 judge view: a member of a SHARED race who is neither its owner nor an admin (no Team
+ * access). They get RACE / LIVE / Results / Board only — no Create (setup tabs, Info) or Team.
+ * The same account can be owner in one race and judge in another: decided per race.
+ * UI only; the server enforces the role's rights on every Action.
+ */
+export const isJudgeOnly = (localRaceUuid: string): boolean => {
+  const a = readLiveAccess(localRaceUuid);
+  return !!a && !a.isOwner && !a.screens.team?.view;
+};
 
 /** May the member see this screen? Always true for local races and before access is known. */
 export const canViewScreen = (localRaceUuid: string, screen: string): boolean => {
@@ -157,6 +168,25 @@ export const canViewScreen = (localRaceUuid: string, screen: string): boolean =>
 export const canOnScreen = (localRaceUuid: string, screen: string, op: "create" | "update" | "delete"): boolean => {
   const a = readLiveAccess(localRaceUuid);
   return !a || !!a.screens[screen]?.[op];
+};
+
+/**
+ * May this member amend an OFFICIAL result (feature 3)? The owner, or an admin (who sees Team and updates Results).
+ * UI only: the server checks the owner / full-scope admin rule on every amendment.
+ */
+export const canAmendResults = (localRaceUuid: string): boolean => {
+  const a = readLiveAccess(localRaceUuid);
+  return !!a && (a.isOwner || (!!a.screens.team?.view && !!a.screens.results?.update));
+};
+
+/**
+ * Does deleting this race remove it for everyone? Only for its original creator (0.2) — anyone
+ * else (the owner after a transfer, a member) only removes it from their own list. Local races
+ * and older servers without `isCreator`: the owner, as before.
+ */
+export const deletesForEveryone = (localRaceUuid: string): boolean => {
+  const a = readLiveAccess(localRaceUuid);
+  return !a || (a.isCreator ?? a.isOwner);
 };
 
 /** Synchronous id for an Action the caller wants to remember (e.g. a lap it can undo later). */

@@ -77,6 +77,8 @@ export const makeCategory = (over: Partial<SharedCategory> = {}): SharedCategory
   linkedFinish: null,
   linkGroup: null,
   ignored: false,
+  rule80: false,
+  ruleLapped: false,
   bibColor: null,
   bibTextColor: null,
   startedAt: null,

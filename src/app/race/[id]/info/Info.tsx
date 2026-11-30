@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_RACE_UUID } from "@/utils/demoSeed";
 // Upload / Share Race, next to Edit (server builds only; liveClient stays out of the eager bundle).
-const RaceServerAction = lazy(() => import("../../../live/RaceServerAction"));
+const RaceServerButton = lazy(() => import("../../../live/RaceServerButton"));
 const serverConfigured = !!import.meta.env.VITE_SERVER_URL;
 import styles from "./info.module.css";
 import { RaceProps } from "@/types/types";
@@ -36,7 +36,7 @@ import {
   type FinalizationCheck,
 } from "@/utils/raceSignature";
 import { toast } from "react-toastify";
-import { isLiveRace } from "@/services/live/liveBridge";
+import { deletesForEveryone, isLiveRace } from "@/services/live/liveBridge";
 
 interface Props {
   race: RaceProps;
@@ -59,6 +59,9 @@ const formatEventDate = (d: string): string => {
 
 const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
   const [showDeleteRace, setShowDeleteRace] = useState(false);
+  // The server only hides a FINISHED shared race (even for its creator), and only the
+  // creator deletes an active one — everyone else just removes it from their list.
+  const deletesAll = deletesForEveryone(race.uuid) && !(isLiveRace(race.uuid) && race.finalized);
   const [editMode, setEditMode] = useState(false);
   const [form, setForm] = useState<EditForm>({} as EditForm);
   const [originalForm, setOriginalForm] = useState<EditForm>({} as EditForm);
@@ -117,19 +120,29 @@ const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
     // would re-hash on every unrelated store write.
   }, [finalized, storedDigest]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleFinishRace = async () => {
+  const handleFinishRace = async (progress: (text: string) => void) => {
     if (isLiveRace(race.uuid)) {
       // Shared race: the server closes every wave, computes and signs the official result.
-      try {
-        const { finalizeShared } = await import("@/services/live/liveClient");
-        const n = await finalizeShared(race.uuid);
-        setShowFinishRace(false);
-        toast.success(`Race finished — ${n} results are official (signed by the server).`);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Could not finish the race");
-      }
+      // Errors are RETHROWN: FinishRaceModal shows them and re-enables its buttons.
+      // Swallowing them here left the modal stuck on "Finishing…" (no Cancel, no retry).
+      // finalizeShared refuses (and changes nothing) while this device still has unsent laps.
+      const { finalizeShared } = await import("@/services/live/liveClient");
+      const n = await finalizeShared(race.uuid, (s) =>
+        progress(
+          s.stage === "sending"
+            ? s.pending > 0
+              ? `Sending ${s.pending} recorded change${s.pending === 1 ? "" : "s"} to the server…`
+              : "Checking everything reached the server…"
+            : s.stage === "finalizing"
+              ? "Computing and signing the official results…"
+              : "Loading the official results…",
+        ),
+      );
+      setShowFinishRace(false);
+      toast.success(`Race finished — ${n} results are official (signed by the server).`);
       return;
     }
+    progress("Locking and signing the results on this device…");
     const result = await finalizeRace(race, actingUser);
     AuditLogService.log({
       race,
@@ -450,15 +463,16 @@ const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
 
   return (
     <div className={styles.container}>
-      {/* Upload to server / Share Race: first thing on Info (server builds only). */}
-      {serverConfigured && !race.viewOnly && race.uuid !== DEMO_RACE_UUID && !editMode && (
-        <Suspense fallback={null}>
-          <RaceServerAction raceUuid={race.uuid} raceName={race.name} />
-        </Suspense>
-      )}
       {/* Edit / Save / Cancel bar — gone once the race is finalized: race
-          details are part of the signed record and the store rejects changes. */}
+          details are part of the signed record and the store rejects changes.
+          Server builds: the upload / sync / sharing panel sits behind one icon at the start
+          of this bar and opens in a modal (keeps Info clean). */}
       <div className={styles.editBar}>
+        {serverConfigured && !race.viewOnly && race.uuid !== DEMO_RACE_UUID && !editMode && (
+          <Suspense fallback={null}>
+            <RaceServerButton raceUuid={race.uuid} raceName={race.name} />
+          </Suspense>
+        )}
         {finalized ? (
           <span className={styles.lockedNote} data-testid="info-locked-note">
             <Lock size={13} /> Race details are locked
@@ -927,12 +941,18 @@ const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
             <div className={styles.dangerTitle}>Danger Zone</div>
             <div className={styles.dangerBody}>
               <div className={styles.dangerText}>
-                <MoreText lead="Deletes the race. Can’t be undone." testId="delete-race-more">
-                  Permanently delete this race, all its riders, and all categories. This cannot be undone.
-                </MoreText>
+                {deletesAll ? (
+                  <MoreText lead="Deletes the race. Can’t be undone." testId="delete-race-more">
+                    Permanently delete this race, all its riders, and all categories. This cannot be undone.
+                  </MoreText>
+                ) : (
+                  <MoreText lead="Removes the race from your list." testId="delete-race-more">
+                    Removes this race from your list only; everyone else keeps it.
+                  </MoreText>
+                )}
               </div>
               <button className={styles.deleteRaceBtn} onClick={() => setShowDeleteRace(true)}>
-                <Trash2 size={14} aria-hidden="true" /> Delete Race
+                <Trash2 size={14} aria-hidden="true" /> {deletesAll ? "Delete Race" : "Remove Race"}
               </button>
             </div>
           </div>
@@ -963,8 +983,11 @@ const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
 
       {showDeleteRace && onDeleteRace && (
         <DeleteConfirmModal
-          title={`Delete "${race.name}"`}
-          description="This will permanently delete the race and all associated riders, categories, and data. This cannot be undone."
+          title={deletesAll ? `Delete "${race.name}"` : `Remove "${race.name}"?`}
+          description={deletesAll
+            ? "This will permanently delete the race and all associated riders, categories, and data. This cannot be undone."
+            : "Removes the race from your list."}
+          {...(deletesAll ? {} : { requireTyping: false, confirmLabel: "Remove", busyLabel: "Removing…" })}
           onConfirm={async () => {
             AuditLogService.log({
               race,

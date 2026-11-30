@@ -115,6 +115,9 @@ export async function importRaceFromXlsx(file: File): Promise<ImportResult> {
     ignored: parseBool(row.ignored),
     bibColor: parseNullableStr(row.bibColor),
     bibTextColor: parseNullableStr(row.bibTextColor),
+    // Added with 016 (UCI rules); older exports simply lack the columns → off.
+    rule80: parseBool(row.rule80),
+    ruleLapped: parseBool(row.ruleLapped),
   }));
 
   // ── Riders ──────────────────────────────────────────────────────
@@ -147,6 +150,16 @@ export async function importRaceFromXlsx(file: File): Promise<ImportResult> {
       bibColor: parseNullableStr(row.bibColor),
       bibTextColor: parseNullableStr(row.bibTextColor),
       extraFields,
+      // UCI removal: only when the file has it (older exports have none).
+      ...(row.removedRule === "pct80" || row.removedRule === "lapped"
+        ? {
+            removedRule: row.removedRule as "pct80" | "lapped",
+            removedAt: row.removedAt ? parseNum(row.removedAt) : null,
+            removedLaps: row.removedLaps !== "" && row.removedLaps !== undefined ? parseNum(row.removedLaps) : null,
+            removedSeq: row.removedSeq ? parseNum(row.removedSeq) : null,
+            removedPolicy: parseNullableStr(row.removedPolicy),
+          }
+        : {}),
       bibNumber: parseNum(row.bibNumber),
       firstName: row.firstName ?? "",
       middleName: parseNullableStr(row.middleName),

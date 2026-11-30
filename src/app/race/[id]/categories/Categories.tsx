@@ -1,4 +1,6 @@
 import React, { useMemo, useState, useEffect } from "react";
+import { UciRulesField, type UciRuleId } from "./UciRulesField";
+import { UciRuleHelpModal } from "./UciRuleHelpModal";
 import styles from "./categories.module.css";
 import Button from "@/components/ui/Button";
 import { Plus, Minus, Edit2, Check, X, Users, Bell, Flag } from "lucide-react";
@@ -8,12 +10,11 @@ import useCategoryStore from "@/stores/categoryStore";
 import useRiderStore from "@/stores/ridersStore";
 import useRaceStore from "@/stores/racesStore";
 import { buildSchedule, DEFAULT_WAVE_GAP_MINUTES, catWaveKey, toMinutes, normalizeTime } from "../schedule/Schedule";
-import { getCategoryStatusInfo } from "@/utils/statusChip";
 import { getCategoryLocks } from "@/utils/categoryLocks";
 import { finishGroupLabel } from "@/utils/finishGroups";
 import { normalizeColor } from "@/utils/bibColors";
 import BibBadge from "@/components/ui/BibBadge";
-import { formatMinLap, LEGACY_MIN_LAP_SECONDS, MIN_LAP_CHOICES } from "@/utils/minLap";
+import { MinLapControl } from "./MinLapControl";
 import { isLeaderFinishAll } from "@/utils/linkedGroups";
 import { PREDEFINED_CATEGORY_TEMPLATES } from "@/constants/categoryTemplates";
 import { AuditLogService } from "@/services/auditLog/auditLogService";
@@ -35,6 +36,7 @@ const Categories: React.FC<CategoriesProps> = ({ raceUuid }) => {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editForm, setEditForm] = useState<Partial<CategoryProps>>({});
   const [colorOpen, setColorOpen] = useState(false);
+  const [helpRule, setHelpRule] = useState<UciRuleId | null>(null); // the "?" dialog of a UCI rule (works whether or not it is enabled)
   const [editError, setEditError] = useState("");
   const [showRidersFor, setShowRidersFor] = useState<CategoryProps | null>(null);
   // New Category needs only a name and a colour; laps 5 and wave 1 are the existing defaults.
@@ -441,21 +443,16 @@ const Categories: React.FC<CategoriesProps> = ({ raceUuid }) => {
         />
         <span className={styles.allNote}>all categories</span>
       </label>
-      <label className={styles.formLine} title="A rider's next passage counts only after this long. New races: 3 min. Applies to all categories.">
+      {/* A div, not a label: a label would forward a tap on its text to the first chip ("Off"). */}
+      <div className={styles.formLine} role="group" aria-label="Min lap time" title="A rider's next passage counts only after this long. Off = every tap counts. New races: 3 min. Applies to all categories.">
         <span className={styles.fieldLabel}>Min lap time</span>
-        <select
-          className={styles.ruleSelect}
-          data-testid="min-lap-seconds"
-          value={race.minLapSeconds ?? LEGACY_MIN_LAP_SECONDS}
+        <MinLapControl
+          value={race.minLapSeconds}
           disabled={!!race.finalized}
-          onChange={(e) => void updateRace({ ...race, minLapSeconds: Number(e.target.value) })}
-        >
-          {[...new Set([...MIN_LAP_CHOICES, race.minLapSeconds ?? LEGACY_MIN_LAP_SECONDS])].sort((a, b) => a - b).map((sec) => (
-            <option key={sec} value={sec}>{formatMinLap(sec)}</option>
-          ))}
-        </select>
+          onChange={(seconds) => void updateRace({ ...race, minLapSeconds: seconds })}
+        />
         <span className={styles.allNote}>all categories</span>
-      </label>
+      </div>
     </>
   ) : null;
 
@@ -558,17 +555,15 @@ const Categories: React.FC<CategoriesProps> = ({ raceUuid }) => {
             const riderCount = riderCounts.find((rc) => rc.id === cat.id)?.count || 0;
             const locks = getCategoryLocks(cat, raceRiders);
             const isDone = cat.status === "finished";
-            const info = getCategoryStatusInfo(cat.status);
             return (
               <React.Fragment key={cat.id}>
                 <div className={`${styles.row} ${isDone ? styles.rowDone : ""}`} role="row">
                   {colorCell(cat.id, cat.color, locks.color, (code) => void updateCategoryAndSyncRiders({ ...cat, color: code }))}
                   <div className={styles.nameCell} dir="auto">
                     {isDone && <Flag size={12} className={styles.doneFlag} aria-hidden="true" />}
+                    {/* CREATE is configuration: no RUNNING/FINISHED chip here (it covered the name);
+                        category status stays on RACE / LIVE / Results. */}
                     <span className={styles.catName}>{cat.name}{cat.subCategory ? ` · ${cat.subCategory}` : ""}</span>
-                    {cat.status && cat.status !== "upcoming" && (
-                      <span className={styles.statusChip} style={{ background: `${info.color}1f`, color: info.color }}>{info.label}</span>
-                    )}
                   </div>
                   {lapsStepper(cat.laps ?? 0, locks.laps, (n) => void updateCategoryAndSyncRiders({ ...cat, laps: n }), cat.name)}
                   <button
@@ -685,6 +680,22 @@ const Categories: React.FC<CategoriesProps> = ({ raceUuid }) => {
                           />
                           <BibBadge rider={{ bibNumber: 123, bibColor: null, bibTextColor: null, raceUuid, category: "", subCategory: null }} category={{ bibColor: normalizeColor(editForm.bibColor), bibTextColor: normalizeColor(editForm.bibTextColor) }} />
                         </div>
+                        <UciRulesField
+                          rule80={!!editForm.rule80}
+                          ruleLapped={!!editForm.ruleLapped}
+                          onChange={(patch) => setEditForm({ ...editForm, ...patch })}
+                          renderHelp={(rule) => (
+                            <button
+                              type="button"
+                              className={styles.uciHelpBtn}
+                              aria-label={rule === "pct80" ? "About the UCI 80% rule" : "About the UCI lapped-rider rule"}
+                              data-testid={rule === "pct80" ? "uci-help-80" : "uci-help-lapped"}
+                              onClick={() => setHelpRule(rule)}
+                            >
+                              ?
+                            </button>
+                          )}
+                        />
                       </div>
                     )}
 
@@ -702,6 +713,8 @@ const Categories: React.FC<CategoriesProps> = ({ raceUuid }) => {
           })}
         </div>
       )}
+
+      {helpRule && <UciRuleHelpModal rule={helpRule} onClose={() => setHelpRule(null)} />}
 
       {showRidersFor && (
         <CategoryRidersModal

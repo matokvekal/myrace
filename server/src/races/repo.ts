@@ -4,6 +4,7 @@
  * the rows an Action changed. Every query is scoped by "raceUuid".
  */
 import type { Db } from "../db/pool.js";
+import { ensurePersonalAccount } from "../accounts/accounts.js";
 import type { RiderMark } from "../../../src/shared/race/engine.js";
 import type { RaceState, SharedCategory, SharedRace, SharedRider } from "../../../src/shared/race/state.js";
 
@@ -16,7 +17,7 @@ export const RACE_COLUMNS = [
 
 export const CATEGORY_COLUMNS = [
   "uuid", "raceUuid", "name", "subCategory", "laps", "startTime", "isConnected", "color", "heat", "status",
-  "linkedFinish", "linkGroup", "ignored", "bibColor", "bibTextColor", "startedAt", "finishedAt", "importOrder",
+  "linkedFinish", "linkGroup", "ignored", "rule80", "ruleLapped", "bibColor", "bibTextColor", "startedAt", "finishedAt", "importOrder",
 ] as const;
 
 export const RIDER_COLUMNS = [
@@ -25,6 +26,7 @@ export const RIDER_COLUMNS = [
   "federation", "uciNumber", "bibColor", "bibTextColor", "viewOrder", "raceStatus", "timeStartRace", "timeArrive", "lapsCounter", "lapsDetails",
   "totalLaps", "elapsedLastLap", "elapsedTimeFromStart", "distance", "position_start", "position_category",
   "position_race", "color", "createdAt", "updatedAt",
+  "removedRule", "removedAt", "removedLaps", "removedSeq", "removedPolicy",
 ] as const;
 
 const JSON_COLUMNS = new Set(["waveColors", "mapCenter", "trackPoints", "mapMarkers", "tracks", "lapsDetails"]);
@@ -54,7 +56,8 @@ export async function loadState(d: Db, raceUuid: string, lock = false): Promise<
 }
 
 /** Actions an official amendment accepted after the race was finalized (AD-13). */
-const AMENDED_IDS = `SELECT unnest("includeActionIds") FROM official_versions WHERE "raceUuid" = $1`;
+/** Actions an amendment accepted although they were held back (count as applied). `$1` = raceUuid. */
+export const AMENDED_IDS = `SELECT unnest("includeActionIds") FROM official_versions WHERE "raceUuid" = $1`;
 
 /** Applied (or amendment-accepted) lap marks of these riders, with undone marks flagged. */
 export async function loadMarks(d: Db, raceUuid: string, riderUuids: string[]): Promise<Map<string, RiderMark[]>> {
@@ -73,9 +76,11 @@ export async function loadMarks(d: Db, raceUuid: string, riderUuids: string[]): 
   const undone = new Set(
     (
       await d.query<{ target: string }>(
+        // Only Undos of THESE marks (indexed: race_events_undo_target_idx) — not every Undo of the race.
         `SELECT payload->>'targetActionId' AS target FROM race_events
-         WHERE "raceUuid" = $1 AND type = 'Undo' AND (applied OR "actionId" IN (${AMENDED_IDS}))`,
-        [raceUuid],
+         WHERE "raceUuid" = $1 AND type = 'Undo' AND payload->>'targetActionId' = ANY($2::text[])
+           AND (applied OR "actionId" IN (${AMENDED_IDS}))`,
+        [raceUuid, rows.map((r) => String(r.actionId))],
       )
     ).map((r) => r.target),
   );
@@ -129,13 +134,19 @@ export async function saveChanges(d: Db, state: RaceState, ch: RowChanges, seq: 
   }
 }
 
-/** Inserts a whole race (Publish / create). */
-export async function insertRace(d: Db, state: RaceState): Promise<void> {
+/**
+ * Inserts a whole race (Publish / create). `accountId` (012): the account the race belongs
+ * to; default = the creator's personal account.
+ */
+export async function insertRace(d: Db, state: RaceState, accountId?: string): Promise<void> {
   const r = state.race as unknown as Record<string, unknown>;
   const cols = RACE_COLUMNS.filter((c) => c !== "lastSeq");
+  const account = accountId ?? (await ensurePersonalAccount(d, state.race.ownerUserId));
+  // "createdByUserId" (011): the account creating the race = its first owner. Written here
+  // only — it is not in RACE_COLUMNS, so no update path can ever change it. Same for "accountId".
   await d.query(
-    `INSERT INTO races (${cols.map(q).join(", ")}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(", ")})`,
-    cols.map((c) => (JSON_COLUMNS.has(c) && r[c] != null ? JSON.stringify(r[c]) : r[c] ?? null)),
+    `INSERT INTO races (${cols.map(q).join(", ")}, "createdByUserId", "accountId") VALUES (${cols.map((_, i) => `$${i + 1}`).join(", ")}, $${cols.length + 1}, $${cols.length + 2})`,
+    [...cols.map((c) => (JSON_COLUMNS.has(c) && r[c] != null ? JSON.stringify(r[c]) : r[c] ?? null)), state.race.ownerUserId, account],
   );
   for (const c of Object.values(state.categories)) await upsert(d, "categories", CATEGORY_COLUMNS, c as unknown as Record<string, unknown>, 0);
   for (const x of Object.values(state.riders)) await upsert(d, "riders", RIDER_COLUMNS, x as unknown as Record<string, unknown>, 0);
@@ -148,6 +159,8 @@ export async function insertRace(d: Db, state: RaceState): Promise<void> {
 export const RACE_TABLES = [
   "official_versions", "sync_cursors", "race_snapshots", "race_events",
   "race_members", "invitations", "riders", "categories",
+  "category_approvals", // 013
+  "trial_links", "temporary_users", // 014
 ] as const;
 
 /**

@@ -38,9 +38,12 @@ test.describe("Rider edits", () => {
       await page.locator('[class*="closeBtn"]').locator("visible=true").first().click();
       // The renamed rider shows in the underlying list.
       await expect(page.getByText("QAEDITED").first()).toBeVisible();
-      // Reopen the rider — the modal now reflects the saved start time.
+      // Reopen the rider — the modal now reflects the saved start time. Target the "Start Time"
+      // field itself: a bare getByText("10:15") also matches the running rider's elapsed-time chip
+      // in the list (e.g. "10:15:46" at 20:30:46), which made this step depend on the time of day.
       await page.getByText("QAEDITED").first().click();
-      await expect(page.getByText("10:15")).toBeVisible();
+      const startTime = page.locator('[class*="fieldLabel"]', { hasText: /^Start Time$/ }).locator("xpath=following-sibling::*[1]");
+      await expect(startTime).toHaveText("10:15");
     });
   });
 });

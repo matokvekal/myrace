@@ -21,6 +21,7 @@ test-examples
 # production
 /build
 /dist
+dist-test
 .env.local
 # misc
 .DS_Store
@@ -46,4 +47,8 @@ node_modules/
 /blob-report/
 /playwright/.cache/
 README.md
-TODO.md
+TODO.md# Simulator database setup: names real accounts/ids; keep out of the public repo
+/docs/SIMULATOR_DATABASE.md
+/docs/simulator-db/
+# Real rider start lists
+/data/

@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense, lazy } from "react";
+import WaveClock from "./WaveClock";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import styles from "./heat.module.css";
@@ -14,6 +15,9 @@ import { useVoiceSettingsStore } from "@/stores/voiceSettingsStore";
 import { RiderProps } from "@/types/types";
 import { formatTime, formatTimeWithLeadingZeroes, parseClockTime } from "../../../../utils/timeUtils";
 import { useLapRecording } from "./useLapRecording";
+import { useUciAlerts } from "./useUciAlerts";
+import { decideRemoval } from "@/utils/uciRemoval";
+import type { RemovalRule } from "../../../../../shared/race/classification/types";
 import { minLapMsFor } from "@/utils/minLap";
 import calculatePositions from "../../../../utils/calculatePosition";
 import { buildSchedule, DEFAULT_WAVE_GAP_MINUTES, riderInCategory, withCategoryLaps, getScheduleWaves } from "../../schedule/Schedule";
@@ -32,6 +36,7 @@ import { canForRace } from "@/services/cloud/permissions";
 import useCloudRaceSync from "@/hooks/useCloudRaceSync";
 import { useJokerMode } from "@/hooks/useJokerMode";
 import { useBoardHold } from "@/stores/boardHoldStore";
+import { sharedQueueOrder, useQueueReconcile } from "./liveQueue";
 import { useJokerQueue, type JokerEntry } from "./useJokerQueue";
 import JokerCard from "./jokerCard/JokerCard";
 import JokerResolveModal from "./JokerResolveModal";
@@ -41,17 +46,28 @@ import { planWaveFinish } from "@/utils/waveFinish";
 import { useRecapMode, RECAP_MIN_LAP_SECONDS } from "./useRecapMode";
 import { liveFilterOptions } from "./liveFilter";
 import FinishWaveModal from "./FinishWaveModal";
-import { Bike, List, ChevronDown, Flag } from "lucide-react";
+import { Bike, List, ChevronDown, Flag, LayoutGrid, Grid3x3, Search } from "lucide-react";
+import RapidEntry from "./rapidEntry/RapidEntry";
+import { useLiveEntryMode, useModeSwipe, type LiveEntryMode } from "./rapidEntry/useLiveEntryMode";
+import rapidStyles from "./rapidEntry/rapidEntry.module.css";
 import { canOnScreen, isLiveRace, liveAllows, liveDispatch } from "@/services/live/liveBridge";
 import { AuditLogService } from "@/services/auditLog/auditLogService";
 // Shared races: the sync state where it matters most (offline / waiting to send).
 const SyncBadge = lazy(() => import("../../../../live/SyncBadge"));
+const SyncNowButton = lazy(() => import("../../../../live/SyncNowButton"));
+const RiderLookupModal = lazy(() => import("./RiderLookupModal"));
 
 // Category identity is name + subCategory: the same name can exist in several
 // waves with different subcategories (e.g. Master Men 19-29 vs 30-49).
 const catKey = (name: string, sub?: string | null) => `${name}|${sub ?? ""}`;
 const riderCatKey = (r: { category: string; subCategory?: string | null }) =>
   catKey(r.category, r.subCategory);
+
+/**
+ * Cards mode: the wave-info chip and the entry row (Joker · Bib input · RECAP) are hidden
+ * for now (user request, 0.2.2). The code stays — flip to true to bring them back.
+ */
+const SHOW_CARD_INFO_INPUT = false;
 
 const Heat: React.FC = () => {
   const { t } = useTranslation();
@@ -61,7 +77,7 @@ const Heat: React.FC = () => {
   const heatId = params?.heatId ? parseInt(params.heatId as string, 10) : null;
 
   const { races, getRaces } = useRaceStore();
-  const { riders: storeRiders, getRiders, updateRider, updateAllRiders } = useRiderStore();
+  const { riders: storeRiders, getRiders, updateRider, updateAllRiders, patchRiders } = useRiderStore();
   const { categories: storeCategories, getCategories } = useCategoryStore();
   // Ignored waves take no part in Live: no cards, no laps, no positions (data kept).
   // This race only: the store is a shared cache and can still hold another
@@ -72,6 +88,9 @@ const Heat: React.FC = () => {
     [storeCategories, raceUuid]
   );
   const riders = useMemo(() => withoutIgnoredRiders(storeRiders, storeCategories), [storeRiders, storeCategories]);
+  // Find a rider (read-only look-up): EVERY rider and category of this race, ignored waves included.
+  const lookupRiders = useMemo(() => storeRiders.filter((r) => r.raceUuid === raceUuid), [storeRiders, raceUuid]);
+  const lookupCategories = useMemo(() => storeCategories.filter((c) => c.raceUuid === raceUuid), [storeCategories, raceUuid]);
   const { settings: voiceSettings } = useVoiceSettingsStore();
 
   // live cloud sync for this race (no-op when race is local-only)
@@ -79,9 +98,10 @@ const Heat: React.FC = () => {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [filterCats, setFilterCats] = useState<Set<string>>(new Set());
-  const [now, setNow] = useState(new Date());
   const [contextRider, setContextRider] = useState<RiderProps | null>(null);
   const [showWaveInfo, setShowWaveInfo] = useState(false);
+  const [showLookup, setShowLookup] = useState(false);
+  const closeLookup = React.useCallback(() => setShowLookup(false), []);
   const [displayOrder, setDisplayOrder] = useState<number[]>([]);
   const [voiceActive, setVoiceActive] = useState(false);
   const [showMicPrompt, setShowMicPrompt] = useState(false);
@@ -114,11 +134,6 @@ const Heat: React.FC = () => {
     };
     fetchAllData();
   }, [raceUuid, getRaces, getCategories, getRiders, races.length]);
-
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(t);
-  }, []);
 
   const currentRace = useMemo(() => races.find((r) => r.uuid === raceUuid), [races, raceUuid]);
 
@@ -159,6 +174,22 @@ const Heat: React.FC = () => {
     () => scheduleWaves.find((w) => w.waveNum === heatId),
     [scheduleWaves, heatId]
   );
+  // Another wave that is still racing (an overlap the commissaire confirmed at the start): its riders stay reachable
+  // from here, with their own crossings recorded on THEIR wave's Live screen.
+  const otherRunningWaves = useMemo(() => {
+    const running = scheduleWaves.filter((w) => w.waveNum !== heatId && w.status === "running");
+    if (running.length === 0) return []; // the default case: no schedule rebuild on every lap
+    const schedule = buildSchedule(categories, DEFAULT_WAVE_GAP_MINUTES);
+    return running
+      .map((w) => {
+        const cats = [...(schedule.get(w.waveNum)?.values() ?? [])].flat();
+        const onCourse = storeRiders.filter(
+          (r) => r.raceUuid === raceUuid && r.raceStatus === "running" && !["DNF", "DSQ", "DNS"].includes(r.status) && cats.some((c) => riderInCategory(r, c)),
+        ).length;
+        return { waveNum: w.waveNum, onCourse };
+      });
+  }, [scheduleWaves, categories, storeRiders, heatId, raceUuid]);
+
   const handleWaveChange = (nextHeatId: number) => {
     if (nextHeatId === heatId) return;
     navigate(`/race/${raceUuid}/heat/${nextHeatId}`);
@@ -209,6 +240,9 @@ const Heat: React.FC = () => {
     },
     [riders, raceUuid, waveCategories]
   );
+
+  // UCI 80% / LAPPED alerts of this wave's categories (empty, and no clock, when no category enabled a rule).
+  const uciAlerts = useUciAlerts(waveCategories, filteredRiders, isLeaderFinishAll(currentRace));
 
   const getCatColor = (rider: RiderProps): string => {
     const cat = categories.find((c) => riderInCategory(rider, c));
@@ -296,6 +330,7 @@ const Heat: React.FC = () => {
     raceUuid,
     persistKey,
     riders,
+    latestRiders: () => withoutIgnoredRiders(useRiderStore.getState().riders, useCategoryStore.getState().categories),
     updateRider,
     updateAllRiders,
     circuitKm,
@@ -322,6 +357,10 @@ const Heat: React.FC = () => {
   // A tap records at the moment of the tap (the card waits 300 ms to tell a
   // double-tap — rider history — from a single tap, and passes the tap time).
   // In RECAP MODE the same flow applies, with the 6-minute duplicate check.
+  /** The rider as the store holds them NOW — a remote lap may have landed since this render. */
+  const freshRider = (rider: RiderProps): RiderProps =>
+    useRiderStore.getState().riders.find((r) => r.id === rider.id) ?? rider;
+
   const handleRiderClick = (rider: RiderProps, source: 'click' | 'voice' = 'click', at?: Date) => {
     recordLap(rider, source, at);
   };
@@ -334,6 +373,10 @@ const Heat: React.FC = () => {
   // Keep refs in sync every render so async callbacks see fresh data
   ridersRef.current = riders;
   handleRiderClickRef.current = handleRiderClick;
+  // Stable card callbacks (Task 5): cards are memoized, so these must not change identity
+  // every render. They delegate to the latest handler through the ref — never stale.
+  const tapCard = useCallback((r: RiderProps, at?: Date) => handleRiderClickRef.current?.(r, "click", at), []);
+  const openCard = useCallback((r: RiderProps) => setContextRider(r), []);
 
   // Drain the voice queue: process each pending bib in order, skip cooldown duplicates
   const processVoiceQueue = () => {
@@ -393,7 +436,8 @@ const Heat: React.FC = () => {
     processNext();
   };
 
-  const handleStatusChange = (rider: RiderProps, status: RiderProps["status"]) => {
+  const handleStatusChange = (shown: RiderProps, status: RiderProps["status"]) => {
+    const rider = freshRider(shown);
     const isOut = ["DNF", "DSQ", "DNS"].includes(status);
     if (isOut && !canForRace(raceUuid, status === "DNS" ? "MARK_DNS" : "MARK_DNF")) {
       toast.warn("No permission to change rider status");
@@ -428,8 +472,64 @@ const Heat: React.FC = () => {
     setContextRider(null);
   };
 
+  // UCI 80% / LAPPED — the commissaire's decision (never automatic). Removing or reinstating is ONE store write; on
+  // a shared race the bridge sends ONE RiderRemoved Action and the server confirms time, laps, order and policy.
+  const handleUciRemoval = (shown: RiderProps, rule: RemovalRule | null) => {
+    if (!canForRace(raceUuid, "MARK_DNF")) {
+      toast.warn("No permission to change rider status");
+      return;
+    }
+    const rider = freshRider(shown);
+    const category = categories.find((c) => riderInCategory(rider, c));
+    const all = useRiderStore.getState().riders.filter((r) => r.raceUuid === raceUuid);
+    const decision = decideRemoval({
+      rider,
+      category,
+      rule,
+      removedInCategory: category ? all.filter((r) => r.removedRule && riderInCategory(r, category)) : [],
+      maxLocalSeq: Math.max(0, ...all.map((r) => r.removedSeq ?? 0)),
+      shared: isLiveRace(raceUuid), // a shared race: the server stamps the event sequence
+      nowMs: Date.now(),
+    });
+    if (!decision.ok) {
+      if (decision.reason === "rule_off") toast.warn("This UCI rule is not enabled for the category");
+      else if (decision.reason === "not_racing") toast.warn("Only a rider still racing can be removed");
+      return;
+    }
+    // Re-rank with the removal in place. The removed rider is written with their new place; only the riders whose
+    // place changed are patched IN PLACE (updateAllRiders would move them to the end and reshuffle the board).
+    const base = useRiderStore.getState().riders.filter((r) => r.raceUuid === raceUuid);
+    const ranked = calculatePositions(base.map((r) => (r.id === decision.rider.id ? decision.rider : r)));
+    const mine = ranked.find((r) => r.id === decision.rider.id);
+    const updated: RiderProps = mine ? { ...decision.rider, position_category: mine.position_category, position_race: mine.position_race } : decision.rider;
+    updateRider(updated);
+    const before = new Map(base.map((r) => [r.id, r]));
+    const moved = ranked.filter((r) => r.id !== updated.id && (before.get(r.id)?.position_category !== r.position_category || before.get(r.id)?.position_race !== r.position_race));
+    if (moved.length > 0) void patchRiders(moved);
+    if (currentRace) {
+      AuditLogService.log({
+        race: currentRace,
+        action: rule ? "UCI_REMOVE" : "UCI_REINSTATE",
+        screen: "Live",
+        entityType: "rider",
+        entityId: rider.bibNumber,
+        before: { removedRule: rider.removedRule ?? null },
+        after: { removedRule: updated.removedRule ?? null },
+        details: { category: rider.category, laps: rider.lapsCounter },
+      });
+    }
+    toast.success(rule ? `Bib ${rider.bibNumber} removed (${rule === "pct80" ? "80%" : "LAPPED"})` : `Bib ${rider.bibNumber} reinstated`);
+    setContextRider(null);
+  };
+
+  /** The UCI rules the rider's category enabled (both off = the menu is exactly as before). */
+  const uciRulesOf = (r: RiderProps) => {
+    const c = categories.find((x) => riderInCategory(r, x));
+    return { rule80: !!c?.rule80, ruleLapped: !!c?.ruleLapped };
+  };
+
   const handleSaveComment = (rider: RiderProps, comment: string) => {
-    updateRider({ ...rider, comment });
+    updateRider({ ...freshRider(rider), comment });
   };
 
   const [showFilterPanel, setShowFilterPanel] = useState(false);
@@ -499,7 +599,8 @@ const Heat: React.FC = () => {
     try {
       const now = new Date();
       if (isLiveRace(raceUuid)) void liveDispatch(raceUuid, "WaveFinished", { heat: heatId });
-      const plan = planWaveFinish(waveCategories, storeRiders, raceUuid, now);
+      // From the store NOW, not the render: laps from other devices must not be overwritten.
+      const plan = planWaveFinish(waveCategories, useRiderStore.getState().riders, raceUuid, now);
       for (const cat of plan.categories) await useCategoryStore.getState().updateCategory(cat);
       if (plan.finalized.length > 0) await updateAllRiders(plan.finalized);
       if (plan.closedOut.length > 0) await updateAllRiders(plan.closedOut);
@@ -553,7 +654,9 @@ const Heat: React.FC = () => {
   // it happened at the moment the Joker was tapped, not now. Returns whether
   // it succeeded so the modal knows whether to close or let the commissaire retry.
   const resolveJoker = (joker: JokerEntry, bibNumber: number): boolean => {
-    const candidate = runningRiders.find((r) => r.bibNumber === bibNumber);
+    const shown = runningRiders.find((r) => r.bibNumber === bibNumber);
+    // The store's copy: a lap from another device since the render must count for the block below.
+    const candidate = shown ? freshRider(shown) : undefined;
     if (!candidate) {
       toast.error(`No active rider with bib ${bibNumber}`);
       return false;
@@ -583,30 +686,40 @@ const Heat: React.FC = () => {
       : catFiltered;
   }, [runningRiders, searchTerm, filterCats]);
 
-  // Seed brand-new riders into the manual queue (category then bib, as a starting point)
-  // and drop anyone no longer running (finished/DNF/DSQ/DNS). Reordering itself only ever
-  // happens explicitly, from a tap moving one id to the end — never from a bulk re-sort —
-  // so "tap it, it goes last" always means the literal last position.
+  // Seed brand-new riders into the queue and drop anyone no longer running
+  // (finished/DNF/DSQ/DNS). A first load starts straight from the shared order.
   const runningIdsKey = [...runningRiders.map((r) => r.id)].sort((a, b) => a - b).join(",");
+  // The order every judge's device agrees on, from synced data only (liveQueue.ts):
+  // a lap recorded on ANOTHER device now moves the card too, not only a local tap.
+  const queueOrder = useMemo(
+    () => sharedQueueOrder(runningRiders, (r) => catOrderMap.get(riderCatKey(r)) ?? 999),
+    [runningRiders, catOrderMap]
+  );
+  const queueOrderRef = useRef(queueOrder);
+  queueOrderRef.current = queueOrder;
+
   useEffect(() => {
     const stillRunning = new Set(runningRiders.map((r) => r.id));
     setDisplayOrder((prev) => {
       const kept = prev.filter((id) => stillRunning.has(id));
       const keptSet = new Set(kept);
-      const newcomers = runningRiders
-        .filter((r) => !keptSet.has(r.id))
-        .sort((a, b) => {
-          const catA = catOrderMap.get(riderCatKey(a)) ?? 999;
-          const catB = catOrderMap.get(riderCatKey(b)) ?? 999;
-          if (catA !== catB) return catA - catB;
-          return a.bibNumber - b.bibNumber;
-        })
-        .map((r) => r.id);
+      const newcomers = queueOrderRef.current.filter((id) => !keptSet.has(id));
       if (newcomers.length === 0 && kept.length === prev.length) return prev;
-      return [...kept, ...newcomers];
+      return kept.length === 0 ? [...queueOrderRef.current] : [...kept, ...newcomers];
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runningIdsKey]);
+
+  // Converge on the shared order under the same board hold as a local tap: never while
+  // this device's own taps are held; a remote change lands as one move after a quiet hold.
+  useQueueReconcile({
+    queueOrder,
+    displayOrder,
+    setDisplayOrder,
+    holding: pendingMoveIds.length > 0,
+    holdMs: boardHoldMs,
+    disabled: clearedWave,
+  });
 
   // Cards tapped during the current board hold. They keep their place on the
   // board, so each one has to show that it registered — the drop to the bottom
@@ -715,26 +828,25 @@ const Heat: React.FC = () => {
     }
   }, [detectedNumbers.length]);
 
-  const elapsedTime = useMemo(() => {
-    if (clearedWave) return "00:00:00";
-
+  // Wave clock (Task 5): the page computes only the start / stop moments; the ticking
+  // lives in <WaveClock>, so the whole Live page no longer re-renders every second.
+  const waveClock = useMemo(() => {
+    if (clearedWave) return { startMs: null, stopEnds: null };
     // Wave start = earliest actual rider start in this wave. Use timeStartRace
     // from ANY started rider (not just currently-running) so the clock survives
     // the wave being stopped, when every rider flips to "finished" (BUGS.md #14).
     const startMsList = filteredRiders
       .map((r) => parseClockTime(r.timeStartRace)?.getTime())
       .filter((t): t is number => t != null);
-    if (startMsList.length === 0) return "00:00:00";
-    const startMs = Math.min(...startMsList);
-
+    if (startMsList.length === 0) return { startMs: null, stopEnds: null };
     // If the wave has been stopped, FREEZE at the stop moment (the latest
     // category finishedAt) instead of resetting to 0.
-    const endMs = waveStopped
-      ? Math.max(...startedWaveCats.map((c) => c.finishedAt ?? now.getTime()))
-      : now.getTime();
-
-    return formatTimeWithLeadingZeroes(Math.max(0, endMs - startMs) / 1000);
-  }, [filteredRiders, now, clearedWave, waveStopped, startedWaveCats]);
+    return {
+      startMs: Math.min(...startMsList),
+      stopEnds: waveStopped ? startedWaveCats.map((c) => c.finishedAt ?? null) : null,
+    };
+  }, [filteredRiders, clearedWave, waveStopped, startedWaveCats]);
+  const elapsedTime = <WaveClock startMs={waveClock.startMs} stopEnds={waveClock.stopEnds} />;
 
   // Fastest / average lap for the wave (dopamine strip between the filter row
   // and the racing grid). Lap 1 is excluded on purpose: the start line rarely
@@ -812,6 +924,29 @@ const Heat: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, startedWaveCats.length, waveAllFinished]);
 
+  // ── Rapid Entry (keypad) — a second Live mode next to the cards; same recordLap.
+  const [entryMode, setEntryModeRaw] = useLiveEntryMode(raceUuid);
+  const setEntryMode = (mode: LiveEntryMode) => {
+    if (mode === "keypad" && voiceActive) setVoiceActive(false); // the mic lives on the cards screen
+    setEntryModeRaw(mode);
+  };
+  const dialogOpen = !!contextRider || !!resolvingJoker || showWaveInfo || confirmClear || showFinishWave || showMicPrompt;
+  const modeSwipe = useModeSwipe({
+    enabled: !dialogOpen,
+    onSwipeRight: () => setEntryMode("keypad"),
+    onSwipeLeft: () => setEntryMode("cards"),
+  });
+  const raceRiderList = useMemo(() => riders.filter((r) => r.raceUuid === raceUuid), [riders, raceUuid]);
+  const waveRiderList = useMemo(
+    () => raceRiderList.filter((r) => waveCategories.some((c) => riderInCategory(r, c))),
+    [raceRiderList, waveCategories]
+  );
+  const actionIdSet = useMemo(() => new Set(riderActions.map((a) => a.id)), [riderActions]);
+  // Voice switched off in Settings while listening → stop listening.
+  useEffect(() => {
+    if (!voiceSettings.enabled && voiceActive) setVoiceActive(false);
+  }, [voiceSettings.enabled, voiceActive]);
+
   // One short message instead of an empty board, matched to the actual state.
   const waveRiderTotal = riders.filter(
     (r) => r.raceUuid === raceUuid && waveCategories.some((c) => riderInCategory(r, c))
@@ -831,18 +966,61 @@ const Heat: React.FC = () => {
   const jokerReady = !liveEmpty && activeRiders.length > 0;
 
   return (
-    <div className={`${styles.heat} ${recap.active ? styles.heatRecap : ""}`} data-recap-mode={recap.active ? "on" : undefined}>
+    <div
+      className={`${styles.heat} ${recap.active ? styles.heatRecap : ""}`}
+      data-recap-mode={recap.active ? "on" : undefined}
+      data-entry-mode={entryMode}
+      onTouchStart={modeSwipe.onTouchStart}
+      onTouchEnd={modeSwipe.onTouchEnd}
+    >
       <HeaderHeats
         raceId={raceUuid}
         onClearBoard={waveStopped && !clearedWave ? () => setConfirmClear(true) : undefined}
       />
-      {isLiveRace(raceUuid) && (
-        <Suspense fallback={null}>
-          <div style={{ display: "flex", justifyContent: "flex-end", padding: "4px 12px 0" }}>
-            <SyncBadge raceUuid={raceUuid} />
-          </div>
-        </Suspense>
-      )}
+      {/* Top bar: Cards | Keypad (also by swipe) + sync (cards) or wave · clock (keypad).
+          Sync keeps running in the background in both modes; only the button is hidden on the keypad. */}
+      <div className={rapidStyles.modeBar}>
+        <div className={rapidStyles.modeSwitch} role="tablist" aria-label="Recording mode: Cards or Keypad">
+          <button
+            type="button"
+            className={rapidStyles.modeBtn}
+            role="tab"
+            aria-selected={entryMode === "cards"}
+            onClick={() => setEntryMode("cards")}
+            data-testid="mode-cards"
+          >
+            <LayoutGrid size={16} aria-hidden="true" /> Cards
+          </button>
+          <button
+            type="button"
+            className={rapidStyles.modeBtn}
+            role="tab"
+            aria-selected={entryMode === "keypad"}
+            onClick={() => setEntryMode("keypad")}
+            data-testid="mode-keypad"
+          >
+            <Grid3x3 size={16} aria-hidden="true" /> Keypad
+          </button>
+        </div>
+        {/* Right side, never wrapping: (keypad) wave · clock, then the compact sync —
+            status dot + warning icon with count (opens the details / not-applied list);
+            (cards) also the Sync icon. Errors show in BOTH modes. */}
+        <div className={rapidStyles.modeRight}>
+          {entryMode === "keypad" && (
+            <span className={rapidStyles.modeInfo}>
+              {heatId != null ? `Wave ${heatId} · ` : ""}{elapsedTime}
+            </span>
+          )}
+          {isLiveRace(raceUuid) && (
+            <Suspense fallback={null}>
+              <div className={rapidStyles.modeSync}>
+                <SyncBadge raceUuid={raceUuid} compact />
+                {entryMode === "cards" && <SyncNowButton raceUuid={raceUuid} compact />}
+              </div>
+            </Suspense>
+          )}
+        </div>
+      </div>
 
       {/* Rider detail modal (double-click) */}
       {contextRider && (
@@ -853,6 +1031,9 @@ const Heat: React.FC = () => {
           onClose={() => setContextRider(null)}
           onRevertLap={handleRevertLap}
           onStatusChange={handleStatusChange}
+          uciRules={uciRulesOf(contextRider)}
+          uciAlert={uciAlerts.get(contextRider.id)?.rule ?? null}
+          onUciRemove={handleUciRemoval}
           onFinishRace={finishRider}
           onSaveComment={handleSaveComment}
         />
@@ -886,6 +1067,13 @@ const Heat: React.FC = () => {
           onDelete={() => removeJoker(resolvingJoker.id)}
           onClose={() => setResolvingJoker(null)}
         />
+      )}
+
+      {/* Find a rider — read-only look-up over every wave; never records a lap */}
+      {showLookup && (
+        <Suspense fallback={null}>
+          <RiderLookupModal riders={lookupRiders} categories={lookupCategories} onClose={closeLookup} />
+        </Suspense>
       )}
 
       {/* Microphone permission pre-prompt */}
@@ -963,7 +1151,7 @@ const Heat: React.FC = () => {
         </div>
       )}
 
-      <div className={styles.wrapper}>
+      <div className={styles.wrapper} hidden={entryMode === "keypad"} style={entryMode === "keypad" ? { display: "none" } : undefined}>
         {/* Control panel: clock, wave info, Joker and bib search, grouped
             into one elevated card so this reads as a single distinct zone
             between the header and the racing grid. */}
@@ -997,6 +1185,9 @@ const Heat: React.FC = () => {
                 }}
               />
             </div>
+            <p className={styles.timerText}>{elapsedTime}</p>
+            {/* Right column: Redo finish · wave info (hidden) · Find a rider (read-only look-up) */}
+            <div className={styles.timerTools}>
             {redoableFinishes.length > 0 && (
               <button
                 type="button"
@@ -1011,8 +1202,7 @@ const Heat: React.FC = () => {
                 ↷ Redo finish {redoableFinishes[0].rider.bibNumber}
               </button>
             )}
-            <p className={styles.timerText}>{elapsedTime}</p>
-            {currentWave && (
+            {SHOW_CARD_INFO_INPUT && currentWave && (
             <button className={styles.waveInfoBtn} onClick={() => setShowWaveInfo(true)} title="Wave info">
               {heatId != null && <span className={styles.waveInfoLabel}>Wave {heatId}</span>}
               {waveCategories
@@ -1023,10 +1213,21 @@ const Heat: React.FC = () => {
                 ))}
             </button>
             )}
+            <button
+              type="button"
+              className={styles.lookupBtn}
+              onClick={() => setShowLookup(true)}
+              aria-label="Find a rider (look-up only, records nothing)"
+              title="Find a rider — look-up only, records nothing"
+              data-testid="rider-lookup-open"
+            >
+              <Search size={20} aria-hidden="true" />
+            </button>
+            </div>
           </div>
 
           {/* Entry row: Unknown Rider · bib (prominent) · RECAP MODE */}
-          <div className={styles.entryRow}>
+          <div className={styles.entryRow} style={SHOW_CARD_INFO_INPUT ? undefined : { display: "none" }}>
             {jokerEnabled && (
               <button
                 className={styles.jokerBtn}
@@ -1219,6 +1420,15 @@ const Heat: React.FC = () => {
             </button>
           </div>
 
+          {otherRunningWaves.length > 0 && (
+            <div className={styles.otherWaves} data-testid="live-other-waves">
+              {otherRunningWaves.map((w) => (
+                <button key={w.waveNum} type="button" className={styles.otherWaveBtn} data-testid={`live-other-wave-${w.waveNum}`} onClick={() => handleWaveChange(w.waveNum)}>
+                  Wave {w.waveNum} is still racing · {w.onCourse} on course →
+                </button>
+              ))}
+            </div>
+          )}
           <div className={styles.ridersWrapper}>
             <div className={styles.riderGrid}>
               {displayedRiders.map((rider) => (
@@ -1230,8 +1440,9 @@ const Heat: React.FC = () => {
                   isFlashing={flashingRiderId === rider.id}
                   isRecorded={pendingMoveSet.has(rider.id)}
                   raceEnded={isLeftOnTrack(rider)}
-                  onClick={(at) => handleRiderClick(rider, "click", at)}
-                  onDoubleClick={() => setContextRider(rider)}
+                  uciAlert={uciAlerts.get(rider.id)?.rule ?? null}
+                  onClick={tapCard}
+                  onDoubleClick={openCard}
                   minLapMs={recap.active ? RECAP_MIN_LAP_SECONDS * 1000 : minLapMsFor(currentRace)}
                 />
               ))}
@@ -1271,10 +1482,32 @@ const Heat: React.FC = () => {
         </div>
       </div>
 
+      {entryMode === "keypad" && (
+        <RapidEntry
+          persistKey={persistKey}
+          active={!dialogOpen}
+          waveRiders={waveRiderList}
+          startedRiders={filteredRiders}
+          raceRiders={raceRiderList}
+          waveOfRider={(r) => categories.find((c) => riderInCategory(r, c))?.heat?.toString() || null}
+          getCatColor={getCatColor}
+          record={(rider, at, acceptedAt) => recordLap(rider, "keypad", at, { quiet: true, acceptedAt })}
+          actionIds={actionIdSet}
+          lapsNow={(id) => useRiderStore.getState().riders.find((r) => r.id === id)?.lapsCounter ?? null}
+          undo={(actionId) => {
+            if (!canForRace(raceUuid, "UNDO_EVENT")) {
+              toast.warn("No permission to undo laps");
+              return false;
+            }
+            return !!cancelAction(actionId);
+          }}
+        />
+      )}
+
       {/* Voice debug panel — active/auto-confirm mode only. In assist mode it
           just covers rider cards for no benefit, since nothing auto-records
           anyway; the new voice-buffer panel is the assist-mode equivalent. */}
-      {voiceActive && voiceSettings.autoConfirm && (
+      {entryMode === "cards" && voiceActive && voiceSettings.autoConfirm && (
         <div className={styles.voiceDebug}>
           <div className={styles.voiceDebugRow}>
             <span className={styles.voiceDebugLabel}>status:</span>
@@ -1320,6 +1553,7 @@ const Heat: React.FC = () => {
       )}
 
       {/* Floating mic button and voice indicator */}
+      {entryMode === "cards" && (
       <div className={styles.voiceContainer}>
         {voiceActive && <VoiceIndicator isListening={isListening} lastTranscript={lastTranscript} />}
 
@@ -1332,6 +1566,8 @@ const Heat: React.FC = () => {
               .controlRow stacks to a column on narrow phones — this row never
               wraps to vertical on its own. */}
           <div className={styles.micRow}>
+            {/* Voice is experimental: no mic at all unless it is switched on in Race Setup. */}
+            {voiceSettings.enabled && (
             <button
               className={styles.micButtonRadar}
               onClick={handleToggleVoice}
@@ -1347,6 +1583,7 @@ const Heat: React.FC = () => {
                 isListening={voiceIsListening}
               />
             </button>
+            )}
 
             {/* Voice buffer toggle — every heard bib lands here (assist mode's
                 only output; active mode logs it too, alongside the real record).
@@ -1383,6 +1620,7 @@ const Heat: React.FC = () => {
           </div>
         )}
       </div>
+      )}
     </div>
   );
 };

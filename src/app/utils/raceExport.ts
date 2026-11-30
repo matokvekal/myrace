@@ -181,7 +181,7 @@ export async function exportRaceToXlsx(
   const catHeaders = [
     "id", "raceUuid", "name", "subCategory", "color", "laps", "heat",
     "startTime", "status", "linkedFinish", "finishedAt", "lapsCounter", "riders",
-    "importOrder", "linkGroup", "ignored", "bibColor", "bibTextColor"
+    "importOrder", "linkGroup", "ignored", "bibColor", "bibTextColor", "rule80", "ruleLapped"
   ];
   const catData = [catHeaders, ...categories.map((c) => catHeaders.map((h) => safeStr(c[h as keyof CategoryProps])))];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(catData), "Categories");
@@ -200,7 +200,9 @@ export async function exportRaceToXlsx(
     // Start-list data — without these a rider handed to another device loses
     // their seeding and the reference columns shown on the rider card.
     "standing", "uciPoints", "uciNumber", "extraFields",
-    "bibColor", "bibTextColor"
+    "bibColor", "bibTextColor",
+    // UCI removal (017); older apps ignore the extra columns.
+    "removedRule", "removedAt", "removedLaps", "removedSeq", "removedPolicy"
   ];
   const riderData = [
     riderHeaders,

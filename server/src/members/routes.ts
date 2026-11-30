@@ -9,7 +9,6 @@
  *    an email invitation must be accepted by an account that verified that email.
  *    Only a hash of the link secret is stored.
  */
-import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import QRCode from "qrcode";
 import { z } from "zod";
@@ -18,14 +17,14 @@ import { authed, loadUser, requireAuth } from "../auth/auth.js";
 import { db, type Db, tx } from "../db/pool.js";
 import { ApiError, normalizeEmail, randomToken, route, sha256 } from "../lib/core.js";
 import { sendMail } from "../lib/messaging.js";
-import { publishChanges, refreshMemberSockets } from "../realtime/socket.js";
-import { validatePermissions, validateRoles, type MemberPermissions } from "../../../src/shared/race/access.js";
-import { PROTOCOL_VERSION } from "../../../src/shared/race/actions.js";
+import { refreshMemberSockets } from "../realtime/socket.js";
+import { delegationError, isAdminLike, validatePermissions, validateRoles, type MemberPermissions } from "../../../src/shared/race/access.js";
+import { MEMBER_ROLES } from "../../../src/shared/race/roles.js";
 import type { MemberRole } from "../../../src/shared/race/roles.js";
 import { raceNotFound, requireMember } from "../races/access.js";
-import { loadState } from "../races/repo.js";
+import { announceSeq, logServerEvent } from "../races/audit.js";
 
-const rolesSchema = z.array(z.string()).max(5).superRefine((v, c) => {
+const rolesSchema = z.array(z.string()).max(MEMBER_ROLES.length).superRefine((v, c) => {
   const e = validateRoles(v);
   if (e) c.addIssue({ code: "custom", message: e });
 });
@@ -35,24 +34,8 @@ const permissionsSchema = z.unknown().superRefine((v, c) => {
 });
 
 /** Records a membership change in the race log (audit) without changing race data. */
-async function logMemberChange(d: Db, raceUuid: string, actorId: string, payload: { userId: string; roles: MemberRole[] | null; permissions: MemberPermissions }) {
-  const s = await d.one<{ lastSeq: number }>(`UPDATE races SET "lastSeq" = "lastSeq" + 1 WHERE uuid = $1 RETURNING "lastSeq"`, [raceUuid]);
-  if (!s) throw raceNotFound(); // deleted meanwhile: the caller's transaction rolls back
-  await d.query(
-    `INSERT INTO race_events ("actionId", "raceUuid", seq, type, payload, heat, "deviceTime", "clockOffsetMs", "eventAt", "deviceId", "protocolVersion", "userId", applied)
-     VALUES ($1, $2, $3, 'MemberChanged', $4, NULL, now(), 0, now(), 'server', $5, $6, true)`,
-    [randomUUID(), raceUuid, s.lastSeq, JSON.stringify(payload), PROTOCOL_VERSION, actorId],
-  );
-  return s.lastSeq;
-}
-
-/** Advance every Device's cursor past a membership entry (it carries no race data). */
-async function announceSeq(raceUuid: string, seq: number) {
-  const state = await loadState(db, raceUuid);
-  if (state) {
-    await publishChanges(state, { raceUuid, seq, race: false, categories: new Set(), riders: new Set(), removedRiders: [], removedCategories: [], results: [] });
-  }
-}
+const logMemberChange = (d: Db, raceUuid: string, actorId: string, payload: { userId: string; roles: MemberRole[] | null; permissions: MemberPermissions }) =>
+  logServerEvent(d, raceUuid, actorId, "MemberChanged", payload);
 
 export const membersRouter = Router({ mergeParams: true });
 membersRouter.use(requireAuth);
@@ -63,8 +46,9 @@ membersRouter.get("/members", route(async (req, res) => {
   const m = await requireMember(db, raceUuidOf(req), authed(req).userId, ["team", "view"]);
   const members = await db.query(
     `SELECT m."userId", u.name, u.email, m.roles, m.permissions, m."createdAt", m."updatedAt", m."revokedAt",
-            (r."ownerUserId" = m."userId") AS "isOwner"
+            (r."ownerUserId" = m."userId") AS "isOwner", t."expiresAt" AS "trialUntil", t."revokedAt" AS "trialRevokedAt"
      FROM race_members m JOIN users u ON u.id = m."userId" JOIN races r ON r.uuid = m."raceUuid"
+     LEFT JOIN temporary_users t ON t."userId" = m."userId"
      WHERE m."raceUuid" = $1 ORDER BY "isOwner" DESC, m."createdAt"`,
     [m.raceUuid],
   );
@@ -85,6 +69,8 @@ membersRouter.patch("/members/:userId", route(async (req, res) => {
     if (!cur) throw new ApiError(404, "not_found", "No such member");
     const roles = (body.roles as MemberRole[] | undefined) ?? cur.roles;
     const permissions = (body.permissions as MemberPermissions | undefined) ?? cur.permissions;
+    const denied = delegationError(m.isOwner, cur, { roles, permissions });
+    if (denied) throw new ApiError(403, "owner_only_admin", denied);
     await d.query(
       `UPDATE race_members SET roles = $3, permissions = $4, "updatedAt" = now() WHERE "raceUuid" = $1 AND "userId" = $2`,
       [m.raceUuid, target, roles, JSON.stringify(permissions)],
@@ -102,6 +88,12 @@ membersRouter.delete("/members/:userId", route(async (req, res) => {
   const seq = await tx(async (d) => {
     const race = await d.one<{ ownerUserId: string }>(`SELECT "ownerUserId" FROM races WHERE uuid = $1 FOR UPDATE`, [m.raceUuid]);
     if (race!.ownerUserId === target) throw new ApiError(403, "owner_protected", "The race owner cannot be removed");
+    const cur = await d.one<{ roles: MemberRole[]; permissions: MemberPermissions }>(
+      `SELECT roles, permissions FROM race_members WHERE "raceUuid" = $1 AND "userId" = $2 AND "revokedAt" IS NULL`,
+      [m.raceUuid, target],
+    );
+    const denied = cur ? delegationError(m.isOwner, cur, null) : null;
+    if (denied) throw new ApiError(403, "owner_only_admin", denied);
     const n = await d.query(
       `UPDATE race_members SET "revokedAt" = now(), "updatedAt" = now() WHERE "raceUuid" = $1 AND "userId" = $2 AND "revokedAt" IS NULL RETURNING 1`,
       [m.raceUuid, target],
@@ -136,6 +128,8 @@ const inviteUrl = (secret: string) => `${env.APP_URL.replace(/\/$/, "")}/invite/
 membersRouter.post("/invitations", route(async (req, res) => {
   const body = inviteBody.parse(req.body);
   const m = await requireMember(db, raceUuidOf(req), authed(req).userId, ["team", "update"]);
+  const denied = delegationError(m.isOwner, null, { roles: body.roles as MemberRole[], permissions: body.permissions as MemberPermissions });
+  if (denied) throw new ApiError(403, "owner_only_admin", denied);
   const me = await loadUser(db, m.userId);
   const race = await db.one<{ name: string; date: string }>(`SELECT name, date FROM races WHERE uuid = $1`, [m.raceUuid]);
 
@@ -158,10 +152,12 @@ membersRouter.post("/invitations", route(async (req, res) => {
   if (targets.size === 0) throw new ApiError(400, "invalid", "Choose who to invite, or create a link");
 
   const expiresAt = new Date(Date.now() + body.expiresInDays * 86_400_000);
+  let lastSeq: number | null = null;
   // All rows in one transaction under the race row lock (no foreign keys: a race
   // deleted meanwhile must not keep invitations); invited accounts must exist.
   const rows = await tx(async (d) => {
-    if (!(await d.one(`SELECT 1 FROM races WHERE uuid = $1 FOR SHARE`, [m.raceUuid]))) throw raceNotFound();
+    // FOR UPDATE (not SHARE): each invitation's audit entry advances races."lastSeq".
+    if (!(await d.one(`SELECT 1 FROM races WHERE uuid = $1 FOR UPDATE`, [m.raceUuid]))) throw raceNotFound();
     const out: { id: string; secret: string; key: string; t: { email: string | null; userId: string | null } }[] = [];
     for (const [key, t] of targets) {
       if (t.userId && !(await d.one(`SELECT 1 FROM users WHERE id = $1`, [t.userId]))) continue;
@@ -172,9 +168,14 @@ membersRouter.post("/invitations", route(async (req, res) => {
         [m.raceUuid, t.email, t.userId, sha256(secret), body.roles, JSON.stringify(body.permissions), key === "link" ? body.maxUses : 1, m.userId, expiresAt],
       );
       out.push({ id: row!.id, secret, key, t });
+      lastSeq = await logServerEvent(d, m.raceUuid, m.userId, "RaceAdmin", {
+        op: "invitationCreated", invitationId: row!.id, email: t.email, userId: t.userId, link: key === "link",
+        roles: body.roles as MemberRole[], waves: (body.permissions as MemberPermissions).waves ?? null,
+      });
     }
     return out;
   });
+  if (lastSeq) await announceSeq(m.raceUuid, lastSeq);
   const created = [];
   for (const { id, secret, key, t } of rows) {
     const url = inviteUrl(secret);
@@ -197,7 +198,7 @@ membersRouter.get("/invitations", route(async (req, res) => {
   const m = await requireMember(db, raceUuidOf(req), authed(req).userId, ["team", "view"]);
   const rows = await db.query(
     `SELECT i.id, i.email, i."userId", u.name AS "userName", i.roles, i.permissions, i."maxUses", i."useCount",
-            i."createdAt", i."expiresAt", i."sentAt", i."revokedAt"
+            i."createdAt", i."expiresAt", i."sentAt", i."revokedAt", i."declinedAt"
      FROM invitations i LEFT JOIN users u ON u.id = i."userId" WHERE i."raceUuid" = $1 ORDER BY i."createdAt" DESC`,
     [m.raceUuid],
   );
@@ -206,7 +207,15 @@ membersRouter.get("/invitations", route(async (req, res) => {
 
 membersRouter.delete("/invitations/:id", route(async (req, res) => {
   const m = await requireMember(db, raceUuidOf(req), authed(req).userId, ["team", "update"]);
-  await db.query(`UPDATE invitations SET "revokedAt" = now() WHERE id = $1 AND "raceUuid" = $2 AND "revokedAt" IS NULL`, [String(req.params.id), m.raceUuid]);
+  const id = String(req.params.id);
+  const seq = await tx(async (d) => {
+    const inv = await d.one<{ roles: MemberRole[]; permissions: MemberPermissions }>(
+      `SELECT roles, permissions FROM invitations WHERE id = $1 AND "raceUuid" = $2 FOR UPDATE`, [id, m.raceUuid]);
+    if (inv && !m.isOwner && isAdminLike(inv)) throw new ApiError(403, "owner_only_admin", "Only the race owner can withdraw an admin invitation");
+    const n = await d.query(`UPDATE invitations SET "revokedAt" = now() WHERE id = $1 AND "raceUuid" = $2 AND "revokedAt" IS NULL RETURNING 1`, [id, m.raceUuid]);
+    return n.length ? logServerEvent(d, m.raceUuid, m.userId, "RaceAdmin", { op: "invitationRevoked", invitationId: id }) : null;
+  });
+  if (seq) await announceSeq(m.raceUuid, seq);
   res.status(204).end();
 }));
 
@@ -223,17 +232,20 @@ interface InvitationRow {
   useCount: number;
   expiresAt: Date;
   revokedAt: Date | null;
+  declinedAt: Date | null;
+  createdBy: string;
+  ownerUserId: string;
   raceName: string;
   raceDate: string;
   invitedBy: string;
 }
 
 const invitationStatus = (i: InvitationRow) =>
-  i.revokedAt ? "revoked" : i.expiresAt < new Date() ? "expired" : i.useCount >= i.maxUses ? "used" : "valid";
+  i.declinedAt ? "declined" : i.revokedAt ? "revoked" : i.expiresAt < new Date() ? "expired" : i.useCount >= i.maxUses ? "used" : "valid";
 
 const SELECT_INVITATION = `SELECT i.id, i."raceUuid", i.email, i."userId", i.roles, i.permissions, i."maxUses", i."useCount",
-         i."expiresAt", i."revokedAt", r.name AS "raceName", r.date AS "raceDate", u.name AS "invitedBy"
-  FROM invitations i JOIN races r ON r.uuid = i."raceUuid" JOIN users u ON u.id = i."createdBy"`;
+         i."expiresAt", i."revokedAt", i."declinedAt", i."createdBy", r."ownerUserId", r.name AS "raceName", r.date AS "raceDate", u.name AS "invitedBy"
+  FROM invitations i JOIN races r ON r.uuid = i."raceUuid" AND r."deletedAt" IS NULL JOIN users u ON u.id = i."createdBy"`;
 
 /** May this user accept this invitation? Email invitations need that email verified on the account. */
 async function canAccept(d: Db, i: InvitationRow, userId: string): Promise<boolean> {
@@ -253,6 +265,15 @@ async function accept(i: InvitationRow, userId: string) {
     const owner = await d.one<{ ownerUserId: string }>(`SELECT "ownerUserId" FROM races WHERE uuid = $1 FOR UPDATE`, [locked.raceUuid]);
     if (!owner) throw raceNotFound();
     if (owner.ownerUserId === userId) return null;
+    // Accepting replaces the invitee's access. Only an invitation from the CURRENT owner may
+    // replace an admin's access or grant admin (0.2: admin delegation is owner-only) — so a
+    // delegated admin can't demote an admin, or hand out admin, through an invitation.
+    const cur = await d.one<{ roles: MemberRole[]; permissions: MemberPermissions }>(
+      `SELECT roles, permissions FROM race_members WHERE "raceUuid" = $1 AND "userId" = $2 AND "revokedAt" IS NULL`,
+      [locked.raceUuid, userId],
+    );
+    const denied = delegationError(locked.createdBy === owner.ownerUserId, cur, { roles: locked.roles, permissions: locked.permissions });
+    if (denied) throw new ApiError(403, "owner_only_admin", denied);
     await d.query(
       `INSERT INTO race_members ("raceUuid", "userId", roles, permissions, "invitationId", "addedBy")
        VALUES ($1, $2, $3, $4, $5, $6)
@@ -277,7 +298,12 @@ invitationsRouter.get("/:token", route(async (req, res) => {
   if (!i) throw new ApiError(404, "not_found", "Invitation not found");
   res.json({
     id: i.id, raceUuid: i.raceUuid, raceName: i.raceName, raceDate: i.raceDate, invitedBy: i.invitedBy, roles: i.roles,
-    waves: i.permissions.waves ?? null, status: invitationStatus(i), forEmail: i.email, canAccept: await canAccept(db, i, authed(req).userId),
+    waves: i.permissions.waves ?? null, status: invitationStatus(i), forEmail: i.email,
+    // An admin-like invitation from someone who is no longer the owner (e.g. after a transfer) can't be accepted.
+    canAccept: (await canAccept(db, i, authed(req).userId)) && !delegationError(i.createdBy === i.ownerUserId, await db.one<{ roles: MemberRole[]; permissions: MemberPermissions }>(
+      `SELECT roles, permissions FROM race_members WHERE "raceUuid" = $1 AND "userId" = $2 AND "revokedAt" IS NULL`,
+      [i.raceUuid, authed(req).userId],
+    ), i),
   });
 }));
 
@@ -295,7 +321,7 @@ myInvitationsRouter.get("/", route(async (req, res) => {
   const userId = authed(req).userId;
   const rows = await db.query<InvitationRow>(
     `${SELECT_INVITATION}
-     WHERE i."revokedAt" IS NULL AND i."expiresAt" > now() AND i."useCount" < i."maxUses"
+     WHERE i."revokedAt" IS NULL AND i."declinedAt" IS NULL AND i."expiresAt" > now() AND i."useCount" < i."maxUses"
        AND (i."userId" = $1 OR i.email IN (SELECT email FROM user_identities WHERE "userId" = $1 AND "emailVerified" AND email IS NOT NULL))
        AND NOT EXISTS (SELECT 1 FROM race_members m WHERE m."raceUuid" = i."raceUuid" AND m."userId" = $1 AND m."revokedAt" IS NULL)`,
     [userId],
@@ -312,6 +338,17 @@ myInvitationsRouter.post("/:id/accept", route(async (req, res) => {
 myInvitationsRouter.post("/:id/decline", route(async (req, res) => {
   const i = await db.one<InvitationRow>(`${SELECT_INVITATION} WHERE i.id = $1`, [String(req.params.id)]);
   if (!i || !(await canAccept(db, i, authed(req).userId)) || !(i.userId || i.email)) throw raceNotFound();
-  await db.query(`UPDATE invitations SET "revokedAt" = now() WHERE id = $1`, [i.id]);
+  // Declined (0.2) is its own status — not the organizer's revoke. Audited by the invitee.
+  const seq = await tx(async (d) => {
+    const n = await d.query(
+      `UPDATE invitations SET "declinedAt" = now()
+       WHERE id = $1 AND "declinedAt" IS NULL AND "revokedAt" IS NULL AND "useCount" < "maxUses" AND "expiresAt" > now()
+       RETURNING "raceUuid"`, [i.id]);
+    return n.length ? logServerEvent(d, i.raceUuid, authed(req).userId, "RaceAdmin", { op: "invitationDeclined", invitationId: i.id }) : null;
+  }).catch((e: { code?: string }) => {
+    if (e?.code === "not_member") return null; // race gone meanwhile: nothing to decline
+    throw e;
+  });
+  if (seq) await announceSeq(i.raceUuid, seq);
   res.status(204).end();
 }));

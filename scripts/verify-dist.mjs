@@ -18,11 +18,11 @@
  */
 
 import { readdirSync, statSync, rmSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const DIST = join(ROOT, 'dist');
+const DIST = resolve(ROOT, process.env.VERIFY_DIST_DIR || 'dist');
 
 /** Deploy-critical files at the dist root — exempt from every rule below. */
 const ALWAYS_KEEP = new Set([

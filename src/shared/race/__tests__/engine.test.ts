@@ -264,11 +264,27 @@ describe("setup rules (Story 2.6)", () => {
     expect(state.riders[riders[0].uuid].category).toBe("Elite Men");
   });
 
+  it("0.3 GO lock: riders of a started wave can't be edited or deleted; before GO they can", () => {
+    const { state, cat, riders } = race();
+    // started (startedAt set by GO)
+    expect(state.categories[cat.uuid].startedAt).not.toBeNull();
+    expect(applyAction(state, makeAction("RiderEdited", { riderUuid: riders[1].uuid, changes: { firstName: "X" } }), T0)).toEqual({ applied: false, reason: "locked" });
+    expect(applyAction(state, makeAction("RiderDeleted", { riderUuid: riders[1].uuid }), T0)).toEqual({ applied: false, reason: "locked" });
+    // before GO (standing / check-in): editable and deletable
+    state.categories[cat.uuid].startedAt = null;
+    state.categories[cat.uuid].status = "upcoming";
+    expect(applyAction(state, makeAction("RiderEdited", { riderUuid: riders[1].uuid, changes: { firstName: "X" } }), T0).applied).toBe(true);
+    expect(applyAction(state, makeAction("RiderDeleted", { riderUuid: riders[1].uuid }), T0).applied).toBe(true);
+  });
+
   it("riders with laps can't be deleted or moved; duplicate bibs are refused; derived fields can't be edited", () => {
     const { state, riders } = race();
     state.riders[riders[0].uuid].lapsCounter = 1;
     expect(applyAction(state, makeAction("RiderDeleted", { riderUuid: riders[0].uuid }), T0)).toEqual({ applied: false, reason: "locked" });
     expect(applyAction(state, makeAction("RiderEdited", { riderUuid: riders[0].uuid, changes: { category: "Other" } }), T0)).toEqual({ applied: false, reason: "locked" });
+    // 0.3: the wave has started, so any edit is "locked" first; the field rules are checked before GO.
+    expect(applyAction(state, makeAction("RiderEdited", { riderUuid: riders[1].uuid, changes: { bibNumber: 1 } }), T0)).toEqual({ applied: false, reason: "locked" });
+    for (const c of Object.values(state.categories)) c.startedAt = null;
     expect(applyAction(state, makeAction("RiderEdited", { riderUuid: riders[1].uuid, changes: { bibNumber: 1 } }), T0)).toEqual({ applied: false, reason: "invalid" });
     expect(applyAction(state, makeAction("RiderEdited", { riderUuid: riders[1].uuid, changes: { lapsCounter: 9 } as never }), T0)).toEqual({ applied: false, reason: "invalid" });
   });
@@ -285,6 +301,40 @@ describe("setup rules (Story 2.6)", () => {
     expect(r.applied).toBe(true);
     expect(state.categories[cat.uuid].laps).toBe(3);
     expect(Object.keys(state.categories)).toHaveLength(2);
+  });
+
+  describe("bib corrections at import (Phase 2)", () => {
+    const U = "00000000-0000-4000-8000-00000000f101";
+    const newRider = (bibNumber: number) => ({ uuid: U, firstName: "N", middleName: null, lastName: "Ew", bibNumber, team: null, chipNumber: null, federation: null, points: null, category: "Elite", subCategory: null, heat: 1, standing: null, flag: null, uciPoints: null, uciNumber: null, image: null, comment: null });
+
+    it("accepts a correction that describes a rider of the import with its new bib", () => {
+      const { state } = race();
+      const r = applyAction(state, makeAction("RidersImported", {
+        riders: [newRider(1001)], categories: [],
+        bibCorrections: [{ riderUuid: U, originalBib: 1, correctedBib: 1001, reason: "Duplicate bib at import" }],
+      }), T0);
+      expect(r.applied).toBe(true);
+      expect(state.riders[U].bibNumber).toBe(1001);
+    });
+
+    it("refuses a correction that doesn't match the rider's bib, or names a rider not in the import", () => {
+      for (const c of [
+        { riderUuid: U, originalBib: 1, correctedBib: 2001, reason: "x x x" },
+        { riderUuid: "00000000-0000-4000-8000-00000000f999", originalBib: 1, correctedBib: 1001, reason: "x x x" },
+        { riderUuid: U, originalBib: 1001, correctedBib: 1001, reason: "x x x" },
+      ]) {
+        const { state } = race();
+        const r = applyAction(state, makeAction("RidersImported", { riders: [newRider(1001)], categories: [], bibCorrections: [c] }), T0);
+        expect(r.applied).toBe(false);
+        expect(state.riders[U]).toBeUndefined();
+      }
+    });
+
+    it("still refuses a bib taken by a rider of another wave", () => {
+      const { state } = race(); // riders 1..3 in wave 1
+      const r = applyAction(state, makeAction("RidersImported", { riders: [{ ...newRider(2), heat: 5, category: "Kids" }], categories: [] }), T0);
+      expect(r.applied).toBe(false);
+    });
   });
 });
 

@@ -13,8 +13,10 @@
  *  - Bridge: store writes on a shared race become Actions, after the shared
  *    access rules say the member may do them.
  */
+import type { CategoryApprovalView, ResultsApprovalView } from "../../../shared/race/approval";
 import { io, type Socket } from "socket.io-client";
 import { toast } from "react-toastify";
+import i18next from "i18next";
 import { create } from "zustand";
 import { initIndexedDB } from "@/stores/indexDb/indexedDbHelper";
 import useRiderStore from "@/stores/ridersStore";
@@ -33,7 +35,8 @@ import { applyingRemote, LIVE_ACCESS_EVENT, LIVE_LINKS_KEY, readLinks, setLiveBr
 
 const SERVER = String(import.meta.env.VITE_SERVER_URL ?? "").replace(/\/$/, "");
 const API = `${SERVER}/api/v1`;
-import { SESSION_EVENT, SESSION_KEY } from "../../live/sessionPresence";
+import { SESSION_EVENT, SESSION_KEY, TRIAL_ENDED_KEY } from "../../live/sessionPresence";
+import { refreshSharedSession, type RefreshOutcome } from "./sessionRefresh";
 const ACCESS_KEY_PREFIX = "commissaire.live.access.";
 const ACCESS_KEY = (local: string) => `${ACCESS_KEY_PREFIX}${local}`;
 /** The account last signed in on this device: a different one clears the per-account state. */
@@ -48,15 +51,23 @@ export interface LiveUser {
   email: string | null;
   name: string;
   identities: { provider: string; email: string | null; emailVerified: boolean }[];
+  /** Quick Trial Access: a temporary user — its one race and when the trial ends. */
+  trial?: { raceUuid: string; expiresAt: string };
 }
 
 export interface AccessSummary {
   isOwner: boolean;
+  /** 0.2: the race's original creator — the only one who deletes it for everyone (absent from older servers). */
+  isCreator?: boolean;
+  /** 0.2: members (judges) may change race data in this race (owner's per-race switch). */
+  memberWrites?: boolean;
   roles: MemberRole[];
   permissions: MemberPermissions;
   screens: EffectiveAccess["screens"];
   waves: number[] | null;
   categories: string[] | null;
+  /** Quick Trial Access: set for a temporary user (when its trial ends). */
+  trialUntil?: string;
 }
 
 export interface RaceSync {
@@ -102,6 +113,8 @@ const setSync = (local: string, patch: Partial<RaceSync>) =>
 interface Session {
   accessToken: string;
   refreshToken: string;
+  /** Pending refresh proof (sessionRefresh.ts); cleared once a refresh is answered. */
+  refreshRequestId?: string;
   user: LiveUser;
 }
 
@@ -146,6 +159,47 @@ let session: Session | null = (() => {
 useLiveStore.setState({ user: session?.user ?? null });
 if (session) localStorage.setItem(LAST_USER_KEY, String(session.user.id));
 
+/** The session as stored right now (another tab may have refreshed or signed out). */
+function readStoredSession(): Session | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY) ?? "null") as Session | null;
+    return s && typeof s.accessToken === "string" && typeof s.refreshToken === "string" ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Takes over the stored session written by another tab (refresh, sign-in, sign-out),
+ * so no tab keeps using a refresh token that was already rotated.
+ */
+function adoptStoredSession() {
+  const s = readStoredSession();
+  if (s?.accessToken === session?.accessToken && s?.refreshToken === session?.refreshToken && s?.user.id === session?.user.id) {
+    if (s) session = s; // e.g. only refreshRequestId changed
+    return;
+  }
+  // Another account signed in from another tab: this tab's in-memory per-race state
+  // (access, sync, open race) belongs to the previous account — start clean.
+  if (s && session && String(s.user.id) !== String(session.user.id)) {
+    session = s;
+    window.location.reload();
+    return;
+  }
+  session = s;
+  useLiveStore.setState({ user: s?.user ?? null });
+  if (!s) {
+    socket?.disconnect();
+    socket = null;
+  }
+  window.dispatchEvent(new Event(SESSION_EVENT));
+}
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key === SESSION_KEY || e.key === null) adoptStoredSession();
+  });
+}
+
 function saveSession(s: Session | null) {
   session = s;
   if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
@@ -154,38 +208,73 @@ function saveSession(s: Session | null) {
   window.dispatchEvent(new Event(SESSION_EVENT)); // route guards (live/sessionPresence.ts)
 }
 
+/**
+ * Quick Trial Access: the trial on this device has ended (expired, revoked, switched off).
+ * The temporary session is dropped and this marker lets the app say why, instead of
+ * sending the judge to a sign-in page. Only the trial session is touched.
+ */
+function markTrialEnded() {
+  try {
+    localStorage.setItem(TRIAL_ENDED_KEY, JSON.stringify({ at: new Date().toISOString(), raceUuid: session?.user.trial?.raceUuid ?? null }));
+  } catch {
+    /* storage unavailable: the guard still sends the judge away */
+  }
+  socket?.disconnect();
+  socket = null;
+  saveSession(null);
+}
+export const clearTrialEnded = () => {
+  try {
+    localStorage.removeItem(TRIAL_ENDED_KEY);
+  } catch {
+    /* ignore */
+  }
+};
+
 export class LiveApiError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
     super(message);
   }
 }
 
-let refreshing: Promise<boolean> | null = null;
-async function refreshTokens(): Promise<boolean> {
-  if (!session) return false;
+let refreshing: Promise<RefreshOutcome> | null = null;
+/** A refresh that never answers must not hold the cross-tab lock: give up (transient) after this. */
+export const REFRESH_TIMEOUT_MS = 20_000;
+async function postRefresh(body: { refreshToken: string; requestId: string }): Promise<Response> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), REFRESH_TIMEOUT_MS);
+  try {
+    return await fetch(`${API}/auth/refresh`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store", signal: ctl.signal });
+  } finally {
+    clearTimeout(t);
+  }
+}
+/**
+ * Refreshes the access token, coordinated with every other tab (sessionRefresh.ts).
+ * A transient failure keeps the session: only the server's 401 signs this device out.
+ */
+function refreshSession(): Promise<RefreshOutcome> {
+  if (!session) return Promise.resolve("signedOut");
+  const held = session.refreshToken;
   refreshing ??= (async () => {
     try {
-      const r = await fetch(`${API}/auth/refresh`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ refreshToken: session!.refreshToken }),
+      const outcome = await refreshSharedSession<Session>(held, {
+        read: readStoredSession,
+        write: saveSession,
+        post: (body) => postRefresh(body),
+        locks: typeof navigator !== "undefined" && navigator.locks ? navigator.locks : null,
       });
-      if (!r.ok) {
-        saveSession(null);
-        return false;
-      }
-      const t = (await r.json()) as { accessToken: string; refreshToken: string };
-      saveSession({ ...session!, accessToken: t.accessToken, refreshToken: t.refreshToken });
-      return true;
+      if (outcome === "adopted" || outcome === "signedOut") adoptStoredSession();
+      else if (outcome === "trialEnded") markTrialEnded();
+      return outcome;
     } catch {
-      return false; // offline: keep the session, try later
+      return "transient";
     } finally {
       refreshing = null;
     }
   })();
   return refreshing;
 }
-
 export async function api<T = unknown>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
   let r: Response;
   try {
@@ -198,7 +287,12 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
   } catch {
     throw new LiveApiError(0, "offline", "No connection to the server");
   }
-  if (r.status === 401 && retry && session && (await refreshTokens())) return api<T>(method, path, body, false);
+  if (r.status === 401 && retry && session) {
+    const o = await refreshSession();
+    if (o === "refreshed" || o === "adopted") return api<T>(method, path, body, false);
+    // Couldn't refresh right now (offline, 5xx, 429): still signed in — callers treat it as offline and retry.
+    if (o === "transient") throw new LiveApiError(0, "offline", "No connection to the server");
+  }
   const text = await r.text();
   let data: unknown = null;
   try {
@@ -209,6 +303,7 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
   }
   if (!r.ok) {
     const e = (data as { error?: { code?: string; message?: string } })?.error;
+    if (r.status === 403 && e?.code === "trial_ended" && session?.user.trial) markTrialEnded();
     throw new LiveApiError(r.status, e?.code ?? "error", e?.message ?? `Request failed (${r.status})`);
   }
   return data as T;
@@ -222,6 +317,7 @@ const signedIn = (r: AuthResponse) => {
   const prev = localStorage.getItem(LAST_USER_KEY);
   if (prev && prev !== String(r.user.id)) clearAccountState();
   localStorage.setItem(LAST_USER_KEY, String(r.user.id));
+  clearTrialEnded(); // any new sign-in (or new trial) replaces an ended trial's notice
   saveSession({ accessToken: r.accessToken, refreshToken: r.refreshToken, user: r.user });
   void purgeApiCache();
   void flushAll();
@@ -251,6 +347,7 @@ export async function purgeApiCache(): Promise<void> {
 
 /** Per-account state that must not survive a switch to another account. Races on the device stay. */
 function clearAccountState() {
+  forgetRaceSyncState();
   for (let i = localStorage.length - 1; i >= 0; i--) {
     const k = localStorage.key(i);
     if (k?.startsWith(ACCESS_KEY_PREFIX)) localStorage.removeItem(k);
@@ -312,6 +409,8 @@ export const auth = {
 };
 
 export const isSignedIn = () => !!session;
+/** Quick Trial Access: the signed-in user is a temporary trial judge (one race, no account features). */
+export const isTrialUser = () => !!session?.user.trial;
 
 // ---------------------------------------------------------------------------
 // Links
@@ -404,8 +503,20 @@ const writePendingDeletes = (list: string[]) => localStorage.setItem(PENDING_DEL
 const isRaceDeleted = (err: unknown) => err instanceof LiveApiError && err.status === 410 && err.code === "race_deleted";
 
 /** Remove a deleted (or hidden) shared race from this device: link, queued Actions, access cache and local data. */
+/** Per-race sync bookkeeping that must not outlive the race on this device (or the account). */
+function forgetRaceSyncState(local?: string): void {
+  const races = local ? [local] : [...new Set([...reloadTimers.keys(), ...skippedRemote.keys(), ...rowsAppliedSeq.keys()])];
+  for (const l of races) {
+    clearTimeout(reloadTimers.get(l));
+    reloadTimers.delete(l);
+    skippedRemote.delete(l);
+    rowsAppliedSeq.delete(l);
+  }
+}
+
 export async function removeDeletedRace(local: string): Promise<void> {
-  const queued = await outboxList(local);
+  forgetRaceSyncState(local);
+  const queued = await outboxAll(local);
   await outboxDelete(queued.map((e) => e.actionId));
   detachRace(local);
   localStorage.removeItem(ACCESS_KEY(local));
@@ -536,6 +647,12 @@ interface OutboxEntry {
   userId: string | null;
   createdAt: number;
   action: RaceAction;
+  /**
+   * 0.2: the server answered "not applied". The entry is KEPT (never silently dropped) for
+   * the user to review; it is never sent again and leaves only when the user dismisses it
+   * (or the race itself is removed from this device).
+   */
+  rejected?: { reason: string; seq: number | null; at: number };
 }
 
 async function outboxPut(e: OutboxEntry) {
@@ -543,11 +660,48 @@ async function outboxPut(e: OutboxEntry) {
   await db.put("live_outbox", e);
   db.close();
 }
-async function outboxList(local: string): Promise<OutboxEntry[]> {
+/** Every entry of a race, sent-pending and rejected. */
+async function outboxAll(local: string): Promise<OutboxEntry[]> {
   const db = await initIndexedDB();
   const rows = (await db.getAllFromIndex("live_outbox", "byRace", local)) as OutboxEntry[];
   db.close();
   return rows.sort((a, b) => a.createdAt - b.createdAt);
+}
+/** Entries still waiting to be sent (rejected ones are kept apart, never re-sent). */
+async function outboxList(local: string): Promise<OutboxEntry[]> {
+  return (await outboxAll(local)).filter((e) => !e.rejected);
+}
+
+/** An Action the server did not apply, kept on this device for review (0.2). */
+export interface RejectedAction {
+  actionId: string;
+  type: string;
+  reason: string;
+  reasonText: string;
+  riderUuid: string | null;
+  createdAt: number;
+  rejectedAt: number;
+}
+const mine = (e: OutboxEntry) => e.userId === null || e.userId === session?.user.id;
+/** This account's rejected Actions for a race, oldest first (another account's are never shown). */
+export async function rejectedActions(local: string): Promise<RejectedAction[]> {
+  return (await outboxAll(local)).filter((e) => e.rejected && mine(e)).map((e) => ({
+    actionId: e.actionId,
+    type: e.action.type,
+    reason: e.rejected!.reason,
+    reasonText: REASON_TEXT[e.rejected!.reason] ?? e.rejected!.reason,
+    riderUuid: (e.action.payload as { riderUuid?: string }).riderUuid ?? null,
+    createdAt: Math.floor(e.createdAt / 1000),
+    rejectedAt: e.rejected!.at,
+  }));
+}
+const toNotApplied = (list: RejectedAction[]): RaceSync["notApplied"] => list.map((r) => ({ actionId: r.actionId, type: r.type, reason: r.reason }));
+/** The user reviewed these and lets them go. Only rejected entries of this account are removed. */
+export async function dismissRejected(local: string, actionIds: string[]): Promise<void> {
+  const ids = new Set(actionIds);
+  const gone = (await outboxAll(local)).filter((e) => e.rejected && mine(e) && ids.has(e.actionId)).map((e) => e.actionId);
+  await outboxDelete(gone);
+  setSync(local, { notApplied: toNotApplied(await rejectedActions(local)) });
 }
 async function outboxDelete(ids: string[]) {
   if (!ids.length) return;
@@ -567,6 +721,14 @@ const markPending = (local: string, action: RaceAction) => {
   set.add(uuid);
   pendingRiders.set(local, set);
 };
+
+/**
+ * Remote rows skipped because the rider had a queued change (see applyChanges), with the
+ * sequence to re-read them from. Our own correction often comes back over the socket
+ * BEFORE the send returns: skipped, and lastSeq moved past it, so the judge never saw
+ * their own correction. Once those riders are no longer pending, flush re-reads them.
+ */
+const skippedRemote = new Map<string, { uuids: Set<string>; afterSeq: number }>();
 
 let seqCounter = 0;
 /**
@@ -592,8 +754,16 @@ export async function dispatchAction(
     deviceId: deviceId(),
     protocolVersion: PROTOCOL_VERSION,
   } as RaceAction;
-  await outboxPut({ actionId, localRaceUuid: local, serverRaceUuid: link.serverRaceUuid, userId: session?.user.id ?? null, createdAt: Date.now() * 1000 + (seqCounter++ % 1000), action });
+  // Pending BEFORE the first await: a snapshot/catch-up applied meanwhile must not overwrite this tap.
   markPending(local, action);
+  try {
+    await outboxPut({ actionId, localRaceUuid: local, serverRaceUuid: link.serverRaceUuid, userId: session?.user.id ?? null, createdAt: Date.now() * 1000 + (seqCounter++ % 1000), action });
+  } catch (err) {
+    // Not queued: rebuild the pending set from what really is queued, so remote rows apply again.
+    const left = await outboxList(local).catch(() => []);
+    pendingRiders.set(local, new Set(left.map((e) => (e.action.payload as { riderUuid?: string }).riderUuid).filter((u): u is string => !!u)));
+    throw err;
+  }
   setSync(local, { pending: syncOf(local).pending + 1 });
   scheduleFlush(local);
   return actionId;
@@ -613,14 +783,37 @@ const REASON_TEXT: Record<string, string> = {
   invalid: "not valid any more",
   race_official: "the race is final — the owner can include it in an amendment",
   not_member: "you are no longer a member of this race",
+  stale: "a newer correction of this rider replaced it",
+  duplicate: "already recorded by another judge",
 };
 
-/** Sends a race's queue in local order, one batch at a time. */
-export async function flush(local: string): Promise<void> {
+/**
+ * The server keeps the FIRST report of a rider's lap; a second one (another judge tapped
+ * the same crossing) comes back `duplicate`. That is not a lost record — the lap is on the
+ * server — so it leaves the outbox and is never listed under "not applied".
+ */
+export const isDuplicateResult = (r: { applied: boolean; reason: string | null }) => !r.applied && r.reason === "duplicate";
+
+
+/**
+ * Sends a race's queue in local order, one batch at a time. A call made while a send is
+ * running waits for THAT send (Sync must not read the snapshot before the queue went out).
+ */
+const flushRuns = new Map<string, Promise<void>>();
+export function flush(local: string): Promise<void> {
+  const running = flushRuns.get(local);
+  if (running) return running;
+  const run = flushOnce(local).finally(() => flushRuns.delete(local));
+  flushRuns.set(local, run);
+  return run;
+}
+
+async function flushOnce(local: string): Promise<void> {
   if (flushing.has(local) || !session || !navigator.onLine) return;
   const link = linkOf(local);
   if (!link) return;
   flushing.add(local);
+  let duplicates = 0;
   try {
     for (;;) {
       // Only this account's entries (and ones queued while signed out) go with this account's token.
@@ -640,15 +833,24 @@ export async function flush(local: string): Promise<void> {
       }
       const done: string[] = [];
       const rejected: RaceSync["notApplied"] = [];
+      const kept: OutboxEntry[] = [];
       results.forEach((r, i) => {
         const e = entries[i];
         if (!e) return;
-        done.push(e.actionId);
-        if (!r.applied) rejected.push({ actionId: e.actionId, type: e.action.type, reason: r.reason ?? "invalid" });
+        if (r.applied) done.push(e.actionId);
+        else if (isDuplicateResult(r)) {
+          done.push(e.actionId);
+          duplicates++;
+        } else {
+          rejected.push({ actionId: e.actionId, type: e.action.type, reason: r.reason ?? "invalid" });
+          kept.push({ ...e, rejected: { reason: r.reason ?? "invalid", seq: r.seq, at: Date.now() } });
+        }
       });
+      // Not applied ≠ lost: kept on the device (marked, never re-sent) until the user dismisses it.
+      for (const e of kept) await outboxPut(e);
       await outboxDelete(done);
       if (rejected.length) {
-        setSync(local, { notApplied: [...syncOf(local).notApplied, ...rejected].slice(-50) });
+        setSync(local, { notApplied: toNotApplied(await rejectedActions(local)) });
         const first = rejected[0];
         toast.warn(`Not applied: ${first.type} — ${REASON_TEXT[first.reason] ?? first.reason}`, { toastId: `na-${first.actionId}` });
       }
@@ -656,7 +858,34 @@ export async function flush(local: string): Promise<void> {
     const left = await outboxList(local);
     pendingRiders.set(local, new Set(left.map((e) => (e.action.payload as { riderUuid?: string }).riderUuid).filter((u): u is string => !!u)));
     setSync(local, { pending: left.length, lastSyncAt: Date.now() });
-    if (left.length === 0 && fallbackNeeded(local)) await catchUp(local);
+    const skipped = skippedRemote.get(local);
+    const nowPending = pendingRiders.get(local)!;
+    // Skipped remote rows are released only AFTER a successful re-read (below / in loadSnapshot):
+    // if the re-read fails they stay listed and the next flush or Sync tries again.
+    const resolved = skipped ? [...skipped.uuids].filter((u) => !nowPending.has(u)) : [];
+    const release = () => {
+      const sk = skippedRemote.get(local);
+      if (!sk) return;
+      for (const u of resolved) sk.uuids.delete(u);
+      if (!sk.uuids.size) skippedRemote.delete(local);
+    };
+    if (duplicates > 0) {
+      toast.info(i18next.t("live.alreadyRecorded", "Already recorded by another judge") || "Already recorded by another judge", { toastId: `dup-${local}`, autoClose: 2500 });
+      // The other judge's lap reached this device while ours was queued, so it was skipped
+      // (a queued change wins locally) and a catch-up from lastSeq would not bring it back.
+      // Reload the server's copy so the board shows the lap the server kept.
+      // A bunch of riders tapped by two judges gives a duplicate on almost every send: reload
+      // ONCE, shortly after the burst (single-flight + trailing debounce), not on every flush.
+      reloadSnapshotSoon(local);
+    } else if (resolved.length && skipped) {
+      // Re-read what the socket brought while those riders were queued (lastSeq is already past it).
+      try {
+        await fetchChanges(local, link.serverRaceUuid, skipped.afterSeq);
+        release();
+      } catch {
+        /* the next catch-up / Sync retries */
+      }
+    } else if (left.length === 0 && fallbackNeeded(local)) await catchUp(local);
   } finally {
     flushing.delete(local);
   }
@@ -667,6 +896,12 @@ export async function flushAll() {
 }
 
 export const pendingCount = async (local: string) => (await outboxList(local)).length;
+
+/** What stays on this phone for a race: Actions still to send, and refused ones kept for review. */
+export async function outboxCounts(local: string): Promise<{ pending: number; rejected: number }> {
+  const all = await outboxAll(local);
+  return { pending: all.filter((e) => !e.rejected).length, rejected: all.filter((e) => e.rejected).length };
+}
 
 // ---------------------------------------------------------------------------
 // Local ↔ server records
@@ -694,8 +929,8 @@ function toLocalCategory(s: SharedCategory, local: string, existing?: CategoryPr
     lapsCounter: 0, riders: null, isConnected: false, ...(existing ?? {}),
     uuid: s.uuid, raceUuid: local, name: s.name, subCategory: s.subCategory, laps: s.laps, startTime: s.startTime, color: s.color,
     heat: s.heat, status: s.status ?? "upcoming", linkedFinish: s.linkedFinish ?? undefined, linkGroup: s.linkGroup ?? undefined,
-    ignored: s.ignored ?? false, bibColor: s.bibColor ?? null, bibTextColor: s.bibTextColor ?? null,
-    finishedAt: s.finishedAt ?? undefined, importOrder: s.importOrder ?? undefined, id: existing?.id ?? newLocalId(),
+    ignored: s.ignored ?? false, rule80: s.rule80 ?? false, ruleLapped: s.ruleLapped ?? false, bibColor: s.bibColor ?? null, bibTextColor: s.bibTextColor ?? null,
+    finishedAt: s.finishedAt ?? undefined, startedAt: s.startedAt ?? undefined, importOrder: s.importOrder ?? undefined, id: existing?.id ?? newLocalId(),
   } as CategoryProps;
 }
 
@@ -722,6 +957,8 @@ const toNewCategory = (c: CategoryProps) => ({
   uuid: c.uuid!, name: c.name, subCategory: c.subCategory ?? null, laps: c.laps ?? null, heat: c.heat ?? null,
   startTime: c.startTime ?? null, color: c.color ?? null, linkGroup: c.linkGroup ?? null, importOrder: c.importOrder ?? null,
   bibColor: c.bibColor ?? null, bibTextColor: c.bibTextColor ?? null,
+  // Only when on: an app talking to a server without migration 016 keeps working for every category that never used them.
+  ...(c.rule80 ? { rule80: true } : {}), ...(c.ruleLapped ? { ruleLapped: true } : {}),
 });
 
 /** Shared-shape state of a local race, for checking permissions on the Device. */
@@ -756,6 +993,17 @@ const draft = (local: string, type: string, payload: Record<string, unknown>) =>
   ({ actionId: "draft", raceUuid: linkOf(local)!.serverRaceUuid, type, payload, deviceTime: new Date().toISOString(), clockOffsetMs: 0, deviceId: "", protocolVersion: PROTOCOL_VERSION }) as RaceAction;
 
 const sameValue = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** The rider's category (exact sub-category first, then by name) has a wave of its own. */
+export function riderWaveOwnedByCategory(
+  cats: Pick<CategoryProps, "name" | "subCategory" | "heat">[],
+  rider: Pick<RiderProps, "category" | "subCategory">,
+): boolean {
+  const cat =
+    cats.find((c) => c.name === rider.category && (c.subCategory ?? null) === (rider.subCategory ?? null)) ??
+    cats.find((c) => c.name === rider.category);
+  return !!cat && Number(cat.heat) > 0;
+}
 
 /** Store writes on a shared race → Actions (or a refusal). Derived fields are left to the server. */
 const bridge: LiveBridge = {
@@ -794,12 +1042,20 @@ const bridge: LiveBridge = {
           if (sameValue(prev[f as keyof RiderProps], next[f as keyof RiderProps])) continue;
           // A category rename or wave change is one CategoryEdited; the riders follow on the server.
           if ((f === "category" || f === "subCategory") && !cats.some((c) => c.name === prev.category && (c.subCategory ?? null) === (prev.subCategory ?? null))) continue;
-          if (f === "heat" && cats.some((c) => c.name === next.category && c.heat === next.heat)) continue;
+          // The wave belongs to the category (CategoryEdited moves its riders on the server, and
+          // a category move re-derives it). Once the rider's category has a wave, a rider-only
+          // wave change is never sent: it can only be a stale copy (e.g. `heat: 0` written back
+          // after Start — 2026-11-14) or a value the server would overwrite anyway. Categories
+          // without a wave yet keep their per-rider waves as before.
+          if (f === "heat" && riderWaveOwnedByCategory(cats, next)) continue;
           changes[f] = next[f as keyof RiderProps] ?? null;
         }
         if (Object.keys(changes).length) actions.push(draft(local, "RiderEdited", { riderUuid: next.uuid, changes }));
         if (prev.checked !== next.checked) actions.push(draft(local, "RiderCheckedIn", { riderUuid: next.uuid, checked: !!next.checked }));
         if ((prev.comment ?? null) !== (next.comment ?? null)) actions.push(draft(local, "CommentSet", { riderUuid: next.uuid, comment: next.comment ?? null }));
+        if ((prev.removedRule ?? null) !== (next.removedRule ?? null)) {
+          actions.push(draft(local, "RiderRemoved", { riderUuid: next.uuid, rule: next.removedRule ?? null }));
+        }
         if (prev.status !== next.status && next.status !== "finished") {
           actions.push(draft(local, "StatusCorrection", { riderUuid: next.uuid, status: next.status }));
         }
@@ -834,6 +1090,8 @@ const bridge: LiveBridge = {
           if (!sameValue(prev[f], next[f])) changes[f] = next[f] ?? null;
         }
         if (!!prev.ignored !== !!next.ignored) changes.ignored = !!next.ignored;
+        if (!!prev.rule80 !== !!next.rule80) changes.rule80 = !!next.rule80;
+        if (!!prev.ruleLapped !== !!next.ruleLapped) changes.ruleLapped = !!next.ruleLapped;
         if (Object.keys(changes).length) actions.push(draft(local, "CategoryEdited", { categoryUuid: prev.uuid, changes }));
       }
     }
@@ -883,12 +1141,65 @@ interface ChangeSet {
   removedCategories?: string[];
 }
 
-async function applyChanges(local: string, ch: ChangeSet) {
+/** Per race: the newest seq whose rider rows are already in the store (see applyChanges). */
+const rowsAppliedSeq = new Map<string, number>();
+
+/**
+ * One writer per race. Change sets (socket or HTTP) and full reloads are applied strictly one
+ * at a time: their store writes are async (IndexedDB), and interleaved an older catch-up could
+ * write an older race/category row over a newer one that a socket message had just applied —
+ * with lastSeq already past it, nothing would ever bring the newer row back.
+ */
+const raceWriteQueue = new Map<string, Promise<unknown>>();
+function serialPerRace<T>(local: string, fn: () => Promise<T>): Promise<T> {
+  const prev = raceWriteQueue.get(local) ?? Promise.resolve();
+  const next = prev.catch(() => undefined).then(fn);
+  raceWriteQueue.set(local, next.catch(() => undefined));
+  return next;
+}
+
+/**
+ * GET /changes after `afterSeq` and apply it. A response can be OLDER than what the socket
+ * applied while it was in flight (the race moved on between the request and the answer);
+ * applying it would put back older rows — another judge's lap vanished from this device
+ * for good, since lastSeq is already past it. Such a response is dropped and re-read.
+ */
+async function fetchChanges(local: string, serverRaceUuid: string, afterSeq: number): Promise<void> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const ch = await api<ChangeSet & { snapshot?: boolean }>("GET", `/races/${serverRaceUuid}/changes?afterSeq=${afterSeq}`);
+    if (ch.snapshot) return loadSnapshot(local);
+    if (await applyChanges(local, ch, "http")) return;
+  }
+  // Still overtaken after 3 reads: take the authoritative full copy instead of giving up.
+  return loadSnapshot(local);
+}
+
+/**
+ * Applies a change set; returns false (nothing written) when it is older than what this
+ * device already applied. Writes are async (IndexedDB), so a socket message can be
+ * overtaken by a catch-up that already holds the newer rows; applying it afterwards put a
+ * rider's older row back (a lap from another judge disappeared and never came back).
+ * A socket message is stale once its seq is no longer ahead; an HTTP answer (changes or
+ * snapshot, `lastSeq` = the state it shows) once it is behind.
+ */
+function applyChanges(local: string, ch: ChangeSet, source: "socket" | "http" = "socket"): Promise<boolean> {
+  return serialPerRace(local, () => applyChangesNow(local, ch, source));
+}
+
+/** applyChanges' body — only ever run inside serialPerRace (directly, or from loadSnapshot's). */
+async function applyChangesNow(local: string, ch: ChangeSet, source: "socket" | "http"): Promise<boolean> {
+  const stale = () => {
+    const applied = Math.max(linkOf(local)?.lastSeq ?? 0, rowsAppliedSeq.get(local) ?? 0);
+    if (source === "socket") return typeof ch.seq === "number" && ch.seq <= applied;
+    return typeof ch.lastSeq === "number" && ch.lastSeq < applied;
+  };
+  if (stale()) return false;
   if (ch.access) cacheAccess(local, ch.access);
   // Each write is wrapped on its own (see applyingRemote): a user's edit between them is still sent.
   const rs = useRiderStore.getState();
   if (rs.lastFetchedRaceUuid !== local) await rs.getRiders(local);
   await useCategoryStore.getState().getCategories(local);
+  if (stale()) return false;
 
   if (ch.race) {
     const existing = useRaceStore.getState().races.find((r) => r.uuid === local);
@@ -904,13 +1215,26 @@ async function applyChanges(local: string, ch: ChangeSet) {
     if (c) await applyingRemote(() => useCategoryStore.getState().deleteCategory(c.id));
   }
   if (ch.riders?.length) {
+    if (stale()) return false;
+    // Claimed now, in the same tick as the store write below: lastSeq is only saved after
+    // the (slow) IndexedDB writes, and an older change set must not slip in meanwhile.
+    const mine = source === "socket" ? ch.seq : ch.lastSeq;
+    if (typeof mine === "number") rowsAppliedSeq.set(local, Math.max(rowsAppliedSeq.get(local) ?? 0, mine));
     const pending = pendingRiders.get(local) ?? new Set<string>();
     const current = useRiderStore.getState().riders.filter((r) => r.raceUuid === local);
     const byUuid = new Map(current.filter((r) => r.uuid).map((r) => [r.uuid!, r]));
     const patches: RiderProps[] = [];
     const added: RiderProps[] = [];
     for (const s of ch.riders) {
-      if (!s.uuid || pending.has(s.uuid)) continue; // our queued change wins until the server has it
+      if (!s.uuid) continue;
+      if (pending.has(s.uuid)) {
+        // Our queued change wins until the server has it; re-read this rider after the send.
+        const sk = skippedRemote.get(local) ?? { uuids: new Set<string>(), afterSeq: linkOf(local)?.lastSeq ?? 0 };
+        sk.uuids.add(s.uuid);
+        sk.afterSeq = Math.min(sk.afterSeq, linkOf(local)?.lastSeq ?? 0);
+        skippedRemote.set(local, sk);
+        continue;
+      }
       const existing = byUuid.get(s.uuid);
       (existing ? patches : added).push(toLocalRider(s, local, existing));
     }
@@ -925,6 +1249,7 @@ async function applyChanges(local: string, ch: ChangeSet) {
   if (typeof seq === "number") setLink(local, { lastSeq: Math.max(seq, linkOf(local)?.lastSeq ?? 0) });
   setSync(local, { lastSyncAt: Date.now() });
   if (ch.race?.status === "finished") void adoptOfficial(local);
+  return true;
 }
 
 /** The race became official on the server: stamp the local copy with the latest version (read-only from now on). */
@@ -948,6 +1273,38 @@ async function adoptOfficial(local: string) {
   } catch {
     /* retried on the next change */
   }
+}
+
+/** A direct correction of an official result (feature 3): what the server's amend accepts. */
+export interface AmendCorrection {
+  type: "LapCountCorrection" | "StatusCorrection" | "RiderRemoved";
+  payload: Record<string, unknown>;
+}
+
+/**
+ * Amend an OFFICIAL result after an appeal: the server applies the corrections, issues official version n+1 (signed,
+ * chained to the previous one) and withdraws the approval of the categories whose result changed. Then this device
+ * catches up and adopts the new official record. Returns the new official version number.
+ */
+export async function amendShared(local: string, reason: string, corrections: AmendCorrection[]): Promise<number> {
+  await flush(local); // anything queued reaches the server first
+  const { official } = await team.amend(local, reason, [], corrections);
+  await catchUp(local);
+  // Stamp the local copy with the version the server just answered (not a refetch that could fail and leave the old seal).
+  const o = official as Record<string, unknown>;
+  const race = useRaceStore.getState().races.find((r) => r.uuid === local);
+  if (race && o.token) {
+    await applyingRemote(() =>
+      useRaceStore.getState().updateRace({
+        ...race,
+        finalized: {
+          version: String(o.version), algo: "SHA-256", at: new Date(String(o.at)).toISOString(), by: String(o.by), nonce: String(o.nonce),
+          payload: String(o.payload), token: String(o.token), riderCount: Number(o.riderCount), categoryCount: Number(o.categoryCount),
+        },
+      }),
+    );
+  }
+  return Number(o.officialVersion);
 }
 
 /**
@@ -995,6 +1352,43 @@ export async function refreshRace(local: string): Promise<boolean> {
   return true;
 }
 
+export interface SyncNowResult {
+  /** Actions still waiting to be sent (kept, re-sent later — never discarded). */
+  pending: number;
+  /** Actions the server refused, kept on this device for review. */
+  rejected: number;
+}
+
+/**
+ * Manual Sync (Live screen). In this order:
+ *  1. send the outbox (waits for a send already running),
+ *  2. replace the local copy of the race, its categories and riders with the server's
+ *     AUTHORITATIVE snapshot — riders with a change still queued keep their local state
+ *     until it is sent, so nothing typed here is lost, and nothing stale overwrites the server,
+ *  3. leave the outbox as it is: unsent Actions stay queued, refused ones stay in review.
+ * Throws when it can't reach the server (the caller shows the error).
+ */
+export async function syncRaceNow(local: string): Promise<SyncNowResult> {
+  if (!linkOf(local)) throw new SyncError("not_shared");
+  if (!session) throw new SyncError("signed_out");
+  if (!navigator.onLine) throw new SyncError("offline");
+  await flush(local);
+  cancelReloadSoon(local); // this sync reloads now; a reload queued by the flush is not needed
+  try {
+    await reloadSnapshotOnce(local);
+  } catch (err) {
+    if (err instanceof LiveApiError && err.status === 404) setSync(local, { revoked: true });
+    if (isRaceDeleted(err)) await removeDeletedRace(local);
+    throw err;
+  }
+  const pending = await pendingCount(local);
+  const rejected = await rejectedActions(local);
+  if (pending === 0) setLink(local, { idRepair: ID_REPAIR_VERSION }); // a full reload also repairs duplicate ids
+  setSync(local, { pending, notApplied: toNotApplied(rejected), lastSyncAt: Date.now() });
+  if (pending > 0) scheduleFlush(local, 2000);
+  return { pending, rejected: rejected.length };
+}
+
 const ID_REPAIR_VERSION = 1;
 
 async function catchUpOnce(local: string): Promise<void> {
@@ -1008,9 +1402,7 @@ async function catchUpOnce(local: string): Promise<void> {
       await loadSnapshot(local);
       setLink(local, { idRepair: ID_REPAIR_VERSION });
     } else {
-      const ch = await api<ChangeSet & { snapshot?: boolean }>("GET", `/races/${link.serverRaceUuid}/changes?afterSeq=${link.lastSeq}`);
-      if (ch.snapshot) await loadSnapshot(local);
-      else await applyChanges(local, ch);
+      await fetchChanges(local, link.serverRaceUuid, link.lastSeq);
     }
     await api("POST", `/races/${link.serverRaceUuid}/sync`, { deviceId: deviceId(), lastSeq: linkOf(local)!.lastSeq, pendingCount: syncOf(local).pending });
   } catch (err) {
@@ -1028,9 +1420,52 @@ interface Snapshot extends ChangeSet {
 }
 
 /** Replaces the local copy of a shared race with the server's snapshot (filtered for this member). */
-async function loadSnapshot(local: string): Promise<void> {
-  const link = linkOf(local)!;
-  const snap = await api<Snapshot>("GET", `/races/${link.serverRaceUuid}/snapshot`);
+/** Why a manual Sync could not run (the button shows a translated text per code). */
+export class SyncError extends Error {
+  constructor(public code: "not_shared" | "signed_out" | "offline") {
+    super(code);
+  }
+}
+
+const reloadTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const reloading = new Map<string, Promise<void>>();
+/** One full reload per race at a time; a caller during a reload joins it. */
+function reloadSnapshotOnce(local: string): Promise<void> {
+  const running = reloading.get(local);
+  if (running) return running;
+  const run = loadSnapshot(local).finally(() => reloading.delete(local));
+  reloading.set(local, run);
+  return run;
+}
+/** Trailing-debounced reload (a burst of duplicate answers → one reload after it). */
+export const RELOAD_DEBOUNCE_MS = 1500;
+function reloadSnapshotSoon(local: string): void {
+  clearTimeout(reloadTimers.get(local));
+  reloadTimers.set(local, setTimeout(() => {
+    reloadTimers.delete(local);
+    void reloadSnapshotOnce(local).catch(() => { /* the next catch-up / Sync retries */ });
+  }, RELOAD_DEBOUNCE_MS));
+}
+function cancelReloadSoon(local: string): void {
+  clearTimeout(reloadTimers.get(local));
+  reloadTimers.delete(local);
+}
+
+function loadSnapshot(local: string): Promise<void> {
+  return serialPerRace(local, () => loadSnapshotNow(local));
+}
+
+async function loadSnapshotNow(local: string): Promise<void> {
+  const link = linkOf(local);
+  if (!link) return;
+  const appliedSeq = () => Math.max(linkOf(local)?.lastSeq ?? 0, rowsAppliedSeq.get(local) ?? 0);
+  let snap = await api<Snapshot>("GET", `/races/${link.serverRaceUuid}/snapshot`);
+  // Overtaken while in flight: read again rather than put older rows back.
+  for (let i = 0; i < 2 && snap.lastSeq < appliedSeq(); i++) snap = await api<Snapshot>("GET", `/races/${link.serverRaceUuid}/snapshot`);
+  // Removed/unlinked meanwhile (deleted race, sign-out): never bring it back.
+  if (linkOf(local)?.serverRaceUuid !== link.serverRaceUuid) return;
+  // Still older than what this device shows: applying it would delete newer rows. Retry later.
+  if (snap.lastSeq < appliedSeq()) throw new Error("stale_snapshot");
   cacheAccess(local, snap.access);
   const races = useRaceStore.getState();
   const existing = races.races.find((r) => r.uuid === local);
@@ -1055,6 +1490,8 @@ async function loadSnapshot(local: string): Promise<void> {
   for (const id of dupIds) await applyingRemote(() => useRiderStore.getState().deleteRider(id));
   for (const r of currentRiders) {
     if (dupIds.has(r.id)) continue;
+    // A rider with a change still queued here stays (it may not have reached the server yet).
+    if (r.uuid && pendingUuids.has(r.uuid)) continue;
     if (!r.uuid || !keep.has(r.uuid)) await applyingRemote(() => useRiderStore.getState().deleteRider(r.id));
   }
   await useCategoryStore.getState().getCategories(local);
@@ -1066,14 +1503,23 @@ async function loadSnapshot(local: string): Promise<void> {
     if (dupCatIds.has(c.id)) continue;
     if (!c.uuid || !keepCats.has(c.uuid)) await applyingRemote(() => useCategoryStore.getState().deleteCategory(c.id));
   }
-  await applyChanges(local, { ...snap, seq: snap.lastSeq });
-  setLink(local, { lastSeq: snap.lastSeq });
+  await applyChangesNow(local, { ...snap, lastSeq: snap.lastSeq }, "http");
+  setLink(local, { lastSeq: Math.max(snap.lastSeq, linkOf(local)?.lastSeq ?? 0) });
+  // A full copy covers every row skipped while it was queued (except those still queued).
+  const sk = skippedRemote.get(local);
+  if (sk) {
+    const still = pendingRiders.get(local) ?? new Set<string>();
+    for (const u of [...sk.uuids]) if (!still.has(u)) sk.uuids.delete(u);
+    if (!sk.uuids.size) skippedRemote.delete(local);
+  }
 }
 
 // ---------------------------------------------------------------------------
 // Socket
 
 let socket: Socket | null = null;
+/** One pending reconnect after a refused handshake whose refresh failed transiently. */
+let socketRetry: ReturnType<typeof setTimeout> | null = null;
 
 function ensureSocket(): Socket | null {
   if (!session) return null;
@@ -1092,7 +1538,16 @@ function ensureSocket(): Socket | null {
   });
   socket.on("disconnect", () => useLiveStore.setState({ socketConnected: false }));
   socket.on("connect_error", async (err) => {
-    if (err.message === "unauthorized" && (await refreshTokens())) socket?.connect();
+    if (err.message !== "unauthorized") return; // network errors: socket.io reconnects by itself
+    const o = await refreshSession();
+    if (o === "refreshed" || o === "adopted") socket?.connect();
+    // A refused handshake is not retried by socket.io: try again once the server is reachable.
+    else if (o === "transient" && !socketRetry) {
+      socketRetry = setTimeout(() => {
+        socketRetry = null;
+        if (session && socket && !socket.connected) socket.connect();
+      }, 10_000);
+    }
   });
   socket.on("race:changes", async (msg: ChangeSet & { raceUuid: string; seq: number; results?: unknown[] }) => {
     const local = localUuidOf(msg.raceUuid);
@@ -1110,7 +1565,11 @@ function ensureSocket(): Socket | null {
       void loadSnapshot(local); // waves or screens may have changed what we may hold
     }
   });
-  socket.on("race:revoked", (msg: { raceUuid: string; deleted?: boolean }) => {
+  socket.on("race:revoked", (msg: { raceUuid: string; deleted?: boolean; trialEnded?: boolean }) => {
+    if (msg.trialEnded && session?.user.trial) {
+      markTrialEnded();
+      return;
+    }
     const local = localUuidOf(msg.raceUuid);
     if (!local) return;
     setSync(local, { revoked: true });
@@ -1144,7 +1603,7 @@ export async function openLiveRace(local: string | null): Promise<void> {
   const prevLink = prev ? linkOf(prev) : null;
   if (prevLink && socket?.connected) socket.emit("leave", { raceUuid: prevLink.serverRaceUuid });
   if (!local || !linkOf(local)) return;
-  setSync(local, { pending: await pendingCount(local) });
+  setSync(local, { pending: await pendingCount(local), notApplied: toNotApplied(await rejectedActions(local)) });
   if (ensureSocket()?.connected) await joinRoom(local);
   else await catchUp(local);
   void flush(local);
@@ -1177,6 +1636,16 @@ export function publishRace(local: string, opts: { allowEmpty?: boolean } = {}):
 }
 const publishingRaces = new Map<string, Promise<string>>();
 
+/**
+ * Phase 2: duplicate bibs renumbered in the start list of a race created on this Device
+ * (by local rider id), sent once with its publish so the server's history records them.
+ */
+const pendingImportBibFixes = new Map<string, { riderId: number; originalBib: number; correctedBib: number; reason: string }[]>();
+export function setPendingImportBibFixes(local: string, fixes: { riderId: number; originalBib: number; correctedBib: number; reason: string }[]): void {
+  if (fixes.length) pendingImportBibFixes.set(local, fixes);
+  else pendingImportBibFixes.delete(local);
+}
+
 async function publishRaceOnce(local: string, { allowEmpty = false }: { allowEmpty?: boolean }): Promise<string> {
   if (!session) throw new LiveApiError(401, "unauthorized", "Sign in to share a race");
   if (linkOf(local)) throw new LiveApiError(409, "already_published", "This race is already shared");
@@ -1202,11 +1671,19 @@ async function publishRaceOnce(local: string, { allowEmpty = false }: { allowEmp
   info.autoColor = race.autoColor ?? null;
   info.leaderFinishAll = race.leaderFinishAll ?? null;
   info.minLapSeconds = race.minLapSeconds ?? null;
+  const uuidOfRider = new Map(ridersWithUuid.map((r) => [r.id, r]));
+  const bibCorrections = (pendingImportBibFixes.get(local) ?? [])
+    .map((f) => ({ r: uuidOfRider.get(f.riderId), f }))
+    // Only what still holds (the rider is there with the corrected bib).
+    .filter(({ r, f }) => r && r.bibNumber === f.correctedBib && f.originalBib !== f.correctedBib)
+    .map(({ r, f }) => ({ riderUuid: r!.uuid!, originalBib: f.originalBib, correctedBib: f.correctedBib, reason: f.reason.slice(0, 300) }));
   const res = await api<{ race: SharedRace }>("POST", "/races/publish", {
     race: { ...info, name: race.name || "Race" },
     categories: catsWithUuid.map(toNewCategory),
     riders: ridersWithUuid.map((r) => ({ ...toNewRider(r), checked: !!r.checked, status: r.status === "DNS" ? "DNS" : "standing" })),
+    ...(bibCorrections.length ? { bibCorrections } : {}),
   });
+  pendingImportBibFixes.delete(local);
   setLink(local, { serverRaceUuid: res.race.uuid, lastSeq: 0, linkedAt: new Date().toISOString() });
   await openLiveRace(null);
   await openLiveRace(local);
@@ -1355,7 +1832,13 @@ const lastImport = new Map<string, { fingerprint: string; actionId: string }>();
  * applied it; then the race is caught up, so riders and categories arrive here
  * exactly as every other device gets them. A refusal names the rows.
  */
-export async function importIntoSharedRace(local: string, riders: RiderProps[], rowNumbers: number[]): Promise<{ riders: number; categories: number }> {
+export async function importIntoSharedRace(
+  local: string,
+  riders: RiderProps[],
+  rowNumbers: number[],
+  /** Phase 2: duplicate bibs the organizer renumbered (by index in `riders`), sent for the audit. */
+  bibCorrections: { index: number; originalBib: number; correctedBib: number; reason: string }[] = [],
+): Promise<{ riders: number; categories: number }> {
   const link = linkOf(local);
   if (!link) throw new Error("Not a shared race");
   if (!session) throw new ImportRefused([], "Nothing was imported. Sign in to import into this race.");
@@ -1382,7 +1865,14 @@ export async function importIntoSharedRace(local: string, riders: RiderProps[], 
   lastImport.set(local, { fingerprint, actionId });
   const action = {
     actionId, raceUuid: link.serverRaceUuid, type: "RidersImported",
-    payload: { riders: withUuid.map(toNewRider), categories: categories.map(toNewCategory) },
+    payload: {
+      riders: withUuid.map(toNewRider),
+      categories: categories.map(toNewCategory),
+      // Only when there is something to say: an older server refuses unknown fields.
+      ...(bibCorrections.length ? {
+        bibCorrections: bibCorrections.map((c) => ({ riderUuid: withUuid[c.index].uuid!, originalBib: c.originalBib, correctedBib: c.correctedBib, reason: c.reason.slice(0, 300) })),
+      } : {}),
+    },
     deviceTime: localIso(Date.now()), clockOffsetMs, deviceId: deviceId(), protocolVersion: PROTOCOL_VERSION,
   } as RaceAction;
 
@@ -1434,9 +1924,61 @@ export async function openSharedRace(serverRaceUuid: string): Promise<string> {
  * Owner: finish a shared race on the server (closes every wave, signs the result),
  * then bring the local copy up to date and stamp it with the official record.
  */
-export async function finalizeShared(local: string): Promise<number> {
+/** Where Finish Race is, for the dialog's progress line. */
+export type FinishStage =
+  | { stage: "sending"; pending: number }
+  | { stage: "finalizing" }
+  | { stage: "updating" };
+
+const changesText = (n: number) => `${n} recorded change${n === 1 ? "" : "s"} (laps, statuses…)`;
+
+/**
+ * Finish Race for a shared race. The official result is computed on the SERVER, so every
+ * lap this device recorded must be there first: a lap still in the outbox would otherwise
+ * be refused later as `race_official` and be missing from the signed result.
+ *
+ * Nothing is finalized while this account's queue is not empty after a send attempt —
+ * offline, server unreachable, or a send that failed. The queue is left exactly as it is,
+ * so pressing Finish Race again (e.g. after reconnecting) sends it and continues.
+ * Changes the server already answered as "not applied" are not waiting to be sent: they
+ * stay in review (`rejectedActions`) and never block finishing.
+ */
+export async function finalizeShared(local: string, onStage?: (s: FinishStage) => void): Promise<number> {
+  const waiting = async () => (await outboxList(local)).filter(mine).length;
+  const before = await waiting();
+  if (!navigator.onLine) {
+    throw new LiveApiError(0, "offline", before > 0
+      ? `No connection — ${changesText(before)} on this device haven't reached the server yet. The race was not finished. Reconnect, then press Finish Race again.`
+      : "No connection to the server. The race was not finished. Reconnect, then press Finish Race again.");
+  }
+  onStage?.({ stage: "sending", pending: before });
   await flush(local); // send queued laps first, so they are in the official result
-  const { official } = await team.finalize(local);
+  const left = await waiting();
+  if (left > 0) {
+    throw new LiveApiError(0, "pending_actions", `${changesText(left)} on this device couldn't be sent to the server, so the race was not finished. Nothing was lost — check the connection, then press Finish Race again.`);
+  }
+  onStage?.({ stage: "finalizing" });
+  let official: Record<string, unknown>;
+  try {
+    ({ official } = await team.finalize(local));
+  } catch (e) {
+    if (e instanceof LiveApiError && e.status === 0) {
+      // The request may or may not have reached the server; a retry adopts the result if it did.
+      throw new LiveApiError(0, "offline", "The server didn't answer. Press Finish Race again: if the race was already finished, its official result is loaded; otherwise it is finished then.");
+    }
+    if (e instanceof LiveApiError && e.code === "signing_key_missing") {
+      // Server configuration, not the user's doing. Nothing was saved (one transaction).
+      throw new LiveApiError(e.status, e.code, "The server can't sign official results yet (signing key not configured). Nothing was changed — the race is still open. Contact the administrator, then try again.");
+    }
+    // Idempotent retry: the race was finalized by an earlier attempt whose answer never
+    // arrived (lost connection). Adopt the server's official record instead of failing.
+    if (!(e instanceof LiveApiError && e.code === "already_official")) throw e;
+    const { versions } = await team.official(local);
+    const first = versions.find((v) => Number(v.officialVersion) === 1) ?? versions[0];
+    if (!first) throw e;
+    official = first;
+  }
+  onStage?.({ stage: "updating" });
   await catchUp(local);
   const race = useRaceStore.getState().races.find((r) => r.uuid === local);
   const o = official as unknown as Record<string, unknown>;
@@ -1456,6 +1998,36 @@ export async function finalizeShared(local: string): Promise<number> {
 
 // --- members, invitations, directory (thin wrappers for the Team screens) ---
 
+/** Quick Trial Access: the owner's trial links, and opening one without an account. */
+export interface TrialLink {
+  id: string;
+  url?: string;
+  roles: MemberRole[];
+  waves: number[] | null;
+  maxUses: number;
+  useCount: number;
+  createdAt: string;
+  expiresAt: string;
+  accessUntil: string;
+  revokedAt?: string | null;
+  status: "valid" | "expired" | "used" | "revoked";
+  activeUsers: number;
+}
+export const trial = {
+  links: (local: string) =>
+    api<{ links: TrialLink[]; defaults: { roles: MemberRole[]; maxUses: number; linkExpiresInDays: number } }>(
+      "GET", `/races/${linkOf(local)!.serverRaceUuid}/trial-links`),
+  create: (local: string, body: { roles?: MemberRole[]; maxUses?: number; linkExpiresInDays?: number } = {}) =>
+    api<TrialLink & { url: string }>("POST", `/races/${linkOf(local)!.serverRaceUuid}/trial-links`, body),
+  revoke: (local: string, id: string) => api<{ endedUsers: number }>("DELETE", `/races/${linkOf(local)!.serverRaceUuid}/trial-links/${id}`),
+  /** Opens a trial link: a temporary user + session (no account). Never call with a session on the device. */
+  start: async (token: string, name?: string): Promise<{ raceUuid: string; user: LiveUser }> => {
+    if (session) throw new LiveApiError(409, "signed_in", "Already signed in on this device");
+    const r = await api<AuthResponse & { raceUuid: string }>("POST", `/trial/${encodeURIComponent(token)}/start`, { deviceId: deviceId(), ...(name ? { name } : {}) });
+    return { raceUuid: r.raceUuid, user: signedIn(r) };
+  },
+};
+
 export const team = {
   members: (local: string) => api<{ members: Member[] }>("GET", `/races/${linkOf(local)!.serverRaceUuid}/members`),
   updateMember: (local: string, userId: string, body: { roles?: MemberRole[]; permissions?: MemberPermissions }) =>
@@ -1469,12 +2041,47 @@ export const team = {
   devices: (local: string) => api<{ devices: Record<string, unknown>[] }>("GET", `/races/${linkOf(local)!.serverRaceUuid}/devices`),
   history: (local: string, riderUuid?: string) =>
     api<{ events: Record<string, unknown>[] }>("GET", `/races/${linkOf(local)!.serverRaceUuid}/history${riderUuid ? `?riderUuid=${riderUuid}` : ""}`),
+  /** 0.3.3: the race's Check-In changes (status, bib, added) — any judge with Check-In, read-only. */
+  checkInHistory: (local: string) =>
+    api<{ events: SharedCheckInEvent[] }>("GET", `/races/${linkOf(local)!.serverRaceUuid}/history?scope=checkin&limit=1000`),
+  /** 0.3.5: official podium approval per category (re-checked by the server against the current result). */
+  approvals: (local: string) =>
+    api<{ approvals: CategoryApprovalView[]; canApprove: string[]; resultsApproval?: ResultsApprovalView | null; finalized?: boolean; canApproveResults?: boolean }>("GET", `/races/${linkOf(local)!.serverRaceUuid}/approvals`),
+  /** 1.2.1: race-wide APPROVE RESULTS (owner/admin, after Finish Race); the server checks "APPROVED". */
+  approveResults: (local: string, confirm: string) =>
+    api<{ resultsApproval: ResultsApprovalView | null }>("POST", `/races/${linkOf(local)!.serverRaceUuid}/results-approval`, { confirm }),
+  /** `confirm` = what the judge typed; the server accepts only "APPROVED". */
+  approveCategory: (local: string, categoryUuid: string, confirm: string) =>
+    api<{ approval: CategoryApprovalView | null }>("POST", `/races/${linkOf(local)!.serverRaceUuid}/categories/${encodeURIComponent(categoryUuid)}/approval`, { confirm }),
   finalize: (local: string) => api<{ official: Record<string, unknown> }>("POST", `/races/${linkOf(local)!.serverRaceUuid}/finalize`),
-  amend: (local: string, reason: string, includeActionIds: string[]) =>
-    api<{ official: Record<string, unknown> }>("POST", `/races/${linkOf(local)!.serverRaceUuid}/amend`, { reason, includeActionIds }),
+  amend: (local: string, reason: string, includeActionIds: string[], corrections: AmendCorrection[] = []) =>
+    api<{ official: Record<string, unknown> }>("POST", `/races/${linkOf(local)!.serverRaceUuid}/amend`, { reason, includeActionIds, corrections }),
   official: (local: string) => api<{ versions: Record<string, unknown>[]; publicKey: string | null }>("GET", `/races/${linkOf(local)!.serverRaceUuid}/official`),
   deleteRace: (local: string) => api("DELETE", `/races/${linkOf(local)!.serverRaceUuid}`),
+  /** 0.2: owner switches judges' writes on/off for this race; access arrives over the socket. */
+  setMemberWrites: async (local: string, enabled: boolean) => {
+    const r = await api<{ memberWrites: boolean }>("PUT", `/races/${linkOf(local)!.serverRaceUuid}/member-writes`, { enabled });
+    const a = accessFor(local);
+    if (a) cacheAccess(local, { ...a, memberWrites: r.memberWrites }); // the owner's socket gets no refresh
+    return r;
+  },
 };
+
+export interface SharedCheckInEvent {
+  seq: number;
+  type: "StatusCorrection" | "RiderEdited" | "RiderAdded" | "RidersImported";
+  heat: number | null;
+  eventAt: string;
+  userName: string | null;
+  riderUuid: string;
+  status?: string;
+  bibNumber?: number | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  /** RidersImported (Phase 2): a duplicate bib renumbered at import. */
+  originalBib?: number;
+  reason?: string;
+}
 
 export interface Member {
   userId: string;

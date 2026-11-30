@@ -13,7 +13,8 @@ const FinishRider: React.FC<Props> = ({ rider, color, onDoubleClick }) => {
   const lastTapRef = useRef<number>(0);
 
   const isOut = rider.status === "DNF" || rider.status === "DSQ" || rider.status === "DNS";
-  const label = isOut ? rider.status : "FIN";
+  // A rider removed under the UCI rules is classified, not out: the card shows the rule instead of FIN.
+  const label = isOut ? rider.status : rider.removedRule ? (rider.removedRule === "pct80" ? "80%" : "LAPPED") : "FIN";
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     const now = Date.now();

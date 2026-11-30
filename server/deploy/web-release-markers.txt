@@ -11,3 +11,51 @@ account-sync-retry
 stale_profile
 race-publish-status
 actFinishPrimary
+rapid-key-enter
+Recording mode: Cards or Keypad
+google-signin
+309442632847-s6vn7mliu05v8l48dhnk4s9lc1jr3jrp
+invite-judges-btn
+judge-link-create
+public-share-ask-owner
+checkin-editname-
+history?scope=checkin
+Undo is possible for 30 seconds only
+NOT STARTED
+commissaire.otherRaces.v1
+share-podium-toggle
+Show top 5
+results-approve
+approve-confirm
+share-podium-pending
+correct-name-save
+RiderNameCorrected
+trial-link-create
+trial-ended
+open-keyboard-settings
+commissaire.keypadLayout
+signing key not configured
+live-provisional
+tv-view
+share-results-pending
+commissaire.auth.refresh
+motionActive
+rider-lookup-open
+sync-alert-open
+bib-conflicts-confirm
+import-stage
+map-remember
+finish-race-progress
+pending_actions
+action-log-storage-full
+200px 0px
+live-wave-head
+live-wave-finished
+results-approve
+commissaire.myRiders.v1.
+share-star
+live-window-warning
+tv-auto
+race-filter
+min-lap-seconds
+Removes the race from your list.

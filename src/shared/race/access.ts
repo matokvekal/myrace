@@ -17,7 +17,6 @@
 import type { RaceAction } from "./actions";
 import { MEMBER_ROLES, type MemberRole } from "./roles";
 import {
-  RACE_OPERATION_SETTINGS,
   type CategoryUuid,
   type RaceState,
   type SharedCategory,
@@ -83,19 +82,30 @@ const screensWith = (base: ScreenAccess, list: readonly Screen[]): Partial<Recor
  */
 export const ROLE_DEFAULTS: Readonly<Record<MemberRole, Partial<Record<Screen, ScreenAccess>>>> = {
   admin: screensWith(FULL, SCREENS),
+  // 0.3.6: start runs waves only — start times / wave numbers (schedule) and race settings are
+  // configuration (owner/admin). Exception: freezing a derived wave at Start (authorizeAction).
   start: {
     ...screensWith(VIEW, ALL_SCREENS_EXCEPT_TEAM),
     start: { view: true, create: false, update: true, delete: false },
-    schedule: { view: true, create: false, update: true, delete: false },
   },
+  // 0.3.6: the counter also corrects results (lap count, status, audited name fix after GO) and
+  // approves the podium — the invited judge (start + counter + checkin) works RESULTS too.
   counter: {
     ...screensWith(VIEW, ALL_SCREENS_EXCEPT_TEAM),
     live: FULL,
+    results: { view: true, create: false, update: true, delete: false },
   },
+  // 0.3.6: rider management includes delete; the engine still refuses it after GO / with laps.
   checkin: {
     ...screensWith(VIEW, ALL_SCREENS_EXCEPT_TEAM),
     checkin: { view: true, create: false, update: true, delete: false },
-    riders: { view: true, create: true, update: true, delete: false },
+    riders: { view: true, create: true, update: true, delete: true },
+  },
+  // Results judge (0.2): corrects lap counts and rider statuses (LapCountCorrection,
+  // StatusCorrection accept results.update). No laps, starts, riders or finalize.
+  results: {
+    ...screensWith(VIEW, ALL_SCREENS_EXCEPT_TEAM),
+    results: { view: true, create: false, update: true, delete: false },
   },
   viewer: screensWith(VIEW, ["live", "board", "status", "results", "map", "info"]),
 };
@@ -175,6 +185,30 @@ export const validateRoles = (value: unknown): string | null =>
 
 export const can = (access: EffectiveAccess, screen: Screen, op: Operation): boolean => access.screens[screen][op];
 
+/**
+ * Admin delegation (0.2): only the race's current owner may make someone an admin, change or
+ * remove an admin, or give anyone write access to the Team screen (which would make them an
+ * admin in all but name). `before` = the member's current access (null for an invitation),
+ * `after` = the new access (null = removing the member). Returns an error message, or null.
+ */
+export function delegationError(
+  actorIsOwner: boolean,
+  before: { roles: readonly MemberRole[]; permissions?: MemberPermissions | null } | null,
+  after: { roles: readonly MemberRole[]; permissions?: MemberPermissions | null } | null,
+): string | null {
+  if (actorIsOwner) return null;
+  if (before && isAdminLike(before)) return "Only the race owner can change or remove an admin";
+  if (after?.roles.includes("admin")) return "Only the race owner can make someone an admin";
+  if (after && isAdminLike(after)) return "Only the race owner can let someone manage the team";
+  return null;
+}
+
+/** The admin role, or a Team write override (which lets them manage members like an admin). */
+export const isAdminLike = (m: { roles: readonly MemberRole[]; permissions?: MemberPermissions | null }): boolean => {
+  const team = m.permissions?.screens?.team;
+  return m.roles.includes("admin") || !!(team && (team.create || team.update || team.delete));
+};
+
 // ---------------------------------------------------------------------------
 // Data scope
 
@@ -221,6 +255,7 @@ const RIDER_PUBLIC_FIELDS = [
 const RIDER_RESULT_FIELDS = [
   "status", "raceStatus", "timeStartRace", "timeArrive", "lapsCounter", "lapsDetails", "totalLaps",
   "elapsedLastLap", "elapsedTimeFromStart", "distance", "position_start", "position_category", "position_race",
+  "removedRule", "removedAt", "removedLaps",
 ] as const satisfies readonly (keyof SharedRider)[];
 const RIDER_DETAIL_FIELDS = [
   "checked", "standing", "comment", "image", "chipNumber", "points", "uciPoints", "federation", "uciNumber",
@@ -299,9 +334,24 @@ const invalid: AuthResult = { ok: false, reason: "invalid" };
 type Need = [Screen, WriteOperation];
 const anyOf = (access: EffectiveAccess, needs: Need[]): boolean => needs.some(([s, op]) => access.screens[s][op]);
 
+/**
+ * 0.3.5 — who may approve a category's official results (podium): a judge who records or
+ * corrects results (live.update or results.update: owner, admin, counter, results judge)
+ * with the category in scope. Server-enforced; the app only uses it to show the button.
+ * Members' writes off (per race) strips this too, like every other write.
+ */
+export const canApproveCategory = (access: EffectiveAccess, category: SharedCategory | undefined): boolean =>
+  !!category && anyOf(access, [["live", "update"], ["results", "update"]]) && categoryInScope(access, category);
+
+/**
+ * Race-wide APPROVE RESULTS (1.2.1): the owner, or an admin member whose writes are on (access
+ * already stripped otherwise) with the whole race in scope. Never other judges, never a trial user.
+ */
+export const canApproveRaceResults = (m: { isOwner: boolean; roles: readonly MemberRole[]; access: EffectiveAccess; trial?: boolean }): boolean =>
+  m.isOwner || (!m.trial && m.roles.includes("admin") && can(m.access, "results", "update") && m.access.waves === null && m.access.categories === null);
+
 const SCHEDULE_FIELDS = new Set(["startTime", "heat"]);
 const MAP_FIELDS = new Set<string>(RACE_MAP_FIELDS);
-const OPERATION_SETTINGS = new Set<string>(RACE_OPERATION_SETTINGS);
 
 /** Wave not yet started: the rider's category is still upcoming. */
 const preStart = (state: RaceState, rider: SharedRider): boolean => {
@@ -350,7 +400,9 @@ export function authorizeAction(access: EffectiveAccess, action: RaceAction, sta
       // A missing or non-undoable target is a recorded no-op for the reducer, but
       // the sender still needs lap-delete permission.
       if (!target || !("riderUuid" in target.payload)) return anyOf(access, [["live", "delete"]]) ? OK : forbidden;
-      return onRider((target.payload as { riderUuid: string }).riderUuid, [["live", "delete"]]);
+      // Undoing a lap-count correction needs the right to correct (results judge, counter in scope…).
+      const undoNeeds: Need[] = target.type === "LapCountCorrection" ? [["live", "update"], ["results", "update"]] : [["live", "delete"]];
+      return onRider((target.payload as { riderUuid: string }).riderUuid, undoNeeds);
     }
     case "LapCountCorrection":
       return onRider(action.payload.riderUuid, [["live", "update"], ["results", "update"]]);
@@ -363,6 +415,9 @@ export function authorizeAction(access: EffectiveAccess, action: RaceAction, sta
         : [["live", "update"], ["results", "update"]];
       return onRider(r.uuid, needs);
     }
+    case "RiderRemoved":
+      // Same people as a status change: they run Live or correct Results.
+      return onRider(action.payload.riderUuid, [["live", "update"], ["results", "update"]]);
     case "WaveStarted":
     case "WaveFinished":
       return onWave(action.payload.heat, [["start", "update"]]);
@@ -374,7 +429,14 @@ export function authorizeAction(access: EffectiveAccess, action: RaceAction, sta
     case "CategoryEdited": {
       const fields = Object.keys(action.payload.changes);
       const scheduleOnly = fields.length > 0 && fields.every((f) => SCHEDULE_FIELDS.has(f));
-      const res = onCategory(action.payload.categoryUuid, scheduleOnly ? [["schedule", "update"], ["categories", "update"]] : [["categories", "update"]]);
+      // 0.3.6: Start may only FREEZE a derived wave (a not-started category without a wave gets
+      // its number when its wave is started) — never move a category or change start times.
+      const cat = state.categories[action.payload.categoryUuid];
+      const freezesWave = fields.length === 1 && fields[0] === "heat" && !!cat && !(Number(cat.heat) > 0) && cat.status === "upcoming" && cat.startedAt == null;
+      const res = onCategory(
+        action.payload.categoryUuid,
+        freezesWave ? [["schedule", "update"], ["categories", "update"], ["start", "update"]] : scheduleOnly ? [["schedule", "update"], ["categories", "update"]] : [["categories", "update"]],
+      );
       if (!res.ok) return res;
       const newHeat = action.payload.changes.heat;
       return newHeat === undefined || waveInScope(access, newHeat) ? OK : outOfScope;
@@ -391,6 +453,9 @@ export function authorizeAction(access: EffectiveAccess, action: RaceAction, sta
       const moved = { ...r, ...action.payload.changes };
       return newRidersInScope([moved]) ? OK : outOfScope;
     }
+    case "RiderNameCorrected":
+      // 0.3.5: audited correction (organizer / admin / results judge) — not the Check-In rider edit.
+      return onRider(action.payload.riderUuid, [["results", "update"]]);
     case "RiderDeleted":
       return onRider(action.payload.riderUuid, [["riders", "delete"]]);
     case "RidersImported":
@@ -408,11 +473,9 @@ export function authorizeAction(access: EffectiveAccess, action: RaceAction, sta
       const mapOnly = fields.length > 0 && fields.every((f) => MAP_FIELDS.has(f));
       return anyOf(access, mapOnly ? [["map", "update"], ["info", "update"]] : [["info", "update"]]) ? OK : forbidden;
     }
-    case "SettingChanged": {
-      const fields = Object.keys(action.payload.changes);
-      const operationOnly = fields.length > 0 && fields.every((f) => OPERATION_SETTINGS.has(f));
-      return anyOf(access, operationOnly ? [["settings", "update"], ["start", "update"]] : [["settings", "update"]]) ? OK : forbidden;
-    }
+    case "SettingChanged":
+      // 0.3.6: race settings (incl. first-finish-all-finish) are configuration: owner/admin only.
+      return anyOf(access, [["settings", "update"]]) ? OK : forbidden;
     case "MemberChanged":
       if (!access.screens.team.update) return forbidden;
       // The owner's access is protected: nobody changes it through membership.
@@ -420,6 +483,9 @@ export function authorizeAction(access: EffectiveAccess, action: RaceAction, sta
     case "Finalized":
     case "Amended":
       return access.isOwner ? OK : forbidden;
+    case "RaceAdmin":
+      // Written by the Server only (audit of owner/admin operations); never from a Device.
+      return forbidden;
   }
 }
 

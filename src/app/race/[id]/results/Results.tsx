@@ -8,11 +8,16 @@ import useCategoryStore from "@/stores/categoryStore";
 import { RiderProps } from "@/types/types";
 import RiderDetailModal from "../../components/riderDetailModal/RiderDetailModal";
 import RiderLapTable from "./RiderLapTable";
+import ResultCorrection from "./ResultCorrection";
+import ApproveCategoryModal from "./ApproveCategoryModal";
+import { useCategoryApprovals } from "./useCategoryApprovals";
+import { ResultsStatusBadge } from "../../../share/results/ResultsStatusBadge";
+import useRaceStore from "@/stores/racesStore";
 import { buildSchedule, DEFAULT_WAVE_GAP_MINUTES, catWaveKey, withCategoryLaps } from "../schedule/Schedule";
-import { Trophy, SlidersHorizontal, ListFilter, Check, RefreshCw } from "lucide-react";
+import { Trophy, SlidersHorizontal, ListFilter, Check, RefreshCw, BadgeCheck } from "lucide-react";
 import { refreshRaceData } from "@/services/live/liveRaceRoom";
 import { getRiderStatusInfo, getCategoryStatusInfo } from "@/utils/statusChip";
-import { parseClockTime } from "@/utils/timeUtils";
+import { parseClockTime, riderElapsedMs } from "@/utils/timeUtils";
 
 interface Props {
   raceUuid: string;
@@ -89,10 +94,15 @@ function riderSpeedKph(rider: RiderProps): string {
 }
 
 function riderElapsed(rider: RiderProps): number {
-  // `timeStartRace` is a wall-clock string ("08:04:31"), NOT a date — feeding it
-  // to `new Date()` yields Invalid Date, so every elapsed time came out NaN and
-  // rendered as "—" (and the Time sort silently compared NaN). Parse it with the
-  // shared helper that already handles this format (BUGS.md #30).
+  // A rider with a recorded crossing: the race time from absolute instants
+  // (wave start → last crossing), identical on every device — see riderElapsedMs.
+  // Re-anchoring the "HH:MM:SS" start clock to today made every time "—" once the
+  // results were viewed on another day or in another timezone than the starter's.
+  if (rider.timeArrive) {
+    const ms = riderElapsedMs(rider);
+    return ms !== null ? ms : Infinity;
+  }
+  // Still on course (no crossing yet): live time since the start clock.
   const start = parseClockTime(rider.timeStartRace);
   if (!start) return Infinity;
   const end = rider.timeArrive ? new Date(rider.timeArrive).getTime() : Date.now();
@@ -161,6 +171,19 @@ const Results: React.FC<Props> = ({ raceUuid, defaultGroupBy = "category", defau
     () => withCategoryLaps(withoutIgnoredRiders(riders.filter((r) => r.raceUuid === raceUuid), categories), raceCategories),
     [riders, raceUuid, raceCategories, categories]
   );
+
+  // 0.3.5: official approval per category (shared races). Reloaded when results change here.
+  const resultsSignature = useMemo(
+    () =>
+      raceCategories.map((c) => `${c.uuid}:${c.status}`).join("|") + "#" +
+      raceRiders.map((r) => `${r.uuid}:${r.status}:${r.raceStatus}:${r.lapsCounter}:${r.bibNumber}:${r.firstName}:${r.lastName}:${r.middleName ?? ""}`).join("|"),
+    [raceCategories, raceRiders]
+  );
+  const approvals = useCategoryApprovals(raceUuid, resultsSignature);
+  const [approving, setApproving] = useState<{ uuid: string; name: string } | null>(null);
+  // 1.2.1: race-wide APPROVE RESULTS — one status line + one discreet action (owner/admin, after Finish Race).
+  const raceName = useRaceStore((s) => s.races.find((r) => r.uuid === raceUuid)?.name ?? "this race");
+  const [approvingResults, setApprovingResults] = useState(false);
 
   const { waveNums, catWaveMap } = useMemo(() => {
     const schedule = buildSchedule(raceCategories, DEFAULT_WAVE_GAP_MINUTES);
@@ -272,6 +295,33 @@ const Results: React.FC<Props> = ({ raceUuid, defaultGroupBy = "category", defau
               </span>
             );
           })()}
+          {(() => {
+            // 0.3.5: APPROVED only while the server says the approval still matches the result.
+            const a = catMeta?.uuid ? approvals.byCategory.get(catMeta.uuid) : undefined;
+            if (a?.status === "approved") {
+              return (
+                <span className={styles.approvedChip} title={`Approved by ${a.approvedByName ?? "a judge"} · ${new Date(a.approvedAt).toLocaleString()}`} data-testid="results-approved">
+                  <BadgeCheck size={12} aria-hidden="true" /> Approved
+                </span>
+              );
+            }
+            if (catMeta?.status !== "finished" && catMeta?.status !== "running") return null;
+            return (
+              <span className={styles.provisionalChip} title={a?.invalidatedReason ?? "Not approved by the judges yet"} data-testid="results-provisional">
+                Provisional
+              </span>
+            );
+          })()}
+          {catMeta?.uuid && approvals.canApprove.has(catMeta.uuid) && approvals.byCategory.get(catMeta.uuid)?.status !== "approved" && (
+            <button
+              type="button"
+              className={styles.approveBtn}
+              onClick={() => setApproving({ uuid: catMeta.uuid!, name: `${name}${sub ? ` ${sub}` : ""}` })}
+              data-testid="results-approve"
+            >
+              <BadgeCheck size={13} aria-hidden="true" /> Approve
+            </button>
+          )}
           {waveNum != null && <span className={styles.count}>Wave {waveNum}</span>}
           {podiumMode && (
             <button
@@ -489,10 +539,33 @@ const Results: React.FC<Props> = ({ raceUuid, defaultGroupBy = "category", defau
         </div>
       </div>
 
+      {approvals.finalized && (
+        <div className={styles.resultsStatusRow}>
+          <ResultsStatusBadge approval={approvals.resultsApproval} />
+          {approvals.canApproveResults && (
+            <button type="button" className={styles.approveResultsBtn} onClick={() => setApprovingResults(true)} data-testid="results-approve">
+              <BadgeCheck size={15} aria-hidden="true" /> {approvals.resultsApproval ? "Approve again" : "Approve Results"}
+            </button>
+          )}
+        </div>
+      )}
+      {approvingResults && (
+        <ApproveCategoryModal raceUuid={raceUuid} categoryName={raceName} onClose={() => setApprovingResults(false)} onApproved={approvals.reload} />
+      )}
+      {approving && (
+        <ApproveCategoryModal
+          raceUuid={raceUuid}
+          categoryUuid={approving.uuid}
+          categoryName={approving.name}
+          onClose={() => setApproving(null)}
+          onApproved={approvals.reload}
+        />
+      )}
       {selectedRider && (
         <RiderDetailModal rider={selectedRider} onClose={() => setSelectedRider(null)}>
           {/* Lap-by-lap performance below the rider's details; the latest rider data, laps resolved */}
           <RiderLapTable rider={raceRiders.find((r) => r.id === selectedRider.id) ?? selectedRider} field={raceRiders} />
+          <ResultCorrection raceUuid={raceUuid} rider={raceRiders.find((r) => r.id === selectedRider.id) ?? selectedRider} />
         </RiderDetailModal>
       )}
 

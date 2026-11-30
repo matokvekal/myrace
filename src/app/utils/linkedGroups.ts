@@ -26,7 +26,7 @@ export function isLeaderFinishAll(race: { leaderFinishAll?: boolean } | null | u
   return race?.leaderFinishAll !== false;
 }
 
-type PhaseSource = Pick<RiderProps, "category" | "subCategory" | "totalLaps" | "lapsCounter" | "lapsDetails" | "raceStatus" | "status">;
+type PhaseSource = Pick<RiderProps, "category" | "subCategory" | "totalLaps" | "lapsCounter" | "lapsDetails" | "raceStatus" | "status"> & Partial<Pick<RiderProps, "removedRule">>;
 
 /** A rider as the phase machine sees it: own target (category laps first) and recorded crossings. */
 export function toPhaseRider(r: PhaseSource, cat?: Pick<CategoryProps, "laps"> | null): PhaseRider {
@@ -39,7 +39,8 @@ export function toPhaseRider(r: PhaseSource, cat?: Pick<CategoryProps, "laps"> |
     laps: cat?.laps || r.totalLaps || 0,
     crossings,
     finished: r.raceStatus === "finished",
-    out: OUT_STATUSES.includes(r.status as string),
+    // A rider removed under the UCI rules is off the course: never a trigger for the group's bell or finish.
+    out: OUT_STATUSES.includes(r.status as string) || !!r.removedRule,
   };
 }
 

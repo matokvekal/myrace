@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import path from "path";
-import { acceptTerms } from "./helpers";
+import { acceptTerms, expectSignedIn } from "./helpers";
 
 /**
  * Create Race persistence and sign-in against a REAL Commissaire API (not run in CI).
@@ -55,8 +55,9 @@ test("signed in: Create Race waits for the server, and the race opens in a secon
   await other.getByPlaceholder("Email").fill(email);
   await other.getByPlaceholder(/Password/).fill(PASSWORD);
   await other.getByRole("button", { name: "Sign in" }).click();
-  // Signed in → All Races; the account's races are synced in, listed once.
-  await expect(other.getByTestId("shared-races-synced")).toBeVisible({ timeout: 30_000 });
+  // Signed in → All Races; the account's races are synced in (silently, AccountSync), listed once.
+  await expectSignedIn(other);
+  await expect(other.getByText("Phone Race").first()).toBeVisible({ timeout: 30_000 });
   await expect(other.getByText("Phone Race")).toHaveCount(1);
   await other.getByText("Phone Race").click();
   await expect(other).toHaveURL(/\/race\//);
@@ -64,14 +65,16 @@ test("signed in: Create Race waits for the server, and the race opens in a secon
   await ctx.close();
 });
 
-test("signed out: browsing works; Create Race asks to sign in, syncs the account's races, then opens the form", async ({ page }) => {
+test("signed out: All Races needs an account; the Create Race link asks to sign in, syncs, then opens the form", async ({ page }) => {
   const email = `later.${Date.now()}@x.test`;
   await page.goto("/main");
   await acceptTerms(page);
+  // Since 0.3 browsing needs an account (guests only open shared links): /main sends a guest to sign in.
   await page.goto("/main");
-  await expect(page.getByRole("button", { name: /Try Demo Race/i })).toBeVisible(); // public browsing, no account
-  await page.getByRole("button", { name: /Create new race|Add/ }).first().click();
-  await expect(page).toHaveURL(/\/account\?reason=create&next=/);
+  await expect(page).toHaveURL(/\/account\?reason=guest&next=/);
+  await expect(page.getByTestId("signin-reason-guest")).toBeVisible();
+  // The app's own Create Race link for a signed-out user (main/page.tsx requestCreate).
+  await page.goto(`/account?reason=create&next=${encodeURIComponent("/main?create=1")}`);
   await expect(page.getByTestId("signin-reason-create")).toContainText("to create a race");
   await register(page, email);
   // Straight on to Create Race, after the account's races were synced.
@@ -125,9 +128,9 @@ test("phone: Create Race signed out → sign in → form (mobile size)", async (
   const email = `phone.${Date.now()}@x.test`;
   await page.goto("/main");
   await acceptTerms(page);
-  await page.goto("/main");
-  await page.getByRole("button", { name: /Create new race|Add/ }).first().click();
-  await expect(page.getByTestId("signin-reason-create")).toBeVisible();
+  // Signed out, a Create Race link (?create=1) goes through sign-in and continues to the form.
+  await page.goto("/main?create=1");
+  await expect(page).toHaveURL(/\/account\?reason=guest&next=/);
   await register(page, email);
   await expect(page.getByPlaceholder("Race Name")).toBeVisible({ timeout: 20_000 });
   await ctx.close();
@@ -176,17 +179,25 @@ test("signed in: a start list imported into the new race goes to the server with
   expect(snap.riders.map((r: { bibNumber: number }) => r.bibNumber).sort()).toEqual([901, 902, 903]);
   expect(snap.categories.map((c: { name: string }) => c.name)).toEqual(["E2E Test Cat"]);
 
-  // The same file again, and a file with a duplicate bib: refused by row, nothing added anywhere.
+  // Phase 2: the same file again → its bibs are already in the race: the duplicate step opens
+  // BEFORE anything is sent; Back cancels and nothing is added anywhere.
   await importFile(page, START_LIST);
-  await expect(page.getByTestId("import-refused")).toContainText("Row 1: bib 901 is already in this race"); // rows numbered as in the import preview
-  await page.getByRole("button", { name: "Close" }).click();
-  await importFile(page, { name: "dup.csv", mimeType: "text/csv", buffer: Buffer.from("bib,first name,last name,category,heat\n950,A,One,Juniors,2\n950,B,Two,Juniors,2\n") });
-  await expect(page.getByTestId("import-refused")).toContainText("Bib 950 appears on rows 1, 2");
-  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByTestId("bib-group-901")).toContainText("Already in this race");
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByTestId("preview-import")).toBeVisible();
+  await page.getByRole("button", { name: "✕" }).click();
   snap = await snapshotOf(email);
   expect(snap.riders).toHaveLength(3);
   expect(snap.categories).toHaveLength(1);
-  await expect(page.getByText("Riders (3)")).toBeVisible();
+
+  // A file with a duplicate bib: the organizer confirms 950 → 1950; one Action, audited on the server.
+  await importFile(page, { name: "dup.csv", mimeType: "text/csv", buffer: Buffer.from("bib,first name,last name,category,heat\n950,A,One,Juniors,2\n950,B,Two,Juniors,2\n") });
+  await expect(page.getByTestId("bib-choice-1")).toHaveValue("1950");
+  await page.getByTestId("bib-conflicts-confirm").click();
+  await expect(page.getByText("Riders (5)")).toBeVisible();
+  snap = await snapshotOf(email);
+  expect(snap.riders.map((r: { bibNumber: number }) => r.bibNumber).sort((a: number, b: number) => a - b)).toEqual([901, 902, 903, 950, 1950]);
+  expect(snap.categories).toHaveLength(2);
 
   // A second browser sees the riders and the category.
   const ctx = await browser.newContext();
@@ -197,7 +208,8 @@ test("signed in: a start list imported into the new race goes to the server with
   await other.getByPlaceholder("Email").fill(email);
   await other.getByPlaceholder(/Password/).fill(PASSWORD);
   await other.getByRole("button", { name: "Sign in" }).click();
-  await expect(other.getByTestId("shared-races-synced")).toBeVisible({ timeout: 30_000 }); // synced in at sign-in, listed once
+  // Synced in at sign-in (My Races syncs silently since 0.3; SharedRacesSection is no longer shown).
+  await expect(other.getByText("Import Race").first()).toBeVisible({ timeout: 30_000 });
   await other.getByText("Import Race").first().click();
   await expect(other.getByText("McTestface").first()).toBeVisible();
   await other.getByRole("button", { name: "Categories", exact: true }).click();
@@ -205,26 +217,31 @@ test("signed in: a start list imported into the new race goes to the server with
   await ctx.close();
 });
 
-test("side menu: Register / Login opens /account; Logout signs out and keeps local races", async ({ page }) => {
+test("side menu: shows the account; Logout signs out and keeps the races on this device", async ({ page }) => {
+  // Since 0.3 a signed-out user never reaches the side menu (All Races needs an account), so the
+  // menu's Login entry is covered by accountUi.test.tsx; here: sign in, a race on the device, Logout.
   await page.goto("/main");
   await acceptTerms(page);
-  // A race on this device (the demo: creating one now needs an account).
+  await page.goto("/account");
+  await register(page, `menu.${Date.now()}@x.test`, "Menu User");
+  await expectSignedIn(page);
+  // A race on this device: the demo, offered on an empty My Races.
   await page.getByRole("button", { name: /Try Demo Race/i }).click();
   await page.waitForURL(/\/race\//);
-  await page.goto("/main");
-  await page.locator("#main-menu-button").click();
-  await page.getByTestId("menu-login").click();
-  await expect(page).toHaveURL(/\/account$/);
-  await register(page, `menu.${Date.now()}@x.test`, "Menu User");
-  await expect(page).toHaveURL(/\/main/, { timeout: 20_000 }); // signed in → All Races
 
   await page.goto("/main");
   await page.locator("#main-menu-button").click();
   await expect(page.getByText("Menu User").first()).toBeVisible();
   await page.getByTestId("menu-logout").click();
   await expect(page.getByText(/Signed out/)).toBeVisible();
-  await page.locator("#main-menu-button").click();
-  await expect(page.getByTestId("menu-login")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByText("Demo Race").first()).toBeVisible();
+  // Signed out: the session is gone, All Races asks to sign in again…
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("commissaire.live.session"))).toBeNull();
+  await page.goto("/main");
+  await expect(page).toHaveURL(/\/account\?reason=guest/);
+  // …and the race is still on this device (IndexedDB), nothing was deleted.
+  const names = await page.evaluate(async () => {
+    const { getAllRacesFromDb } = await import("/src/app/stores/indexDb/indexedDbHelper.ts");
+    return (await getAllRacesFromDb()).map((r: { name: string }) => r.name);
+  });
+  expect(names.some((n) => /Demo/i.test(n))).toBe(true);
 });

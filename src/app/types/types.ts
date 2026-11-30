@@ -199,10 +199,15 @@ export interface CategoryProps {
   linkGroup?: string;
   /** Wave ignored by the organizer: kept, but out of starts, laps, positions and results. */
   ignored?: boolean;
+  /** UCI 80% rule enabled for this category (default off): enables the alert and the removal button only. */
+  rule80?: boolean;
+  /** UCI lapped-rider rule enabled for this category (default off). */
+  ruleLapped?: boolean;
   /** Default bib background / text colour for this category's riders ("#RRGGBB"). */
   bibColor?: string | null;
   bibTextColor?: string | null;
   finishedAt?: number; // epoch ms when race was finished
+  startedAt?: number; // shared race: epoch ms of the official (server-aligned) start
   /** Position of the category's first rider in the uploaded file (0-based) — the file's schedule order. */
   importOrder?: number;
 }
@@ -243,6 +248,16 @@ export interface RiderProps {
   /** Pre-race ranking/seeding order from the start list. NOT the bib number. */
   standing?: number | null;
   raceStatus: "finished" | "running" | "upcoming";
+  /** UCI 80% / LAPPED removal by the commissaire (null/undefined = not removed). A removed rider keeps status finished, never DNF. */
+  removedRule?: "pct80" | "lapped" | null;
+  /** Race-clock time (epoch ms) of the removal. */
+  removedAt?: number | null;
+  /** Laps completed at the removal. */
+  removedLaps?: number | null;
+  /** Server: race_events.seq of the removal; local races: a monotonic counter. Final tie-breaker. */
+  removedSeq?: number | null;
+  /** Classification policy version the category is ranked under. */
+  removedPolicy?: string | null;
   status: "standing" | "running" | "finished" | "DNF" | "DSQ" | "DNS";
   raceUuid: string;
   team: string | null;

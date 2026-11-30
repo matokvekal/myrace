@@ -23,15 +23,21 @@ import {
 beforeEach(() => resetHarnessIds());
 
 describe("Action catalog", () => {
-  it("is the closed enum from the architecture, in order (same list as server/sql/004)", () => {
+  it("is the closed enum from the architecture, in order (same list as server/sql/017 race_events_type_check)", () => {
     expect(ACTION_TYPES).toEqual([
-      "AddLap", "Undo", "RiderFinished", "LapCountCorrection", "StatusCorrection",
+      "AddLap", "Undo", "RiderFinished", "LapCountCorrection", "StatusCorrection", "RiderRemoved",
       "WaveStarted", "WaveFinished", "CategoryFinished",
       "CategoryAdded", "CategoryEdited", "CategoryDeleted",
-      "RiderAdded", "RiderEdited", "RiderDeleted", "RidersImported",
+      "RiderAdded", "RiderEdited", "RiderNameCorrected", "RiderDeleted", "RidersImported",
       "RiderCheckedIn", "CommentSet", "RaceEdited", "SettingChanged",
       "MemberChanged", "Finalized", "Amended",
+      "RaceAdmin", // 0.2: server-written audit of owner/admin operations
     ]);
+    // The database CHECK lists exactly these types (RiderNameCorrected added by 013, RiderRemoved by 017).
+    const fs = require("node:fs") as typeof import("node:fs");
+    const sql = fs.readFileSync(require("node:path").resolve(process.cwd(), "server/sql/017-uci-removal.sql"), "utf8");
+    const listed = [...sql.slice(sql.indexOf("race_events_type_check CHECK"), sql.indexOf("'RaceAdmin'));") + 12).matchAll(/'(\w+)'/g)].map((m) => m[1]);
+    expect(listed).toEqual([...ACTION_TYPES]);
   });
 
   it("recognises only catalog types", () => {
@@ -41,13 +47,13 @@ describe("Action catalog", () => {
     expect(isActionType(undefined)).toBe(false);
   });
 
-  it("Undo may target only AddLap and RiderFinished", () => {
-    expect(UNDOABLE_ACTION_TYPES).toEqual(["AddLap", "RiderFinished"]);
+  it("Undo may target only AddLap, RiderFinished and (0.2 decision) LapCountCorrection", () => {
+    expect(UNDOABLE_ACTION_TYPES).toEqual(["AddLap", "RiderFinished", "LapCountCorrection"]);
   });
 
   it("not-applied reasons are the API error codes", () => {
     expect([...NOT_APPLIED_REASONS].sort()).toEqual(
-      ["forbidden", "invalid", "locked", "not_member", "out_of_scope", "race_official", "upgrade_required"],
+      ["duplicate", "forbidden", "invalid", "locked", "not_member", "out_of_scope", "race_official", "stale", "upgrade_required"],
     );
   });
 });

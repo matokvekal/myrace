@@ -1,6 +1,6 @@
 # Commissaire — App Overview for Agents
 
-**Last Updated:** 2026-11-04 (see HANDOFF.md for the current state of work)  
+**Last Updated:** 2026-11-07 — start with `AGENTS.md` (rules, deployment) and `docs/CURRENT_STATE.md` (current state, resume steps)  
 **Tech Stack:** React + Vite + React Router v6, TypeScript, Zustand, IndexedDB (`idb`)
 
 > Note: uses `[id]` folder names and `layout.tsx` but is NOT Next.js — routing is React Router v6.
@@ -72,6 +72,10 @@ public/data/
 - **IndexedDB** (`commissireDb` v8) is the source of truth — stores: `riders`, `categories`, `races`, `roles`, `users`
 - **Zustand** is the in-memory cache — each store has a custom IDB adapter
 - Load pattern: Zustand cache hit → short-circuit (never touches IDB again)
+- Riders: the persist adapter's `setItem` is a deliberate no-op (it rewrote the whole race on every
+  store update). Each rider-store action writes exactly what it changes; a lap re-ranking writes only
+  riders whose positions changed (`rankingWrites`), and `patchRiders` skips rows identical to memory.
+  Any new path that changes riders must write them itself — nothing rewrites memory to IDB anymore.
 - **WARNING:** IDB VersionError handler currently deletes all data (see BUG-02 in `BUGS.md`)
 
 ### State Stores
@@ -178,7 +182,8 @@ still open).
 - Every action in the log carries `prevRider` (exact pre-tap snapshot) +
   `prevOrderIndex`. Undo restores from the snapshot — never rebuild state from
   `lapsDetails`, that drops `elapsedTimeFromStart` and `position_category`.
-- Status buttons are ordered DNF → DSQ → DNS (`RiderLiveModal`, `StatusModal`);
+- Status buttons: Live's double-tap `RiderLiveModal` is DSQ → DNS → DNF (DNF on the right, 2026-11-13);
+  `StatusModal` keeps DNF → DSQ → DNS;
   out-statuses come before the internal ones. Check-In offers DSQ (left) | DNS (right)
   and "Standing" only as a way back (`StatusModal` never offers Standing to a standing
   rider). Bibs are edited with the pencil next to the number, phones included.
@@ -186,6 +191,11 @@ still open).
   per wave to localStorage (`commissaire.actionLog.${raceUuid}:heat:${heatId}`) so
   a mid-wave reload restores it. `useLapRecording` takes `persistKey`; it hydrates
   synchronously and guards against writing the previous wave's log under a new key.
+  Since 1.2.1 (Task 3) it is written at most once a second (+ on hide/unmount/wave change) and
+  stored compacted (`actionLogStorage.ts`): old entries keep only the shown fields and their own
+  lap; the newest entry / newest lap per rider and anything < 2 min keep the full undo snapshot.
+  Logs of finalized/deleted races are pruned; a full storage warns once and never blocks a lap.
+  The Log panel ticks only while open.
 
 ### Board hold (heat page) — why tapped cards don't move immediately
 - Problem: at the end of a lap a bunch of ~20 riders crosses together. One
@@ -240,6 +250,31 @@ still open).
   `WaveBlockedNotice` (Back to Race / Go to Active Wave); on the Start screen the
   Start buttons stay tappable and open the same notice, plus a banner (both layouts).
 
+### Shared card order + race times (2026-11-13, demo fixes)
+- Card order is derived from synced data on every device (`heat/[heatId]/liveQueue.ts`): not
+  crossed yet first (category, bib), then last `timeArrive`, oldest first. `useQueueReconcile`
+  applies it under the board hold (never while local taps are held). Remote laps move cards too.
+- Race time = `riderElapsedMs` (`utils/timeUtils.ts`): lap 1 `startTime` → `timeArrive`, then the
+  server's `elapsedTimeFromStart`. Never re-anchor `timeStartRace` ("HH:MM:SS" of the starter's
+  uncorrected clock) to today — that blanked every time on another day/timezone.
+- Local lap 1 starts at `category.startedAt` (server-aligned, copied by `toLocalCategory`).
+- Finish Race: `signing_key_missing` rolls back the whole transaction; the modal shows errors
+  (Info rethrows) and a retry after a lost answer adopts the record (`already_official`).
+  `/api/v1/health` reports `resultsSigning`; an invalid key stops the API at start-up.
+
+### Live UI fixes (1.1.3)
+- Find a rider: magnifier in the timer row (`rider-lookup-open`) → `heat/[heatId]/RiderLookupModal.tsx`,
+  READ-ONLY over every rider of the race (all waves, ignored ones too): bib/name search, category,
+  wave, status. Rows have no action; it never filters the board or records a lap.
+- Sync on Live is compact (`SyncBadge compact`, `SyncNowButton compact`): status dot, a warning icon
+  (+ not-applied count) that opens the details / `RejectedActions`, a refresh icon; the result floats
+  in a bubble. Shown in Cards AND Keypad (no Sync button on the keypad). Same testids as before.
+- Keypad sizing on zoomed touch tablets (globals.css `--tablet-zoom`): vh/dvh and @media widths
+  ignore that zoom, so `RapidEntry` measures its own box and sets `--re-h` (+ `--re-vh`, and
+  `data-zoom="stack|side"` by the ZOOMED shape). The pad is capped by `--re-h`; phones/desktop never
+  get `data-zoom` and keep their rules.
+- CREATE → Categories shows no RUNNING/FINISHED chip (it covered the name); long names wrap.
+
 ### Card cover (heat page)
 - How long a tapped card stays washed out: 10 s / 30 s / 2 min / 4 min, default 10 s
   (`coverMs` in `boardHoldStore`, set in Race Setup). Separate from the board hold:
@@ -247,6 +282,23 @@ still open).
 - Derived in `RacingRider` from `rider.timeArrive`, never stored, so reload and undo
   just work. `data-recorded` still means only "waiting for the hold"; the cover is
   `data-covered`, and the green ✓ stays with the hold.
+
+### Card clocks and pace ring (1.2.1, Task 4)
+- ONE shared interval per period for the whole board (`utils/liveTicker.ts` `useTick`), and one
+  shared IntersectionObserver (`useOnScreen`): off-screen cards don't tick or re-render.
+- The since-arrive clock is its own tiny component (`SinceArrive`) ticking every second; the pace
+  ring + tip move every 30 s (`PACE_TICK_MS`), and at once after a lap or when the card comes on
+  screen (everything is derived from timestamps). Cooldown / cover re-render once at their end.
+- No infinite CSS animations on Live cards: the tip doesn't blink (green = on pace, red = overdue),
+  the timer has no heartbeat glow, the ON TRACK pulses stop after 4 beats. Don't bring them back.
+
+### Live renders (1.2.1, Task 5)
+- The Live page does NOT re-render every second any more: the wave clock is `heat/[heatId]/WaveClock.tsx`
+  (ticks itself). Anything on Live that must change with time needs its own tick (`useTick`), never page state.
+- `RacingRider` is `React.memo` with `sameCardProps` (rider compared field by field: every re-ranking
+  hands over fresh copies). Its `onClick(rider, at)` / `onDoubleClick(rider)` must be STABLE
+  (`tapCard` / `openCard` in page.tsx delegate through `handleRiderClickRef`). Add new shown props to
+  `sameCardProps`, or the card won't update.
 
 ### Joker button (heat page) — unidentified-rider taps
 - Opt-in via a side-menu checkbox (`useJokerMode`, localStorage
@@ -384,6 +436,49 @@ still open).
     cloud store only when configured.
   - `Loader` is pure CSS — do NOT reintroduce `@mui/material`/`@emotion`.
 
+### 0.3 pilot (branch feature/v0.3-pilot, from feature/rapid-lap-entry)
+- Logo: `public/logo-new-26.png` source (1536x1024, black backdrop) → `public/logo.png` (600 px),
+  `src/app/assets/icons/logo.png`, favicon.ico, pwa-192/512, pwa-maskable-512, apple-touch-icon
+  (square = padded with the logo's own black, never cropped/stretched). Old files: `public/logo-backup/`.
+  Shown as a rounded tile in light and dark. SW `CACHE_VERSION` bumped to v4 so installed PWAs update.
+- My Races: `AccountSync` syncs silently (renders only on error, with Retry); `SharedRacesSection`
+  is no longer shown (sync downloads every account race anyway).
+- Live Cards | Keypad switch = real tabs (`role="tab"`, underline on the active one).
+
+### Google sign-in (0.3.1)
+- `live/GoogleSignInButton.tsx` (El Niño GIS loader pattern) on Sign in / New account (`SignInForm`) and the
+  signed-out invite page. Hidden when `VITE_GOOGLE_CLIENT_ID` is empty — never a dead button.
+- Client id is public, committed in `.env.production`; the server needs the SAME id in `GOOGLE_CLIENT_IDS`
+  (else `/auth/google` → 503 `google_not_configured`). Google consent screen must be Published.
+- Accepting an invitation sets `raceModeRace` → the race opens on its RACE screen.
+
+### Race sharing (0.3.2) — two separate flows, no server change
+- **Invite Judges** (`live/InviteJudges.tsx`, RACE screen top bar, owner only): `team.invite({link, roles:
+  start/counter/checkin, 7 days, 50 uses})` + `team.setMemberWrites(true)` (owner-only, audited) so judges can
+  record in THIS race. Lists judges with Remove (`team.removeMember`); "Stop this link" revokes the invitation.
+- **Judge view** = `isJudgeOnly(local)` (liveBridge): shared race, not owner, no Team view (admins keep it).
+  Per race. Hides Create + Team in the race menu; the race page forces RACE mode (finalized → Results).
+- **Share public Board / Results** (`live/PublicShareButton.tsx`, top bar of BoardPage / ResultsPage): owner gets
+  `PublicLink` with `screen` → `/share/<token>?tab=board|results` (SharePage reads `?tab`). Others: "ask the
+  organizer" (share-link API is owner-only). Guest API stays GET-only (`server/test/public-readonly.test.ts`).
+
+### Judges on RACE (0.3.3) — real-time Check-In, shared change log, GO lock, Undo window
+- **Bug fixed:** RACE (Race mode) never joined the race's Socket.IO room — only SyncBadge (not rendered in
+  Race mode) and LIVE/Board/Results did — so a judge landing on RACE got no `race:changes`. `race/[id]/page.tsx`
+  now calls `useLiveRaceRoom(raceUuid)` for every view (hook re-runs when the race becomes shared).
+- **Judge permissions = existing roles** start + counter + checkin (no EDIT_RACE): `riders.create/update`
+  (add, bib, name), `checkin.update`, `live` (laps, Undo, DNF/DSQ), `start` (GO). No categories/info/settings
+  writes, no Team. (0.3.6 widened this — see "Invited judges (0.3.6)" below.) Name pencil on Check-In (`checkin-editname-*`) next to the bib pencil, both
+  gated by `canOnScreen(race, "riders", "update")` and hidden after the wave's GO.
+- **Shared Check-In change log:** `GET /races/:uuid/history?scope=checkin` (needs `checkin.view`, not Team):
+  applied StatusCorrection / RiderAdded / RiderEdited(bib/name) before the rider's wave GO, with author name and
+  time only. `checkInChangesStore.load` uses it for shared races (device log = local races / offline fallback);
+  RaceMode re-reads it (debounced) when a not-started rider's bib/name/status changes — no polling.
+- **GO lock + 30 s Undo** (engine `riderStarted` → RiderEdited/Deleted `locked`; server `undoWindowExpired` on
+  `serverReceivedAt`). LIVE refuses an older Undo itself (`lapUndoExpired`) instead of sending a refused one.
+- **Status wording:** `utils/statusLabels.ts` — NOT STARTED / STANDING / RUNNING / FINISHED for race/wave status.
+- Tests: `server/test/db/judge-checkin-sync.test.ts`, `services/live/__tests__/raceCheckInSync.test.ts`.
+
 ### App version
 - Single source of truth: `src/app/version.json` (`{ version, date }`), imported
   by `components/Version/Version.tsx` and shown in the side-menu footer. Edit it
@@ -401,6 +496,14 @@ still open).
 - The Edit-Riders quick importer is CSV/TXT only (its own `parseCSV`, `accept=
   ".csv,.txt"`). The 4-step wizard (`CSVImportWizard`) handles xlsx via
   `parseXLSXFile`. All three share `rowToRider` / `autoMapColumns` (BUGS.md #20).
+
+### Smart Rider Import (Phase 2, 2026-11-14) — see docs/csv-import.md
+- Duplicate bibs are resolved BEFORE saving (wizard step `bibs`, Create Race preview): `utils/bibConflicts.ts`
+  proposes 21→1021→2021; the organizer edits/confirms. Audited via `RidersImported.bibCorrections` /
+  publish `bibCorrections` (RaceAdmin `bibsCorrectedAtImport`), listed in Check-In changes + Rider Details.
+- Import stages (`ImportStages`), double-submit guard, "Back to preview" after a refusal.
+- Shared column dictionary (migration 015 `column_mappings`, `/me/column-mappings`): mine applies to me,
+  others' only as an agreed suggestion that must be confirmed; nothing saved without "Remember".
 
 ### Import: fields we try not to collect
 - `OPT_IN_FIELDS` (`types/csv.types.ts`: birth date, UCI ID, bib colours) are never
@@ -447,7 +550,8 @@ still open).
   the last applied seq; local race → re-read IndexedDB, no network.
 - Board: no wave filter (every wave; `?wave=N` only scrolls to it); "All results (N)"
   / "Top 5" replaces the old +/- per category.
-- Limitation: viewers must be signed-in race members; there is no anonymous
+- Limitation (in-app Board/Results): viewers must be signed-in race members. Anonymous
+  spectators use the public share page instead (no socket, see below);
   read-only feed on the server, so public mass viewing needs a backend change.
 
 ### Local ids and waves (missing rider cards, 2026-11-04)
@@ -460,6 +564,14 @@ still open).
   The server starts categories by wave, so Start first saves the derived waves
   (`freezeDerivedWaves`, all at once so nothing renumbers), and the engine starts a
   named wave-less category and gives it the wave.
+
+### Start never writes stale riders (fix/start-stale-riders, 2026-11-14)
+- Production 2026-11-14: 55 "not applied" = `RiderEdited {heat: 0}` sent right after a GO. `startGroup` saved the
+  derived waves, then wrote back the riders it held from render time (still wave 0). Now it reads riders from the
+  STORE after its last await and changes only the start fields (`raceMode/startRiders.ts startRiderPatch`).
+- Sync rule (`liveClient` bridge, `riderWaveOwnedByCategory`): once a rider's category has a wave, a rider-only wave
+  change is never sent — the wave belongs to the category (CategoryEdited / category move). Categories without a wave
+  keep per-rider waves. Test: `raceMode/__tests__/startStaleRiders.test.tsx` (incl. offline → reconnect).
 
 ### Import mapping: start / wave / class
 - Wave (`heat`) is auto-mapped only from an explicit wave header (`גל`, wave, heat).
@@ -511,6 +623,20 @@ still open).
 - `tests/race-persistence.spec.ts` and `tests/cloud-sync.spec.ts` (PC ↔ phone sync) need a real API (`E2E_API_URL`); skipped otherwise.
 - Dead-code check: `npx knip` (2026-11-04 cleanup removed 33 unreferenced files and 13 unused deps). Shared-code exports look unused to knip only because `server/` is outside its scan.
 
+### Session refresh across tabs (fix for the 2026-11-13 sign-out)
+- The server rotates the refresh token on every use; re-sending a rotated one revokes EVERY session of
+  the account (all devices). Prod logged 3 "refresh token reuse" warnings at 15:31 UTC: a second tab
+  refreshed with the token another tab had already rotated.
+- Client: `services/live/sessionRefresh.ts` — Web Lock `commissaire.auth.refresh`, then the LATEST stored
+  session is read: a different token there = adopt it, never send the old one. liveClient also adopts other
+  tabs' sessions through the `storage` event. Only the server's 401 signs out; offline/5xx/429/garbled
+  answers keep the session (`api()` then throws status 0 `offline`, so the outbox just retries).
+- Lost answers: the client stores a random `refreshRequestId` BEFORE sending. The server derives the next
+  token as HMAC(token, requestId) (`auth/tokens.ts`), so the same token + requestId within 12 h, while the
+  replacement is still unused, gets the same answer back (logged "refresh answer replayed…"). Anything else
+  is still reuse → all sessions revoked. Sessions row is `FOR UPDATE`. No migration.
+- Tests: `services/live/__tests__/{sessionRefresh,sessionSync}.test.ts`, `server/test/db/auth-isolation.test.ts`.
+
 ### Account isolation on one device (0.1.15 security fix)
 - `public/sw.js` NEVER caches or answers `/api/*` or `/socket.io/*` (`isPrivate`). Before v3 it
   served same-origin GETs cache-first, so a phone replayed a previous account's `/me` (wrong email
@@ -531,18 +657,38 @@ still open).
 - Tests: `services/live/__tests__/accountIsolation.test.ts`, `components/pwa/__tests__/serviceWorker.test.ts`,
   `server/test/no-store.test.ts`.
 
-### Race Access Rules (current phase, 2026-11-04)
-- **Owner only writes.** `server/src/races/access.ts` `WRITES_OWNER_ONLY()` (env
-  `COMMISSAIRE_MEMBER_WRITES=1` turns role-based member writes back on — only the
-  multi-user DB suite uses it). Non-owner members get read-only access (`phaseAccess`),
-  so the app hides write controls and the server refuses each of their Actions. Live
-  (`heat/[heatId]`) requires `canOnScreen(race, "live", "update")`. Roles/multi-user
-  management are FUTURE scope — don't build them.
+### Race Access Rules (0.2 Phase 1, branch feature/v0.2-phase1 — see docs/v2/)
+- **Member writes are PER RACE.** `races."memberWrites"` (migration 011, default false). Off =
+  only the owner writes (0.1.x behaviour; `phaseAccess` strips members' writes). The owner
+  switches it in Team (`PUT /races/:uuid/member-writes`, audited, every joined socket gets the
+  new access via `refreshRaceSockets`). `COMMISSAIRE_MEMBER_WRITES=1` = on everywhere (tests only).
+- **Roles** (`src/shared/race/roles.ts`): admin, start, counter, checkin, **results** (0.2:
+  LapCountCorrection/StatusCorrection via `results.update`; correction panel in Results →
+  rider details, `results/ResultCorrection.tsx`), viewer. Finalize/Amend stay owner-only.
+- **Admin delegation is owner-only** (`delegationError` / `isAdminLike` in shared access.ts):
+  only the current owner grants admin or a Team write override, changes/removes an admin-like
+  member, or withdraws an admin-like invitation. Invitation ACCEPT re-checks it against the
+  current owner, so an admin can't demote/promote through an invitation.
+- **Original creator** `races."createdByUserId"` (011; backfilled from snapshot seq 0, never in
+  `RACE_COLUMNS`, written only by `insertRace`). Only the creator soft-deletes (even after
+  `/transfer`, even if no longer a member); anyone else's delete hides for them. Legacy NULL
+  creator → current owner.
+- **Audit = `race_events` only.** Server-written `RaceAdmin` entries (`server/src/races/audit.ts`
+  `logServerEvent`, same transaction as the change): published/unpublished, joinCodeRotated,
+  invitationCreated/Revoked/Declined, ownerTransferred, hidden, deleted, memberWritesChanged.
+  Never tokens, secrets or join codes. Devices can't send `RaceAdmin`.
+- **Invitations:** `declinedAt` = its own status; a soft-deleted race's invitations are gone.
+- **Rejected offline Actions are KEPT** in `live_outbox` (`rejected` field), never re-sent,
+  per account, removed only by the user's Dismiss (`SyncBadge` → `RejectedActions` sheet) or
+  with the race itself. Never delete them in code.
+- Live (`heat/[heatId]`) requires `canOnScreen(race, "live", "update")`; `canOnScreen` stays
+  permissive when no access is cached (an offline owner must reach Live; the server refuses).
 - **Guests (signed out, server builds):** `live/AccountOnly.tsx` guards `/main` and every
   `/race/*` route → `/account?reason=guest&next=…`. A guest reads ONE race only through
   its share link `/share/:token` (`app/share/SharePage.tsx`, standalone: plain fetches of
-  `/api/v1/public/*`, no session, no socket, no IndexedDB). Tabs: Info, Riders,
-  Categories, Schedule, Board, Results.
+  `/api/v1/public/*`, no session, no socket, no IndexedDB). Since 0.3.4 it is the
+  spectator page: exactly two tabs, RESULTS (default) and RACE; see "Public spectator
+  page (0.3.4)" below.
 - **Share links:** `server/src/public/shareToken.ts` — `base64url(uuid).HMAC` (stable,
   no table; `SHARE_LINK_SECRET`, default derived from `JWT_ACCESS_SECRET` — changing it
   breaks every link). A link opens ONLY a **published**, not deleted race
@@ -553,9 +699,28 @@ still open).
 - **Guest polling:** `shared/race/guestPolling.ts` is the ONE rule (client stops, server
   answers 410 `polling_closed`): open until the race is finished or 24 h after its
   scheduled start (race date + earliest of race/category start time, Asia/Jerusalem;
-  dates `YYYY-MM-DD` or `DD/MM/YYYY`). Every 10 s, paused while the tab is hidden.
+  dates `YYYY-MM-DD` or `DD/MM/YYYY`). The server still advertises 10 s; the 0.3.4
+  page ignores that and uses `share/publicRefresh.ts` (below).
 - **My Races** lists only the signed-in account's races (+ never-uploaded ones):
   `raceVisibleToAccount` / `commissaire.live.accountRaces.<userId>`.
+
+### Quick Trial Access (014) — try judging without registering
+- ONLY the issuer account (`TRIAL_LINK_ISSUERS`, default `mictavim@gmail.com`, must be a VERIFIED
+  email) on races it OWNS: Info → server panel → "Quick Trial Access" (`live/TrialLinks.tsx`, hidden for
+  everyone else) creates a link `/trial/<token>` (only the hash is stored; URL shown once). API
+  `POST|GET /races/:uuid/trial-links`, `DELETE …/:id`, `POST /trial/:token/start` (no auth) —
+  `server/src/races/trialAccess.ts`. A link stops working if its creator is no longer an issuer.
+- Opening it (`live/TrialPage.tsx`) creates a temporary user (`temporary_users`) + an ORDINARY
+  `race_members` row with the link's roles + a session capped at access-until, then opens the race
+  page in RACE mode (Start / Check-In / Board). No new permission system: existing roles, the "Judges can record" switch, sync and audit apply.
+- Trial-only rules: `requireAuth` (no races, invitations, trial links, profile/identities, contacts,
+  orgs), `refreshSession`, `loadMembership` (ended = removed member), socket timer, no transfer to a
+  trial user. Ended trial → 403 `trial_ended` → client drops ONLY the trial session and shows
+  `TrialEnded` (marker `commissaire.trial.ended`). A device with an account is never switched.
+- Link expiry (7 days, configurable) ≠ access expiry: each trial judge gets 24 h from their OWN first
+  activation, whatever the race date (`TRIAL_ACCESS_HOURS`). Revoking a link ends its trials;
+  users/members/events never deleted.
+  `TRIAL_ACCESS_ENABLED` (server env, default off).
 
 ### Race deletion (never hard delete)
 - `DELETE /races/:uuid` never removes rows. Owner + ACTIVE race → soft delete
@@ -632,3 +797,150 @@ still open).
 - Club dictionary: no UI; `clubDictionaryStore` entries (if any) are still applied by the import wizard
 - Hebrew + English support required (use `dir="auto"` on text elements)
 - Local data is IndexedDB; shared races sync with the Commissaire server (cloud PostgreSQL). Tests never use the production DB.
+
+### Rapid Entry keypad (Live, 0.2.1–0.2.3 — prototype)
+- Live has two modes: Cards (unchanged) | Keypad (`heat/[heatId]/rapidEntry/`), toggle + swipe
+  (right → keypad), remembered per race (`commissaire.liveEntryMode.<race>`).
+- Bibs match through a digit trie of the WAVE's riders (`bibIndex.ts`): complete → recorded at
+  once; ambiguous (1 while 18/182 exist) → Enter only; prefix → wait; none → red after
+  `INVALID_CLEAR_MS` (digits typed before that pause stay one invalid number). Timings in
+  `rapidEntryConfig.ts` are UX experiments, not rules.
+- Records through `recordLap(rider, "keypad", firstKeypressTime, { quiet, acceptedAt })`, which now
+  returns a `LapOutcome` (card taps ignore it). Undo = existing `cancelAction`, latest lap only.
+- History per wave in localStorage `commissaire.rapidEntry.<race>:heat:<wave>`.
+- Voice is OFF by default (store v1 migration); the mic shows only when switched on in Race Setup.
+- Start screen groups: `data-start-state` red notStarted / orange standing (countdown) / green started.
+- 0.2.2: keypad is digits + a tall Enter only (no Backspace/Clear keys; the physical keyboard
+  keeps Backspace/Escape). A unique bib clears the input first and records on the next tick.
+  History labels are one word (`4 LEFT`, `FINISH`, `WAIT 23s`, `WAVE 2`, `UNKNOWN`); the ▲▼ arrows
+  reorder THIS LIST only — never lap times or the official order. One compact top bar: mode
+  switch + (cards) sync / (keypad) wave · clock; the Sync button is hidden on the keypad.
+  Cards mode hides the wave-info chip and the entry row (Joker · Bib · RECAP) behind
+  `SHOW_CARD_INFO_INPUT = false` in `heat/[heatId]/page.tsx` — code kept, flip to restore.
+- 0.2.3 (visual only): keypad themes follow `<html data-theme>` — light/contrast = white + blue,
+  blue-gradient Enter; dark/night = midnight navy + gold Enter. Digit keys have no plate/border
+  (whole cell still the touch target). All colours are `--re-*` tokens scoped to
+  `div[data-entry-mode="keypad"]` in `rapidEntry.module.css`; sizes/layout unchanged.
+
+### Public spectator page (0.3.4 — tabs, default tab and RESULTS timing superseded by 2.0 below)
+- `share/SharePage.tsx` (route `/share/:token`, remounted per token): exactly two tabs,
+  RESULTS (default) and RACE. `?tab=race` opens RACE; a 0.3.2 `?tab=board` link opens
+  RACE too (`shareTabFromParam`); the tab is written to the URL so refresh keeps it.
+  The Board's Share button now produces `?tab=race`, Results' `?tab=results` (`PublicLink`).
+- RESULTS: ranked per category (server `position_category`, then on course, then
+  DNF/DSQ/DNS); tap a rider → `RiderLapTable` (the app's lap breakdown; public riders
+  are mapped `id = uuid`). Category `<select>` + Podium toggle (top 3 ⇄ 5, classified
+  riders only). Started categories carry a **Provisional** chip until the server reports a
+  valid approval (0.3.5, below); the podium is shown ONLY for an APPROVED category.
+- RACE: waves with NOT STARTED / RUNNING / FINISHED (rider-level STANDING in RESULTS),
+  red edge while running, green stripes when finished, per-category progress. No controls.
+- Refresh (`share/publicRefresh.ts` + `share/usePublicRaceFeed.ts`): 60 s while any
+  category runs, 5 min between waves, none once guest polling has closed (410 → load once,
+  stop). One request at a time; paused while hidden; returning revalidates if the data is
+  ≥15 s old; manual Refresh throttled to one per 10 s after the last answer. No socket.
+- Other Bike Races: `share/otherRaces.ts`, localStorage `commissaire.otherRaces.v1`
+  (token, name, date, location; max 20). Listed at the bottom of the spectator page and on
+  My Races (`live/OtherBikeRaces.tsx`), separate from the account's races; no server table.
+- Tests: `share/__tests__/spectatorPage.test.tsx`, `tests/guest-share.spec.ts` (mocked API).
+
+### Public race page 2.0 — RACE · RESULTS · LIVE + TV broadcast (client only, branch feature/public-race-2)
+- `share/SharePage.tsx`: tabs RACE (default) · RESULTS · LIVE; `?tab=race|results|live` (old `?tab=board` →
+  RACE); tab changes PUSH history (Back/Forward). `?view=tv` = `share/broadcast/` full-screen presentation.
+  No server, API or DB change — everything comes from `usePublicRaceFeed`.
+- Waves: `share/waves/activeWaves.ts` is the ONE rule (wave = `category.heat`; ACTIVE = a category with
+  `status === "running"`). RACE shows `ActiveWaveStrip` above the old schedule.
+- RESULTS shows NOTHING until `race.status === "finished"` (Finish Race) → "Race in progress" + LIVE link.
+  After: the old results/approval/podium UI + Only Finishers / Filter by Wave (`results/resultFilterRules.ts`,
+  hide rows only). The RESULTS order moved unchanged to `results/officialOrder.ts` (shared with TV).
+- LIVE (`share/live/`): provisional only. `liveRanking.ts` ranks ONE wave: laps desc, then race time
+  (`riderElapsedMs`, own lap-1 start → last crossing, laps sorted by number), bib, uuid; not crossed = no
+  position/time; DNF→DSQ→DNS at the bottom; By category uses server `position_category` first.
+  `useLiveTrend` compares only when new data makes a new ranking (view change resets).
+- Refresh: 10 s ONLY while the LIVE tab is open + a wave runs (`publicRefreshDelay(..., {liveTab})`); other
+  tabs 30 s while a wave runs / 5 min between waves (hotfix 2026-11-23, was 20 s / 60 s).
+- Hotfix 2026-11-23: guest polling stays OPEN while any category is running, whatever the race date
+  (`guestPollingEndsAt`, server + page): a demo / race run on another day stopped updating spectators.
+- Hotfix 2026-11-23 tracking star: LIVE rows only (NOT RESULTS, NOT TV) get a ☆/★ (`share/myRiders/`,
+  localStorage `commissaire.myRiders.v1.<token>`, this browser only, never sent) and a subtle highlight
+  (`data-fav`). Ranking unchanged, every rider stays visible; no strip, filter, pinning or jump.
+- Hotfix 2026-11-23 scroll: `.live` has `overflow-anchor: none` (anchoring followed a moving row = jump);
+  `live/useStableScroll.ts` keeps the list being read at its screen position when content ABOVE it
+  changes height (scrolls only when it moved). After a 429 (public limit 120/min per IP) the next poll
+  waits 60 s (`PUBLIC_RATE_LIMITED_MS`).
+- Freshness (`share/feedStatus.ts`): offline or > 2 intervals + 10 s → stale (dimmed, dated); polling
+  ended on an unfinished race → "ended".
+- Clock: `waves/raceClock.tsx` — wave `startedAt` (server ms) + feed `clockOffsetMs` (server − device from
+  each answer's `serverTime`); ticks in its own component only.
+- TV: font = min(100vh/54, 100vw/96), all sizes in em (1080p = 4K layout). `useFitRows` measures rows
+  (ROW_EM 2.75 ↔ CSS row 2.5em + 0.25em gap: change together); `paging.pagePlan` pins top 3 when ≥ 8 rows fit;
+  pages rotate every 10 s; wake lock; controls auto-hide; Esc (not fullscreen) exits.
+- Tests: `share/__tests__/{spectatorPage,liveRanking,publicRace2}.test.*`, `tests/guest-share.spec.ts`.
+
+### LIVE ranking motion (1.1.1) — public LIVE tab + TV
+- `share/live/rankMotion.ts` (pure): between two GENUINE updates of one view, a rider whose own data
+  changed (new crossing/lap/status) and whose position changed is a primary mover (gain/loss: arrow,
+  glide, fading border). DNF/DSQ/DNS → `out` (slides sideways, stays in the status section). Riders
+  pushed along are displaced: they glide, no arrow (their spoken label still says "down 1 place").
+  A move nothing in the data explains is shown with `cause: "unknown"` — never claim a cause.
+- `share/live/useRankFlip.ts`: FLIP by `data-uuid` inside ONE container (mobile `ol`, TV `.board`),
+  layout read via `offsetTop` (ignores in-flight transforms), Web Animations transform/opacity only.
+  Never on mount, view/filter change, page flip, tab switch, hidden tab, or the first update after a
+  stale period; `prefers-reduced-motion` = no movement. TV rows leaving the visible page fade out as
+  inert ghosts (`data-ghost`, no testid/uuid). Positions in the DOM are always the current ranking.
+- Tests: `share/__tests__/liveMotion.test.tsx`, `tests/live-motion.spec.ts` (real browser, mocked API).
+
+### Official podium approval + audited name correction (0.3.5)
+- Table `category_approvals` (migration 013, one current row per race+category, in `RACE_TABLES`).
+  History = `race_events` RaceAdmin `categoryApproved` / `approvalInvalidated` (who, when, cause).
+- Approve: `POST /races/:uuid/categories/:categoryUuid/approval {confirm:"APPROVED"}` — the server
+  checks the exact word, `canApproveCategory` (shared access.ts: live.update or results.update,
+  category in scope; members' writes off → owner only) and `approvalBlocker` (category finished
+  AND actually started). Stores sha256 of `categoryResultFingerprint` (shared/race/approval.ts).
+- Validity = the fingerprint still matches. `invalidateChangedApprovals` runs in the same
+  transaction as every result-changing path (processActions, finalize, amend) and audits the
+  invalidation; `approvalViews` re-checks on every read too. Never show an approval the server
+  didn't just confirm.
+- `GET /races/:uuid/approvals` → `{approvals, canApprove}` for members; public race/changes carry
+  `approvals` (valid only, no judge identity). App: Results category header chip Approved /
+  Provisional + Approve button → `results/ApproveCategoryModal` (typed APPROVED);
+  `results/useCategoryApprovals` reloads on open, after approving and (debounced) on result changes.
+- Name after GO: `RiderEdited` stays `locked`; `RiderNameCorrected {riderUuid, changes(first/
+  middle/last), reason}` needs results.update (owner, admin, results judge and, since 0.3.6, the
+  counter — so the invited judge), reason ≥ 3 chars, audited in race_events. UI: Results → rider →
+  Correct name (`ResultCorrection.tsx`). Adding an Action type = update migration CHECK + the
+  catalog test (model.test.ts compares ACTION_TYPES with 013's CHECK list).
+- Old editors (`EditRiders`, `RiderDetailModal`) show "Started"/lock for a SHARED race's started
+  rider (`utils/riderLock.ts`); local races keep their editors.
+- Tests: `server/test/db/podium-approval.test.ts`, `src/shared/race/__tests__/approval.test.ts`,
+  `results/__tests__/podiumApproval.test.tsx`, `ResultCorrection.test.tsx`, spectator tests.
+
+### Approve Results (1.2.1) — race-wide PROVISIONAL → OFFICIAL
+- After Finish Race, RESULTS (app + public + TV) are PROVISIONAL; the owner or a full-scope admin
+  (`canApproveRaceResults`, shared access.ts; members' writes on; never trial users or other judges)
+  taps "Approve Results" on Results (same dialog as the podium one, typed APPROVED) → OFFICIAL.
+- Server: `POST /races/:uuid/results-approval` (409 before Finish Race = no official version). Stored as
+  the race's OWN row in `category_approvals` (`categoryUuid` = race uuid, digest = `raceResultFingerprint`
+  over every category) — no migration; `approvalViews` skips it, `invalidateChangedApprovals` handles it
+  (audited `resultsApprovalInvalidated`), so any result change (an Amend) returns RESULTS to PROVISIONAL.
+  Audit: RaceAdmin `resultsApproved`. `GET /approvals` adds `resultsApproval`, `finalized`, `canApproveResults`.
+- Public payload `resultsApproval` = VALID approval only (time, no name), else null. UI: ONE indicator
+  `share/results/ResultsStatusBadge.tsx` (public RESULTS + app Results), TV tag Provisional/Official.
+- Corrections unchanged: after Finish Race they are held back and enter only through the owner's Amend.
+- Tests: `server/test/db/results-approval.test.ts`, `access.test.ts`, `podiumApproval.test.tsx`, `publicRace2.test.tsx`.
+
+### Invited judges (0.3.6) — role defaults, `shared/race/access.ts` ROLE_DEFAULTS
+- Invited judge = start + counter + checkin (InviteJudges `JUDGE_ROLES`, member writes on). Rights come
+  from the role defaults, so existing judges get them on the next access refresh — no data change.
+- **counter** + `results.update`: the Results correction panel (lap count, DNF/DSQ/DNS, undo a correction),
+  the audited `RiderNameCorrected` after GO, and podium approval (unchanged rule `canApproveCategory`).
+- **checkin** + `riders.delete`: delete a rider before GO only — the engine still refuses it after the
+  wave's GO or once the rider has laps (`locked`). The rider card shows Delete only with `riders.delete`
+  (`canOnScreen`), and never for a started rider of a shared race ("Started").
+- **start** lost `schedule.update` and `SettingChanged` (incl. leaderFinishAll): start times, wave numbers
+  and race settings are owner/admin configuration. ONE exception in `authorizeAction`: Start may freeze a
+  derived wave (`CategoryEdited {heat}` on a not-started category with no wave) — `freezeDerivedWaves`
+  runs when a wave is started. StartManager hides Add Start Group / Manage categories / Delete start
+  without `schedule.update`.
+- Still owner-only: Finish Race / Amend, CREATE, INFO, race configuration, Team / invitations / member writes.
+- Tests: `server/test/db/{judge-checkin-sync,lifecycle,podium-approval}.test.ts`, shared `roles` / `access` /
+  `approval` tests, `raceMode/__tests__/judgeGates.test.tsx`.

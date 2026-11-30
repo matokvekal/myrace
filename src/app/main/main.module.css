@@ -460,3 +460,6 @@
   align-items: center;
   font-size: 0.75rem;
 }
+
+/* Previous / next race of the LIVE + UPCOMING row */
+.dashNav { display: flex; justify-content: flex-end; gap: 6px; padding: 0 16px 2px; }

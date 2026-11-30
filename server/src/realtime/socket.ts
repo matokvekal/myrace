@@ -59,6 +59,16 @@ export function attachRealtime(http: HttpServer): Server {
       if (!m || m.revoked || !canSeeAnything(m.access)) return ack?.({ ok: false, error: "not_member" });
       dataOf(socket).races.set(raceUuid, m);
       await socket.join(room(raceUuid));
+      // Quick Trial Access (014): the joined room is cached, so close it when the trial ends.
+      if (m.trialUntil) {
+        const ms = Math.min(Math.max(m.trialUntil.getTime() - Date.now(), 0), 2_147_000_000);
+        setTimeout(() => {
+          if (!socket.connected || !dataOf(socket).races.has(raceUuid)) return;
+          dataOf(socket).races.delete(raceUuid);
+          void socket.leave(room(raceUuid));
+          socket.emit("race:revoked", { raceUuid, trialEnded: true });
+        }, ms).unref?.();
+      }
       const last = await db.one<{ lastSeq: number }>(`SELECT "lastSeq" FROM races WHERE uuid = $1`, [raceUuid]);
       ack?.({ ok: true, lastSeq: last?.lastSeq ?? 0, access: accessSummary(m) });
     });
@@ -145,6 +155,15 @@ export async function refreshMemberSockets(raceUuid: string, userId: string): Pr
     s.emit("race:access", { raceUuid, access: accessSummary(m) });
   }
   logger.info({ raceUuid, userId }, "member sockets refreshed");
+}
+
+/** A race-wide access change (e.g. member writes switched): refresh every joined member's sockets. */
+export async function refreshRaceSockets(raceUuid: string, exceptUserId?: string): Promise<void> {
+  if (!io) return;
+  const sockets = await io.of("/race").in(room(raceUuid)).fetchSockets();
+  const users = new Set(sockets.map((s) => (s.data as SocketData).userId));
+  if (exceptUserId) users.delete(exceptUserId); // e.g. the owner: their access didn't change
+  for (const userId of users) await refreshMemberSockets(raceUuid, userId);
 }
 
 /** The race was deleted: every Device drops it. */

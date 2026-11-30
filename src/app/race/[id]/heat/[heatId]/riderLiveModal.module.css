@@ -248,6 +248,15 @@
 .saved { background: #27ae60 !important; }
 
 /* ── Action buttons ── */
+/* DSQ · DNS · DNF on one full-width line, fixed left → right even in Hebrew
+   (an RTL page would otherwise mirror the row and put DNF on the left). */
+.statusRow {
+  flex: 1 1 100%;
+  display: flex;
+  gap: 8px;
+  direction: ltr;
+}
+
 .actions {
   display: flex;
   gap: 8px;
@@ -298,3 +307,8 @@
 .lapTable::-webkit-scrollbar { width: 4px; }
 .modal::-webkit-scrollbar-thumb,
 .lapTable::-webkit-scrollbar-thumb { background: #d0d8ee; border-radius: 2px; }
+
+/* UCI 80% / LAPPED removal buttons: shown only for a category that enabled the rule */
+.uci  { background: #fff4d6; color: #8a5a00; border-color: #f0cf7a; }
+.uci:hover { background: #ffe9a8; }
+.uci[data-suggested="true"] { border-color: #e5484d; box-shadow: 0 0 0 2px rgba(229, 72, 77, 0.35); font-weight: 800; }

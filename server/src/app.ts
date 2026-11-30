@@ -3,6 +3,8 @@ import express, { type NextFunction, type Request, type Response } from "express
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
 import { ZodError } from "zod";
+import { accountInvitationsRouter, myAccountInvitationsRouter } from "./accounts/invitations.js";
+import { accountsRouter, organizationsRouter } from "./accounts/routes.js";
 import { authRouter, meRouter } from "./auth/auth.js";
 import { env } from "./config/env.js";
 import { db } from "./db/pool.js";
@@ -12,7 +14,8 @@ import { invitationsRouter, membersRouter, myInvitationsRouter } from "./members
 import { preferencesRouter } from "./preferences/routes.js";
 import { publicRouter } from "./public/routes.js";
 import { racesRouter } from "./races/routes.js";
-import { resultsRouter } from "./results/routes.js";
+import { resultsRouter, signingKeyStatus } from "./results/routes.js";
+import { trialLinksRouter, trialRouter } from "./races/trialAccess.js";
 
 export function createApp() {
   const app = express();
@@ -33,7 +36,14 @@ export function createApp() {
   app.get("/api/v1/health", async (_req, res) => {
     await db.one("SELECT 1");
     // release: the deployed commit (PM2 sets it from the release's REVISION); deployments check it.
-    res.json({ ok: true, time: Date.now(), release: process.env.COMMISSAIRE_RELEASE ?? "dev" });
+    res.json({
+      ok: true,
+      time: Date.now(),
+      release: process.env.COMMISSAIRE_RELEASE ?? "dev",
+      environment: env.DEPLOYMENT_ENV,
+      // Finish Race can sign official results ("ok"); deploy checks read this. No key material.
+      resultsSigning: signingKeyStatus(),
+    });
   });
   // Clock alignment over HTTP (AD-9); the socket has a "time" event too.
   app.get("/api/v1/time", (_req, res) => res.json({ now: Date.now() }));
@@ -42,10 +52,18 @@ export function createApp() {
   // Guests: read-only, one race per share link, no account (public/routes.ts).
   app.use("/api/v1/public", publicRouter);
   app.use("/api/v1/me/invitations", myInvitationsRouter);
+  app.use("/api/v1/me/account-invitations", myAccountInvitationsRouter);
   app.use("/api/v1/me", directoryRouter);
   app.use("/api/v1/me", preferencesRouter);
   app.use("/api/v1/me", meRouter);
   app.use("/api/v1/invitations", invitationsRouter);
+  // Accounts & organizations (0.2 Phase 2). Org membership grants no race access.
+  app.use("/api/v1/accounts", accountsRouter);
+  app.use("/api/v1/organizations", organizationsRouter);
+  app.use("/api/v1/account-invitations", accountInvitationsRouter);
+  // Quick Trial Access (014): open a trial link without an account; owners manage links per race.
+  app.use("/api/v1/trial", trialRouter);
+  app.use("/api/v1/races/:raceUuid", trialLinksRouter);
   app.use("/api/v1/races/:raceUuid", membersRouter);
   app.use("/api/v1/races/:raceUuid", resultsRouter);
   app.use("/api/v1/races", racesRouter);

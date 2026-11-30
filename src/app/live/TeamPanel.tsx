@@ -5,6 +5,7 @@ import { isLiveRace } from "@/services/live/liveBridge";
 import {
   accessFor,
   detachRace,
+  outboxCounts,
   directory,
   publishRace,
   team,
@@ -72,7 +73,15 @@ export default function TeamPanel({ raceUuid }: { raceUuid: string }) {
   const canManage = !!access?.screens.team.update;
   return (
     <div className={styles.inner} style={{ maxWidth: "none" }}>
-      {canManage ? <Members raceUuid={raceUuid} /> : (
+      {access?.isOwner && <MemberWritesSwitch raceUuid={raceUuid} enabled={!!access.memberWrites} />}
+      {!access?.isOwner && access && access.memberWrites === false && (
+        <div className={styles.card}>
+          <p className={styles.muted} data-testid="member-writes-off">
+            {t("live.memberWritesOffNote", "The race owner hasn't turned on judging for this race yet — you can view it, not change it.")}
+          </p>
+        </div>
+      )}
+      {canManage ? <Members raceUuid={raceUuid} isOwner={!!access?.isOwner} /> : (
         <div className={styles.card}>
           <h2 className={styles.subtitle}>{t("live.teamTitle", "Team")}</h2>
           <p className={styles.muted} dir="auto">
@@ -81,12 +90,17 @@ export default function TeamPanel({ raceUuid }: { raceUuid: string }) {
           </p>
         </div>
       )}
-      {canManage && <Invite raceUuid={raceUuid} />}
+      {canManage && <Invite raceUuid={raceUuid} isOwner={!!access?.isOwner} />}
       <div className={styles.card}>
         <button
           className={styles.danger}
-          onClick={() => {
-            if (window.confirm(t("live.detachConfirm", "Stop syncing this race on this phone? Your local copy and anything still waiting to be sent stay here."))) {
+          onClick={async () => {
+            // Say exactly what stays behind (0.2): unsent and refused Actions are kept on this phone.
+            const { pending, rejected } = await outboxCounts(raceUuid);
+            const kept = pending || rejected
+              ? " " + t("live.detachKept", "{{pending}} waiting to be sent and {{rejected}} not applied stay on this phone; they are no longer shown once syncing stops.", { pending, rejected })
+              : "";
+            if (window.confirm(t("live.detachConfirm", "Stop syncing this race on this phone? Your local copy and anything still waiting to be sent stay here.") + kept)) {
               detachRace(raceUuid);
               setLinked(false);
             }
@@ -99,7 +113,49 @@ export default function TeamPanel({ raceUuid }: { raceUuid: string }) {
   );
 }
 
-function Members({ raceUuid }: { raceUuid: string }) {
+/** Owner only (0.2): judges may record in THIS race. Off by default; the server enforces it. */
+function MemberWritesSwitch({ raceUuid, enabled }: { raceUuid: string; enabled: boolean }) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [on, setOn] = useState(enabled);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setOn(enabled), [enabled]);
+  return (
+    <div className={styles.card}>
+      <label className={styles.spread}>
+        <span>
+          <strong>{t("live.memberWrites", "Judges can record in this race")}</strong>
+          <br />
+          <span className={styles.muted}>
+            {t("live.memberWritesHelp", "When on, each member can do what their role allows (start, laps, check-in, results). When off, only you change the race.")}
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          data-testid="member-writes-toggle"
+          checked={on}
+          disabled={busy}
+          onChange={async (e) => {
+            const next = e.target.checked;
+            setBusy(true);
+            setError(null);
+            try {
+              await team.setMemberWrites(raceUuid, next);
+              setOn(next);
+            } catch (err) {
+              setError(msg(err));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      </label>
+      {error && <p className={styles.error} dir="auto">{error}</p>}
+    </div>
+  );
+}
+
+function Members({ raceUuid, isOwner }: { raceUuid: string; isOwner: boolean }) {
   const { t } = useTranslation();
   const [members, setMembers] = useState<Member[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
@@ -125,7 +181,10 @@ function Members({ raceUuid }: { raceUuid: string }) {
                 {m.permissions.waves ? ` · ${t("live.waves", "waves")} ${m.permissions.waves.join(",")}` : ""}
               </span>
             </div>
-            {!m.isOwner && editing !== m.userId && (
+            {!m.isOwner && !isOwner && m.roles.includes("admin") && (
+              <p className={styles.muted}>{t("live.adminOwnerOnly", "Only the race owner can change an admin.")}</p>
+            )}
+            {!m.isOwner && (isOwner || !m.roles.includes("admin")) && editing !== m.userId && (
               <div className={styles.row}>
                 <button className={styles.secondary} onClick={() => setEditing(m.userId)}>{t("live.editAccess", "Edit access")}</button>
                 <button
@@ -149,6 +208,7 @@ function Members({ raceUuid }: { raceUuid: string }) {
                 raceUuid={raceUuid}
                 initialRoles={m.roles}
                 initialPermissions={m.permissions}
+                ownerChoices={isOwner}
                 onCancel={() => setEditing(null)}
                 onSave={async (roles, permissions) => {
                   try {
@@ -173,6 +233,7 @@ const ROLE_LABEL = (t: (k: string, d: string) => string): Record<MemberRole, str
   start: t("live.roleStart", "Start"),
   counter: t("live.roleCounter", "Laps (counter)"),
   checkin: t("live.roleCheckin", "Check-in"),
+  results: t("live.roleResults", "Results (corrections)"),
   viewer: t("live.roleViewerTitle", "Viewer (read-only)"),
 });
 
@@ -191,8 +252,11 @@ function AccessEditor({
   onSave,
   onCancel,
   saveLabel,
+  ownerChoices = true,
 }: {
   raceUuid: string;
+  /** false (not the owner): no admin role and no Team write access on offer — the server refuses them too. */
+  ownerChoices?: boolean;
   initialRoles: MemberRole[];
   initialPermissions: MemberPermissions;
   onSave: (roles: MemberRole[], permissions: MemberPermissions) => void;
@@ -233,7 +297,7 @@ function AccessEditor({
     <div className={styles.item}>
       <span className={styles.muted}>{t("live.roles", "Roles (any combination)")}</span>
       <div className={styles.row}>
-        {MEMBER_ROLES.map((r) => (
+        {MEMBER_ROLES.filter((r) => ownerChoices || r !== "admin").map((r) => (
           <button key={r} className={roles.includes(r) ? styles.chipOn : styles.chip} onClick={() => toggleRole(r)}>{labels[r]}</button>
         ))}
       </div>
@@ -256,6 +320,7 @@ function AccessEditor({
             <React.Fragment key={s}>
               <span>{t(`live.screen.${s}`, SCREEN_LABEL[s])}</span>
               {OPERATIONS.map((op) => {
+                if (!ownerChoices && s === "team" && op !== "view") return <span key={op} />;
                 const v = screens?.[s]?.[op];
                 // Three states: default (from roles) → allow → deny → default
                 const next = v === undefined ? true : v ? false : undefined;
@@ -282,15 +347,29 @@ function AccessEditor({
   );
 }
 
-function Invite({ raceUuid }: { raceUuid: string }) {
+/** What an invitation grants, in words: "Laps (counter), Check-in · Waves 1, 2". */
+function accessSummary(t: ReturnType<typeof useTranslation>["t"], roles: MemberRole[], permissions: MemberPermissions): string {
+  const labels = ROLE_LABEL(t);
+  const parts = [roles.length ? roles.map((r) => labels[r]).join(", ") : t("live.noRoles", "No role")];
+  parts.push(permissions.waves?.length ? t("live.wavesList", "Waves {{list}}", { list: permissions.waves.join(", ") }) : t("live.allWaves", "All waves"));
+  if (permissions.screens && Object.keys(permissions.screens).length) parts.push(t("live.customScreens", "custom screens"));
+  return parts.join(" · ");
+}
+
+export function Invite({ raceUuid, isOwner }: { raceUuid: string; isOwner: boolean }) {
   const { t } = useTranslation();
   const [emails, setEmails] = useState("");
   const [groups, setGroups] = useState<{ id: string; name: string; contactIds: string[] }[]>([]);
   const [contacts, setContacts] = useState<{ id: string; name: string; email: string | null }[]>([]);
   const [groupIds, setGroupIds] = useState<string[]>([]);
   const [contactIds, setContactIds] = useState<string[]>([]);
-  const [link, setLink] = useState<{ url: string; qrSvg: string } | null>(null);
-  const [sent, setSent] = useState<number | null>(null);
+  /** Every link made in this session, newest first, each with the access it carries. */
+  const [links, setLinks] = useState<{ url: string; qrSvg: string; access: string }[]>([]);
+  const [sent, setSent] = useState<{ n: number; access: string } | null>(null);
+  // Remounting an editor puts its roles/waves back to the default, so the NEXT invitation
+  // never silently carries the previous one's extra roles.
+  const [emailEditorKey, setEmailEditorKey] = useState(0);
+  const [linkEditorKey, setLinkEditorKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [newGroup, setNewGroup] = useState("");
 
@@ -305,11 +384,14 @@ function Invite({ raceUuid }: { raceUuid: string }) {
     try {
       const list = emails.split(/[\s,;]+/).map((e) => e.trim()).filter(Boolean);
       const r = await team.invite(raceUuid, { emails: asLink ? [] : list, groupIds: asLink ? [] : groupIds, contactIds: asLink ? [] : contactIds, link: asLink, maxUses: asLink ? 20 : 1, roles, permissions });
+      const access = accessSummary(t, roles, permissions);
       if (asLink) {
         const l = r.invitations.find((i) => i.link);
-        if (l) setLink({ url: l.url, qrSvg: l.qrSvg });
+        if (l) setLinks((cur) => [{ url: l.url, qrSvg: l.qrSvg, access }, ...cur]);
+        setLinkEditorKey((k) => k + 1);
       } else {
-        setSent(r.invitations.length);
+        setSent({ n: r.invitations.length, access });
+        setEmailEditorKey((k) => k + 1);
         // Remember new addresses in the directory for next time.
         for (const e of list) await directory.addContact("", e).catch(() => {});
         setEmails("");
@@ -324,6 +406,10 @@ function Invite({ raceUuid }: { raceUuid: string }) {
     <div className={styles.card}>
       <h2 className={styles.subtitle}>{t("live.invite", "Invite commissaires")}</h2>
       <textarea className={styles.textarea} dir="ltr" placeholder={t("live.inviteEmails", "Email addresses (comma or new line)")} value={emails} onChange={(e) => setEmails(e.target.value)} />
+      {/* Email invitations need a VERIFIED email on the account; a password sign-up isn't verified yet. */}
+      <p className={styles.muted} data-testid="invite-email-hint">
+        {t("live.inviteEmailHint", "An email invitation can be accepted only by an account that verified that email. For judges signing up now with a password, use \"Create link + QR\" below.")}
+      </p>
       {groups.length > 0 && (
         <>
           <span className={styles.muted}>{t("live.fromGroups", "From your groups")}</span>
@@ -351,16 +437,23 @@ function Invite({ raceUuid }: { raceUuid: string }) {
         </>
       )}
       {error && <p className={styles.error} dir="auto">{error}</p>}
-      {sent !== null && <p className={styles.muted}>{t("live.invitesSent", "{{n}} invitation(s) sent", { n: sent })}</p>}
-      <AccessEditor raceUuid={raceUuid} initialRoles={["counter"]} initialPermissions={{}} saveLabel={t("live.sendInvites", "Send invitations")} onSave={(r, p) => void send(r, p, false)} />
-      <AccessEditor raceUuid={raceUuid} initialRoles={["viewer"]} initialPermissions={{}} saveLabel={t("live.makeLink", "Create link + QR")} onSave={(r, p) => void send(r, p, true)} />
-      {link && (
-        <div className={styles.item}>
+      {sent !== null && (
+        <p className={styles.muted} dir="auto" data-testid="invites-sent">
+          {t("live.invitesSent", "{{n}} invitation(s) sent", { n: sent.n })} · {sent.access}
+        </p>
+      )}
+      <AccessEditor key={`email-${emailEditorKey}`} raceUuid={raceUuid} initialRoles={["counter"]} initialPermissions={{}} ownerChoices={isOwner} saveLabel={t("live.sendInvites", "Send invitations")} onSave={(r, p) => void send(r, p, false)} />
+      <AccessEditor key={`link-${linkEditorKey}`} raceUuid={raceUuid} initialRoles={["viewer"]} initialPermissions={{}} ownerChoices={isOwner} saveLabel={t("live.makeLink", "Create link + QR")} onSave={(r, p) => void send(r, p, true)} />
+      {links.map((link) => (
+        <div key={link.url} className={styles.item} data-testid="invite-link">
+          <span className={styles.badge} dir="auto" data-testid="invite-link-access">
+            {t("live.linkGrants", "This link gives:")} {link.access}
+          </span>
           <div className={styles.qr} dangerouslySetInnerHTML={{ __html: link.qrSvg }} />
           <input className={styles.input} dir="ltr" readOnly value={link.url} onFocus={(e) => e.currentTarget.select()} />
           <button className={styles.secondary} onClick={() => void navigator.clipboard?.writeText(link.url)}>{t("live.copy", "Copy link")}</button>
         </div>
-      )}
+      ))}
       <div className={styles.row}>
         <input className={styles.input} style={{ flex: 1 }} dir="auto" placeholder={t("live.newGroup", "New group, e.g. Federation A")} value={newGroup} onChange={(e) => setNewGroup(e.target.value)} />
         <button

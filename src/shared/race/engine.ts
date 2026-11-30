@@ -20,10 +20,12 @@
  * it lists riders in `rederive`, the caller loads those riders' marks and calls
  * `deriveRider` for each, then `rankRiders`. Pure TypeScript.
  */
-import type { RaceAction } from "./actions";
+import { RIDER_NAME_FIELDS, type RaceAction } from "./actions";
 import { RACE_INFO_FIELDS, RIDER_IDENTITY_FIELDS } from "./state";
 import type { CategoryUuid, LapDetail, RaceState, RiderUuid, SharedCategory, SharedRider } from "./state";
 import { crossingFinishes, groupPhase, NO_GROUP_PHASE, type GroupPhase, type PhaseRider } from "./finishPhases";
+import { NOT_REMOVED, removalPatch } from "./classification/removal";
+import { orderWithRemovals } from "./classification/rankWithRemovals";
 
 /** The legacy minimum (60 s); a race's own is raceMinLapMs(state). */
 export const MIN_LAP_MS = 60_000;
@@ -61,6 +63,14 @@ export const categoryKey = (name: string, sub: string | null | undefined) => `${
 export const categoryOfRider = (state: RaceState, r: Pick<SharedRider, "category" | "subCategory">): SharedCategory | undefined =>
   Object.values(state.categories).find((c) => categoryKey(c.name, c.subCategory) === categoryKey(r.category, r.subCategory));
 
+/**
+ * 0.3 rider lock: true once the rider's wave has had its actual GO (their category has a
+ * `startedAt`). Before that — creation, check-in, standing — rider data stays editable.
+ * FINISHED riders are always started, so they are always locked.
+ */
+export const riderStarted = (state: RaceState, r: Pick<SharedRider, "category" | "subCategory">): boolean =>
+  categoryOfRider(state, r)?.startedAt != null;
+
 const ridersOfCategory = (state: RaceState, c: SharedCategory): SharedRider[] =>
   Object.values(state.riders).filter((r) => categoryKey(r.category, r.subCategory) === categoryKey(c.name, c.subCategory));
 
@@ -88,7 +98,8 @@ export function groupPhaseOf(state: RaceState, c: SharedCategory, except?: Rider
         laps: effectiveTotalLaps(cat, r),
         crossings: r.lapsDetails.slice(0, r.lapsCounter).map((l) => Date.parse(l.endTime)).filter((t) => Number.isFinite(t)).sort((a, b) => a - b),
         finished: r.raceStatus === "finished",
-        out: OUT.has(r.status),
+        // A rider removed under the UCI rules is off the course: never a trigger for the group's bell or finish.
+        out: OUT.has(r.status) || !!r.removedRule,
       });
     }
   }
@@ -141,8 +152,12 @@ export function deriveRider(state: RaceState, riderUuid: RiderUuid, marks: reado
   // confirmed by a commissaire, so it neither is filtered nor filters the next tap.
   let lastTapped: number | null = null;
   let finished = false;
+  // UCI removal: once the commissaire removed the rider, later crossings no longer count (they stay in
+  // the log, and a reinstatement counts them again). A lap-count correction is a human decision and is kept.
+  const removedCutoff = r.removedRule && r.removedAt != null ? r.removedAt : null;
 
   for (const m of sorted) {
+    if (removedCutoff !== null && m.type !== "LapCountCorrection" && m.at > removedCutoff) continue;
     if (m.type === "LapCountCorrection") {
       // Sets the count as of this moment: earlier laps are absorbed, later ones count on.
       count = Math.max(0, Math.floor(m.laps ?? 0));
@@ -178,9 +193,10 @@ export function deriveRider(state: RaceState, riderUuid: RiderUuid, marks: reado
   const closedOut = r.status === "finished"; // wave closed while on track (StartManager close-out)
   const isOut = OUT.has(r.status);
   const started = startMs !== null;
+  const removed = !!r.removedRule; // taken off the course by the commissaire: out of the running board, still classified
   const raceStatus: SharedRider["raceStatus"] = isOut
     ? started || count > 0 ? "finished" : "upcoming"
-    : finished || closedOut
+    : finished || closedOut || removed
       ? "finished"
       : started
         ? "running"
@@ -195,6 +211,7 @@ export function deriveRider(state: RaceState, riderUuid: RiderUuid, marks: reado
     elapsedLastLap: last ? last.lapTime : null,
     elapsedTimeFromStart: last && startMs !== null ? formatTime((Date.parse(last.endTime) - startMs) / 1000) : null,
     raceStatus,
+    ...(removed ? { removedLaps: count } : {}),
   };
   let changed = false;
   for (const [k, v] of Object.entries(next)) {
@@ -224,7 +241,8 @@ export function rankRiders(state: RaceState): RiderUuid[] {
     const k = categoryKey(r.category, r.subCategory);
     groups.set(k, [...(groups.get(k) ?? []), r]);
   }
-  for (const g of groups.values()) g.sort(byPlace).forEach((r, i) => pos.set(r.uuid, [i + 1, 0]));
+  // orderWithRemovals returns the SAME array when nobody in the category is removed: no change for them.
+  for (const g of groups.values()) orderWithRemovals(g.sort(byPlace)).forEach((r, i) => pos.set(r.uuid, [i + 1, 0]));
   [...active].sort(byPlace).forEach((r, i) => pos.get(r.uuid)![1] = i + 1);
   const changed: RiderUuid[] = [];
   for (const r of Object.values(state.riders)) {
@@ -295,6 +313,9 @@ export function applyAction(state: RaceState, action: RaceAction, atMs: number):
       const r = rider(p.riderUuid);
       if (!r) return notApplied("invalid");
       if (isIgnored(categoryOfRider(state, r))) return notApplied("locked"); // ignored wave: no timing
+      // UCI removal: a crossing AFTER the removal cannot count, so it is refused visibly (listed as "not applied")
+      // instead of looking accepted. One timed before the removal (an offline lap that arrives late) still counts.
+      if ((action.type === "AddLap" || action.type === "RiderFinished") && r.removedRule && r.removedAt != null && atMs > r.removedAt) return notApplied("locked");
       if (action.type === "LapCountCorrection" && (!Number.isInteger(action.payload.laps) || action.payload.laps < 0)) return notApplied("invalid");
       ch.rederive.add(r.uuid);
       return { applied: true, changes: ch };
@@ -314,10 +335,44 @@ export function applyAction(state: RaceState, action: RaceAction, atMs: number):
       return { applied: true, changes: ch };
     }
 
+    case "RiderRemoved": {
+      const r = rider(p.riderUuid);
+      if (!r) return notApplied("invalid");
+      const cat = categoryOfRider(state, r);
+      if (isIgnored(cat)) return notApplied("locked");
+      const rule = action.payload.rule;
+      if (rule === null) {
+        // Reinstatement: always allowed (even if the rule was switched off meanwhile); a rider who is not removed is a no-op.
+        if (!r.removedRule) return { applied: true, changes: ch };
+        Object.assign(r, NOT_REMOVED);
+        touch(r);
+        ch.rederive.add(r.uuid);
+        return { applied: true, changes: ch };
+      }
+      if (!cat) return notApplied("invalid");
+      // Only where the organizer enabled that rule for the category, and never for DNF/DSQ/DNS.
+      if ((rule === "pct80" && !cat.rule80) || (rule === "lapped" && !cat.ruleLapped)) return notApplied("locked");
+      if (OUT.has(r.status)) return notApplied("locked");
+      if (r.removedRule) {
+        // Correcting the rule of an existing removal keeps its time and order.
+        r.removedRule = rule;
+      } else {
+        if (r.raceStatus !== "running") return notApplied("locked"); // only a rider still on the course can be removed
+        const removedInCategory = ridersOfCategory(state, cat).filter((x) => !!x.removedRule);
+        Object.assign(r, removalPatch(rule, { atMs, lapsCounter: r.lapsCounter }, removedInCategory));
+      }
+      touch(r);
+      ch.rederive.add(r.uuid);
+      return { applied: true, changes: ch };
+    }
+
     case "WaveStarted": {
       const heat = action.payload.heat;
       const running = Object.values(state.categories).find((c) => c.status === "running" && c.heat !== heat);
-      if (running) return notApplied("locked"); // one wave at a time
+      // One wave at a time is the default. Starting while another wave is on course needs the commissaire's explicit
+      // confirmation (payload.overlap): the riders of the earlier wave stay on their wave, nothing is closed for them.
+      const overlap = action.payload.overlap === true;
+      if (running && !overlap) return notApplied("locked");
       const wanted = action.payload.categoryUuids;
       // A category with no wave yet (heat null/0: the app derives its wave from the start
       // time) is started when the Device names it, and takes this wave from then on.
@@ -328,8 +383,9 @@ export function applyAction(state: RaceState, action: RaceAction, atMs: number):
         (c) => inWave(c) && !c.ignored && c.status !== "running" && c.status !== "finished" && (!wanted || wanted.includes(c.uuid)),
       );
       if (cats.length === 0) return { applied: true, changes: ch }; // first start wins; nothing left to start
-      // Close out riders of already-finished categories still on track (prior-wave sweep).
-      for (const r of Object.values(state.riders)) {
+      // Close out riders of already-finished categories still on track (prior-wave sweep). Never on a confirmed overlap:
+      // starting another wave must not close unfinished riders.
+      for (const r of overlap ? [] : Object.values(state.riders)) {
         if (r.raceStatus !== "running") continue;
         if (categoryOfRider(state, r)?.status === "finished") {
           if (!OUT.has(r.status)) r.status = "finished";
@@ -405,7 +461,7 @@ export function applyAction(state: RaceState, action: RaceAction, atMs: number):
       state.categories[n.uuid] = {
         uuid: n.uuid, raceUuid: state.race.uuid, name: n.name, subCategory: n.subCategory ?? null, laps: n.laps ?? null,
         startTime: n.startTime ?? null, isConnected: false, color: n.color ?? null, heat: n.heat ?? null, status: "upcoming",
-        linkedFinish: null, linkGroup: n.linkGroup ?? null, ignored: false, bibColor: n.bibColor ?? null, bibTextColor: n.bibTextColor ?? null,
+        linkedFinish: null, linkGroup: n.linkGroup ?? null, ignored: false, rule80: n.rule80 ?? false, ruleLapped: n.ruleLapped ?? false, bibColor: n.bibColor ?? null, bibTextColor: n.bibTextColor ?? null,
         startedAt: null, finishedAt: null, importOrder: n.importOrder ?? null,
       };
       ch.categories.add(n.uuid);
@@ -465,13 +521,18 @@ export function applyAction(state: RaceState, action: RaceAction, atMs: number):
       const { riders, categories } = action.payload;
       const bibs = riders.map((r) => r.bibNumber).filter((b) => b != null);
       if (new Set(bibs).size !== bibs.length || riders.some((r) => state.riders[r.uuid] || bibTaken(state, r.bibNumber))) return notApplied("invalid");
+      // Each audited renumbering must describe a rider of THIS import, with the bib it now has.
+      for (const c of action.payload.bibCorrections ?? []) {
+        const n = riders.find((r) => r.uuid === c.riderUuid);
+        if (!n || n.bibNumber !== c.correctedBib || c.originalBib === c.correctedBib) return notApplied("invalid");
+      }
       for (const n of categories) {
         // Only categories that don't exist yet; existing ones are never rebuilt.
         if (Object.values(state.categories).some((c) => categoryKey(c.name, c.subCategory) === categoryKey(n.name, n.subCategory ?? null))) continue;
         state.categories[n.uuid] = {
           uuid: n.uuid, raceUuid: state.race.uuid, name: n.name, subCategory: n.subCategory ?? null, laps: n.laps ?? null,
           startTime: n.startTime ?? null, isConnected: false, color: n.color ?? null, heat: n.heat ?? null, status: "upcoming",
-          linkedFinish: null, linkGroup: n.linkGroup ?? null, ignored: false, bibColor: n.bibColor ?? null, bibTextColor: n.bibTextColor ?? null,
+          linkedFinish: null, linkGroup: n.linkGroup ?? null, ignored: false, rule80: n.rule80 ?? false, ruleLapped: n.ruleLapped ?? false, bibColor: n.bibColor ?? null, bibTextColor: n.bibTextColor ?? null,
           startedAt: null, finishedAt: null, importOrder: n.importOrder ?? null,
         };
         ch.categories.add(n.uuid);
@@ -492,9 +553,12 @@ export function applyAction(state: RaceState, action: RaceAction, atMs: number):
         if (!(RIDER_IDENTITY_FIELDS as readonly string[]).includes(k)) return notApplied("invalid"); // derived fields are never edited
         changes[k] = v;
       }
+      // 0.3: once the rider's wave has had its GO (category startedAt), normal edits are refused.
+      if (riderStarted(state, r)) return notApplied("locked");
       if ("bibNumber" in changes && bibTaken(state, changes.bibNumber as number | null, r.uuid)) return notApplied("invalid");
       const moving = "category" in changes || "subCategory" in changes;
       if (moving && r.lapsCounter > 0) return notApplied("locked");
+      if (moving && riderStarted(state, { ...r, ...changes } as typeof r)) return notApplied("locked"); // can't move into a started wave
       Object.assign(r, changes);
       if (moving) {
         const c = categoryOfRider(state, r);
@@ -505,10 +569,27 @@ export function applyAction(state: RaceState, action: RaceAction, atMs: number):
       return { applied: true, changes: ch };
     }
 
+    case "RiderNameCorrected": {
+      // 0.3.5: the audited name fix — allowed before AND after GO (permission: results.update, see access.ts).
+      const r = rider(p.riderUuid);
+      if (!r) return notApplied("invalid");
+      const entries = Object.entries(action.payload.changes);
+      if (entries.length === 0 || !String(action.payload.reason ?? "").trim()) return notApplied("invalid");
+      for (const [k, v] of entries) {
+        if (!(RIDER_NAME_FIELDS as readonly string[]).includes(k)) return notApplied("invalid");
+        if (k !== "middleName" && !String(v ?? "").trim()) return notApplied("invalid");
+      }
+      if (!String(action.payload.changes.firstName ?? r.firstName ?? "").trim() && !String(action.payload.changes.lastName ?? r.lastName ?? "").trim()) return notApplied("invalid");
+      Object.assign(r, action.payload.changes);
+      touch(r);
+      return { applied: true, changes: ch };
+    }
+
     case "RiderDeleted": {
       const r = rider(p.riderUuid);
       if (!r) return notApplied("invalid");
       if (r.lapsCounter > 0) return notApplied("locked"); // riders with laps get a status instead
+      if (riderStarted(state, r)) return notApplied("locked"); // 0.3: no deletes after the wave's GO
       delete state.riders[r.uuid];
       ch.removedRiders.push(r.uuid);
       return { applied: true, changes: ch };
@@ -557,7 +638,8 @@ export function applyAction(state: RaceState, action: RaceAction, atMs: number):
     case "MemberChanged":
     case "Finalized":
     case "Amended":
-      // Handled by the Server's membership and official-results services.
+    case "RaceAdmin":
+      // Handled by the Server's membership and official-results services (RaceAdmin: audit only).
       return { applied: true, changes: ch };
   }
 }

@@ -13,11 +13,13 @@ import {
   Users
 } from "lucide-react";
 import { effectiveRaceStatus } from "@/utils/raceStatus";
+import { isNotFinished } from "@/utils/raceDashboard";
+import { STATUS_LABEL as LABELS } from "@/utils/statusLabels";
 
 const STATUS_LABEL: Record<string, string> = {
-  running: "Live",
-  upcoming: "Upcoming",
-  finished: "Finished"
+  running: LABELS.running,
+  upcoming: LABELS.upcoming,
+  finished: LABELS.finished
 };
 
 const RaceCard: React.FC<RaceCardProps> = ({
@@ -43,6 +45,7 @@ const RaceCard: React.FC<RaceCardProps> = ({
   const resolvedImage = resolveRaceImage(image);
 
   const statusKey = effectiveRaceStatus(status, date);
+  const notFinished = !finalized && isNotFinished({ status, finalized, date, time });
 
   const handleFavorite = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -84,9 +87,9 @@ const RaceCard: React.FC<RaceCardProps> = ({
               🔒 Final
             </span>
           ) : (
-            <span className={`${styles.badge} ${styles[`badge_${statusKey}`]}`}>
-              {status === "running" && <span className={styles.dot} />}
-              {STATUS_LABEL[statusKey]}
+            <span className={`${styles.badge} ${styles[`badge_${statusKey}`]}`} data-testid={notFinished ? "race-not-finished-badge" : undefined}>
+              {status === "running" && !notFinished && <span className={styles.dot} />}
+              {notFinished ? "Not finished" : STATUS_LABEL[statusKey]}
             </span>
           )}
         </div>
