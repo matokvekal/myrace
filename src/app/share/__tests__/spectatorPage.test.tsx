@@ -151,7 +151,7 @@ describe("public navigation", () => {
     await flush();
     // Buttons other than the rider rows (which only expand details) and the tabs: Refresh, TV mode, Podium.
     const controls = screen.getAllByRole("button").filter((b) => b.getAttribute("data-testid") !== "share-rider-row");
-    expect(controls.map((b) => b.getAttribute("data-testid"))).toEqual(["share-refresh", "share-tv", "share-podium-toggle"]);
+    expect(controls.map((b) => b.getAttribute("data-testid"))).toEqual(["share-refresh", "share-race", "share-tv", "share-podium-toggle"]);
     // 2.0: the only inputs are the two presentation filters (checkboxes) — no text inputs.
     expect([...document.querySelectorAll("input")].map((i) => i.type)).toEqual(["checkbox", "checkbox"]);
     fireEvent.click(screen.getByTestId("share-tab-race"));
