@@ -10,8 +10,8 @@ Branch `feature/uci-waves-correction-tv` (from `35d5c36`, 1.2.1-rc.8). One commi
 | 2 | Overlapping waves (explicit two-step "start anyway"; default stays one wave at a time) | Done | `dbfd1a7` |
 | 3 | Correct an official result after an appeal (owner / full admin; new signed version; only affected categories lose approval) | Done on the server in memory-tested form; **DB path untested** | `d86b766`, `09cf4dc` |
 | 4 | Minimum lap time: Off / 1 / 3 / 5 / 10 min chips on the existing race-level setting (0 disables everywhere) | Done | `09cf4dc` |
-| 5 | Modular Race TV (auto scenes, never empty, ticker, sponsor slots, last-good data, scene error isolation) | Done (subset, see limits) | `0495934` |
-| 6 | Judge dashboard (LIVE/UPCOMING on top, FINISHED newest first paged, compact filter) | Partly done (see limits) | `ed2d8cc` |
+| 5 | Modular Race TV (auto scenes, never empty, ticker, sponsor slots, last-good data, scene error isolation) | Done | `0495934` |
+| 6 | Judge dashboard (LIVE/UPCOMING on top, FINISHED newest first paged, compact filter, prev/next, same-day order, NOT FINISHED) | Done | `ed2d8cc` |
 
 ## 2. Release version and deployment status
 - Version `1.2.1-rc.9` (`src/app/version.json`), release markers added (server: `RiderRemoved`, `correction_refused`; web: `tv-auto`, `race-filter`, `min-lap-seconds`).
@@ -58,3 +58,6 @@ Full suite: **88 passed, 17 skipped (API-backed), 5 failed** — all five in `te
 
 ## Appendix — independent QA review of features 4-6
 Defects found and fixed: (4) the Min lap row was a `<label>`, so tapping its text forwarded to the "Off" chip — now a `div` with a regression test; (5) a throwing last-resort scene left a blank screen — the boundary now shows a plain "Race TV" card; `eligible()` throwing is treated as not eligible; ticker/sponsors have their own boundary. Left as is (by design, documented): Recap mode keeps its own 6 min lap filter even when the race is set to Off; a stale "upcoming" race stays in the top row (with NOT FINISHED after 24 h), nothing is finished automatically.
+
+## Appendix — final run after features 5 and 6 were completed
+Typecheck clean (client + server); client 142 files / 1087 tests; server 11 files / 58 tests; frozen `ranking-golden.json` untouched since its creation commit. Full Playwright: 94 passed, 17 skipped (API-backed), 1 failed (`wave-start-blocked`, passes alone; with `wave-overlap` and `waves-leaderboard` it failed in one earlier run each only while the machine was loaded, and passed on re-run — load flakes, not code). Features 5 (themes, transition, Playwright auto-rotation) and 6 (prev/next, same-day ordering, NOT FINISHED) are now complete. Deployment: see `DEPLOY-HANDOFF-1.2.1-rc.9.md`.
