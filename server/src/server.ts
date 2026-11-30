@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
-import { closePool, pool } from "./db/pool.js";
+import { closePool, db, pool } from "./db/pool.js";
 import { checkSchema } from "./db/migrate.js";
 import { logger } from "./lib/core.js";
 import { attachRealtime, closeRealtime } from "./realtime/socket.js";
@@ -17,6 +17,17 @@ const stop = async (msg: string, details: object) => {
 // migrated by hand (server/sql), and the API refuses to start until every file is
 // applied and every required table exists. There is no fallback database.
 try {
+  if (env.DEPLOYMENT_ENV === "test") {
+    const identity = await db.one<{ database: string; role: string }>(
+      "SELECT current_database() AS database, current_user AS role",
+    );
+    if (identity?.database !== "commissire_test" || identity.role !== "commissaire_test_app") {
+      await stop("TEST backend connected to an unexpected PostgreSQL identity", {
+        database: identity?.database,
+        role: identity?.role,
+      });
+    }
+  }
   const schema = await checkSchema(pool);
   if (schema.missingMigrations.length) {
     await stop(`database is missing migrations — run them by hand, in order: ${schema.missingMigrations.join(", ")}`, { missing: schema.missingMigrations });

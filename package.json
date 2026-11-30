@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build && node scripts/verify-dist.mjs --prune",
+    "build:test": "node scripts/build-test-frontend.mjs",
     "verify:dist": "node scripts/verify-dist.mjs",
     "preview": "vite preview",
     "lint": "eslint . --ext .ts,.tsx",
@@ -14,6 +15,7 @@
     "test": "npm run test:unit && npm run test:sync && playwright test",
     "test:full": "playwright test full-race-e2e",
     "test:e2e": "playwright test",
+    "test:simulator": "node scripts/run-test-simulator.mjs",
     "test:e2e:headed": "playwright test --headed",
     "test:sync": "node scripts/sync-playwright-inventory.mjs",
     "test:list": "playwright test --list",

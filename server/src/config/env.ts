@@ -55,6 +55,7 @@ const list = z
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  DEPLOYMENT_ENV: z.enum(["development", "test", "production"]).optional(),
   PORT: z.coerce.number().int().positive().default(4000),
   // Interface to listen on. Production behind Nginx: 127.0.0.1, so only the proxy reaches the API.
   // Unset: every interface (local development).
@@ -106,6 +107,7 @@ export function parseEnv(vars: NodeJS.ProcessEnv = process.env): Env {
     throw new Error(`Invalid server configuration — ${problems}`);
   }
   const env = result.data;
+  const deploymentEnv = env.DEPLOYMENT_ENV ?? (env.NODE_ENV === "test" ? "development" : env.NODE_ENV);
   if (env.NODE_ENV === "production" && env.MAIL_TRANSPORT === "smtp" && !env.SMTP_URL) {
     throw new Error("Invalid server configuration — SMTP_URL is required when MAIL_TRANSPORT=smtp");
   }
@@ -125,7 +127,31 @@ export function parseEnv(vars: NodeJS.ProcessEnv = process.env): Env {
       throw new Error("Invalid server configuration — tests run only against a dedicated test database (name ending in _test, on this machine unless TEST_DATABASE_ALLOW_REMOTE=1)");
     }
   }
-  return env;
+  if (deploymentEnv === "test") {
+    let database: URL;
+    try {
+      database = new URL(env.DATABASE_URL);
+    } catch {
+      throw new Error("Invalid TEST deployment — DATABASE_URL must identify commissire_test on 127.0.0.1 as commissaire_test_app");
+    }
+    if (
+      env.NODE_ENV !== "production" ||
+      database.hostname !== "127.0.0.1" ||
+      decodeURIComponent(database.pathname.replace(/^\//, "")) !== "commissire_test" ||
+      decodeURIComponent(database.username) !== "commissaire_test_app" ||
+      env.HOST !== "127.0.0.1" ||
+      env.PORT !== 5100 ||
+      env.APP_URL !== "https://test.commissaire.us" ||
+      env.CORS_ORIGINS.length !== 1 ||
+      env.CORS_ORIGINS[0] !== "https://test.commissaire.us" ||
+      env.MAIL_TRANSPORT !== "log" ||
+      env.SMS_ENABLED ||
+      env.TRIAL_ACCESS_ENABLED
+    ) {
+      throw new Error("Invalid TEST deployment — require the dedicated loopback database, role, port 5100, TEST origin and disabled external messaging");
+    }
+  }
+  return { ...env, DEPLOYMENT_ENV: deploymentEnv };
 }
 
 export const env: Env = parseEnv();

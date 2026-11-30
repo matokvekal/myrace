@@ -1,5 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
 
+if (process.env.COMMISSAIRE_TEST_UI_ONLY === "1") {
+  const target = new URL(process.env.E2E_BASE_URL ?? "");
+  const forbidden = ["E2E_API_URL", "MULTIUSER_API", "E2E_PG_URL", "DATABASE_URL", "TEST_DATABASE_URL", "COMMISSAIRE_DATABASE_URL", "MULTIUSER_E2E"];
+  const configured = forbidden.filter((key) => process.env[key]);
+  if (target.origin !== "https://test.commissaire.us" || configured.length) {
+    throw new Error(`UI-only TEST runs require https://test.commissaire.us and no direct API/database test variables${configured.length ? ` (found: ${configured.join(", ")})` : ""}`);
+  }
+}
+
 /**
  * Playwright config for Commissaire E2E tests.
  * Boots the Vite dev server (port 3000) and drives the app in Chromium.

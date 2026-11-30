@@ -36,8 +36,14 @@ export function createApp() {
   app.get("/api/v1/health", async (_req, res) => {
     await db.one("SELECT 1");
     // release: the deployed commit (PM2 sets it from the release's REVISION); deployments check it.
-    // resultsSigning: Finish Race can sign official results ("ok"); no key material.
-    res.json({ ok: true, time: Date.now(), release: process.env.COMMISSAIRE_RELEASE ?? "dev", resultsSigning: signingKeyStatus() });
+    res.json({
+      ok: true,
+      time: Date.now(),
+      release: process.env.COMMISSAIRE_RELEASE ?? "dev",
+      environment: env.DEPLOYMENT_ENV,
+      // Finish Race can sign official results ("ok"); deploy checks read this. No key material.
+      resultsSigning: signingKeyStatus(),
+    });
   });
   // Clock alignment over HTTP (AD-9); the socket has a "time" event too.
   app.get("/api/v1/time", (_req, res) => res.json({ now: Date.now() }));
