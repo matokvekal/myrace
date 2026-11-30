@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, Suspense, lazy } from "react";
+import { useState, useEffect, useMemo, useRef, Suspense, lazy } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import CreateRaceGate, { type GateState } from "./components/createRaceGate/CreateRaceGate";
@@ -14,7 +14,7 @@ import { FINISHED_PAGE, isFiltering, NO_FILTER, organizeRaces, yearsOf, type Das
 import DownloadRace from "./components/downloadRace/DownloadRace";
 import CloudRacesSection from "@/components/cloud/CloudRacesSection";
 import Button from "@/components/ui/Button";
-import { ListFilter } from "lucide-react";
+import { ListFilter, ChevronLeft, ChevronRight } from "lucide-react";
 import useRaceStore from "@/stores/racesStore";
 import useRiderStore from "@/stores/ridersStore";
 import { initIndexedDB } from "@/stores/indexDb/indexedDbHelper";
@@ -181,6 +181,16 @@ const MainPage = () => {
   const isEmpty = loaded && races.length === 0;
 
   // Home: LIVE / UPCOMING always on top (all of them); FINISHED below, newest first, a page at a time (utils/raceDashboard.ts)
+  const activeRowRef = useRef<HTMLDivElement | null>(null);
+  /** Previous / next race of the LIVE + UPCOMING row (one tile at a time, snapping). */
+  const scrollActive = (dir: -1 | 1) => {
+    const row = activeRowRef.current;
+    if (!row) return;
+    const tile = row.firstElementChild as HTMLElement | null;
+    const step = (tile?.offsetWidth ?? 160) + 13;
+    if (typeof row.scrollBy === "function") row.scrollBy({ left: dir * step, behavior: "smooth" });
+    else row.scrollLeft += dir * step;
+  };
   const dash = useMemo(() => organizeRaces(races, dashFilter), [races, dashFilter]);
   const dashYears = useMemo(() => yearsOf(races), [races]);
 
@@ -363,7 +373,13 @@ const MainPage = () => {
               </div>
             </div>
 
-            <div className={styles.tileRow} data-testid="dash-active">
+            {dash.active.length > 1 && (
+              <div className={styles.dashNav} data-testid="dash-nav">
+                <button type="button" className={styles.seeAllBtn} onClick={() => scrollActive(-1)} aria-label={t("main.prevRace", "Previous race")} data-testid="dash-prev"><ChevronLeft width={16} height={16} aria-hidden="true" /></button>
+                <button type="button" className={styles.seeAllBtn} onClick={() => scrollActive(1)} aria-label={t("main.nextRace", "Next race")} data-testid="dash-next"><ChevronRight width={16} height={16} aria-hidden="true" /></button>
+              </div>
+            )}
+            <div className={styles.tileRow} data-testid="dash-active" ref={activeRowRef}>
               {dash.active.map((race) => (
                 <RaceTile
                   key={race.uuid}

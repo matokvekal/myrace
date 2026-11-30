@@ -3,6 +3,8 @@
  * (below, newest first, paged), plus the compact filter. Pure presentation rules over the race list: nothing here changes
  * a race or its status.
  */
+import { liveWindowExpired } from "../../shared/race/guestPolling";
+
 export type DashStatus = "live" | "upcoming" | "finished";
 
 export interface DashRace {
@@ -10,6 +12,8 @@ export interface DashRace {
   uuid: string;
   name: string;
   date?: string | null;
+  /** Start time "HH:MM" - orders several races of the same day. */
+  time?: string | null;
   location?: string | null;
   status?: string | null;
   finalized?: unknown;
@@ -30,8 +34,21 @@ export function dashStatus(r: Pick<DashRace, "status" | "finalized">): DashStatu
   return r.status === "running" ? "live" : "upcoming";
 }
 
-const byNewest = (a: DashRace, b: DashRace) => parseRaceDate(b.date) - parseRaceDate(a.date) || b.id - a.id;
-const bySoonest = (a: DashRace, b: DashRace) => parseRaceDate(a.date) - parseRaceDate(b.date) || a.id - b.id;
+/** "HH:MM" -> minutes (0 when unknown). */
+const minutesOf = (t: string | null | undefined): number => {
+  const m = (t ?? "").match(/^(\d{1,2}):(\d{2})/);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+};
+// Several races on one day each keep their own tile, ordered by their start time.
+const byNewest = (a: DashRace, b: DashRace) => parseRaceDate(b.date) - parseRaceDate(a.date) || minutesOf(b.time) - minutesOf(a.time) || b.id - a.id;
+const bySoonest = (a: DashRace, b: DashRace) => parseRaceDate(a.date) - parseRaceDate(b.date) || minutesOf(a.time) - minutesOf(b.time) || a.id - b.id;
+
+/**
+ * NOT FINISHED: the race was never finished (Finish Race) and its 24 h LIVE window is over. An indication only: the status,
+ * the race and its data are not changed.
+ */
+export const isNotFinished = (r: Pick<DashRace, "status" | "finalized" | "date" | "time">, now: number = Date.now()): boolean =>
+  dashStatus(r) !== "finished" && liveWindowExpired({ status: r.status, date: r.date, time: r.time }, [], now);
 
 export interface DashFilter {
   /** Empty = all three. */

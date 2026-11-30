@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dashStatus, isFiltering, matchesFilter, NO_FILTER, organizeRaces, yearsOf, type DashRace } from "../raceDashboard";
+import { isNotFinished, dashStatus, isFiltering, matchesFilter, NO_FILTER, organizeRaces, yearsOf, type DashRace } from "../raceDashboard";
 
 let n = 0;
 const race = (name: string, date: string, status: string | null, extra: Partial<DashRace> = {}): DashRace => ({ id: ++n, uuid: `u${n}`, name, date, status, ...extra });
@@ -57,5 +57,27 @@ describe("filter", () => {
 
   it("years offered are the ones present, newest first", () => {
     expect(yearsOf(list)).toEqual([2027, 2026, 2025]);
+  });
+});
+
+describe("same-day races and NOT FINISHED", () => {
+  it("several races on one day keep their own entries, ordered by start time", () => {
+    const a = race("Evening", "05/12/2026", "upcoming", { time: "18:00" });
+    const b = race("Morning", "05/12/2026", "upcoming", { time: "08:30" });
+    const c = race("Noon", "05/12/2026", "upcoming", { time: "12:00" });
+    expect(organizeRaces([a, b, c]).active.map((r) => r.name)).toEqual(["Morning", "Noon", "Evening"]);
+    const f1 = race("F-early", "05/12/2025", "finished", { time: "08:00" });
+    const f2 = race("F-late", "05/12/2025", "finished", { time: "17:00" });
+    expect(organizeRaces([f1, f2]).finished.map((r) => r.name)).toEqual(["F-late", "F-early"]);
+  });
+
+  it("an unfinished race whose 24 h window is over is NOT FINISHED; finished/finalized/in-window never are", () => {
+    const now = Date.parse("2026-12-10T12:00:00Z");
+    expect(isNotFinished({ status: "running", date: "05/12/2026", time: "09:00" }, now)).toBe(true);
+    expect(isNotFinished({ status: "upcoming", date: "05/12/2026", time: "09:00" }, now)).toBe(true);
+    expect(isNotFinished({ status: "running", date: "10/12/2026", time: "09:00" }, now)).toBe(false);
+    expect(isNotFinished({ status: "finished", date: "05/12/2026", time: "09:00" }, now)).toBe(false);
+    expect(isNotFinished({ status: "running", finalized: { t: 1 }, date: "05/12/2026", time: "09:00" }, now)).toBe(false);
+    expect(isNotFinished({ status: "upcoming", date: null, time: null }, now)).toBe(false);
   });
 });

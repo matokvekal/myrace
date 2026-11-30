@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { Heart } from "lucide-react";
 import type { RaceCardProps } from "@/types/types";
 import { effectiveRaceStatus } from "@/utils/raceStatus";
+import { isNotFinished } from "@/utils/raceDashboard";
 import { STATUS_LABEL as LABELS } from "@/utils/statusLabels";
 
 const STATUS_COLOR: Record<string, string> = {
@@ -23,6 +24,7 @@ const RaceTile: React.FC<RaceCardProps> = ({
   uuid,
   name,
   date,
+  time,
   image,
   status,
   ridersCount,
@@ -35,6 +37,7 @@ const RaceTile: React.FC<RaceCardProps> = ({
   const resolvedImage = resolveRaceImage(image);
 
   const statusKey = effectiveRaceStatus(status, date);
+  const notFinished = !finalized && isNotFinished({ status, finalized, date, time });
 
   const handleFavorite = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -49,12 +52,12 @@ const RaceTile: React.FC<RaceCardProps> = ({
         {/* A finalized race is locked — that beats the date-derived status. */}
         <span
           className={styles.statusBadge}
-          style={{ background: finalized ? "#e0a92c" : STATUS_COLOR[statusKey] }}
+          style={{ background: finalized ? "#e0a92c" : notFinished ? "#e0833c" : STATUS_COLOR[statusKey] }}
           title={finalized ? "Results are final and locked" : undefined}
-          data-testid={finalized ? "race-final-badge" : undefined}
+          data-testid={finalized ? "race-final-badge" : notFinished ? "race-not-finished-badge" : undefined}
         >
-          {!finalized && statusKey === "running" && <span className={styles.dot} />}
-          {finalized ? "🔒 Final" : STATUS_LABEL[statusKey]}
+          {!finalized && !notFinished && statusKey === "running" && <span className={styles.dot} />}
+          {finalized ? "🔒 Final" : notFinished ? "Not finished" : STATUS_LABEL[statusKey]}
         </span>
 
         <button className={`${styles.favBtn} ${isFavorite ? styles.favActive : ""}`} onClick={handleFavorite}>
