@@ -1,4 +1,10 @@
-# Release candidate 1.2.1-rc.9 — final QA report
+# Release candidate 1.2.1-rc.11 — final QA report
+
+## 0. BLOCKER to resolve first: production is on 1.2.1-rc.10 (`1c711ee`) and that commit is NOT in this branch
+- `git cat-file -t 1c711ee` fails in this repository and `git ls-remote origin` shows no commit `1c711ee`, no `rc.9`/`rc.10` tag and no branch whose `version.json` says rc.9/rc.10 (newest tag: `v1.2.1-rc.8`). The rc.10 source was never pushed to `origin`, so it could not be fetched, compared or merged from the Windows machine.
+- This branch is based on `35d5c36` (1.2.1-rc.8). Whatever rc.9 and rc.10 changed in production is therefore **not** included. Do not deploy rc.11 over rc.10 until that is merged: it would silently undo those changes.
+- To do (needs the rc.10 source pushed, e.g. `git push origin <rc10-branch>` from where it was built): `git merge 1c711ee` into `feature/uci-waves-correction-tv`, then check **migration numbers** (016 and 017 here may collide with migrations added in rc.9/rc.10 - renumber ours and update `server/deploy/release-markers.txt` and the `race_events_type_check` list if so), re-run the client/server/Playwright suites, and only then pack.
+- Until then this release is documented, committed and pushed, but is NOT deployable.
 
 Branch `feature/uci-waves-correction-tv` (from `35d5c36`, 1.2.1-rc.8). One commit per feature. **Not merged. Not deployed.**
 
@@ -14,7 +20,7 @@ Branch `feature/uci-waves-correction-tv` (from `35d5c36`, 1.2.1-rc.8). One commi
 | 6 | Judge dashboard (LIVE/UPCOMING on top, FINISHED newest first paged, compact filter, prev/next, same-day order, NOT FINISHED) | Done | `ed2d8cc` |
 
 ## 2. Release version and deployment status
-- Version `1.2.1-rc.9` (`src/app/version.json`), release markers added (server: `RiderRemoved`, `correction_refused`; web: `tv-auto`, `race-filter`, `min-lap-seconds`).
+- Version `1.2.1-rc.11` (`src/app/version.json`), release markers added (server: `RiderRemoved`, `correction_refused`; web: `tv-auto`, `race-filter`, `min-lap-seconds`).
 - **Production: NOT released.** Safety gates that could not be completed: production DB backup, migration dry-run on a copy of production data, DB/API compatibility tests against PostgreSQL (no database available to this session; Docker did not start; the regression role failed login).
 - **TEST: NOT deployed from this machine.** Repo rules: deploys are done by the Linux production agent from a GitHub release. The target environment (TEST vs production) must be confirmed on that side before any deploy.
 - Production blocker, as authorised: critical DB/data-integrity checks not completed → TEST only, after the DB suites below pass.
@@ -41,7 +47,7 @@ Playwright (demo-race specs, mocked API): see the result line appended at the bo
 - A pre-existing test (`LIVE refresh rule`) used a UTC date for an Asia/Jerusalem race day and failed for two hours each night; the test was corrected, the app was not changed.
 
 ## 6. Rollback
-- Web/server: redeploy the previous release (1.2.1-rc.8, commit `35d5c36`) with the existing pack scripts; never edit a published release.
+- Web/server: redeploy the release production runs now (1.2.1-rc.10, commit `1c711ee`) with the existing pack scripts; never edit a published release.
 - Database: migrations 016/017 are additive and the old server ignores the new columns, so no DB rollback is needed. Take a backup first; if a restore is ever required, restore that backup. Do not drop the `RiderRemoved` constraint entry while such events exist.
 - Feature flags are data, not code: UCI rule checkboxes default off; the min-lap default for existing races stays 60 s.
 
@@ -60,4 +66,4 @@ Full suite: **88 passed, 17 skipped (API-backed), 5 failed** — all five in `te
 Defects found and fixed: (4) the Min lap row was a `<label>`, so tapping its text forwarded to the "Off" chip — now a `div` with a regression test; (5) a throwing last-resort scene left a blank screen — the boundary now shows a plain "Race TV" card; `eligible()` throwing is treated as not eligible; ticker/sponsors have their own boundary. Left as is (by design, documented): Recap mode keeps its own 6 min lap filter even when the race is set to Off; a stale "upcoming" race stays in the top row (with NOT FINISHED after 24 h), nothing is finished automatically.
 
 ## Appendix — final run after features 5 and 6 were completed
-Typecheck clean (client + server); client 142 files / 1087 tests; server 11 files / 58 tests; frozen `ranking-golden.json` untouched since its creation commit. Full Playwright: 94 passed, 17 skipped (API-backed), 1 failed (`wave-start-blocked`, passes alone; with `wave-overlap` and `waves-leaderboard` it failed in one earlier run each only while the machine was loaded, and passed on re-run — load flakes, not code). Features 5 (themes, transition, Playwright auto-rotation) and 6 (prev/next, same-day ordering, NOT FINISHED) are now complete. Deployment: see `DEPLOY-HANDOFF-1.2.1-rc.9.md`.
+Typecheck clean (client + server); client 142 files / 1087 tests; server 11 files / 58 tests; frozen `ranking-golden.json` untouched since its creation commit. Full Playwright: 94 passed, 17 skipped (API-backed), 1 failed (`wave-start-blocked`, passes alone; with `wave-overlap` and `waves-leaderboard` it failed in one earlier run each only while the machine was loaded, and passed on re-run — load flakes, not code). Features 5 (themes, transition, Playwright auto-rotation) and 6 (prev/next, same-day ordering, NOT FINISHED) are now complete. Deployment: see `DEPLOY-HANDOFF-1.2.1-rc.11.md`.
