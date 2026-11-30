@@ -74,7 +74,7 @@ for (const vp of [{ name: "PC", width: 1280, height: 860 }, { name: "phone", wid
       const { calls, forbidden } = await mockRace(page, {
         changes: [() => ({ status: 200, body: { lastSeq: 6, serverTime: Date.now(), polling: polling(), riders: [rider("r2", 12, "Beta", "Elite", { position_category: 1, lapsCounter: 3, timeArrive: new Date().toISOString() })] } })],
       });
-      await page.goto(`/share/${TOKEN}`);
+      await page.goto(`/share/${TOKEN}?tab=race`); // a bare link opens LIVE (unit-tested)
       await expect(page.getByTestId("share-page")).toBeVisible();
       await expect(page.getByRole("heading", { name: "Guest Cup" })).toBeVisible();
       await expect(page.getByRole("tab")).toHaveText(["Race", "Results", "Live"]);

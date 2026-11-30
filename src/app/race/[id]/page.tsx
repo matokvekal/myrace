@@ -280,7 +280,9 @@ const Race: React.FC = () => {
                 <Info
                   race={race}
                   onDeleteRace={async () => {
-                    if (!canForRace(raceUuid, "DELETE_RACE")) {
+                    // A shared race's delete is decided by the server (creator deletes, anyone
+                    // else only removes it from their own list), so no local permission check.
+                    if (!isLiveRace(raceUuid) && !canForRace(raceUuid, "DELETE_RACE")) {
                       alert("No permission to delete this race");
                       return;
                     }
@@ -294,11 +296,9 @@ const Race: React.FC = () => {
                       // hides it for this user. Offline, the delete is queued; the copy goes now.
                       const live = await import("@/services/live/liveClient");
                       try {
-                        const outcome = await live.deleteSharedRace(raceUuid);
-                        if (outcome === "hidden") {
-                          // Not the creator (0.2) or a finished race: only this user's list changed.
-                          alert("Removed from your races. It stays for everyone else — only its creator can delete it.");
-                        }
+                        // Not the creator, or a finished race: the server only hides it for this
+                        // user ("hidden"). The confirm already said so — no extra message.
+                        await live.deleteSharedRace(raceUuid);
                       } catch (e) {
                         alert(`Could not delete the race: ${e instanceof Error ? e.message : String(e)}`);
                         return;

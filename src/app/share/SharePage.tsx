@@ -27,7 +27,7 @@ import { STATUS_LABEL } from "@/utils/statusLabels";
 import { removalLabel } from "../../shared/race/classification/labels";
 import { usePublicRaceFeed, type PublicRider } from "./usePublicRaceFeed";
 import { shareTabFromParam, type ShareTab } from "./publicRefresh";
-import { listOtherRaces, rememberOtherRace, type OtherRace } from "./otherRaces";
+import { rememberOtherRace } from "./otherRaces";
 import styles from "./sharePage.module.css";
 import { ridersByCategory, summarizeWaves, categoryKey as waveCategoryKey } from "./waves/activeWaves";
 import { ActiveWaveStrip } from "./waves/ActiveWaveStrip";
@@ -75,6 +75,11 @@ function riderStatus(r: Rider, cat: CatState): string {
 }
 
 /** Remount per race: another race opened from Other Bike Races starts clean. */
+/** Screens wider than the largest tablet (iPad Pro landscape = 1366 px) open the TV screen by default. */
+export const TV_DEFAULT_MIN_WIDTH = 1367;
+const opensTvByDefault = () =>
+  typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(`(min-width: ${TV_DEFAULT_MIN_WIDTH}px)`).matches;
+
 export default function SharePage() {
   const { token = "" } = useParams();
   return <SpectatorRace key={token} token={token} />;
@@ -96,18 +101,29 @@ function SpectatorRace({ token }: { token: string }) {
       else n.set(key, value);
       return n;
     });
+  // Wider than a tablet (TV, desktop): a bare link (no ?tab / ?view) opens the TV screen.
+  // Written into the URL (replace, no history entry), so Exit returns to the normal page.
+  const [autoTv] = useState(() => !params.has("view") && !params.has("tab") && opensTvByDefault());
+  useEffect(() => {
+    if (!autoTv) return;
+    setParams((p) => {
+      const n = new URLSearchParams(p);
+      n.set("view", "tv");
+      return n;
+    }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening the link
+  }, []);
   const selectTab = (t: ShareTab) => setParam("tab", t);
   const openTv = () => {
     enterFullscreen(); // needs this click (user gesture)
     setParam("view", "tv");
   };
 
-  // Other Bike Races: remember this public race in this browser only.
-  const [others, setOthers] = useState<OtherRace[]>([]);
+  // Other Bike Races: remember this public race in this browser only (listed on My Races,
+  // never on the spectator page itself — it showed unrelated races under this one).
   useEffect(() => {
     if (!race?.name) return;
     rememberOtherRace({ token, name: race.name, date: race.date ?? null, location: race.location ?? null });
-    setOthers(listOtherRaces().filter((o) => o.token !== token));
   }, [token, race?.name, race?.date, race?.location]);
 
   const ridersByCat = useMemo(() => {
@@ -233,7 +249,6 @@ function SpectatorRace({ token }: { token: string }) {
               <RaceTab categories={sortedCats} ridersByCat={ridersByCat} />
             </>
           )}
-          {others.length > 0 && <OtherRaces races={others} />}
         </div>
       </main>
     </div>
@@ -444,20 +459,3 @@ function RaceTab({ categories, ridersByCat }: { categories: SharedCategory[]; ri
   );
 }
 
-function OtherRaces({ races }: { races: OtherRace[] }) {
-  return (
-    <section className={styles.card} data-testid="share-other-races">
-      <h2 className={styles.cardTitle}>Other Bike Races</h2>
-      <ul className={styles.list}>
-        {races.map((o) => (
-          <li key={o.token}>
-            <Link to={`/share/${o.token}`} className={styles.otherRace}>
-              <span className={styles.name} dir="auto">{o.name}</span>
-              <span className={styles.sub} dir="auto">{[o.date, o.location].filter(Boolean).join(" · ")}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}

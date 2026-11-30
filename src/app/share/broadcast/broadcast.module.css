@@ -443,9 +443,11 @@
 }
 
 /* ---- controls (auto-hide) -------------------------------------------------- */
+/* Bottom right, above the footer and the ticker: at the top they covered the header's
+   status (FINISHED / LIVE) and clock. */
 .controls {
   position: fixed;
-  top: 0.8em;
+  bottom: 4.6em;
   right: 0.8em;
   z-index: 60;
   display: flex;

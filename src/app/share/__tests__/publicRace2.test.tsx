@@ -98,7 +98,7 @@ afterEach(() => {
 
 describe("RACE — active wave", () => {
   it("shows the running wave with actual start, categories, counts and the race clock", async () => {
-    mount(`/share/${TOKEN}`);
+    mount(`/share/${TOKEN}?tab=race`);
     await flush();
     const strip = screen.getByTestId("share-active-wave");
     expect(strip.textContent).toMatch(/Wave 1/);
@@ -112,12 +112,12 @@ describe("RACE — active wave", () => {
 
   it("several running waves are all shown; none running → what is next, no LIVE marker", async () => {
     api.fetchPublicRace.mockResolvedValue(snapshot({ cats: cats("running", "running") }));
-    mount(`/share/${TOKEN}`);
+    mount(`/share/${TOKEN}?tab=race`);
     await flush();
     expect(screen.getAllByTestId("share-active-wave")).toHaveLength(2);
     cleanup();
     api.fetchPublicRace.mockResolvedValue(snapshot({ cats: cats("upcoming", "upcoming") }));
-    mount(`/share/${TOKEN}`);
+    mount(`/share/${TOKEN}?tab=race`);
     await flush();
     expect(screen.queryByTestId("share-active-wave")).toBeNull();
     expect(screen.getByTestId("share-no-active-wave").textContent).toMatch(/Next: Wave 1 · 09:00/);
@@ -417,7 +417,7 @@ describe("navigation", () => {
     expect(where).toBe(`/share/${TOKEN}?tab=results`);
     expect(screen.getByTestId("share-tab-results").getAttribute("aria-selected")).toBe("true");
     act(() => nav(-1));
-    expect(screen.getByTestId("share-tab-race").getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByTestId("share-tab-live").getAttribute("aria-selected")).toBe("true");
     act(() => nav(1));
     expect(screen.getByTestId("share-tab-results").getAttribute("aria-selected")).toBe("true");
   });
@@ -598,7 +598,7 @@ describe("LIVE window over (24 h after the start) — read-time only", () => {
 
   it("a wave left running is NOT FINISHED, with no active-wave strip, no LIVE dot and no polling", async () => {
     api.fetchPublicRace.mockImplementation(async () => expired());
-    mount(`/share/${TOKEN}`);
+    mount(`/share/${TOKEN}?tab=race`);
     await flush();
     expect(screen.queryByTestId("share-active-wave")).toBeNull();
     expect(screen.queryByLabelText("wave running")).toBeNull();

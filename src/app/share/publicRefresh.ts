@@ -7,7 +7,7 @@
  *  - Nothing once guest polling is closed (race finished, or 24 h after its start —
  *    shared/race/guestPolling.ts, also enforced by the server with 410).
  *  - 2.0: about every 10 s while a wave is RUNNING and the LIVE tab is open (`liveTab`);
- *    every other tab keeps the rule above.
+ *    every other tab keeps the rule above. LIVE tab with no wave running: 30 s (not 5 min).
  * The page pauses while the tab is hidden and revalidates when it comes back.
  * Anonymous spectators never open a WebSocket.
  */
@@ -45,14 +45,17 @@ export function publicRefreshDelay(
   opts: { liveTab?: boolean } = {},
 ): number | null {
   if (!pollingOpen || !race || !guestPollingOpen(race, categories, now)) return null;
-  if (!categories.some((c) => c.status === "running")) return PUBLIC_REFRESH_IDLE_MS;
+  // LIVE tab waiting for a wave: 30 s, so the wave's GO shows up within half a minute
+  // (5 min left spectators on "No Active Wave" long after the start).
+  if (!categories.some((c) => c.status === "running")) return opts.liveTab ? PUBLIC_REFRESH_RUNNING_MS : PUBLIC_REFRESH_IDLE_MS;
   return opts.liveTab ? PUBLIC_REFRESH_LIVE_MS : PUBLIC_REFRESH_RUNNING_MS;
 }
 
 export type ShareTab = "race" | "results" | "live";
 
 /**
- * `?tab=` of a shared link. 2.0: RACE is the default; `results` opens RESULTS, `live` LIVE.
- * A 0.3.2 Board link (`?tab=board`, the race-progress screen) opens RACE.
+ * `?tab=` of a shared link. LIVE is the default (a link without `?tab`); `results` opens RESULTS,
+ * `race` RACE. A 0.3.2 Board link (`?tab=board`, the race-progress screen) opens RACE.
  */
-export const shareTabFromParam = (p: string | null): ShareTab => (p === "results" ? "results" : p === "live" ? "live" : "race");
+export const shareTabFromParam = (p: string | null): ShareTab =>
+  p === "results" ? "results" : p === "race" || p === "board" ? "race" : "live";

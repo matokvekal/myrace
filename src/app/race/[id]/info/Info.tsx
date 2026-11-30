@@ -59,6 +59,9 @@ const formatEventDate = (d: string): string => {
 
 const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
   const [showDeleteRace, setShowDeleteRace] = useState(false);
+  // The server only hides a FINISHED shared race (even for its creator), and only the
+  // creator deletes an active one — everyone else just removes it from their list.
+  const deletesAll = deletesForEveryone(race.uuid) && !(isLiveRace(race.uuid) && race.finalized);
   const [editMode, setEditMode] = useState(false);
   const [form, setForm] = useState<EditForm>({} as EditForm);
   const [originalForm, setOriginalForm] = useState<EditForm>({} as EditForm);
@@ -938,19 +941,18 @@ const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
             <div className={styles.dangerTitle}>Danger Zone</div>
             <div className={styles.dangerBody}>
               <div className={styles.dangerText}>
-                {deletesForEveryone(race.uuid) ? (
+                {deletesAll ? (
                   <MoreText lead="Deletes the race. Can’t be undone." testId="delete-race-more">
                     Permanently delete this race, all its riders, and all categories. This cannot be undone.
                   </MoreText>
                 ) : (
-                  <MoreText lead="Removes the race from your races." testId="delete-race-more">
-                    Only the person who created this race can delete it for everyone. This removes it
-                    from your races only; everyone else keeps it.
+                  <MoreText lead="Removes the race from your list." testId="delete-race-more">
+                    Removes this race from your list only; everyone else keeps it.
                   </MoreText>
                 )}
               </div>
               <button className={styles.deleteRaceBtn} onClick={() => setShowDeleteRace(true)}>
-                <Trash2 size={14} aria-hidden="true" /> {deletesForEveryone(race.uuid) ? "Delete Race" : "Remove from my races"}
+                <Trash2 size={14} aria-hidden="true" /> {deletesAll ? "Delete Race" : "Remove Race"}
               </button>
             </div>
           </div>
@@ -981,10 +983,11 @@ const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
 
       {showDeleteRace && onDeleteRace && (
         <DeleteConfirmModal
-          title={deletesForEveryone(race.uuid) ? `Delete "${race.name}"` : `Remove "${race.name}" from my races`}
-          description={deletesForEveryone(race.uuid)
+          title={deletesAll ? `Delete "${race.name}"` : `Remove "${race.name}"?`}
+          description={deletesAll
             ? "This will permanently delete the race and all associated riders, categories, and data. This cannot be undone."
-            : "The race stays for everyone else. Only its creator can delete it."}
+            : "Removes the race from your list."}
+          {...(deletesAll ? {} : { requireTyping: false, confirmLabel: "Remove", busyLabel: "Removing…" })}
           onConfirm={async () => {
             AuditLogService.log({
               race,

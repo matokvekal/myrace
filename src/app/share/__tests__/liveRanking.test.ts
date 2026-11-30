@@ -270,7 +270,9 @@ describe("LIVE refresh rule", () => {
     expect(publicRefreshDelay(true, race, [{ status: "running" }], Date.now(), { liveTab: true })).toBe(PUBLIC_REFRESH_LIVE_MS);
     expect(PUBLIC_REFRESH_LIVE_MS).toBe(10_000);
     expect(publicRefreshDelay(true, race, [{ status: "running" }], Date.now())).toBe(PUBLIC_REFRESH_RUNNING_MS);
-    expect(publicRefreshDelay(true, race, [{ status: "upcoming" }], Date.now(), { liveTab: true })).toBe(PUBLIC_REFRESH_IDLE_MS);
+    // LIVE tab waiting for a wave: 30 s, so a GO shows up quickly; other tabs keep 5 min.
+    expect(publicRefreshDelay(true, race, [{ status: "upcoming" }], Date.now(), { liveTab: true })).toBe(PUBLIC_REFRESH_RUNNING_MS);
+    expect(publicRefreshDelay(true, race, [{ status: "upcoming" }], Date.now())).toBe(PUBLIC_REFRESH_IDLE_MS);
     expect(publicRefreshDelay(false, race, [{ status: "running" }], Date.now(), { liveTab: true })).toBeNull();
   });
 });

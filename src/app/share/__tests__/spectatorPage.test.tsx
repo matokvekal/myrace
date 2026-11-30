@@ -59,7 +59,7 @@ function Where() {
   where = l.pathname + l.search;
   return null;
 }
-const mount = (path = `/share/${TOKEN}`) =>
+const mount = (path = `/share/${TOKEN}?tab=race`) =>
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
@@ -89,7 +89,34 @@ afterEach(() => {
 });
 
 describe("public navigation", () => {
-  it("2.0: three tabs, RACE by default; ?tab=results / ?tab=live open them and the choice stays in the URL", async () => {
+  it("wider than a tablet: a bare link opens the TV screen; a link with ?tab or a tablet opens the page", async () => {
+    const wide = (matches: boolean) =>
+      vi.stubGlobal("matchMedia", (q: string) => ({ matches, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false }));
+    try {
+      wide(true);
+      mount(`/share/${TOKEN}`);
+      await flush();
+      expect(screen.getByTestId("tv-view")).toBeTruthy();
+      cleanup();
+      mount(`/share/${TOKEN}?tab=live`);
+      await flush();
+      expect(screen.queryByTestId("tv-view")).toBeNull();
+      cleanup();
+      wide(false);
+      mount(`/share/${TOKEN}`);
+      await flush();
+      expect(screen.queryByTestId("tv-view")).toBeNull();
+      expect(screen.getByTestId("share-tab-live").getAttribute("aria-selected")).toBe("true");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("three tabs, LIVE by default; ?tab=race / ?tab=results open them and the choice stays in the URL", async () => {
+    mount(`/share/${TOKEN}`);
+    await flush();
+    expect(screen.getByTestId("share-tab-live").getAttribute("aria-selected")).toBe("true");
+    cleanup();
     mount();
     await flush();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Race", "Results", "Live"]);
@@ -109,13 +136,13 @@ describe("public navigation", () => {
     expect(screen.getByTestId("share-tab-results").getAttribute("aria-selected")).toBe("true");
   });
 
-  it("link params: race (default) / results / live; an old Board link opens RACE; anything else RACE", () => {
-    expect(shareTabFromParam(null)).toBe("race");
+  it("link params: live (default) / results / race; an old Board link opens RACE; anything else LIVE", () => {
+    expect(shareTabFromParam(null)).toBe("live");
     expect(shareTabFromParam("results")).toBe("results");
     expect(shareTabFromParam("live")).toBe("live");
     expect(shareTabFromParam("race")).toBe("race");
     expect(shareTabFromParam("board")).toBe("race");
-    expect(shareTabFromParam("info")).toBe("race");
+    expect(shareTabFromParam("info")).toBe("live");
   });
 
   it("read-only: no judge or management controls, no text inputs, only public GETs", async () => {
@@ -282,15 +309,13 @@ describe("refresh", () => {
 });
 
 describe("Other Bike Races (browser-local)", () => {
-  it("remembers opened public races, newest first, lists the others on the page", async () => {
+  it("remembers opened public races, newest first, but never lists other races on the spectator page", async () => {
     rememberOtherRace({ token: OTHER, name: "Spring Cup", date: "2026-04-01" }, 1);
     mount();
     await flush();
     expect(listOtherRaces().map((r) => r.token)).toEqual([TOKEN, OTHER]);
-    const other = screen.getByTestId("share-other-races");
-    expect(other.textContent).toMatch(/Spring Cup/);
-    expect(other.textContent).not.toMatch(/Guest Cup/);
-    expect(other.querySelector("a")?.getAttribute("href")).toBe(`/share/${OTHER}`);
+    expect(screen.queryByTestId("share-other-races")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Spring Cup/);
   });
 
   it("ignores junk and can forget a race", () => {
