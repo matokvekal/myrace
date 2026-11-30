@@ -23,6 +23,8 @@ import { useRecentActivity, useWakeLock } from "./useBroadcast";
 import { AutoBroadcast } from "./core/AutoBroadcast";
 import { withConfig } from "./core/config";
 import { themeStyle, resolveTheme } from "./core/themes";
+import { ShareQr } from "../ShareQr";
+import qrStyles from "../shareQr.module.css";
 import styles from "./broadcast.module.css";
 
 /** Browser fullscreen — only works from a user gesture (a click); failures are ignored. */
@@ -124,6 +126,13 @@ export function BroadcastView(props: {
       ) : (
         <BroadcastRace {...common} />
       )}
+      <div className={qrStyles.tvBadge} data-testid="tv-qr">
+        <ShareQr size={112} />
+        <span className={qrStyles.tvText}>
+          Scan to follow
+          <small>on your phone</small>
+        </span>
+      </div>
       <nav className={styles.controls} data-visible={active ? "true" : undefined} aria-label="Broadcast controls">
         <button type="button" aria-pressed={autoMode} onClick={() => setAutoMode(true)} data-testid="tv-tab-auto">
           Auto

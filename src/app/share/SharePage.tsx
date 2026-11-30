@@ -17,7 +17,7 @@
  */
 import React, { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { BadgeCheck, Calendar, ChevronDown, Clock, MapPin, Radio, RefreshCw, Trophy, Tv } from "lucide-react";
+import { BadgeCheck, Calendar, ChevronDown, Clock, MapPin, Radio, RefreshCw, Share2, Trophy, Tv } from "lucide-react";
 import type { SharedCategory } from "../../shared/race/state";
 import type { CategoryApprovalView, ResultsApprovalView } from "../../shared/race/approval";
 import { ResultsStatusBadge } from "./results/ResultsStatusBadge";
@@ -39,6 +39,8 @@ import { ResultsFilters } from "./results/ResultsFilters";
 import { filterResultCategories, filterResultRiders, NO_RESULTS_FILTER, resultWaves, type ResultsFilterState } from "./results/resultFilterRules";
 import resultStyles from "./results/results.module.css";
 import { rankRiders } from "./results/officialOrder";
+import { toast } from "react-toastify";
+import { plainShareUrl } from "./shareUrl";
 import { BroadcastView, enterFullscreen } from "./broadcast/BroadcastView";
 import { MyRidersContext, useMyRiders } from "./myRiders/myRiders";
 
@@ -114,6 +116,19 @@ function SpectatorRace({ token }: { token: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening the link
   }, []);
   const selectTab = (t: ShareTab) => setParam("tab", t);
+  const shareRace = async () => {
+    const url = plainShareUrl();
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({ title: race?.name ?? "Race", text: `Follow ${race?.name ?? "the race"} live`, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      toast.success("Link copied");
+    } catch {
+      /* cancelled */
+    }
+  };
   const openTv = () => {
     enterFullscreen(); // needs this click (user gesture)
     setParam("view", "tv");
@@ -213,6 +228,9 @@ function SpectatorRace({ token }: { token: string }) {
             data-testid="share-refresh"
           >
             <RefreshCw size={14} className={refreshing ? styles.spin : undefined} aria-hidden="true" />
+          </button>
+          <button type="button" className={`${styles.refreshBtn} ${liveStyles.tvBtn}`} onClick={() => void shareRace()} aria-label="Share this race" title="Share this race" data-testid="share-race">
+            <Share2 size={14} aria-hidden="true" />
           </button>
           <button type="button" className={`${styles.refreshBtn} ${liveStyles.tvBtn}`} onClick={openTv} aria-label="TV broadcast mode" title="TV broadcast mode" data-testid="share-tv">
             <Tv size={14} aria-hidden="true" />
