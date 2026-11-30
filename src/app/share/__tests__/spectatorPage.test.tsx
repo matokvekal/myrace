@@ -156,7 +156,7 @@ describe("public navigation", () => {
     expect([...document.querySelectorAll("input")].map((i) => i.type)).toEqual(["checkbox", "checkbox"]);
     fireEvent.click(screen.getByTestId("share-tab-race"));
     expect(document.querySelectorAll("input")).toHaveLength(0);
-    expect(screen.getAllByRole("button").map((b) => b.getAttribute("data-testid"))).toEqual(["share-refresh", "share-tv"]);
+    expect(screen.getAllByRole("button").map((b) => b.getAttribute("data-testid"))).toEqual(["share-refresh", "share-race", "share-tv"]);
     expect(api.fetchPublicChanges).not.toHaveBeenCalled();
   });
 });
