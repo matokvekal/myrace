@@ -60,3 +60,4 @@ race-filter
 min-lap-seconds
 Removes the race from your list.
 Approved categories · finishers · race in progress
+Ready to start · awaiting the start

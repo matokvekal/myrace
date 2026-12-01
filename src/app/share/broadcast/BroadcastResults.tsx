@@ -84,7 +84,17 @@ export function BroadcastResults(
           </div>
         ) : (
           <div key={page} className={`${styles.resultsGrid} ${styles.pageIn}`}>
-            <Podium podium={current.podium} />
+            <div className={styles.resultsSide}>
+              {(() => {
+                const kind = official ? "official" : approvals.get(current.category.uuid)?.status === "approved" ? "approved" : "provisional";
+                return (
+                  <div className={styles.resultsKind} data-kind={kind} data-testid="tv-results-kind">
+                    {kind === "official" ? "Official results" : kind === "approved" ? "✓ Approved by the judges" : "Provisional · awaiting approval"}
+                  </div>
+                );
+              })()}
+              <Podium podium={current.podium} />
+            </div>
             <div className={styles.board}>
               <div className={`${styles.resultRow} ${styles.headRow}`} aria-hidden="true">
                 <span>Pos</span><span>Bib</span><span>Rider</span><span className={styles.num}>Laps</span><span className={styles.num}>Time</span><span className={styles.statusCol}>Status</span>

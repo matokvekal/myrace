@@ -8,8 +8,10 @@ import { categoryKey, categoryLabel, isFinishedRider, waveLabel } from "../../wa
 import { rankRiders } from "../../results/officialOrder";
 import { BroadcastHeader } from "../BroadcastHeader";
 import { BroadcastFooter } from "../BroadcastPagination";
-import { BroadcastLive, headerStatus, type BroadcastCommon } from "../BroadcastLeaderboard";
+import { headerStatus, type BroadcastCommon } from "../BroadcastLeaderboard";
+import { BroadcastLiveByCategory } from "../BroadcastLiveByCategory";
 import { BroadcastRace } from "../BroadcastRace";
+import { NextWaveCallout } from "../NextWaveCallout";
 import { BroadcastResults } from "../BroadcastResults";
 import type { BroadcastSnapshot, SceneDefinition, SceneProps } from "../core/types";
 import styles from "../broadcast.module.css";
@@ -79,7 +81,9 @@ export function ComingUpNext({ snapshot: s }: SceneProps) {
   if (!w) return <BeforeRace snapshot={s} />;
   return (
     <Frame s={s} note="Coming up next" context={placeLine(s)} testId="tv-coming-up">
-      <Card kicker="Coming up next" title={waveLabel(w.key)} big={w.scheduledStart ?? "—"} sub={`${w.total} riders`} cats={w.categories.map(categoryLabel).join(" · ")} testId="tv-next-card" />
+      <div className={styles.panel} data-testid="tv-next-card">
+        <NextWaveCallout race={s.race} wave={w} completed={s.lastFinishedWave && s.lastFinishedWave.key !== w.key ? s.lastFinishedWave : null} clockOffsetMs={s.clockOffsetMs} />
+      </div>
     </Frame>
   );
 }
@@ -113,7 +117,7 @@ const eligibleWaveResults = (s: BroadcastSnapshot) => s.phase !== "finished" && 
 export const DEFAULT_SCENES: SceneDefinition[] = [
   { id: "beforeRace", eligible: (s) => s.phase === "before", Component: BeforeRace },
   { id: "comingUpNext", eligible: (s) => !!s.nextWave && s.phase !== "finished", Component: ComingUpNext },
-  { id: "liveStandings", eligible: (s) => s.activeWaves.length > 0, Component: ({ snapshot }) => <BroadcastLive {...commonOf(snapshot)} /> },
+  { id: "liveStandings", eligible: (s) => s.activeWaves.length > 0, Component: ({ snapshot }) => <BroadcastLiveByCategory {...commonOf(snapshot)} /> },
   { id: "waveResults", eligible: eligibleWaveResults, Component: WaveResults },
   {
     id: "finalResults",

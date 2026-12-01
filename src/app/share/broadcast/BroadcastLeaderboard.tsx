@@ -13,6 +13,7 @@ import { showsArrow, type RankMotion } from "../live/rankMotion";
 import { useRankFlip } from "../live/useRankFlip";
 import { categoryLabel } from "../waves/activeWaves";
 import type { FeedFreshness } from "../feedStatus";
+import { NextWaveCallout } from "./NextWaveCallout";
 import { BroadcastHeader, type BroadcastStatus } from "./BroadcastHeader";
 import { BroadcastFooter } from "./BroadcastPagination";
 import { pagePlan } from "./paging";
@@ -85,7 +86,7 @@ export function BroadcastLive(props: BroadcastCommon) {
         <BroadcastHeader
           race={race}
           status={status}
-          tag="provisional"
+          tag={null}
           context={next ? `Next · ${waveLabel(next.key)}` : null}
           contextCategories={next?.categories}
           clock={next?.scheduledStart ? { kind: "text", label: "Next start", text: next.scheduledStart } : { kind: "text", label: "Race time", text: raceFinished ? "Finished" : "—" }}
@@ -94,24 +95,19 @@ export function BroadcastLive(props: BroadcastCommon) {
         <div className={styles.rule} aria-hidden="true" />
         <main className={styles.main} ref={boardRef}>
           <div className={styles.panel} data-testid={between ? "tv-wave-finished" : "tv-no-active-wave"}>
-            <div className={styles.panelKicker}>Live standings</div>
-            {between ? (
+            {!raceFinished && next ? (
+              <NextWaveCallout race={race} wave={next} completed={between} clockOffsetMs={clockOffsetMs} />
+            ) : between ? (
               <>
-                <h2 className={styles.panelTitle}>{waveLabel(between.key)} has finished</h2>
-                <p className={styles.panelText}>Waiting for the next wave to start.</p>
+                <h2 className={styles.panelTitle}>{waveLabel(between.key)} completed</h2>
                 <p className={styles.panelText}>Official results will be available after the race is completed.</p>
               </>
             ) : (
-            <>
-            <h2 className={styles.panelTitle}>No Active Wave</h2>
-            <p className={styles.panelText}>
-              {raceFinished
-                ? "The race is finished."
-                : next
-                  ? `Standings appear when ${waveLabel(next.key)} starts${next.scheduledStart ? ` · scheduled ${next.scheduledStart}` : ""}.`
-                  : "Standings appear when a wave starts."}
-            </p>
-            </>
+              <>
+                <div className={styles.panelKicker}>Live standings</div>
+                <h2 className={styles.panelTitle}>No Active Wave</h2>
+                <p className={styles.panelText}>{raceFinished ? "The race is finished." : "Standings appear when a wave starts."}</p>
+              </>
             )}
           </div>
         </main>

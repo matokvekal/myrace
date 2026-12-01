@@ -9,6 +9,23 @@ export interface StatusChipInfo {
   color: string;
 }
 
+/**
+ * Inline style for a status chip: SOLID status colour, with dark or white ink chosen by the
+ * colour's luminance (WCAG crossover 0.179, as the Live rider cards). Readable on any
+ * background — dark wave headers and light cards alike. (The old 12% tint with coloured
+ * text vanished on dark headers and was faint on light ones.)
+ */
+export function statusChipStyle(color: string): { background: string; color: string } {
+  const hex = /^#?([0-9a-f]{6})$/i.exec(color.trim())?.[1];
+  if (!hex) return { background: color, color: "#0f1b2b" };
+  const lin = (i: number) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = 0.2126 * lin(0) + 0.7152 * lin(2) + 0.0722 * lin(4);
+  return { background: color, color: luminance > 0.179 ? "#0f1b2b" : "#ffffff" };
+}
+
 /** Wave/category progress chip: not started / running / finished */
 export function getCategoryStatusInfo(status: CategoryChipStatus): StatusChipInfo {
   switch (status) {

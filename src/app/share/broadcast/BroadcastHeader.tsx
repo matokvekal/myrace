@@ -1,6 +1,7 @@
 /**
- * TV broadcast header — always on screen: logo (when the race has one), race name, LIVE /
- * FINISHED status, the wave & category context, and the large race clock. Page changes
+ * TV broadcast header — always on screen: the Commissaire brand (left), the race logo when it has
+ * one, the race name and category as the headline, small status chips (LIVE / NOT RUNNING /
+ * Provisional / In progress) and the large race clock when there is a real time to show. Page changes
  * happen below it, so title and clock never move.
  */
 import React, { useState } from "react";
@@ -47,11 +48,19 @@ export function BroadcastHeader({
 }) {
   const [logoFailed, setLogoFailed] = useState(false);
   const logo = logoFailed ? null : logoUrl(race.image);
+  // Right side: a real clock only (wave time, a start time). Words ("In progress", "Final", "—")
+  // repeat the status chips, so they are not shown at all.
+  const bigClock = clock.kind === "wave" || /\d/.test(clock.text);
+  // NOT RUNNING says nothing a spectator needs; LIVE / FINISHED / delayed data do.
+  const showStatus = status !== "idle";
   return (
     <header className={styles.header} data-testid="tv-header">
+      <div className={styles.brandBlock}>
+        <img className={styles.brandLogo} src={`${import.meta.env.BASE_URL}logo-backup/logo.png`} alt="" />
+        <span className={styles.brand}>Commissaire</span>
+      </div>
       {logo && <img className={styles.logo} src={logo} alt="" onError={() => setLogoFailed(true)} />}
       <div className={styles.titleBlock}>
-        <div className={styles.brand}>Commissaire · Race Timing</div>
         <h1 className={styles.title} dir="auto" data-testid="tv-title">{race.name}</h1>
         <div className={styles.context} data-testid="tv-context">
           {context && <span className={styles.contextMain}>{context}</span>}
@@ -62,26 +71,30 @@ export function BroadcastHeader({
             </span>
           ))}
         </div>
+        <div className={styles.statusRow}>
+          {showStatus && (
+            <span className={styles.statusPill} data-status={status} data-testid="tv-status">
+              {status === "live" && <span className={styles.liveDot} aria-hidden="true" />}
+              {STATUS_TEXT[status]}
+            </span>
+          )}
+          {tag && (
+            <span className={styles.tag} data-tag={tag} data-testid="tv-tag">
+              {tag === "provisional" ? "Provisional" : "Official results"}
+            </span>
+          )}
+        </div>
       </div>
-      <div className={styles.statusBlock}>
-        <span className={styles.statusPill} data-status={status} data-testid="tv-status">
-          {status === "live" && <span className={styles.liveDot} aria-hidden="true" />}
-          {STATUS_TEXT[status]}
-        </span>
-        {tag && (
-          <span className={styles.tag} data-tag={tag} data-testid="tv-tag">
-            {tag === "provisional" ? "Provisional" : "Official results"}
-          </span>
-        )}
-      </div>
-      <div className={styles.clockBlock}>
-        <div className={styles.clockLabel}>{clock.label ?? "Race time"}</div>
-        {clock.kind === "wave" ? (
-          <RaceClock startedAt={clock.startedAt} finishedAt={clock.finishedAt} offsetMs={clockOffsetMs} className={styles.clock} testId="tv-clock" />
-        ) : (
-          <div className={styles.clock} data-testid="tv-clock">{clock.text}</div>
-        )}
-      </div>
+      {bigClock && (
+        <div className={styles.clockBlock}>
+          <div className={styles.clockLabel}>{clock.label ?? "Race time"}</div>
+          {clock.kind === "wave" ? (
+            <RaceClock startedAt={clock.startedAt} finishedAt={clock.finishedAt} offsetMs={clockOffsetMs} className={styles.clock} testId="tv-clock" />
+          ) : (
+            <div className={styles.clock} data-testid="tv-clock">{clock.text}</div>
+          )}
+        </div>
+      )}
     </header>
   );
 }

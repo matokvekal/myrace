@@ -43,13 +43,22 @@
 }
 .tv[data-idle="true"] { cursor: none; }
 
-/* ---- header --------------------------------------------------------------- */
+/* ---- header ---------------------------------------------------------------
+   Left: Commissaire brand. Middle: race name + category as the headline, small quiet
+   status chips under them. Right: the big clock, only when it shows a real time. */
 .header {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  display: flex;
   align-items: center;
   gap: 1.4em;
 }
+.brandBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25em;
+  flex-shrink: 0;
+}
+.brandLogo { height: 4.4em; width: auto; object-fit: contain; }
 .logo {
   height: 4.6em;
   max-width: 9em;
@@ -57,18 +66,18 @@
   border-radius: 0.5em;
   background: rgba(255, 255, 255, 0.06);
   padding: 0.3em;
+  flex-shrink: 0;
 }
-.titleBlock { min-width: 0; grid-column: 2; }
-.header > .titleBlock:first-child { grid-column: 1 / 3; }
+.titleBlock { min-width: 0; flex: 1; }
 .brand {
-  font-size: 0.72em;
+  font-size: 0.68em;
   font-weight: 800;
-  letter-spacing: 0.32em;
+  letter-spacing: 0.24em;
   text-transform: uppercase;
   color: var(--tv-accent);
 }
 .title {
-  margin: 0.08em 0 0.12em;
+  margin: 0;
   font-size: 2.55em;
   font-weight: 850;
   line-height: 1.05;
@@ -78,34 +87,40 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The category (or "Next · Wave 2") is the second headline: large, white, with its colour bar. */
 .context {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.3em 1em;
-  min-height: 1.4em;
-  font-size: 1.05em;
-  color: var(--tv-ink-2);
+  gap: 0.2em 0.8em;
+  margin-top: 0.08em;
+  font-size: 1.75em;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--tv-ink);
   overflow: hidden;
-  max-height: 1.45em;
+  max-height: 1.25em;
 }
-.contextMain { font-weight: 700; color: var(--tv-ink); letter-spacing: 0.02em; }
-.contextCat { display: inline-flex; align-items: center; gap: 0.4em; white-space: nowrap; }
-.catBar { display: inline-block; width: 0.32em; height: 1.1em; border-radius: 0.1em; flex-shrink: 0; }
+.context:empty { display: none; }
+.contextMain { font-weight: 800; color: var(--tv-accent); letter-spacing: 0.02em; }
+.contextCat { display: inline-flex; align-items: center; gap: 0.35em; white-space: nowrap; }
+.catBar { display: inline-block; width: 0.28em; height: 1em; border-radius: 0.1em; flex-shrink: 0; }
 
-.statusBlock { display: flex; flex-direction: column; align-items: flex-end; gap: 0.45em; }
+/* Small, calm status chips under the headline. Only LIVE is loud. */
+.statusRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em; margin-top: 0.45em; }
 .statusPill {
   display: inline-flex;
   align-items: center;
-  gap: 0.5em;
-  padding: 0.35em 0.95em;
-  border-radius: 0.35em;
-  font-size: 1.05em;
-  font-weight: 850;
+  gap: 0.45em;
+  padding: 0.25em 0.75em;
+  border-radius: 0.3em;
+  font-size: 0.78em;
+  font-weight: 800;
   letter-spacing: 0.16em;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--tv-ink-2);
 }
-.statusPill[data-status="live"] { background: var(--tv-live); }
+.statusPill[data-status="live"] { background: var(--tv-live); color: #fff; }
 .statusPill[data-status="finished"] { background: linear-gradient(180deg, var(--tv-gold-1), var(--tv-gold-2)); color: #1d1404; }
 .statusPill[data-status="stale"],
 .statusPill[data-status="ended"] { background: rgba(255, 179, 71, 0.2); color: var(--tv-amber); box-shadow: inset 0 0 0 0.1em rgba(255, 179, 71, 0.5); }
@@ -118,17 +133,19 @@
   animation: tvPulse 1.6s ease-in-out infinite;
 }
 .tag {
-  padding: 0.2em 0.7em;
+  padding: 0.25em 0.75em;
   border-radius: 0.3em;
-  font-size: 0.78em;
+  font-size: 0.72em;
   font-weight: 800;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 .tag[data-tag="provisional"] { color: var(--tv-amber); box-shadow: inset 0 0 0 0.1em rgba(255, 179, 71, 0.65); }
 .tag[data-tag="official"] { color: var(--tv-accent); box-shadow: inset 0 0 0 0.1em rgba(242, 193, 78, 0.7); }
+.tag[data-tag="info"] { color: var(--tv-ink-3); box-shadow: inset 0 0 0 0.1em var(--tv-line); }
 
 .clockBlock {
+  flex-shrink: 0;
   min-width: 11.5em;
   padding: 0.45em 1.1em 0.5em;
   border-left: 0.3em solid var(--tv-accent);
@@ -358,22 +375,52 @@
 .heroStats b { display: block; font-size: 2.1em; line-height: 1; color: var(--tv-ink); font-variant-numeric: tabular-nums; }
 
 .schedule { min-height: 0; overflow: hidden; }
-.schedRow { grid-template-columns: 4.2em 7.5em minmax(0, 1fr) 5.5em 9em; height: 3.15em; }
-.schedRow.headRow { height: 1.7em; }
-.waveNo {
-  align-self: stretch;
+/* Day schedule as a TV timeline: time | rail with a state node | wave card with its categories. */
+.timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.9em; }
+.tlWave { display: grid; grid-template-columns: 7.2em 2.4em minmax(0, 1fr); align-items: stretch; }
+.tlTime { display: flex; flex-direction: column; align-items: flex-end; padding-top: 0.35em; }
+.tlClock { font-size: 2.3em; font-weight: 850; line-height: 1; font-variant-numeric: tabular-nums; color: var(--tv-ink); }
+.startKind { display: block; margin-top: 0.25em; font-size: 0.68em; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--tv-ink-3); }
+/* The rail: a continuous vertical line, the node sits level with the wave title. */
+.tlRail { position: relative; display: flex; justify-content: center; }
+.tlRail::before { content: ""; position: absolute; top: -0.9em; bottom: -0.9em; width: 0.18em; background: var(--tv-line); }
+.tlWave:first-child .tlRail::before { top: 1.1em; }
+.tlWave:last-child .tlRail::before { bottom: auto; height: 1.1em; }
+.tlNode {
+  position: relative;
+  margin-top: 0.45em;
   display: grid;
   place-items: center;
-  border-radius: 0.35em 0 0 0.35em;
-  background: rgba(255, 255, 255, 0.1);
-  font-size: 1.5em;
-  font-weight: 850;
+  width: 1.3em;
+  height: 1.3em;
+  border-radius: 50%;
+  font-size: 1em;
+  font-weight: 900;
+  color: #06210f;
+  background: var(--tv-bg-2);
+  box-shadow: inset 0 0 0 0.2em rgba(255, 255, 255, 0.35);
 }
-.schedRow[data-state="running"] .waveNo { background: var(--tv-live); }
-.schedRow[data-state="finished"] { opacity: 0.7; }
-.schedRow > .num { font-size: 1.2em; font-weight: 750; }
-.startKind { display: block; font-size: 0.55em; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--tv-ink-3); }
-.schedCats { display: flex; flex-wrap: wrap; gap: 0.2em 1.1em; min-width: 0; max-height: 2.6em; overflow: hidden; font-size: 1.05em; color: var(--tv-ink-2); }
+.tlWave[data-state="finished"] .tlNode { background: var(--tv-green); box-shadow: none; }
+.tlWave[data-state="running"] .tlNode { background: var(--tv-live); box-shadow: 0 0 0 0.35em rgba(255, 77, 85, 0.28); animation: tvPulse 1.6s ease-in-out infinite; }
+.tlWave[data-next="true"] .tlNode { background: var(--tv-accent); box-shadow: 0 0 0 0.3em rgba(242, 193, 78, 0.25); }
+.tlCard {
+  min-width: 0;
+  padding: 0.55em 1em 0.65em;
+  border-radius: 0.5em;
+  background: var(--tv-row);
+  box-shadow: inset 0 0 0 0.06em var(--tv-line);
+}
+.tlWave[data-state="running"] .tlCard { background: rgba(255, 77, 85, 0.1); box-shadow: inset 0.3em 0 0 var(--tv-live), inset 0 0 0 0.06em rgba(255, 77, 85, 0.35); }
+.tlWave[data-next="true"] .tlCard { box-shadow: inset 0.3em 0 0 var(--tv-accent), inset 0 0 0 0.06em rgba(242, 193, 78, 0.35); }
+.tlWave[data-state="finished"] .tlCard,
+.tlWave[data-state="finished"] .tlClock { opacity: 0.62; }
+.tlHead { display: flex; align-items: center; gap: 0.8em; min-height: 1.9em; }
+.tlWaveName { font-size: 1.45em; font-weight: 850; text-transform: uppercase; letter-spacing: 0.03em; }
+.tlRiders { margin-left: auto; font-size: 1.05em; font-weight: 700; color: var(--tv-ink-2); font-variant-numeric: tabular-nums; }
+.tlCats { list-style: none; margin: 0.35em 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.15em 1.4em; }
+.tlCat { display: flex; align-items: center; gap: 0.45em; min-width: 0; height: 1.75em; font-size: 1.1em; }
+.tlCatName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tv-ink); font-weight: 650; }
+.tlCatTime { margin-left: auto; flex-shrink: 0; font-size: 0.9em; font-weight: 750; color: var(--tv-ink-3); font-variant-numeric: tabular-nums; }
 
 /* ---- results -------------------------------------------------------------- */
 .resultsGrid { display: grid; grid-template-columns: minmax(0, 32em) minmax(0, 1fr); gap: 2.2em; height: 100%; }
@@ -564,3 +611,82 @@
 }
 @keyframes tvVeil { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sceneVeil { display: none; } }
+
+/* Between waves (TV LIVE): the next wave's call-up, louder than the panel text. */
+.panelNext { margin: 0.4em 0 0.2em; font-size: 1.5em; font-weight: 800; color: var(--tv-accent); }
+
+/* ---- LIVE by category (default TV LIVE) -------------------------------------
+   One panel per category, top riders only; the grid (cols × rows) is set inline. */
+.catGrid { position: relative; display: grid; gap: 1em; height: 100%; transition: opacity 0.3s, filter 0.3s; }
+.catGrid[data-stale="true"] { opacity: 0.45; filter: saturate(0.4); }
+.catPanel {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 0.55em;
+  background: var(--tv-row-alt);
+  box-shadow: inset 0 0 0 0.06em var(--tv-line);
+}
+.catPanelHead {
+  display: flex;
+  align-items: baseline;
+  gap: 0.8em;
+  padding: 0.45em 0.9em 0.4em;
+  border-top: 0.32em solid var(--cat-color);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02));
+}
+.catPanelName { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.55em; font-weight: 850; letter-spacing: 0.01em; }
+.catPanelMeta { flex-shrink: 0; font-size: 0.9em; font-weight: 700; color: var(--tv-ink-3); font-variant-numeric: tabular-nums; }
+.catPanelEmpty { margin: auto; padding: 1em; font-size: 1.15em; color: var(--tv-ink-2); text-align: center; }
+.catRows { list-style: none; margin: 0; padding: 0 0.5em; }
+.catRow {
+  display: grid;
+  grid-template-columns: 2.4em 3.6em minmax(0, 1fr) 3.6em 5.4em;
+  align-items: center;
+  gap: 0.6em;
+  height: 1.95em;
+  margin-top: 0.2em;
+  padding: 0 0.4em;
+  border-radius: 0.3em;
+  background: var(--tv-row);
+  font-size: 1.05em;
+}
+.catRowHead { height: 1.5em; margin: 0.2em 0.5em 0; padding: 0 0.4em; background: none; font-size: 0.72em; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--tv-ink-3); }
+.catRow .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.catPos { font-size: 1.15em; font-weight: 900; text-align: center; font-variant-numeric: tabular-nums; }
+.catRow[data-podium="1"] .catPos { color: var(--tv-gold-1); }
+.catRow[data-podium="2"] .catPos { color: var(--tv-silver-1); }
+.catRow[data-podium="3"] .catPos { color: var(--tv-bronze-1); }
+.catRow[data-podium="1"] { box-shadow: inset 0.22em 0 0 var(--tv-gold-2); }
+.catBib { justify-self: start; padding: 0.05em 0.45em; border-radius: 0.25em; background: rgba(255, 255, 255, 0.92); color: #0b1b35; font-weight: 850; font-variant-numeric: tabular-nums; }
+.catName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tv-ink-2); }
+.catName b { color: var(--tv-ink); font-weight: 850; text-transform: uppercase; }
+.catRow[data-finished="true"] .num:last-child { color: var(--tv-green); }
+.catMore { margin: auto 0.9em 0.45em; padding-top: 0.3em; font-size: 0.85em; font-weight: 700; color: var(--tv-ink-3); text-align: right; }
+
+.statusRow:empty { display: none; }
+.tlMore { color: var(--tv-ink-3); font-style: italic; }
+
+/* ---- Coming up next (between waves, auto scene) ------------------------------ */
+.nextCall { display: flex; flex-direction: column; align-items: center; gap: 0.35em; text-align: center; }
+.nextDone { margin-bottom: 0.6em; padding: 0.3em 1em; border-radius: 0.4em; font-size: 1.3em; font-weight: 850; letter-spacing: 0.12em; text-transform: uppercase; color: var(--tv-green); background: rgba(61, 220, 132, 0.12); }
+.nextKicker { font-size: 1em; font-weight: 850; letter-spacing: 0.3em; text-transform: uppercase; color: var(--tv-ink-3); }
+.nextTitle { font-size: 3.6em; font-weight: 900; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1.05; }
+.nextTime { color: var(--tv-accent); font-variant-numeric: tabular-nums; }
+.nextState { display: flex; align-items: center; gap: 0.8em; margin-top: 0.3em; font-size: 1.3em; }
+.nextBadge { padding: 0.25em 0.8em; border-radius: 0.35em; font-weight: 850; letter-spacing: 0.12em; text-transform: uppercase; background: rgba(255, 255, 255, 0.1); color: var(--tv-ink-2); }
+.nextCall[data-phase="soon"] .nextBadge { background: var(--tv-accent); color: #1d1404; }
+.nextCall[data-phase="due"] .nextBadge { background: rgba(61, 220, 132, 0.18); color: var(--tv-green); }
+.nextCount { font-weight: 850; font-variant-numeric: tabular-nums; color: var(--tv-ink); }
+.nextCall[data-phase="soon"] .nextCount { font-size: 1.5em; color: var(--tv-accent); }
+.nextCats { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3em 1.2em; max-width: 60em; margin-top: 0.6em; font-size: 1.25em; font-weight: 700; color: var(--tv-ink-2); }
+.nextRiders { font-size: 1.1em; font-weight: 700; color: var(--tv-ink-3); font-variant-numeric: tabular-nums; }
+
+/* ---- TV Results: per-category result kind beside the podium ------------------ */
+.resultsSide { display: flex; flex-direction: column; justify-content: center; gap: 1.2em; min-height: 0; }
+.resultsKind { align-self: center; padding: 0.35em 1em; border-radius: 0.4em; font-size: 1.05em; font-weight: 850; letter-spacing: 0.14em; text-transform: uppercase; }
+.resultsKind[data-kind="official"] { background: linear-gradient(180deg, var(--tv-gold-1), var(--tv-gold-2)); color: #1d1404; }
+.resultsKind[data-kind="approved"] { background: rgba(61, 220, 132, 0.16); color: var(--tv-green); box-shadow: inset 0 0 0 0.08em rgba(61, 220, 132, 0.55); }
+.resultsKind[data-kind="provisional"] { color: var(--tv-amber); box-shadow: inset 0 0 0 0.08em rgba(255, 179, 71, 0.65); }

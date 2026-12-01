@@ -17,6 +17,7 @@ import type { ShareTab } from "../publicRefresh";
 import type { WaveSummary } from "../waves/activeWaves";
 import type { FeedFreshness } from "../feedStatus";
 import { BroadcastLive } from "./BroadcastLeaderboard";
+import { BroadcastLiveByCategory } from "./BroadcastLiveByCategory";
 import { BroadcastRace } from "./BroadcastRace";
 import { BroadcastResults } from "./BroadcastResults";
 import { useRecentActivity, useWakeLock } from "./useBroadcast";
@@ -66,6 +67,8 @@ export function BroadcastView(props: {
 }) {
   const { race, tab, onExit } = props;
   const [autoMode, setAutoMode] = useState(!!props.auto);
+  // LIVE on TV: by category (default; spectators follow their own category) or the overall board.
+  const [liveView, setLiveView] = useState<"category" | "overall">("category");
   const onSelectTab = (t: ShareTab) => {
     setAutoMode(false);
     props.onSelectTab(t);
@@ -120,7 +123,7 @@ export function BroadcastView(props: {
       {autoMode ? (
         <AutoBroadcast input={snapshotInput} config={config} />
       ) : tab === "live" ? (
-        <BroadcastLive {...common} />
+        liveView === "category" ? <BroadcastLiveByCategory {...common} /> : <BroadcastLive {...common} />
       ) : tab === "results" ? (
         <BroadcastResults {...common} categories={props.categories} ridersByCat={props.ridersByCat} approvals={props.approvals} resultsApproval={props.resultsApproval} />
       ) : (
@@ -142,6 +145,11 @@ export function BroadcastView(props: {
             {t.label}
           </button>
         ))}
+        {!autoMode && tab === "live" && (
+          <button type="button" onClick={() => setLiveView((v) => (v === "category" ? "overall" : "category"))} data-testid="tv-live-view">
+            {liveView === "category" ? "Overall" : "By category"}
+          </button>
+        )}
         <button type="button" onClick={() => (document.fullscreenElement ? exitFullscreen() : enterFullscreen())} aria-label={fullscreen ? "Exit full screen" : "Full screen"} data-testid="tv-fullscreen">
           {fullscreen ? <Minimize size={16} aria-hidden="true" /> : <Maximize size={16} aria-hidden="true" />}
         </button>

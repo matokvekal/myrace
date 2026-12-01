@@ -341,6 +341,7 @@ describe("TV broadcast motion across pages", () => {
     api.fetchPublicRace.mockImplementation(async () => snapshot(field()));
     mount(`/share/${TOKEN}?tab=live&view=tv`);
     await flush();
+    fireEvent.click(screen.getByTestId("tv-live-view")); // TV LIVE opens by category; these test the overall board
     const before = screen.getAllByTestId("tv-row").length;
     update([rider("r27", 127, [10, 22.7, 30])]); // leads now
     await tick(20_000);
@@ -363,6 +364,7 @@ describe("TV broadcast motion across pages", () => {
     api.fetchPublicRace.mockImplementation(async () => snapshot(field()));
     mount(`/share/${TOKEN}?tab=live&view=tv`);
     await flush();
+    fireEvent.click(screen.getByTestId("tv-live-view")); // TV LIVE opens by category; these test the overall board
     await tick(16_000); // page 2 (indices 11–18) since 10 s
     expect(screen.getByTestId("tv-pager").textContent).toMatch(/Page 2 \/ 4/);
     // r15 (page 2) → 1st; r2 (3rd, pinned) → 4th, off screen; r10 (page 1) → 12th, onto this page

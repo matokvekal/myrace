@@ -1,26 +1,59 @@
 /**
  * TV RACE — event overview: the running wave(s) as a hero panel (actual start, categories,
- * on course / finished) and the full wave schedule with scheduled or actual starts.
+ * on course / finished) and the day's schedule as a TV timeline: each wave's time on the left, a
+ * rail with its state (finished ✓ / running / next / later), and its categories with their own
+ * start times.
  */
 import React, { useMemo } from "react";
 import { STATUS_LABEL } from "@/utils/statusLabels";
 import { activeWaves, categoryLabel, nextWave, waveLabel, type WaveSummary } from "../waves/activeWaves";
 import { startClock } from "../waves/ActiveWaveStrip";
 import { BroadcastHeader } from "./BroadcastHeader";
-import { BroadcastFooter, chunk } from "./BroadcastPagination";
+import { BroadcastFooter } from "./BroadcastPagination";
 import { headerStatus, StaleFlag, type BroadcastCommon } from "./BroadcastLeaderboard";
 import { useFitRows, usePager } from "./useBroadcast";
 import styles from "./broadcast.module.css";
 
-/** Schedule rows are taller than leaderboard rows (category chips wrap). */
-const SCHEDULE_ROW_EM = 3.4;
+/**
+ * Timeline paging. One unit = one category line (TL_UNIT_EM). A wave takes a header line plus
+ * one line per TL_COLS categories, and a small gap. Waves are never split across pages.
+ */
+const TL_UNIT_EM = 2.05;
+const TL_COLS = 3;
+const waveUnits = (w: WaveSummary) => 1.35 + Math.ceil(Math.max(1, w.categories.length) / TL_COLS) + 0.45;
+function timelinePages(waves: WaveSummary[], budget: number): WaveSummary[][] {
+  const pages: WaveSummary[][] = [];
+  let cur: WaveSummary[] = [];
+  let used = 0;
+  for (const w of waves) {
+    const u = waveUnits(w);
+    if (cur.length && used + u > budget) {
+      pages.push(cur);
+      cur = [];
+      used = 0;
+    }
+    cur.push(w);
+    used += u;
+  }
+  if (cur.length) pages.push(cur);
+  return pages;
+}
+/** "HH:MM" or "HH:MM:SS" → shown without ":00" seconds. */
+const shortTime = (t: string | null | undefined) => {
+  const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(t ?? "").trim());
+  if (!m) return null;
+  return `${m[1].padStart(2, "0")}:${m[2]}${m[3] && m[3] !== "00" ? `:${m[3]}` : ""}`;
+};
 
 export function BroadcastRace(props: BroadcastCommon) {
   const { race, waves, clockOffsetMs, freshness, updatedAt, raceFinished } = props;
   const active = useMemo(() => activeWaves(waves), [waves]);
   const next = nextWave(waves);
-  const [tableRef, rows] = useFitRows(SCHEDULE_ROW_EM, 8);
-  const pages = useMemo(() => chunk(waves, Math.max(1, rows - 1)), [waves, rows]);
+  const [tableRef, units] = useFitRows(TL_UNIT_EM, 14);
+  const budget = Math.max(3, units);
+  const pages = useMemo(() => timelinePages(waves, budget), [waves, budget]);
+  // A wave alone taller than the screen: as many category lines as fit, then "+N more".
+  const maxCats = Math.max(TL_COLS, Math.floor(budget - 1.8) * TL_COLS);
   const page = usePager(pages.length, undefined, String(pages.length));
   const lead = active[0] ?? null;
   const status = headerStatus(freshness, raceFinished, active.length > 0);
@@ -61,29 +94,42 @@ export function BroadcastRace(props: BroadcastCommon) {
           )}
         </section>
         <section className={styles.schedule} ref={tableRef} aria-label="Schedule">
-          <div className={`${styles.schedRow} ${styles.headRow}`} aria-hidden="true">
-            <span>Wave</span><span>Start</span><span>Categories</span><span className={styles.num}>Riders</span><span className={styles.statusCol}>Status</span>
-          </div>
-          <ol key={page} className={`${styles.rows} ${styles.pageIn}`}>
-            {(pages[page] ?? []).map((w) => (
-              <li key={w.key} className={styles.schedRow} data-state={w.state} data-testid="tv-schedule-row">
-                <span className={styles.waveNo}>{w.key}</span>
-                <span className={styles.num}>
-                  {w.startedAt ? startClock(w.startedAt) : w.scheduledStart ?? "—"}
-                  <span className={styles.startKind}>{w.startedAt ? "actual" : "scheduled"}</span>
-                </span>
-                <span className={styles.schedCats}>
-                  {w.categories.map((c) => (
-                    <span key={c.uuid} className={styles.contextCat} dir="auto">
-                      <span className={styles.catBar} style={{ background: c.color ?? "#5d6b82" }} aria-hidden="true" />
-                      {categoryLabel(c)}
-                    </span>
-                  ))}
-                </span>
-                <span className={styles.num}>{w.total}</span>
-                <span className={styles.statusCol}><span className={styles.chip} data-wave-state={w.state}>{STATUS_LABEL[w.state]}</span></span>
-              </li>
-            ))}
+          <ol key={page} className={`${styles.timeline} ${styles.pageIn}`}>
+            {(pages[page] ?? []).map((w) => {
+              const isNext = !!next && w.key === next.key && w.state !== "running";
+              const time = w.startedAt ? startClock(w.startedAt) : shortTime(w.scheduledStart);
+              return (
+                <li key={w.key} className={styles.tlWave} data-state={w.state} data-next={isNext ? "true" : undefined} data-testid="tv-schedule-row">
+                  <div className={styles.tlTime}>
+                    <span className={styles.tlClock}>{time ?? "—"}</span>
+                    <span className={styles.startKind}>{w.startedAt ? "started" : "scheduled"}</span>
+                  </div>
+                  <div className={styles.tlRail} aria-hidden="true">
+                    <span className={styles.tlNode}>{w.state === "finished" ? "✓" : null}</span>
+                  </div>
+                  <div className={styles.tlCard}>
+                    <div className={styles.tlHead}>
+                      <span className={styles.tlWaveName}>{waveLabel(w.key)}</span>
+                      <span className={styles.chip} data-wave-state={w.state}>{isNext ? "NEXT" : STATUS_LABEL[w.state]}</span>
+                      <span className={styles.tlRiders}>{w.total} riders</span>
+                    </div>
+                    <ul className={styles.tlCats}>
+                      {(w.categories.length > maxCats ? w.categories.slice(0, maxCats - 1) : w.categories).map((c) => {
+                        const catTime = c.startedAt ? startClock(c.startedAt) : shortTime(c.startTime);
+                        return (
+                          <li key={c.uuid} className={styles.tlCat}>
+                            <span className={styles.catBar} style={{ background: c.color ?? "#5d6b82" }} aria-hidden="true" />
+                            <span className={styles.tlCatName} dir="auto">{categoryLabel(c)}</span>
+                            {catTime && <span className={styles.tlCatTime}>{catTime}</span>}
+                          </li>
+                        );
+                      })}
+                      {w.categories.length > maxCats && <li className={`${styles.tlCat} ${styles.tlMore}`}>+{w.categories.length - maxCats + 1} more categories</li>}
+                    </ul>
+                  </div>
+                </li>
+              );
+            })}
           </ol>
         </section>
       </main>

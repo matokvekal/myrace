@@ -2,7 +2,7 @@ import React from "react";
 import BibBadge from "@/components/ui/BibBadge";
 import { RiderProps } from "@/types/types";
 import styles from "./riderCard.module.css";
-import { getRiderStatusInfo } from "@/utils/statusChip";
+import { getRiderStatusInfo, statusChipStyle } from "@/utils/statusChip";
 import RiderFlag from "../riderFlag/RiderFlag";
 
 const RiderCard: React.FC<RiderProps> = (rider) => {
@@ -71,7 +71,7 @@ const RiderCard: React.FC<RiderProps> = (rider) => {
         <div className={styles.right}>
           <span
             className={styles.statusBadge}
-            style={{ background: `${statusInfo.color}1f`, color: statusInfo.color }}
+            style={statusChipStyle(statusInfo.color)}
           >
             {statusInfo.label}
           </span>

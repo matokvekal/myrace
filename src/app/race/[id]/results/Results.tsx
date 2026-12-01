@@ -16,7 +16,7 @@ import useRaceStore from "@/stores/racesStore";
 import { buildSchedule, DEFAULT_WAVE_GAP_MINUTES, catWaveKey, withCategoryLaps } from "../schedule/Schedule";
 import { Trophy, SlidersHorizontal, ListFilter, Check, RefreshCw, BadgeCheck } from "lucide-react";
 import { refreshRaceData } from "@/services/live/liveRaceRoom";
-import { getRiderStatusInfo, getCategoryStatusInfo } from "@/utils/statusChip";
+import { getRiderStatusInfo, getCategoryStatusInfo, statusChipStyle } from "@/utils/statusChip";
 import { parseClockTime, riderElapsedMs } from "@/utils/timeUtils";
 
 interface Props {
@@ -289,8 +289,7 @@ const Results: React.FC<Props> = ({ raceUuid, defaultGroupBy = "category", defau
             return (
               <span
                 className={styles.statusChip}
-                // Solid chip with dark ink: a 12% tint of the status colour vanished on the header.
-                style={{ background: info.color, color: "#0f1b2b" }}
+                style={statusChipStyle(info.color)}
               >
                 {info.label}
               </span>
@@ -388,7 +387,7 @@ const Results: React.FC<Props> = ({ raceUuid, defaultGroupBy = "category", defau
                     return (
                       <span
                         className={styles.statusChip}
-                        style={{ background: `${info.color}1f`, color: info.color }}
+                        style={statusChipStyle(info.color)}
                       >
                         {info.label}
                       </span>

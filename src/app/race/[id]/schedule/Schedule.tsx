@@ -27,7 +27,7 @@ import useCategoryStore from "@/stores/categoryStore";
 import useRiderStore from "@/stores/ridersStore";
 import useRaceStore from "@/stores/racesStore";
 import { RiderProps } from "@/types/types";
-import { getCategoryStatusInfo, getWaveStatusInfo } from "@/utils/statusChip";
+import { getCategoryStatusInfo, getWaveStatusInfo, statusChipStyle } from "@/utils/statusChip";
 import { getCategoryLocks } from "@/utils/categoryLocks";
 import { finishGroupLabel, finishGroupOptions } from "@/utils/finishGroups";
 import { emptyPrefs, learnRace, suggestFinishGroups, type FinishGroupPrefs } from "@/utils/finishGroupLearning";
@@ -828,7 +828,7 @@ const Schedule: React.FC<Props> = ({ raceUuid, categories }) => {
               )}
               <span
                 className={styles.statusBadge}
-                style={{ background: `${waveStatusInfo.color}1f`, color: waveStatusInfo.color }}
+                style={statusChipStyle(waveStatusInfo.color)}
               >
                 {waveStatusInfo.label}
               </span>
@@ -951,7 +951,7 @@ const Schedule: React.FC<Props> = ({ raceUuid, categories }) => {
                             return (
                               <span
                                 className={styles.statusBadge}
-                                style={{ background: `${info.color}1f`, color: info.color }}
+                                style={statusChipStyle(info.color)}
                               >
                                 {info.label}
                               </span>

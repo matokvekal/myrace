@@ -305,7 +305,7 @@ describe("LIVE lifecycle until official RESULTS (hotfix 1.2.1-rc.3)", () => {
     api.fetchPublicRace.mockResolvedValue(snapshot({ cats: lifecycleCats("finished", "upcoming") }));
     mount(`/share/${TOKEN}?tab=live&view=tv`);
     await flush();
-    expect(screen.getByTestId("tv-wave-finished").textContent).toMatch(/Wave 1 has finished.*Waiting for the next wave to start/);
+    expect(screen.getByTestId("tv-wave-finished").textContent).toMatch(/Wave 1 completed.*Coming up next.*Wave 2/);
   });
 });
 
@@ -447,6 +447,7 @@ describe("TV broadcast mode", () => {
     api.fetchPublicRace.mockResolvedValue(snapshot({ riders: field() }));
     mount(`/share/${TOKEN}?tab=live&view=tv`);
     await flush();
+    fireEvent.click(screen.getByTestId("tv-live-view")); // TV LIVE opens by category; these test the overall board
     // jsdom has no layout: 12 rows fit (fallback) → 11 per page, 3 pinned + 8 → 30 riders = 4 pages
     expect(screen.getByTestId("tv-pager").textContent).toMatch(/Page 1 \/ 4/);
     const firstPage = within(screen.getByTestId("tv-page-rows")).getAllByTestId("tv-row").map((r) => r.getAttribute("aria-label"));
