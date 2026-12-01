@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_PANELS, panelGrid, panelPages, topPerCategory } from "../broadcast/BroadcastLiveByCategory";
+import { MAX_PANELS, MAX_PANELS_TABLET, panelGrid, panelPages, topPerCategory } from "../broadcast/BroadcastLiveByCategory";
 import { countdown, nextPhase, SOON_MS } from "../broadcast/NextWaveCallout";
 
 describe("TV LIVE by category — layout rules", () => {
@@ -17,6 +17,15 @@ describe("TV LIVE by category — layout rules", () => {
     expect(n(12)).toEqual([6, 6]);
     expect(n(13)).toEqual([5, 5, 3]);
     expect(n(0)).toEqual([]);
+  });
+
+  it("tablet: at most 3 categories per page; stacked in portrait", () => {
+    const n = (k: number) => panelPages(Array.from({ length: k }, (_, i) => i), MAX_PANELS_TABLET).map((p) => p.length);
+    expect(n(3)).toEqual([3]);
+    expect(n(4)).toEqual([2, 2]);
+    expect(n(7)).toEqual([3, 3, 1]);
+    expect(panelGrid(3, true)).toEqual({ cols: 1, rows: 3 });
+    expect(panelGrid(3)).toEqual({ cols: 3, rows: 1 });
   });
 
   it("top 10 per category, top 5 once more than 4 categories run", () => {

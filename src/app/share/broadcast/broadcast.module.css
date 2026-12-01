@@ -374,6 +374,19 @@
 .heroStats b { display: block; font-size: 2.1em; line-height: 1; color: var(--tv-ink); font-variant-numeric: tabular-nums; }
 
 .schedule { min-height: 0; overflow: hidden; }
+
+/* Tablet-sized TV (BroadcastRace data-tablet): smaller wave panel, room for category names, 2 columns. */
+.raceGrid[data-tablet="true"] { grid-template-columns: minmax(0, 17em) minmax(0, 1fr); gap: 1.2em; }
+.raceGrid[data-tablet="true"] .heroTitle { font-size: 1.9em; }
+.raceGrid[data-tablet="true"] .heroBig { font-size: 2.4em; }
+.raceGrid[data-tablet="true"] .heroSub { font-size: 1.05em; }
+.raceGrid[data-tablet="true"] .heroCats { font-size: 1em; }
+.raceGrid[data-tablet="true"] .heroStats { gap: 0.4em 1.2em; font-size: 1em; }
+.raceGrid[data-tablet="true"] .heroStats b { font-size: 1.6em; }
+.raceGrid[data-tablet="true"] .tlWave { grid-template-columns: 5.6em 2em minmax(0, 1fr); }
+.raceGrid[data-tablet="true"] .tlCats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* The schedule scrolls itself (useAutoScroll); keep a little room under the last wave. */
+.schedule[data-autoscroll="true"] .timeline { padding-bottom: 2em; }
 /* Day schedule as a TV timeline: time | rail with a state node | wave card with its categories. */
 .timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.9em; }
 .tlWave { display: grid; grid-template-columns: 7.2em 2.4em minmax(0, 1fr); align-items: stretch; }

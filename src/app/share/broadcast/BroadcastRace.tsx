@@ -4,14 +4,14 @@
  * rail with its state (finished ✓ / running / next / later), and its categories with their own
  * start times.
  */
-import React, { useMemo } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { STATUS_LABEL } from "@/utils/statusLabels";
 import { activeWaves, categoryLabel, nextWave, waveLabel, type WaveSummary } from "../waves/activeWaves";
 import { startClock } from "../waves/ActiveWaveStrip";
 import { BroadcastHeader } from "./BroadcastHeader";
 import { BroadcastFooter } from "./BroadcastPagination";
 import { headerStatus, StaleFlag, type BroadcastCommon } from "./BroadcastLeaderboard";
-import { useFitRows, usePager } from "./useBroadcast";
+import { useAutoScroll, useFitRows, usePager, useTabletTv } from "./useBroadcast";
 import styles from "./broadcast.module.css";
 
 /**
@@ -49,11 +49,19 @@ export function BroadcastRace(props: BroadcastCommon) {
   const { race, waves, clockOffsetMs, freshness, updatedAt, raceFinished } = props;
   const active = useMemo(() => activeWaves(waves), [waves]);
   const next = nextWave(waves);
-  const [tableRef, units] = useFitRows(TL_UNIT_EM, 14);
+  const [fitRef, units] = useFitRows(TL_UNIT_EM, 14);
+  // Tablet: the whole schedule in one list that scrolls slowly up (pages cut the bottom off there).
+  const tablet = useTabletTv();
+  const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
+  useAutoScroll(scrollEl, tablet);
+  const tableRef = useCallback((el: HTMLElement | null) => {
+    fitRef(el);
+    setScrollEl(el);
+  }, [fitRef]);
   const budget = Math.max(3, units);
-  const pages = useMemo(() => timelinePages(waves, budget), [waves, budget]);
+  const pages = useMemo(() => (tablet ? [waves] : timelinePages(waves, budget)), [waves, budget, tablet]);
   // A wave alone taller than the screen: as many category lines as fit, then "+N more".
-  const maxCats = Math.max(TL_COLS, Math.floor(budget - 1.8) * TL_COLS);
+  const maxCats = tablet ? Infinity : Math.max(TL_COLS, Math.floor(budget - 1.8) * TL_COLS);
   const page = usePager(pages.length, undefined, String(pages.length));
   const lead = active[0] ?? null;
   const status = headerStatus(freshness, raceFinished, active.length > 0);
@@ -75,7 +83,7 @@ export function BroadcastRace(props: BroadcastCommon) {
         clockOffsetMs={clockOffsetMs}
       />
       <div className={styles.rule} aria-hidden="true" />
-      <main className={`${styles.main} ${styles.raceGrid}`} data-testid="tv-race">
+      <main className={`${styles.main} ${styles.raceGrid}`} data-testid="tv-race" data-tablet={tablet ? "true" : undefined}>
         {freshness !== "fresh" && <StaleFlag freshness={freshness} updatedAt={updatedAt} />}
         <section className={styles.hero} aria-label="Wave status">
           {active.length > 0 ? (
@@ -93,7 +101,7 @@ export function BroadcastRace(props: BroadcastCommon) {
             </div>
           )}
         </section>
-        <section className={styles.schedule} ref={tableRef} aria-label="Schedule">
+        <section className={styles.schedule} ref={tableRef} aria-label="Schedule" data-autoscroll={tablet ? "true" : undefined}>
           <ol key={page} className={`${styles.timeline} ${styles.pageIn}`}>
             {(pages[page] ?? []).map((w) => {
               const isNext = !!next && w.key === next.key && w.state !== "running";

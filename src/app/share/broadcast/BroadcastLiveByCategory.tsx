@@ -6,7 +6,7 @@
  * only that category's riders, ranked by the same rule as LIVE (liveRanking.ts, "category"
  * mode: the server's position_category first) — a TV shows the leaders, never the whole field.
  * Panel grid by count: 1 · 2 · 3 · 2×2 · 3×2; never more than 6 panels at once — 7+ categories
- * rotate over balanced pages (7 → 4 + 3). Rows per panel come from the screen height: max 10, or
+ * rotate over balanced pages (7 → 4 + 3). Tablet-sized screens: at most 3 panels per page. Rows per panel come from the screen height: max 10, or
  * 5 with more than 4 categories; a small category simply shows fewer rows (no placeholders).
  * Rank changes glide (useRankFlip, as the overall board).
  */
@@ -20,7 +20,7 @@ import type { PublicRider } from "../usePublicRaceFeed";
 import { BroadcastHeader } from "./BroadcastHeader";
 import { BroadcastFooter } from "./BroadcastPagination";
 import { BroadcastLive, headerStatus, StaleFlag, type BroadcastCommon } from "./BroadcastLeaderboard";
-import { useFitRows, usePager } from "./useBroadcast";
+import { useFitRows, usePager, usePortrait, useTabletTv } from "./useBroadcast";
 import styles from "./broadcast.module.css";
 
 /** Most riders a category panel ever shows: 10, or 5 when more than 4 categories share the screen. */
@@ -29,14 +29,17 @@ export const TOP_PER_CATEGORY_CROWDED = 5;
 export const topPerCategory = (panelsOnScreen: number) => (panelsOnScreen > 4 ? TOP_PER_CATEGORY_CROWDED : TOP_PER_CATEGORY);
 /** Most panels on one screen (3 × 2); more categories rotate over balanced pages. */
 export const MAX_PANELS = 6;
+/** Tablet-sized screen: at most 3 panels (3 side by side, or stacked in portrait). */
+export const MAX_PANELS_TABLET = 3;
 /** One panel row (CSS .catRow height + gap), in em of the board font. */
 const CAT_ROW_EM = 2.15;
 /** A panel's title bar + column header, in rows. */
 const PANEL_CHROME_ROWS = 2;
 
 /** Columns × rows of the panel grid for `n` panels on a 16:9 screen. */
-export function panelGrid(n: number): { cols: number; rows: number } {
+export function panelGrid(n: number, portrait = false): { cols: number; rows: number } {
   if (n <= 1) return { cols: 1, rows: 1 };
+  if (portrait && n <= 3) return { cols: 1, rows: n };
   if (n === 2) return { cols: 2, rows: 1 };
   if (n === 3) return { cols: 3, rows: 1 };
   if (n === 4) return { cols: 2, rows: 2 };
@@ -44,9 +47,9 @@ export function panelGrid(n: number): { cols: number; rows: number } {
 }
 
 /** Split panels into the fewest pages of at most MAX_PANELS, as even as possible (7 → 4 + 3). */
-export function panelPages<T>(items: T[]): T[][] {
+export function panelPages<T>(items: T[], max = MAX_PANELS): T[][] {
   if (!items.length) return [];
-  const count = Math.ceil(items.length / MAX_PANELS);
+  const count = Math.ceil(items.length / max);
   const per = Math.ceil(items.length / count);
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += per) out.push(items.slice(i, i + per));
@@ -85,13 +88,15 @@ export function BroadcastLiveByCategory(props: BroadcastCommon) {
     [active, categoriesByKey],
   );
 
-  const pages = useMemo(() => panelPages(panels), [panels]);
+  const tablet = useTabletTv();
+  const portrait = usePortrait();
+  const pages = useMemo(() => panelPages(panels, tablet ? MAX_PANELS_TABLET : MAX_PANELS), [panels, tablet]);
   const page = usePager(pages.length, undefined, `${panels.map((p) => p.category.uuid).join(",")}`);
   const shown = useMemo(() => pages[page] ?? [], [pages, page]);
-  const grid = panelGrid(shown.length);
+  const grid = panelGrid(shown.length, tablet && portrait);
 
   const [boardRef, fitRows] = useFitRows(CAT_ROW_EM, 20);
-  const top = topPerCategory(panels.length);
+  const top = topPerCategory(tablet ? Math.min(panels.length, MAX_PANELS_TABLET) : panels.length);
   const perPanel = Math.max(3, Math.min(top, Math.floor(fitRows / grid.rows) - PANEL_CHROME_ROWS));
 
   // Rank changes glide inside their own category (motion is compared per category only).

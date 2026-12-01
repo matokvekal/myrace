@@ -523,6 +523,25 @@ describe("TV broadcast mode", () => {
     expect(screen.getByTestId("share-page")).toBeTruthy();
   });
 
+  it("RACE on a tablet-sized TV: compact wave panel, the whole schedule in one slowly scrolling list", async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes("max-width") || q.includes("portrait"),
+      media: q,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      mount(`/share/${TOKEN}?view=tv&tab=race`);
+      await flush();
+      expect(screen.getByTestId("tv-race").getAttribute("data-tablet")).toBe("true");
+      expect(screen.getByLabelText("Schedule").getAttribute("data-autoscroll")).toBe("true");
+      expect(screen.getAllByTestId("tv-schedule-row")).toHaveLength(2);
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it("a TV link with no tab is the automatic Race TV; the Race button switches to the single view", async () => {
     mount(`/share/${TOKEN}?view=tv`);
     await flush();
