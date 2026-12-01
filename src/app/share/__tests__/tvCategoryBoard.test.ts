@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_PANELS, MAX_PANELS_TABLET, panelGrid, panelPages, topPerCategory } from "../broadcast/BroadcastLiveByCategory";
+import { MAX_PANELS, MAX_PANELS_TABLET, maxPanelsFor, panelGrid, panelPages, topPerCategory } from "../broadcast/BroadcastLiveByCategory";
 import { countdown, nextPhase, SOON_MS } from "../broadcast/NextWaveCallout";
 
 describe("TV LIVE by category — layout rules", () => {
@@ -19,7 +19,13 @@ describe("TV LIVE by category — layout rules", () => {
     expect(n(0)).toEqual([]);
   });
 
-  it("tablet: at most 3 categories per page; stacked in portrait", () => {
+  it("tablet landscape keeps 6 per page (3 × 2); tablet portrait 3 stacked", () => {
+    expect(maxPanelsFor(false, false)).toBe(6);
+    expect(maxPanelsFor(true, false)).toBe(6);
+    expect(maxPanelsFor(true, true)).toBe(3);
+  });
+
+  it("tablet portrait: at most 3 categories per page, stacked", () => {
     const n = (k: number) => panelPages(Array.from({ length: k }, (_, i) => i), MAX_PANELS_TABLET).map((p) => p.length);
     expect(n(3)).toEqual([3]);
     expect(n(4)).toEqual([2, 2]);

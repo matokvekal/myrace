@@ -676,6 +676,16 @@
 .catName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tv-ink-2); }
 .catName b { color: var(--tv-ink); font-weight: 850; text-transform: uppercase; }
 .catRow[data-finished="true"] .num:last-child { color: var(--tv-green); }
+/* Tablet (BroadcastLiveByCategory data-tablet): the category name on its own line on top of the
+   box, rows show only Pos · Bib · Rider so the name gets the whole width. */
+.catGrid[data-tablet="true"] { gap: 0.6em; }
+.catGrid[data-tablet="true"] .catPanelHead { flex-direction: column; align-items: stretch; gap: 0.05em; padding: 0.35em 0.6em 0.3em; }
+.catGrid[data-tablet="true"] .catPanelName { font-size: 1.35em; }
+.catGrid[data-tablet="true"] .catPanelMeta { font-size: 0.8em; }
+.catGrid[data-tablet="true"] .catRows { padding: 0 0.3em; }
+.catGrid[data-tablet="true"] .catRow { grid-template-columns: 1.9em 3.2em minmax(0, 1fr); gap: 0.45em; padding: 0 0.3em; }
+.catGrid[data-tablet="true"] .catRowHead { margin: 0.15em 0.3em 0; font-size: 0.7em; }
+.catGrid[data-tablet="true"] .catName { color: var(--tv-ink); }
 .catMore { margin: auto 0.9em 0.45em; padding-top: 0.3em; font-size: 0.85em; font-weight: 700; color: var(--tv-ink-3); text-align: right; }
 
 .statusRow:empty { display: none; }

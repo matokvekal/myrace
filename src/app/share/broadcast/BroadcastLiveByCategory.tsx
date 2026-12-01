@@ -29,8 +29,10 @@ export const TOP_PER_CATEGORY_CROWDED = 5;
 export const topPerCategory = (panelsOnScreen: number) => (panelsOnScreen > 4 ? TOP_PER_CATEGORY_CROWDED : TOP_PER_CATEGORY);
 /** Most panels on one screen (3 × 2); more categories rotate over balanced pages. */
 export const MAX_PANELS = 6;
-/** Tablet-sized screen: at most 3 panels (3 side by side, or stacked in portrait). */
+/** Tablet-sized screen held upright: at most 3 panels, stacked. Landscape tablets keep 6 (3 × 2). */
 export const MAX_PANELS_TABLET = 3;
+/** Panels per page on this screen. */
+export const maxPanelsFor = (tablet: boolean, portrait: boolean) => (tablet && portrait ? MAX_PANELS_TABLET : MAX_PANELS);
 /** One panel row (CSS .catRow height + gap), in em of the board font. */
 const CAT_ROW_EM = 2.15;
 /** A panel's title bar + column header, in rows. */
@@ -90,13 +92,14 @@ export function BroadcastLiveByCategory(props: BroadcastCommon) {
 
   const tablet = useTabletTv();
   const portrait = usePortrait();
-  const pages = useMemo(() => panelPages(panels, tablet ? MAX_PANELS_TABLET : MAX_PANELS), [panels, tablet]);
+  const maxPanels = maxPanelsFor(tablet, portrait);
+  const pages = useMemo(() => panelPages(panels, maxPanels), [panels, maxPanels]);
   const page = usePager(pages.length, undefined, `${panels.map((p) => p.category.uuid).join(",")}`);
   const shown = useMemo(() => pages[page] ?? [], [pages, page]);
   const grid = panelGrid(shown.length, tablet && portrait);
 
   const [boardRef, fitRows] = useFitRows(CAT_ROW_EM, 20);
-  const top = topPerCategory(tablet ? Math.min(panels.length, MAX_PANELS_TABLET) : panels.length);
+  const top = topPerCategory(Math.min(panels.length, maxPanels));
   const perPanel = Math.max(3, Math.min(top, Math.floor(fitRows / grid.rows) - PANEL_CHROME_ROWS));
 
   // Rank changes glide inside their own category (motion is compared per category only).
@@ -129,10 +132,11 @@ export function BroadcastLiveByCategory(props: BroadcastCommon) {
           ref={gridEl}
           className={`${styles.catGrid} ${styles.pageIn}`}
           data-stale={freshness !== "fresh" ? "true" : undefined}
+          data-tablet={tablet ? "true" : undefined}
           style={{ gridTemplateColumns: `repeat(${grid.cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${grid.rows}, minmax(0, 1fr))` }}
         >
           {shown.map((p) => (
-            <CategoryPanel key={p.category.uuid} panel={p} rows={perPanel} multiWave={active.length > 1} />
+            <CategoryPanel key={p.category.uuid} panel={p} rows={perPanel} multiWave={active.length > 1} compact={tablet} />
           ))}
         </div>
       </main>
@@ -148,7 +152,8 @@ export function BroadcastLiveByCategory(props: BroadcastCommon) {
   );
 }
 
-function CategoryPanel({ panel, rows, multiWave }: { panel: Panel; rows: number; multiWave: boolean }) {
+/** `compact` (tablet): the category name on top of the box, rows = Pos · Bib · Rider only. */
+function CategoryPanel({ panel, rows, multiWave, compact }: { panel: Panel; rows: number; multiWave: boolean; compact: boolean }) {
   const { category, ranking, racing, total, waveKey } = panel;
   const top = ranking.filter((e) => e.position != null).slice(0, rows);
   const color = category.color ?? "#5d6b82";
@@ -166,7 +171,8 @@ function CategoryPanel({ panel, rows, multiWave }: { panel: Panel; rows: number;
       ) : (
         <>
           <div className={`${styles.catRow} ${styles.catRowHead}`} aria-hidden="true">
-            <span>Pos</span><span>Bib</span><span>Rider</span><span className={styles.num}>Laps</span><span className={styles.num}>Gap</span>
+            <span>Pos</span><span>Bib</span><span>Rider</span>
+            {!compact && <><span className={styles.num}>Laps</span><span className={styles.num}>Gap</span></>}
           </div>
           <ol className={styles.catRows}>
             {top.map((e) => (
@@ -176,8 +182,12 @@ function CategoryPanel({ panel, rows, multiWave }: { panel: Panel; rows: number;
                 <span className={styles.catName} dir="auto">
                   <b>{e.rider.lastName ?? ""}</b> {[e.rider.firstName, e.rider.middleName].filter(Boolean).join(" ")}
                 </span>
-                <span className={styles.num}>{lapsText(e)}</span>
-                <span className={styles.num}>{formatGap(e.gap)}</span>
+                {!compact && (
+                  <>
+                    <span className={styles.num}>{lapsText(e)}</span>
+                    <span className={styles.num}>{formatGap(e.gap)}</span>
+                  </>
+                )}
               </li>
             ))}
           </ol>
