@@ -34,8 +34,10 @@ describe("Action catalog", () => {
       "RaceAdmin", // 0.2: server-written audit of owner/admin operations
     ]);
     // The database CHECK lists exactly these types (RiderNameCorrected added by 013, RiderRemoved by 017).
+    /* eslint-disable @typescript-eslint/no-var-requires -- the test reads the SQL file at run time */
     const fs = require("node:fs") as typeof import("node:fs");
     const sql = fs.readFileSync(require("node:path").resolve(process.cwd(), "server/sql/017-uci-removal.sql"), "utf8");
+    /* eslint-enable @typescript-eslint/no-var-requires */
     const listed = [...sql.slice(sql.indexOf("race_events_type_check CHECK"), sql.indexOf("'RaceAdmin'));") + 12).matchAll(/'(\w+)'/g)].map((m) => m[1]);
     expect(listed).toEqual([...ACTION_TYPES]);
   });

@@ -18,6 +18,7 @@
  *  - Crossings are compared as absolute times, and the first-lap time is the leader's own lap (its start to its
  *    first crossing). A category whose riders start at different moments is judged on that same basis.
  */
+// eslint-disable-next-line no-restricted-imports -- sibling module inside src/shared/race, not app/server code
 import { groupPhase, NO_GROUP_PHASE, riderPhase, type PhaseRider } from "../finishPhases";
 import type { RemovalRule } from "./types";
 
