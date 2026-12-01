@@ -1,6 +1,7 @@
 /**
- * TV RESULTS — official only. Before Finish Race: a "results not yet official" screen that
- * points to LIVE. After: category by category, the podium (only when the judges APPROVED the
+ * TV RESULTS. Same rule as the RESULTS tab (SharePage): before Finish Race only the categories the
+ * judges APPROVED are shown (none yet → a "results not yet official" screen that points to LIVE);
+ * after Finish Race every category. Per category: category by category, the podium (only when the judges APPROVED the
  * category — the existing rule) next to the official standings, paged. Only finishers are
  * listed (the RESULTS "Only Finishers" filter, presentation only). Order and positions are
  * the RESULTS tab's (results/officialOrder.ts), never recalculated.
@@ -40,13 +41,14 @@ export function BroadcastResults(
   const per = Math.max(3, rows - 1);
 
   const pages: ResultPage[] = useMemo(() => {
-    if (!raceFinished) return [];
-    const withRiders = categories.filter((c) => (ridersByCat.get(categoryKey(c.name, c.subCategory)) ?? []).length > 0);
+    const withRiders = categories.filter(
+      (c) => (raceFinished || approvals.get(c.uuid)?.status === "approved") && (ridersByCat.get(categoryKey(c.name, c.subCategory)) ?? []).length > 0,
+    );
     const shown = filterResultCategories(withRiders, ridersByCat, TV_FILTER);
     return shown.flatMap((category, catIndex) => {
       const all = rankRiders(ridersByCat.get(categoryKey(category.name, category.subCategory)) ?? []);
       // Same podium rule as RESULTS: approved category, classified riders, top 3.
-      const podium = approvals.get(category.uuid) ? all.filter((r) => !isOutRider(r) && r.position_category).slice(0, 3) : null;
+      const podium = approvals.get(category.uuid)?.status === "approved" ? all.filter((r) => !isOutRider(r) && r.position_category).slice(0, 3) : null;
       const ranked = filterResultRiders(all, TV_FILTER);
       const parts = chunk(ranked, per);
       return parts.map((part, index) => ({ category, ranked, podium, rows: part, index, of: parts.length, catIndex }));
@@ -62,7 +64,7 @@ export function BroadcastResults(
       <BroadcastHeader
         race={race}
         status={headerStatus(freshness, raceFinished, props.waves.some((w) => w.state === "running"))}
-        tag={raceFinished ? (official ? "official" : "provisional") : null}
+        tag={raceFinished ? (official ? "official" : "provisional") : pages.length ? "provisional" : null}
         context={current ? null : race.date ?? null}
         contextCategories={current ? [current.category] : undefined}
         clock={{ kind: "text", label: "Race", text: raceFinished ? "Final" : "In progress" }}
@@ -70,7 +72,7 @@ export function BroadcastResults(
       />
       <div className={styles.rule} aria-hidden="true" />
       <main className={styles.main} ref={listRef} data-testid="tv-results">
-        {!raceFinished ? (
+        {!raceFinished && pages.length === 0 ? (
           <div className={styles.panel} data-testid="tv-results-pending">
             <div className={styles.panelKicker}>Official results</div>
             <h2 className={styles.panelTitle}>Race in progress</h2>
@@ -107,7 +109,7 @@ export function BroadcastResults(
         )}
       </main>
       <BroadcastFooter
-        note={raceFinished ? (official ? "Official results · finishers" : "Provisional results · awaiting approval · finishers") : "Results are published when the race is finished"}
+        note={raceFinished ? (official ? "Official results · finishers" : "Provisional results · awaiting approval · finishers") : pages.length ? "Approved categories · finishers · race in progress" : "Results are published when the race is finished"}
         page={page}
         pages={pages.length}
         pageLabel={current ? `${categoryLabel(current.category)}${current.of > 1 ? ` ${current.index + 1}/${current.of}` : ""} · category ${current.catIndex + 1} of ${catCount}` : null}

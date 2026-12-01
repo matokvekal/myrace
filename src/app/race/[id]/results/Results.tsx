@@ -289,7 +289,8 @@ const Results: React.FC<Props> = ({ raceUuid, defaultGroupBy = "category", defau
             return (
               <span
                 className={styles.statusChip}
-                style={{ background: `${info.color}1f`, color: info.color }}
+                // Solid chip with dark ink: a 12% tint of the status colour vanished on the header.
+                style={{ background: info.color, color: "#0f1b2b" }}
               >
                 {info.label}
               </span>

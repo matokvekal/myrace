@@ -315,7 +315,8 @@
   align-items: center;
   gap: 6px 8px;
   padding: 10px 14px;
-  background: linear-gradient(140deg, #7a8fa8, #6b7d96);
+  /* Dark slate: white text and the solid chips below stay readable (the old mid-grey hid them). */
+  background: linear-gradient(140deg, #3f5270, #2f3e56);
   color: #fff;
   font-size: 13px;
   font-weight: 700;
@@ -635,3 +636,9 @@
 }
 .approveResultsBtn:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
 :global([data-theme="dark"]) .approveResultsBtn { color: #6ee08a; border-color: #6ee08a; }
+
+/* Chips on the dark category header: solid, high contrast (light text on a tint was unreadable). */
+.categoryHeader .approvedChip { background: #d8f5df; color: #0f5a24; }
+.categoryHeader .provisionalChip { background: #ffe8a8; color: #5c3d00; border: none; }
+.categoryHeader .approveBtn { background: #1a7f37; border-color: #1a7f37; color: #fff; }
+.categoryHeader .approveBtn:hover { background: #156b2e; border-color: #156b2e; }
