@@ -1,3 +1,4 @@
+import { DEFAULT_SCENE_STING } from "../../branding/bumpers";
 import type { BroadcastConfig } from "./types";
 
 /**
@@ -19,6 +20,7 @@ export const DEFAULT_BROADCAST_CONFIG: BroadcastConfig = {
   transitionMs: 600,
   ticker: { enabled: true, messages: [], speedPxPerSec: 90 },
   slots: [],
+  sceneSting: DEFAULT_SCENE_STING,
   theme: "default",
 };
 

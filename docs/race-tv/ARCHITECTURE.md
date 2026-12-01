@@ -145,6 +145,11 @@ The playlist is recomputed when the snapshot changes; the current scene keeps ai
 
 ### 4.8 Sponsorship slots
 
+> **Superseded (2026-12-01):** advertising is now the shared module `share/advertising/` (TV + mobile spectator):
+> placements `TV_HEADER`, `TV_SIDE`, `TV_TICKER`, `TV_FULLSCREEN` (commercial breaks with Commissaire bumpers,
+> `share/branding/`), `TV_RESULTS_SPONSOR`. The legacy `BroadcastConfig.slots` below still works and is drawn by the
+> shared renderer. See `docs/advertising.md`.
+
 `SlotConfig { id, position, items: [{ kind: "image" | "video" | "text", src, alt?, sponsor?, durationMs }], rotationMs }`. Videos are muted, autoplaying, looping; a failed asset is skipped; no items = the slot collapses (the layout does not leave a hole). Slots are **configuration only**: no admin screen, no remote loading, no server field in this phase. Assets live under `public/` (runtime assets only, as `CLAUDE.md` requires).
 
 ## 5. Reuse map

@@ -1,0 +1,22 @@
+/* Commissaire bumpers / stings. Theme colours come from the TV theme variables when inside Race TV. */
+.stage {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse 70% 60% at 50% 40%, var(--tv-bg-1, #183a6b) 0%, var(--tv-bg-3, #050d1c) 75%);
+  color: var(--tv-ink, #fff);
+}
+.bumper { display: flex; flex-direction: column; align-items: center; gap: 0.5em; animation: bumperIn var(--bumper-ms, 1500ms) ease-out both; }
+.mark { height: 9em; width: auto; animation: bumperMark var(--bumper-ms, 1500ms) cubic-bezier(0.22, 0.8, 0.24, 1) both; }
+.brand { font-size: 1.4em; font-weight: 900; letter-spacing: 0.4em; text-transform: uppercase; color: var(--tv-accent, #f2c14e); }
+.line { font-size: 2.6em; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; }
+.video { width: 100%; height: 100%; object-fit: cover; }
+
+@keyframes bumperIn { 0% { opacity: 0; } 15%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bumperMark { 0% { transform: scale(0.6) rotate(-12deg); } 40% { transform: scale(1.06) rotate(0); } 100% { transform: scale(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bumper, .mark { animation: none; }
+}

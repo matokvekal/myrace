@@ -8,6 +8,7 @@ import React, { useState } from "react";
 import type { SharedCategory, SharedRace } from "../../../shared/race/state";
 import { categoryLabel } from "../waves/activeWaves";
 import { RaceClock } from "../waves/raceClock";
+import { AdSlot } from "../advertising/AdSlot";
 import styles from "./broadcast.module.css";
 
 export type BroadcastStatus = "live" | "finished" | "idle" | "stale" | "ended";
@@ -85,6 +86,7 @@ export function BroadcastHeader({
           )}
         </div>
       </div>
+      <AdSlot placement="TV_HEADER" className={styles.headerAd} />
       {bigClock && (
         <div className={styles.clockBlock}>
           <div className={styles.clockLabel}>{clock.label ?? "Race time"}</div>

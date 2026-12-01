@@ -7,7 +7,7 @@ import type { BroadcastConfig, BroadcastSnapshot, TickerItem } from "./types";
  * start, results the judges approved, the event itself, plus the fixed messages of the config (the
  * configurable sponsor/advertising text — kept last, never mixed into the facts).
  */
-export function buildTicker(s: BroadcastSnapshot, config: BroadcastConfig): TickerItem[] {
+export function buildTicker(s: BroadcastSnapshot, config: BroadcastConfig, sponsorLines: string[] = []): TickerItem[] {
   if (!config.ticker.enabled) return [];
   const items: TickerItem[] = [];
   const finished = s.phase === "finished";
@@ -22,5 +22,7 @@ export function buildTicker(s: BroadcastSnapshot, config: BroadcastConfig): Tick
   const event = [s.race.name, s.race.location, s.race.date].filter(Boolean).join(" · ");
   if (event) items.push({ id: "event", text: event });
   config.ticker.messages.forEach((text, i) => items.push({ id: `msg-${i}`, text }));
+  // Advertising (TV_TICKER placement) last: sponsor lines never mix with the race facts.
+  sponsorLines.forEach((text, i) => items.push({ id: `ad-${i}`, text }));
   return items;
 }

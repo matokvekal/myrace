@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
 import type { SlotConfig, TickerItem } from "./types";
+import { CreativeView } from "../../advertising/renderers";
+import { validateCreative } from "../../advertising/safety";
 import styles from "../broadcast.module.css";
 
 /** The news ticker: one line, scrolling; nothing is rendered (no space taken) when there is nothing to say. */
@@ -14,19 +16,26 @@ export function Ticker({ items, speedPxPerSec }: { items: TickerItem[]; speedPxP
   );
 }
 
-/** A sponsor slot: rotates its configured items; renders nothing when it has none (config-driven, static assets only). */
+/**
+ * Legacy Race TV sponsor slot (`BroadcastConfig.slots`): rotates its configured items; renders nothing when it
+ * has none. Drawn by the SHARED advertising renderer (advertising/renderers.tsx) after the shared safety check,
+ * so TV slots and the new placements behave the same. New work should use `<AdSlot placement="TV_SIDE" />`.
+ */
 export function SponsorSlot({ slot }: { slot: SlotConfig }) {
+  const items = slot.items
+    .map((it, n) => validateCreative({ ...it, id: `${slot.id}-${n}` }))
+    .filter((c): c is NonNullable<typeof c> => !!c);
   const [i, setI] = useState(0);
   useEffect(() => {
-    if (slot.items.length <= 1) return;
-    const t = setTimeout(() => setI((n) => (n + 1) % slot.items.length), slot.items[i % slot.items.length].durationMs ?? slot.rotationMs);
+    if (items.length <= 1) return;
+    const t = setTimeout(() => setI((n) => (n + 1) % items.length), items[i % items.length].durationMs ?? slot.rotationMs);
     return () => clearTimeout(t);
-  }, [i, slot]);
-  if (slot.items.length === 0) return null;
-  const item = slot.items[i % slot.items.length];
+  }, [i, items.length, slot.rotationMs]); // eslint-disable-line react-hooks/exhaustive-deps -- items derived from slot
+  if (items.length === 0) return null;
+  const item = items[i % items.length];
   return (
     <div className={styles.sponsor} data-slot={slot.position} data-testid={`tv-slot-${slot.id}`}>
-      {item.kind === "image" && item.src ? <img src={item.src} alt={item.alt ?? ""} /> : item.kind === "video" && item.src ? <video src={item.src} muted autoPlay loop playsInline /> : <span dir="auto">{item.text ?? ""}</span>}
+      <CreativeView key={item.id} creative={item} onError={() => setI((n) => n + 1)} />
     </div>
   );
 }

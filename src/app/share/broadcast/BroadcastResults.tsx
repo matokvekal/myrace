@@ -18,6 +18,7 @@ import { BroadcastHeader } from "./BroadcastHeader";
 import { BroadcastFooter, chunk } from "./BroadcastPagination";
 import { headerStatus, type BroadcastCommon } from "./BroadcastLeaderboard";
 import { useFitRows, usePager } from "./useBroadcast";
+import { AdSlot } from "../advertising/AdSlot";
 import styles from "./broadcast.module.css";
 
 const TV_FILTER = { onlyFinishers: true, byWave: false, wave: null };
@@ -94,6 +95,7 @@ export function BroadcastResults(
                 );
               })()}
               <Podium podium={current.podium} />
+              <AdSlot placement="TV_RESULTS_SPONSOR" categoryUuid={current.category.uuid} className={styles.resultsSponsor} />
             </div>
             <div className={styles.board}>
               <div className={`${styles.resultRow} ${styles.headRow}`} aria-hidden="true">

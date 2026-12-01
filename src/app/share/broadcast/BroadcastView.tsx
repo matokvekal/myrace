@@ -26,6 +26,7 @@ import { withConfig } from "./core/config";
 import { themeStyle, resolveTheme } from "./core/themes";
 import { ShareQr } from "../ShareQr";
 import qrStyles from "../shareQr.module.css";
+import { AdSlot } from "../advertising/AdSlot";
 import styles from "./broadcast.module.css";
 
 /** Browser fullscreen — only works from a user gesture (a click); failures are ignored. */
@@ -136,6 +137,8 @@ export function BroadcastView(props: {
           <small>on your phone</small>
         </span>
       </div>
+      {/* TV_SIDE sponsor, every TV view; nothing (no space) when advertising is off. */}
+      <AdSlot placement="TV_SIDE" className={styles.sponsor} />
       <nav className={styles.controls} data-visible={active ? "true" : undefined} aria-label="Broadcast controls">
         <button type="button" aria-pressed={autoMode} onClick={() => setAutoMode(true)} data-testid="tv-tab-auto">
           Auto

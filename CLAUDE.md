@@ -26,6 +26,7 @@ Read this file first, then drill into the specific doc as needed.
 | Production deployment (one Linux server: app in `/var/www/commissaire`, API = PM2 `server-commissaire` :5000, same domain; manual releases) | `docs/server/deployment.md` |
 | Old GitHub Pages setup (no longer used for production) | `docs/github-pages.md` |
 | Cloud sync, per-race roles, Supabase (numbered doc set) | `docs/cloud/0-START.md` |
+| Advertising (TV + mobile spectator placements, commercial breaks, Commissaire bumpers) | `docs/advertising.md` |
 | All CSV field types | `src/app/types/csv.types.ts` — `RiderFieldKey` type |
 | All core types | `src/app/types/types.ts` |
 | Zustand stores | `src/app/stores/` directory |

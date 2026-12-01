@@ -1,23 +1,18 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_BROADCAST_CONFIG } from "./config";
 import { useBroadcastEngine, useLastGood } from "./engine";
 import { SceneBoundary } from "./SceneBoundary";
 import { Ticker, SponsorSlot } from "./Chrome";
+import { AdBoundary } from "../../advertising/AdSlot";
+import { AdInterlude, useInterlude } from "../../advertising/AdInterlude";
+import { useAdCreatives } from "../../advertising/AdvertisingProvider";
+import { BumperView, bumperOn } from "../../branding/bumpers";
+import type { BumperSpec } from "../../branding/types";
 import { buildSnapshot, type SnapshotInput } from "./snapshot";
 import { buildTicker } from "./ticker";
 import { DEFAULT_SCENES } from "../scenes/Scenes";
 import styles from "../broadcast.module.css";
 import type { BroadcastConfig, SceneDefinition } from "./types";
-
-class ChromeBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
-}
 
 /**
  * Automatic Race TV: picks the scenes that make sense for where the race stands and rotates them. It reads the public
@@ -28,22 +23,48 @@ export function AutoBroadcast({ input, config = DEFAULT_BROADCAST_CONFIG, scenes
   const snapshot = useLastGood(fresh);
   const { current, onSceneError } = useBroadcastEngine(snapshot, config, scenes);
   const scene = scenes.find((s) => s.id === current) ?? scenes.find((s) => s.id === "fallback");
-  const ticker = useMemo(() => buildTicker(snapshot, config), [snapshot, config]);
+  // Sponsor ticker lines (TV_TICKER) come AFTER the race facts; nothing when advertising is off.
+  const tickerAds = useAdCreatives("TV_TICKER");
+  const ticker = useMemo(() => buildTicker(snapshot, config, [...new Set(tickerAds.map((c) => c.text ?? "").filter(Boolean))]), [snapshot, config, tickerAds]);
+  // Commercial breaks (TV_FULLSCREEN): an overlay ABOVE the scene. The scene engine keeps rotating with live
+  // data underneath, so the race returns with fresh standings, never a frozen snapshot.
+  const interlude = useInterlude({ phase: snapshot.phase, runningWaves: snapshot.activeWaves.map((w) => w.key).join(",") });
+  const sting = useSceneSting(scene?.id ?? null, config.sceneSting);
   if (!scene) return null;
   const Scene = scene.Component;
   return (
-    <div data-testid="tv-auto" data-scene={scene.id} data-theme={config.theme} style={{ display: "contents" }}>
+    <div data-testid="tv-auto" data-scene={scene.id} data-theme={config.theme} data-break={interlude.state.stage} style={{ display: "contents" }}>
       {config.transitionMs > 0 && <div key={scene.id} className={styles.sceneVeil} data-testid="tv-veil" style={{ animationDuration: `${config.transitionMs}ms` }} aria-hidden="true" />}
       <SceneBoundary sceneId={scene.id} onError={onSceneError}>
         <Scene snapshot={snapshot} />
       </SceneBoundary>
-      {/* Ticker and sponsors have their own boundary: a failure there never takes the scene down. */}
-      <ChromeBoundary>
+      {/* Ticker, sponsors, breaks and stings have their own boundary: a failure there never takes the scene down. */}
+      <AdBoundary>
         <Ticker items={ticker} speedPxPerSec={config.ticker.speedPxPerSec} />
         {config.slots.map((slot) => (
           <SponsorSlot key={slot.id} slot={slot} />
         ))}
-      </ChromeBoundary>
+        {sting && <BumperView key={sting.key} spec={sting.spec} onError={() => undefined} />}
+        <AdInterlude {...interlude} />
+      </AdBoundary>
     </div>
   );
+}
+
+/** Commissaire sting on a scene change (config.sceneSting; off by default). Never during the first scene. */
+function useSceneSting(sceneId: string | null, spec: BumperSpec | null) {
+  const [shown, setShown] = useState<{ key: string; spec: BumperSpec } | null>(null);
+  const first = useRef(true);
+  useEffect(() => {
+    if (!sceneId) return;
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (!bumperOn(spec)) return;
+    setShown({ key: `${sceneId}-${Date.now()}`, spec });
+    const t = setTimeout(() => setShown(null), spec.durationMs);
+    return () => clearTimeout(t);
+  }, [sceneId, spec]);
+  return shown;
 }

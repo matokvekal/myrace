@@ -9,6 +9,7 @@ import type { CategoryApprovalView, ResultsApprovalView } from "../../../../shar
 import type { FeedFreshness } from "../../feedStatus";
 import type { PublicRider } from "../../usePublicRaceFeed";
 import type { WaveSummary } from "../../waves/activeWaves";
+import type { BumperSpec } from "../../branding/types";
 
 export type SceneId = "beforeRace" | "comingUpNext" | "liveStandings" | "waveResults" | "finalResults" | "raceOverview" | "fallback";
 
@@ -51,9 +52,12 @@ export interface TickerItem {
   text: string;
 }
 
-/** One sponsor item. Static assets only for now: a path under public/ or a full URL. */
+/**
+ * One sponsor item of a legacy `slots` entry. Static assets only: a path under public/ or an https URL.
+ * The shared advertising module (share/advertising, `Creative`) is the model for new work.
+ */
 export interface SponsorItem {
-  kind: "image" | "video" | "text";
+  kind: "image" | "video" | "text" | "logo";
   src?: string;
   alt?: string;
   text?: string;
@@ -79,6 +83,8 @@ export interface BroadcastConfig {
   transitionMs: number;
   ticker: { enabled: boolean; /** Extra fixed messages, e.g. a thank-you or a safety note. */ messages: string[]; speedPxPerSec: number };
   slots: SlotConfig[];
+  /** Commissaire scene-transition sting (branding/), off by default. */
+  sceneSting: BumperSpec | null;
   /** Id of the visual theme (themes/index.ts). */
   theme: string;
 }

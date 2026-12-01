@@ -43,6 +43,10 @@ import { toast } from "react-toastify";
 import { plainShareUrl } from "./shareUrl";
 import { BroadcastView, enterFullscreen } from "./broadcast/BroadcastView";
 import { MyRidersContext, useMyRiders } from "./myRiders/myRiders";
+import { AdScope, AdvertisingProvider } from "./advertising/AdvertisingProvider";
+import { AdSlot } from "./advertising/AdSlot";
+import { resolveAdvertisingSource } from "./advertising/source";
+import { phaseOf } from "./broadcast/core/snapshot";
 
 type Rider = PublicRider;
 const TABS: { key: ShareTab; label: string }[] = [
@@ -84,7 +88,13 @@ const opensTvByDefault = () =>
 
 export default function SharePage() {
   const { token = "" } = useParams();
-  return <SpectatorRace key={token} token={token} />;
+  // Advertising: OFF unless a source supplies a config (today only `?ads=demo`, development builds only).
+  const adSource = useMemo(() => resolveAdvertisingSource(window.location.search), []);
+  return (
+    <AdvertisingProvider source={adSource} scope={{}}>
+      <SpectatorRace key={token} token={token} />
+    </AdvertisingProvider>
+  );
 }
 
 function SpectatorRace({ token }: { token: string }) {
@@ -178,8 +188,10 @@ function SpectatorRace({ token }: { token: string }) {
   if (!race) return <div className={styles.page}><div className={styles.loading}>Loading race…</div></div>;
 
   const finished = race.status === "finished";
+  const adScope = { raceUuid: race.uuid ?? null, phase: phaseOf(race, waves) };
   if (tv) {
     return (
+      <AdScope scope={adScope}>
       <BroadcastView
         auto={!params.has("tab")}
         theme={params.get("theme")}
@@ -198,11 +210,13 @@ function SpectatorRace({ token }: { token: string }) {
         onSelectTab={selectTab}
         onExit={() => setParam("view", null)}
       />
+      </AdScope>
     );
   }
   const liveLabel = finished ? "Race finished" : live ? (offline ? "Reconnecting…" : "Live") : "Live updates ended";
 
   return (
+    <AdScope scope={adScope}>
     <MyRidersContext.Provider value={myRiders}>
     <div className={styles.page} data-testid="share-page">
       <header className={styles.header}>
@@ -238,6 +252,8 @@ function SpectatorRace({ token }: { token: string }) {
         </div>
       </header>
 
+      <AdSlot placement="MOBILE_TOP" />
+
       <nav className={styles.tabs} role="tablist">
         {TABS.map((t) => (
           <button key={t.key} role="tab" aria-selected={tab === t.key} className={tab === t.key ? styles.tabOn : styles.tab} onClick={() => selectTab(t.key)} data-testid={`share-tab-${t.key}`}>
@@ -264,13 +280,16 @@ function SpectatorRace({ token }: { token: string }) {
           ) : (
             <>
               <ActiveWaveStrip waves={waves} clockOffsetMs={feed.clockOffsetMs} raceFinished={finished} onOpenLive={() => selectTab("live")} />
+              <AdSlot placement="MOBILE_INLINE" />
               <RaceTab categories={sortedCats} ridersByCat={ridersByCat} />
             </>
           )}
         </div>
+        <AdSlot placement="MOBILE_BOTTOM" />
       </main>
     </div>
     </MyRidersContext.Provider>
+    </AdScope>
   );
 }
 
@@ -332,7 +351,7 @@ function ResultsTab({
       </div>
 
       {shown.length === 0 && <p className={styles.empty} data-testid="share-results-none">No riders match these filters.</p>}
-      {shown.map((c) => {
+      {shown.map((c, ci) => {
         const state = categoryState(c);
         const all = rankRiders(ridersByCat.get(catKey(c.name, c.subCategory)) ?? []);
         const size = podiumSize[c.uuid] ?? 3;
@@ -343,7 +362,8 @@ function ResultsTab({
         const list = filterResultRiders(podium ? (approval ? all.filter((r) => !isOut(r) && r.position_category).slice(0, size) : []) : all, rf);
         const field = all.map(asBreakdownRider);
         return (
-          <section key={c.uuid} className={styles.card} data-testid="share-results-category">
+          <Fragment key={c.uuid}>
+          <section className={styles.card} data-testid="share-results-category">
             <h2 className={styles.cardTitle}>
               <Swatch color={c.color} /> <span dir="auto">{catLabel(c)}</span>
               <span className={styles.titleChips}>
@@ -402,6 +422,8 @@ function ResultsTab({
               })}
             </ol>
           </section>
+          {ci === 0 && <AdSlot placement="MOBILE_INLINE" />}
+          </Fragment>
         );
       })}
     </>
