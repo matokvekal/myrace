@@ -6,7 +6,7 @@
  * listed (the RESULTS "Only Finishers" filter, presentation only). Order and positions are
  * the RESULTS tab's (results/officialOrder.ts), never recalculated.
  */
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import type { SharedCategory } from "../../../shared/race/state";
 import type { CategoryApprovalView, ResultsApprovalView } from "../../../shared/race/approval";
 import type { PublicRider } from "../usePublicRaceFeed";
@@ -22,6 +22,8 @@ import { AdSlot } from "../advertising/AdSlot";
 import styles from "./broadcast.module.css";
 
 const TV_FILTER = { onlyFinishers: true, byWave: false, wave: null };
+/** Results pages turn faster than the other TV screens (the category list shows where we are). */
+export const RESULTS_PAGE_MS = 6_000;
 
 interface ResultPage {
   category: SharedCategory;
@@ -56,9 +58,14 @@ export function BroadcastResults(
     });
   }, [raceFinished, categories, ridersByCat, approvals, per]);
 
-  const page = usePager(pages.length, undefined, `${pages.length}`);
+  const page = usePager(pages.length, RESULTS_PAGE_MS, `${pages.length}`);
   const current = pages[page];
-  const catCount = current ? new Set(pages.map((p) => p.category.uuid)).size : 0;
+  const listed = useMemo(() => {
+    const seen = new Map<string, SharedCategory>();
+    for (const p of pages) if (!seen.has(p.category.uuid)) seen.set(p.category.uuid, p.category);
+    return [...seen.values()];
+  }, [pages]);
+  const catCount = current ? listed.length : 0;
 
   return (
     <>
@@ -84,6 +91,7 @@ export function BroadcastResults(
             <h2 className={styles.panelTitle}>No finishers to show</h2>
           </div>
         ) : (
+          <div className={styles.resultsWithList}>
           <div key={page} className={`${styles.resultsGrid} ${styles.pageIn}`}>
             <div className={styles.resultsSide}>
               {(() => {
@@ -118,6 +126,8 @@ export function BroadcastResults(
               </ol>
             </div>
           </div>
+          <CategoryList categories={listed} currentUuid={current.category.uuid} approvals={approvals} />
+          </div>
         )}
       </main>
       <BroadcastFooter
@@ -129,6 +139,32 @@ export function BroadcastResults(
         updatedAt={updatedAt}
       />
     </>
+  );
+}
+
+/** Right-hand list of the categories with results; the one on screen is highlighted and kept in view. */
+function CategoryList({ categories, currentUuid, approvals }: { categories: SharedCategory[]; currentUuid: string; approvals: Map<string, CategoryApprovalView> }) {
+  const listRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const el = listRef.current?.querySelector<HTMLElement>('[data-current="true"]');
+    const list = listRef.current;
+    if (!el || !list) return;
+    // Keep the highlighted row in view without scrolling the page itself.
+    const top = el.offsetTop - list.clientHeight / 2 + el.clientHeight / 2;
+    list.scrollTop = Math.max(0, top); // plain assignment: works on every TV browser
+  }, [currentUuid]);
+  return (
+    <aside className={styles.catList} aria-label="Categories with results" data-testid="tv-results-categories">
+      <div className={styles.catListHead}>Categories</div>
+      <ol ref={listRef} className={styles.catListItems}>
+        {categories.map((c) => (
+          <li key={c.uuid} className={styles.catListItem} data-current={c.uuid === currentUuid ? "true" : undefined} aria-current={c.uuid === currentUuid ? "true" : undefined}>
+            <span className={styles.catListName} dir="auto">{categoryLabel(c)}</span>
+            {approvals.get(c.uuid)?.status === "approved" ? <span className={styles.catListOk} aria-label="approved">✓</span> : null}
+          </li>
+        ))}
+      </ol>
+    </aside>
   );
 }
 

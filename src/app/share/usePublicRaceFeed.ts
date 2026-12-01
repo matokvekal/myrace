@@ -148,7 +148,7 @@ export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resu
     () => [...categories.values()].map((c) => (liveEnded && c.status === "running" ? ({ ...c, status: LIVE_ENDED_STATUS } as unknown as SharedCategory) : c)),
     [categories, liveEnded],
   );
-  const delay = publicRefreshDelay(polling?.open, race, categoryList, Date.now(), { liveTab });
+  const delay = publicRefreshDelay(polling?.open, race, categoryList, Date.now(), { liveTab, results: resultsTab });
 
   // Automatic refresh: paused while hidden, revalidate on return.
   useEffect(() => {
@@ -183,9 +183,10 @@ export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resu
     };
   }, [delay, fetchNow, liveTab]);
 
-  // 1.2.1: finished race, polling closed, RESULTS/TV open → watch only lastSeq (approval, its
+  // 1.2.1: polling closed, RESULTS/TV open → watch only lastSeq every minute (approval, its
   // withdrawal, an amendment) and reload the race once when it moved. Never while hidden.
-  const watchSeq = resultsTab && race?.status === "finished" && polling?.open === false;
+  // Also for a race not finished yet: a wave approved after the live window closed must still appear.
+  const watchSeq = resultsTab && !!race && polling?.open === false;
   useEffect(() => {
     if (!watchSeq) return;
     let stopped = false;

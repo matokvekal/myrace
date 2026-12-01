@@ -256,7 +256,7 @@
   font-size: 1.38em;
 }
 .first { font-weight: 500; color: var(--tv-ink-2); }
-.last { font-weight: 850; text-transform: uppercase; letter-spacing: 0.02em; }
+.last { font-weight: 500; }
 .cat { display: flex; align-items: center; gap: 0.5em; min-width: 0; font-size: 1em; color: var(--tv-ink-2); }
 .catText { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .laps { position: relative; font-size: 1.2em; font-weight: 800; }
@@ -295,7 +295,6 @@
 
 .liveRow[data-group="waiting"] { opacity: 0.72; }
 .liveRow[data-group="out"] { opacity: 0.6; }
-.liveRow[data-group="out"] .last { font-weight: 650; }
 
 .pinDivider {
   height: 0.12em;
@@ -694,3 +693,15 @@
 /* ---- Advertising placements on TV (share/advertising; absent unless advertising is on) ---- */
 .headerAd { flex-shrink: 0; }
 .resultsSponsor { align-self: center; }
+
+/* ---- TV Results: category list on the right, the one on screen highlighted ---- */
+.resultsWithList { display: grid; grid-template-columns: minmax(0, 1fr) 15em; gap: 1.6em; height: 100%; min-height: 0; }
+.catList { display: flex; flex-direction: column; min-height: 0; border-left: 0.08em solid rgba(255, 255, 255, 0.14); padding-left: 1em; }
+.catListHead { font-size: 0.85em; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--tv-ink-2); margin-bottom: 0.5em; }
+.catListItems { list-style: none; margin: 0; padding: 0; overflow: hidden; min-height: 0; flex: 1; position: relative; scroll-behavior: smooth; }
+.catListItem { display: flex; align-items: center; gap: 0.4em; padding: 0.35em 0.6em; border-radius: 0.35em; font-size: 1em; color: var(--tv-ink-2); transition: background-color 0.4s, color 0.4s; }
+.catListItem[data-current="true"] { background: var(--tv-gold-1, #f2c14e); color: #1d1404; font-weight: 850; }
+.catListName { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.catListOk { color: var(--tv-green); font-weight: 800; }
+.catListItem[data-current="true"] .catListOk { color: #1d1404; }
+@media (prefers-reduced-motion: reduce) { .catListItem { transition: none; } .catListItems { scroll-behavior: auto; } }

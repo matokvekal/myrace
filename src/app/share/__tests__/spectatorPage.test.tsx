@@ -27,7 +27,7 @@ vi.mock("@/services/live/publicRace", async () => {
 });
 
 import SharePage from "../SharePage";
-import { publicRefreshDelay, shareTabFromParam, PUBLIC_REFRESH_IDLE_MS, PUBLIC_REFRESH_RUNNING_MS } from "../publicRefresh";
+import { publicRefreshDelay, shareTabFromParam, PUBLIC_REFRESH_IDLE_MS, PUBLIC_REFRESH_RUNNING_MS, PUBLIC_RESULTS_STATUS_MS } from "../publicRefresh";
 import { forgetOtherRace, listOtherRaces, rememberOtherRace } from "../otherRaces";
 
 const today = () => {
@@ -239,6 +239,8 @@ describe("refresh", () => {
     const r = race();
     expect(publicRefreshDelay(true, r, cats("running"))).toBe(PUBLIC_REFRESH_RUNNING_MS);
     expect(publicRefreshDelay(true, r, cats("upcoming"))).toBe(PUBLIC_REFRESH_IDLE_MS);
+    // RESULTS / TV between waves: every minute (a wave approved after it finished shows up)
+    expect(publicRefreshDelay(true, r, cats("upcoming"), Date.now(), { results: true })).toBe(PUBLIC_RESULTS_STATUS_MS);
     expect(publicRefreshDelay(false, r, cats("running"))).toBeNull();
     expect(publicRefreshDelay(true, race({ status: "finished" }), cats("finished"))).toBeNull();
     // The LIVE window is 24 h from the start: a wave left running past it no longer keeps spectators polling.

@@ -8,6 +8,7 @@
  *    shared/race/guestPolling.ts, also enforced by the server with 410).
  *  - 2.0: about every 10 s while a wave is RUNNING and the LIVE tab is open (`liveTab`);
  *    every other tab keeps the rule above. LIVE tab with no wave running: 30 s (not 5 min).
+ *  - RESULTS tab or TV (`results`) with no wave running: 60 s (approvals of a finished wave).
  * The page pauses while the tab is hidden and revalidates when it comes back.
  * Anonymous spectators never open a WebSocket.
  */
@@ -42,12 +43,13 @@ export function publicRefreshDelay(
   race: RaceLike | null | undefined,
   categories: CategoryLike[],
   now = Date.now(),
-  opts: { liveTab?: boolean } = {},
+  opts: { liveTab?: boolean; results?: boolean } = {},
 ): number | null {
   if (!pollingOpen || !race || !guestPollingOpen(race, categories, now)) return null;
   // LIVE tab waiting for a wave: 30 s, so the wave's GO shows up within half a minute
   // (5 min left spectators on "No Active Wave" long after the start).
-  if (!categories.some((c) => c.status === "running")) return opts.liveTab ? PUBLIC_REFRESH_RUNNING_MS : PUBLIC_REFRESH_IDLE_MS;
+  // RESULTS / TV between waves: every minute, so a wave's approval shows up without a reload.
+  if (!categories.some((c) => c.status === "running")) return opts.liveTab ? PUBLIC_REFRESH_RUNNING_MS : opts.results ? PUBLIC_RESULTS_STATUS_MS : PUBLIC_REFRESH_IDLE_MS;
   return opts.liveTab ? PUBLIC_REFRESH_LIVE_MS : PUBLIC_REFRESH_RUNNING_MS;
 }
 

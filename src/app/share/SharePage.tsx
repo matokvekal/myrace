@@ -101,7 +101,8 @@ function SpectatorRace({ token }: { token: string }) {
   const [params, setParams] = useSearchParams();
   const tab = shareTabFromParam(params.get("tab"));
   const tv = params.get("view") === "tv";
-  const feed = usePublicRaceFeed(token, { liveTab: tab === "live", resultsTab: tab === "results" });
+  // TV checks the server for new results at least every minute, whatever screen it shows.
+  const feed = usePublicRaceFeed(token, { liveTab: tab === "live", resultsTab: tab === "results" || tv });
   // Hotfix: spectators star riders on LIVE to follow them (this browser only, per share link).
   const myRiders = useMyRiders(token);
   const { race, categories, riders, error, offline, updatedAt, refreshing, live } = feed;

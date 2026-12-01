@@ -505,6 +505,11 @@ describe("TV broadcast mode", () => {
     expect(screen.getByTestId("tv-podium").textContent).toMatch(/R12.*R11|R11.*R12/);
     // Only finishers: the DNF and the not-crossed rider are not listed
     expect(screen.getAllByTestId("tv-result-row").map((r) => r.textContent)).toEqual([expect.stringMatching(/^112/), expect.stringMatching(/^211/)]);
+    // Right-hand list of the categories with results; the one on screen is highlighted
+    const list = screen.getByTestId("tv-results-categories");
+    const current = list.querySelectorAll('[aria-current="true"]');
+    expect(current).toHaveLength(1);
+    expect(list.textContent).toContain(current[0].textContent!);
   });
 
   it("RACE on TV and exit back to the page", async () => {
