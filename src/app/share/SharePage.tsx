@@ -101,8 +101,9 @@ function SpectatorRace({ token }: { token: string }) {
   const [params, setParams] = useSearchParams();
   const tab = shareTabFromParam(params.get("tab"));
   const tv = params.get("view") === "tv";
-  // TV checks the server for new results at least every minute, whatever screen it shows.
-  const feed = usePublicRaceFeed(token, { liveTab: tab === "live", resultsTab: tab === "results" || tv });
+  // TV can't be refreshed by hand: whatever screen it shows it polls like the LIVE tab
+  // (10 s while a wave runs, 30 s otherwise) and, once the live window closed, checks lastSeq every 30 s.
+  const feed = usePublicRaceFeed(token, { liveTab: tab === "live" || tv, resultsTab: tab === "results" || tv, tv });
   // Hotfix: spectators star riders on LIVE to follow them (this browser only, per share link).
   const myRiders = useMyRiders(token);
   const { race, categories, riders, error, offline, updatedAt, refreshing, live } = feed;

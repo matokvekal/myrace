@@ -26,7 +26,11 @@ const CLOCK_OFFSET_JITTER_MS = 250;
 /** Status a running category shows once the LIVE window has expired (the data keeps "running"). */
 export const LIVE_ENDED_STATUS = "unfinished";
 
-export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resultsTab?: boolean } = {}) {
+/** TV (no hands on it): lastSeq check interval once the live window is closed. */
+export const TV_SEQ_CHECK_MS = 30_000;
+
+export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resultsTab?: boolean; tv?: boolean } = {}) {
+  const seqCheckMs = opts.tv ? TV_SEQ_CHECK_MS : PUBLIC_RESULTS_STATUS_MS;
   const liveTab = !!opts.liveTab;
   const resultsTab = !!opts.resultsTab;
   const [race, setRace] = useState<Partial<SharedRace> | null>(null);
@@ -201,7 +205,7 @@ export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resu
         /* offline / older server: keep what is shown */
       }
     };
-    const timer = setInterval(() => void check(), PUBLIC_RESULTS_STATUS_MS);
+    const timer = setInterval(() => void check(), seqCheckMs);
     const onVisible = () => {
       if (document.visibilityState === "visible" && Date.now() - lastCheck >= PUBLIC_FOCUS_REVALIDATE_MIN_MS) void check();
     };
@@ -211,7 +215,7 @@ export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resu
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [watchSeq, token, fetchNow]);
+  }, [watchSeq, token, fetchNow, seqCheckMs]);
 
   /** Refresh button: throttled, never overlapping. Returns false when ignored. */
   const refresh = useCallback((): boolean => {
