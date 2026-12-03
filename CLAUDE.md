@@ -890,6 +890,16 @@ still open).
   inert ghosts (`data-ghost`, no testid/uuid). Positions in the DOM are always the current ranking.
 - Tests: `share/__tests__/liveMotion.test.tsx`, `tests/live-motion.spec.ts` (real browser, mocked API).
 
+### Race TV Modern layout and localhost against the cloud (docs/race-tv/MODERN.md, docs/dev-cloud-api.md)
+- APPROVED look (2026-12-04): `docs/race-tv/APPROVED-DESIGN.md` + `approved-design/`. Keep colours, typography, contrast
+  and hierarchy; visual changes need approval.
+- `layout=classic|modern` (Classic default), independent of `theme=` and `animation=static|smooth|dynamic`.
+- Shared TV rules live in `broadcast/model/`; `broadcast/modern/` only presents. Modern: max 3 categories x 6 riders.
+- AUTO airs every page of a scene (`core/engine.ts` `stepMs`, `PageDriver`) in both layouts.
+- Preview without a server (dev only): `/share/demo?view=tv&sim=3&layout=modern&ads=demo`.
+- `.env.development.local` (git-ignored) points localhost:3000 at the cloud API through a Vite proxy: writes are REAL.
+  Analytics is off in dev and on localhost.
+
 ### Official podium approval + audited name correction (0.3.5)
 - Table `category_approvals` (migration 013, one current row per race+category, in `RACE_TABLES`).
   History = `race_events` RaceAdmin `categoryApproved` / `approvalInvalidated` (who, when, cause).

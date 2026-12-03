@@ -10,10 +10,9 @@ import React, { useEffect, useMemo, useRef } from "react";
 import type { SharedCategory } from "../../../shared/race/state";
 import type { CategoryApprovalView, ResultsApprovalView } from "../../../shared/race/approval";
 import type { PublicRider } from "../usePublicRaceFeed";
-import { categoryKey, categoryLabel, isOutRider } from "../waves/activeWaves";
+import { categoryLabel, isOutRider } from "../waves/activeWaves";
+import { categoryResult, publishedResultCategories, resultKind } from "./model/results";
 import { removalLabel } from "../../../shared/race/classification/labels";
-import { filterResultCategories, filterResultRiders } from "../results/resultFilterRules";
-import { rankRiders } from "../results/officialOrder";
 import { BroadcastHeader } from "./BroadcastHeader";
 import { BroadcastFooter, chunk } from "./BroadcastPagination";
 import { headerStatus, type BroadcastCommon } from "./BroadcastLeaderboard";
@@ -21,7 +20,6 @@ import { useFitRows, usePager } from "./useBroadcast";
 import { AdSlot } from "../advertising/AdSlot";
 import styles from "./broadcast.module.css";
 
-const TV_FILTER = { onlyFinishers: true, byWave: false, wave: null };
 /** Results pages turn faster than the other TV screens (the category list shows where we are). */
 export const RESULTS_PAGE_MS = 6_000;
 
@@ -44,15 +42,8 @@ export function BroadcastResults(
   const per = Math.max(3, rows - 1);
 
   const pages: ResultPage[] = useMemo(() => {
-    const withRiders = categories.filter(
-      (c) => (raceFinished || approvals.get(c.uuid)?.status === "approved") && (ridersByCat.get(categoryKey(c.name, c.subCategory)) ?? []).length > 0,
-    );
-    const shown = filterResultCategories(withRiders, ridersByCat, TV_FILTER);
-    return shown.flatMap((category, catIndex) => {
-      const all = rankRiders(ridersByCat.get(categoryKey(category.name, category.subCategory)) ?? []);
-      // Same podium rule as RESULTS: approved category, classified riders, top 3.
-      const podium = approvals.get(category.uuid)?.status === "approved" ? all.filter((r) => !isOutRider(r) && r.position_category).slice(0, 3) : null;
-      const ranked = filterResultRiders(all, TV_FILTER);
+    return publishedResultCategories(categories, ridersByCat, approvals, raceFinished).flatMap((category, catIndex) => {
+      const { podium, ranked } = categoryResult(category, ridersByCat, approvals);
       const parts = chunk(ranked, per);
       return parts.map((part, index) => ({ category, ranked, podium, rows: part, index, of: parts.length, catIndex }));
     });
@@ -95,7 +86,7 @@ export function BroadcastResults(
           <div key={page} className={`${styles.resultsGrid} ${styles.pageIn}`}>
             <div className={styles.resultsSide}>
               {(() => {
-                const kind = official ? "official" : approvals.get(current.category.uuid)?.status === "approved" ? "approved" : "provisional";
+                const kind = resultKind(approvals, current.category.uuid, official);
                 return (
                   <div className={styles.resultsKind} data-kind={kind} data-testid="tv-results-kind">
                     {kind === "official" ? "Official results" : kind === "approved" ? "✓ Approved by the judges" : "Provisional · awaiting approval"}

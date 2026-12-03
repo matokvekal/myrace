@@ -11,7 +11,7 @@ import type { PublicRider } from "../../usePublicRaceFeed";
 import type { WaveSummary } from "../../waves/activeWaves";
 import type { BumperSpec } from "../../branding/types";
 
-export type SceneId = "beforeRace" | "comingUpNext" | "liveStandings" | "waveResults" | "finalResults" | "raceOverview" | "fallback";
+export type SceneId = "beforeRace" | "comingUpNext" | "liveStandings" | "waveResults" | "finalResults" | "raceOverview" | "riderSpotlight" | "fallback";
 
 /** Where the race stands: nothing started, a wave on course, between waves, or finished (Finish Race). */
 export type BroadcastPhase = "before" | "running" | "between" | "finished";
@@ -74,6 +74,15 @@ export interface SlotConfig {
   rotationMs: number;
 }
 
+export interface MotionConfig {
+  pageMs: number;
+  resultsPageMs: number;
+  pageTransitionMs: number;
+  tickerItemMs: number;
+  tickerFlipMs: number;
+  bumperWipeMs: number;
+}
+
 export interface BroadcastConfig {
   /** How long each scene airs (ms). */
   dwellMs: Record<SceneId, number>;
@@ -85,6 +94,8 @@ export interface BroadcastConfig {
   slots: SlotConfig[];
   /** Commissaire scene-transition sting (branding/), off by default. */
   sceneSting: BumperSpec | null;
+  /** Durations of the Modern layout's paging and transitions (ms). Classic keeps its own constants. */
+  motion: MotionConfig;
   /** Id of the visual theme (themes/index.ts). */
   theme: string;
 }

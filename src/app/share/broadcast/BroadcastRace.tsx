@@ -109,7 +109,7 @@ export function BroadcastRace(props: BroadcastCommon) {
               return (
                 <li key={w.key} className={styles.tlWave} data-state={w.state} data-next={isNext ? "true" : undefined} data-testid="tv-schedule-row">
                   <div className={styles.tlTime}>
-                    <span className={styles.tlClock}>{time ?? "—"}</span>
+                    <span className={styles.tlClock} data-long={time && time.length > 5 ? "true" : undefined}>{time ?? "—"}</span>
                     <span className={styles.startKind}>{w.startedAt ? "started" : "scheduled"}</span>
                   </div>
                   <div className={styles.tlRail} aria-hidden="true">

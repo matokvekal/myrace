@@ -102,8 +102,8 @@ function Overlay({ state, config, onMediaFailed, onBumperFailed }: ReturnType<ty
   if (state.stage === "postBumper" && config.postBumper) return <BumperView spec={config.postBumper} onError={onBumperFailed} />;
   if (state.stage === "ad" && state.creative) {
     return (
-      <div className={styles.break} data-testid="ad-break" data-campaign={state.creative.campaignId} style={{ ["--ad-enter" as string]: `${config.enterMs}ms` }}>
-        <span className={styles.breakLabel}>Advertisement</span>
+      <div className={styles.break} data-part="ad-break" data-testid="ad-break" data-campaign={state.creative.campaignId} style={{ ["--ad-enter" as string]: `${config.enterMs}ms` }}>
+        <span className={styles.breakLabel} data-part="ad-label">Advertisement</span>
         <div className={styles.breakAd} data-placement="TV_FULLSCREEN">
           <CreativeView creative={state.creative} onError={onMediaFailed} fullscreen />
         </div>

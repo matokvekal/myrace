@@ -63,7 +63,7 @@ function campaignCreatives(c: Campaign, placement: PlacementId): SelectedCreativ
     if (raw.surface && raw.surface !== spec.surface) continue;
     if (!spec.kinds.includes(raw.kind)) continue;
     const safe = validateCreative(raw);
-    if (safe) out.push({ ...safe, campaignId: c.id, advertiser: c.advertiser });
+    if (safe) out.push({ ...safe, campaignId: c.id, advertiser: c.advertiser, ...(c.partnerType ? { partnerType: c.partnerType } : {}) });
   }
   return out;
 }

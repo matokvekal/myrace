@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_BROADCAST_CONFIG } from "./config";
 import { useBroadcastEngine, useLastGood } from "./engine";
+import { PageDriver } from "./PageDriver";
 import { SceneBoundary } from "./SceneBoundary";
 import { Ticker, SponsorSlot } from "./Chrome";
 import { AdBoundary } from "../../advertising/AdSlot";
@@ -12,7 +13,7 @@ import { buildSnapshot, type SnapshotInput } from "./snapshot";
 import { buildTicker } from "./ticker";
 import { DEFAULT_SCENES } from "../scenes/Scenes";
 import styles from "../broadcast.module.css";
-import type { BroadcastConfig, SceneDefinition } from "./types";
+import type { BroadcastConfig, SceneDefinition, SceneId } from "./types";
 
 /**
  * Automatic Race TV: picks the scenes that make sense for where the race stands and rotates them. It reads the public
@@ -21,7 +22,16 @@ import type { BroadcastConfig, SceneDefinition } from "./types";
 export function AutoBroadcast({ input, config = DEFAULT_BROADCAST_CONFIG, scenes = DEFAULT_SCENES }: { input: SnapshotInput; config?: BroadcastConfig; scenes?: SceneDefinition[] }) {
   const fresh = useMemo(() => buildSnapshot(input, Date.now()), [input]);
   const snapshot = useLastGood(fresh);
-  const { current, onSceneError } = useBroadcastEngine(snapshot, config, scenes);
+  // The scene on air tells how many pages it has; the engine airs them all before moving on.
+  const [reported, setReported] = useState<{ id: SceneId; count: number; ms: number } | null>(null);
+  const { current, page, onSceneError } = useBroadcastEngine(snapshot, config, scenes, {
+    pagesOf: (id) => (reported?.id === id ? reported : undefined),
+  });
+  const report = useCallback(
+    (count: number, ms: number) => setReported((r) => (r?.id === current && r.count === count && r.ms === ms ? r : { id: current, count, ms })),
+    [current],
+  );
+  const driver = useMemo(() => ({ page, report }), [page, report]);
   const scene = scenes.find((s) => s.id === current) ?? scenes.find((s) => s.id === "fallback");
   // Sponsor ticker lines (TV_TICKER) come AFTER the race facts; nothing when advertising is off.
   const tickerAds = useAdCreatives("TV_TICKER");
@@ -36,7 +46,9 @@ export function AutoBroadcast({ input, config = DEFAULT_BROADCAST_CONFIG, scenes
     <div data-testid="tv-auto" data-scene={scene.id} data-theme={config.theme} data-break={interlude.state.stage} style={{ display: "contents" }}>
       {config.transitionMs > 0 && <div key={scene.id} className={styles.sceneVeil} data-testid="tv-veil" style={{ animationDuration: `${config.transitionMs}ms` }} aria-hidden="true" />}
       <SceneBoundary sceneId={scene.id} onError={onSceneError}>
-        <Scene snapshot={snapshot} />
+        <PageDriver.Provider value={driver}>
+          <Scene snapshot={snapshot} />
+        </PageDriver.Provider>
       </SceneBoundary>
       {/* Ticker, sponsors, breaks and stings have their own boundary: a failure there never takes the scene down. */}
       <AdBoundary>

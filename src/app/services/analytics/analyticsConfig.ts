@@ -7,6 +7,9 @@
  * `analytics.ts`, only when configured.
  */
 export function isAnalyticsConfigured(): boolean {
+  // Never from a developer's machine: dev server, or any build opened on localhost.
+  if (import.meta.env.DEV) return false;
+  if (typeof location !== "undefined" && ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) return false;
   return Boolean(
     import.meta.env.VITE_FIREBASE_API_KEY &&
       import.meta.env.VITE_FIREBASE_PROJECT_ID &&

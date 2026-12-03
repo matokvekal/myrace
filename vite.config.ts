@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 
@@ -7,6 +7,11 @@ export default defineConfig(({ mode }) => {
   if (!["development", "test", "production"].includes(deploymentEnv)) {
     throw new Error(`Unsupported VITE_DEPLOYMENT_ENV: ${deploymentEnv}`);
   }
+
+  // Local development only: forward the app's same-origin /api and /socket.io to a cloud server, whose CORS list
+  // admits only its own site. Set DEV_API_PROXY together with VITE_SERVER_URL=/ (docs/dev-cloud-api.md).
+  // Not VITE_-prefixed, so it never reaches the bundle; `vite build` has no dev server.
+  const apiProxy = process.env.DEV_API_PROXY ?? loadEnv(mode, process.cwd(), 'DEV_').DEV_API_PROXY;
 
   return {
     plugins: [
@@ -39,6 +44,14 @@ export default defineConfig(({ mode }) => {
     server: {
       host: '0.0.0.0',
       port: 3000,
+      ...(apiProxy
+        ? {
+            proxy: {
+              '/api': { target: apiProxy, changeOrigin: true },
+              '/socket.io': { target: apiProxy, changeOrigin: true, ws: true },
+            },
+          }
+        : {}),
     },
   };
 });

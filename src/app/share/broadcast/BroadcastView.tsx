@@ -8,8 +8,8 @@
  * is flagged. Controls (tabs, fullscreen, exit) appear only on pointer/keyboard use;
  * Escape (outside fullscreen) leaves TV mode.
  */
-import React, { useEffect, useMemo, useState } from "react";
-import { Maximize, Minimize, X } from "lucide-react";
+import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { Maximize, Minimize, Settings, X } from "lucide-react";
 import type { SharedCategory, SharedRace } from "../../../shared/race/state";
 import type { CategoryApprovalView, ResultsApprovalView } from "../../../shared/race/approval";
 import type { PublicRider } from "../usePublicRaceFeed";
@@ -22,12 +22,18 @@ import { BroadcastRace } from "./BroadcastRace";
 import { BroadcastResults } from "./BroadcastResults";
 import { useRecentActivity, useWakeLock } from "./useBroadcast";
 import { AutoBroadcast } from "./core/AutoBroadcast";
-import { withConfig } from "./core/config";
-import { themeStyle, resolveTheme } from "./core/themes";
+import { themeStyle } from "./core/themes";
+import { configFor, loadStoredSettings, resolveSettings, storeSettings, type TvLinkParams, type TvSettings } from "./settings";
+import { TvSettingsPanel } from "./TvSettingsPanel";
+import type { SpotlightSource } from "./modern/spotlightModel";
 import { ShareQr } from "../ShareQr";
 import qrStyles from "../shareQr.module.css";
 import { AdSlot } from "../advertising/AdSlot";
 import styles from "./broadcast.module.css";
+import { hasOverallClassification } from "./model/overall";
+
+// Modern (with its fonts and logo) loads only when chosen: Classic stays as light as before.
+const ModernBroadcast = lazy(() => import("./modern/ModernBroadcast"));
 
 /** Browser fullscreen — only works from a user gesture (a click); failures are ignored. */
 export function enterFullscreen() {
@@ -61,6 +67,14 @@ export function BroadcastView(props: {
   auto?: boolean;
   /** Theme id (`theme=` in the TV link); unknown or missing = the default look. */
   theme?: string | null;
+  /** `layout=classic|modern` in the TV link; missing = this screen's setting, else Classic. */
+  layout?: string | null;
+  /** `spotlight=on|off|demo` in the TV link (demo: development builds only). */
+  spotlight?: string | null;
+  /** `animation=static|smooth|dynamic` in the TV link (Modern). */
+  animation?: string | null;
+  /** A setting chosen on screen: keep the link in step (replace, no history entry). */
+  onLinkParam?: (key: string, value: string | null) => void;
   /** Preview speed-up of the scene timings (`tvspeed=` in the link, 1..30). Default 1. */
   speed?: number;
   onSelectTab: (t: ShareTab) => void;
@@ -69,7 +83,10 @@ export function BroadcastView(props: {
   const { race, tab, onExit } = props;
   const [autoMode, setAutoMode] = useState(!!props.auto);
   // LIVE on TV: by category (default; spectators follow their own category) or the overall board.
-  const [liveView, setLiveView] = useState<"category" | "overall">("category");
+  // Overall exists only for race formats with an overall classification (never for cross-country).
+  const overallAllowed = hasOverallClassification(race);
+  const [chosenView, setLiveView] = useState<"category" | "overall">("category");
+  const liveView = overallAllowed ? chosenView : "category";
   const onSelectTab = (t: ShareTab) => {
     setAutoMode(false);
     props.onSelectTab(t);
@@ -89,14 +106,25 @@ export function BroadcastView(props: {
     }),
     [props.race, props.waves, props.categories, props.ridersByCat, props.categoriesByKey, props.approvals, props.resultsApproval, props.clockOffsetMs, props.freshness, props.updatedAt],
   );
-  const theme = resolveTheme(props.theme);
+  // Settings of this screen. What the link names wins; a change on screen updates both.
+  const [stored, setStored] = useState(loadStoredSettings);
+  const link: TvLinkParams = { layout: props.layout, theme: props.theme, spotlight: props.spotlight, animation: props.animation };
+  const settings = resolveSettings(link, stored);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const changeSettings = (patch: Partial<TvSettings>) => {
+    storeSettings(patch);
+    setStored((s) => ({ ...s, ...patch }));
+    if (patch.layout && props.layout) props.onLinkParam?.("layout", patch.layout);
+    if (patch.theme && props.theme) props.onLinkParam?.("theme", patch.theme);
+    if (patch.animation && props.animation) props.onLinkParam?.("animation", patch.animation);
+    if (patch.spotlight !== undefined && props.spotlight) props.onLinkParam?.("spotlight", null);
+  };
   const speed = Math.min(30, Math.max(1, Number(props.speed) || 1));
-  const config = useMemo(() => {
-    const base = withConfig({ theme: theme.id });
-    if (speed === 1) return base;
-    const dwellMs = Object.fromEntries(Object.entries(base.dwellMs).map(([k, v]) => [k, Math.max(300, Math.round(v / speed))])) as typeof base.dwellMs;
-    return withConfig({ theme: theme.id, dwellMs, transitionMs: Math.round(base.transitionMs / speed) });
-  }, [theme.id, speed]);
+  const config = useMemo(
+    () => configFor({ theme: settings.theme, pace: settings.pace, transitions: settings.transitions }, speed),
+    [settings.theme, settings.pace, settings.transitions, speed],
+  );
+  const spotlightSource = useSpotlightSource(props.spotlight);
   const active = useRecentActivity();
   useWakeLock(true);
 
@@ -119,8 +147,46 @@ export function BroadcastView(props: {
   };
   const fullscreen = typeof document !== "undefined" && !!document.fullscreenElement;
 
-  return (
-    <div className={styles.tv} data-testid="tv-view" data-tab={autoMode ? "auto" : tab} data-freshness={props.freshness} data-idle={active ? undefined : "true"} data-theme={theme.id} style={themeStyle(theme.id)}>
+  const controls = (
+    <>
+      {settingsOpen && <TvSettingsPanel settings={settings} onChange={changeSettings} onClose={() => setSettingsOpen(false)} />}
+      <nav className={styles.controls} data-visible={active || settingsOpen ? "true" : undefined} aria-label="Broadcast controls">
+        <button type="button" aria-pressed={autoMode} onClick={() => setAutoMode(true)} data-testid="tv-tab-auto">
+          Auto
+        </button>
+        {TABS.map((t) => (
+          <button key={t.key} type="button" aria-pressed={!autoMode && tab === t.key} onClick={() => onSelectTab(t.key)} data-testid={`tv-tab-${t.key}`}>
+            {t.label}
+          </button>
+        ))}
+        {!autoMode && tab === "live" && overallAllowed && (
+          <button type="button" onClick={() => setLiveView((v) => (v === "category" ? "overall" : "category"))} data-testid="tv-live-view">
+            {liveView === "category" ? "Overall" : "By category"}
+          </button>
+        )}
+        <button type="button" aria-expanded={settingsOpen} aria-label="TV settings" onClick={() => setSettingsOpen((v) => !v)} data-testid="tv-settings-btn">
+          <Settings size={16} aria-hidden="true" />
+        </button>
+        <button type="button" onClick={() => (document.fullscreenElement ? exitFullscreen() : enterFullscreen())} aria-label={fullscreen ? "Exit full screen" : "Full screen"} data-testid="tv-fullscreen">
+          {fullscreen ? <Minimize size={16} aria-hidden="true" /> : <Maximize size={16} aria-hidden="true" />}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            exitFullscreen();
+            onExit();
+          }}
+          aria-label="Exit TV mode"
+          data-testid="tv-exit"
+        >
+          <X size={16} aria-hidden="true" /> Exit
+        </button>
+      </nav>
+    </>
+  );
+
+  const classic = (
+    <div className={styles.tv} data-testid="tv-view" data-layout="classic" data-tab={autoMode ? "auto" : tab} data-freshness={props.freshness} data-idle={active ? undefined : "true"} data-theme={config.theme} style={themeStyle(config.theme)}>
       {autoMode ? (
         <AutoBroadcast input={snapshotInput} config={config} />
       ) : tab === "live" ? (
@@ -139,35 +205,37 @@ export function BroadcastView(props: {
       </div>
       {/* TV_SIDE sponsor, every TV view; nothing (no space) when advertising is off. */}
       <AdSlot placement="TV_SIDE" className={styles.sponsor} />
-      <nav className={styles.controls} data-visible={active ? "true" : undefined} aria-label="Broadcast controls">
-        <button type="button" aria-pressed={autoMode} onClick={() => setAutoMode(true)} data-testid="tv-tab-auto">
-          Auto
-        </button>
-        {TABS.map((t) => (
-          <button key={t.key} type="button" aria-pressed={!autoMode && tab === t.key} onClick={() => onSelectTab(t.key)} data-testid={`tv-tab-${t.key}`}>
-            {t.label}
-          </button>
-        ))}
-        {!autoMode && tab === "live" && (
-          <button type="button" onClick={() => setLiveView((v) => (v === "category" ? "overall" : "category"))} data-testid="tv-live-view">
-            {liveView === "category" ? "Overall" : "By category"}
-          </button>
-        )}
-        <button type="button" onClick={() => (document.fullscreenElement ? exitFullscreen() : enterFullscreen())} aria-label={fullscreen ? "Exit full screen" : "Full screen"} data-testid="tv-fullscreen">
-          {fullscreen ? <Minimize size={16} aria-hidden="true" /> : <Maximize size={16} aria-hidden="true" />}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            exitFullscreen();
-            onExit();
-          }}
-          aria-label="Exit TV mode"
-          data-testid="tv-exit"
-        >
-          <X size={16} aria-hidden="true" /> Exit
-        </button>
-      </nav>
+      {controls}
     </div>
   );
+
+  if (settings.layout !== "modern") return classic;
+  return (
+    <Suspense fallback={<div className={styles.tv} data-testid="tv-loading" style={themeStyle(config.theme)} />}>
+      <ModernBroadcast
+        input={snapshotInput}
+        config={config}
+        auto={autoMode}
+        tab={tab}
+        overall={liveView === "overall"}
+        animation={settings.animation}
+        spotlight={settings.spotlight}
+        spotlightSource={spotlightSource}
+        themeVars={themeStyle(config.theme, "modern")}
+        idle={!active && !settingsOpen}
+        controls={controls}
+      />
+    </Suspense>
+  );
+}
+
+/** Rider Spotlight content: none (no data source yet). Sample content in development with `spotlight=demo` only. */
+function useSpotlightSource(param: string | null | undefined): SpotlightSource | undefined {
+  const [source, setSource] = useState<SpotlightSource | undefined>(undefined);
+  useEffect(() => {
+    if (import.meta.env.DEV && param === "demo") {
+      void import("./modern/spotlightDemo").then((m) => setSource(() => m.demoSpotlightSource));
+    }
+  }, [param]);
+  return source;
 }

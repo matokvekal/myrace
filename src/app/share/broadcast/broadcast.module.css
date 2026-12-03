@@ -3,15 +3,18 @@
    Fixed theme (broadcast navy) whatever the app theme; colours are tokens below. */
 
 .tv {
+  --tv-fg-rgb: 255, 255, 255;
+  --tv-bg-glow: #10294d;
+  --tv-panel: rgba(5, 13, 28, 0.88);
   --tv-bg-1: #183a6b;
   --tv-bg-2: #0b1b35;
   --tv-bg-3: #050d1c;
   --tv-ink: #ffffff;
-  --tv-ink-2: rgba(255, 255, 255, 0.78);
-  --tv-ink-3: rgba(255, 255, 255, 0.52);
-  --tv-line: rgba(255, 255, 255, 0.12);
-  --tv-row: rgba(255, 255, 255, 0.065);
-  --tv-row-alt: rgba(255, 255, 255, 0.035);
+  --tv-ink-2: rgba(var(--tv-fg-rgb), 0.78);
+  --tv-ink-3: rgba(var(--tv-fg-rgb), 0.52);
+  --tv-line: rgba(var(--tv-fg-rgb), 0.12);
+  --tv-row: rgba(var(--tv-fg-rgb), 0.065);
+  --tv-row-alt: rgba(var(--tv-fg-rgb), 0.035);
   --tv-accent: #f2c14e;
   --tv-live: #ff4d55;
   --tv-green: #3ddc84;
@@ -36,7 +39,7 @@
   color: var(--tv-ink);
   background:
     radial-gradient(ellipse 80% 60% at 15% -10%, var(--tv-bg-1) 0%, transparent 60%),
-    radial-gradient(ellipse 70% 50% at 100% 110%, #10294d 0%, transparent 60%),
+    radial-gradient(ellipse 70% 50% at 100% 110%, var(--tv-bg-glow) 0%, transparent 60%),
     linear-gradient(180deg, var(--tv-bg-2) 0%, var(--tv-bg-3) 100%);
   font-feature-settings: "tnum" 1, "lnum" 1;
   -webkit-font-smoothing: antialiased;
@@ -64,7 +67,7 @@
   max-width: 9em;
   object-fit: contain;
   border-radius: 0.5em;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(var(--tv-fg-rgb), 0.06);
   padding: 0.3em;
   flex-shrink: 0;
 }
@@ -117,7 +120,7 @@
   font-size: 0.78em;
   font-weight: 800;
   letter-spacing: 0.16em;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(var(--tv-fg-rgb), 0.1);
   color: var(--tv-ink-2);
 }
 .statusPill[data-status="live"] { background: var(--tv-live); color: #fff; }
@@ -150,7 +153,7 @@
   padding: 0.45em 1.1em 0.5em;
   border-left: 0.3em solid var(--tv-accent);
   border-radius: 0 0.4em 0.4em 0;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
+  background: linear-gradient(90deg, rgba(var(--tv-fg-rgb), 0.1), rgba(var(--tv-fg-rgb), 0.03));
 }
 .clockLabel { font-size: 0.72em; font-weight: 800; letter-spacing: 0.26em; text-transform: uppercase; color: var(--tv-ink-3); }
 .clock {
@@ -191,7 +194,8 @@
   background: linear-gradient(90deg, var(--tv-row) 0%, var(--tv-row-alt) 100%);
 }
 .liveRow { grid-template-columns: 4.2em 5em minmax(0, 1fr) minmax(8em, 13em) 5.8em 6.8em 6.8em 8.6em; }
-.resultRow { grid-template-columns: 4.2em 5em minmax(0, 1fr) 5.8em 7.5em 8.6em; }
+/* Narrow numeric columns: the rider name must stay readable beside the podium and the category list. */
+.resultRow { grid-template-columns: 4.2em 5em minmax(0, 1fr) 4.4em 6.4em 8.6em; column-gap: 0.8em; }
 .headRow {
   height: 1.7em;
   margin-bottom: 0.3em;
@@ -212,7 +216,7 @@
   display: grid;
   place-items: center;
   border-radius: 0.35em 0 0 0.35em;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(var(--tv-fg-rgb), 0.1);
   font-size: 1.45em;
   font-weight: 850;
   font-variant-numeric: tabular-nums;
@@ -267,7 +271,7 @@
   width: 3.2em;
   height: 0.16em;
   border-radius: 1em;
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(var(--tv-fg-rgb), 0.15);
   overflow: hidden;
 }
 .lapBar > span { display: block; height: 100%; background: var(--tv-accent); }
@@ -282,9 +286,9 @@
   font-weight: 850;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--tv-fg-rgb), 0.08);
   color: var(--tv-ink-2);
-  box-shadow: inset 0 0 0 0.08em rgba(255, 255, 255, 0.25);
+  box-shadow: inset 0 0 0 0.08em rgba(var(--tv-fg-rgb), 0.25);
 }
 .chip[data-status="FINISHED"] { background: rgba(61, 220, 132, 0.16); color: var(--tv-green); box-shadow: inset 0 0 0 0.08em rgba(61, 220, 132, 0.45); }
 .chip[data-status="DNF"],
@@ -352,7 +356,7 @@
   position: relative;
   padding: 1.3em 1.5em 1.4em;
   border-radius: 0.6em;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
+  background: linear-gradient(160deg, rgba(var(--tv-fg-rgb), 0.1), rgba(var(--tv-fg-rgb), 0.03));
   box-shadow: inset 0 0 0 0.08em var(--tv-line);
   overflow: hidden;
 }
@@ -391,7 +395,9 @@
 .timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.9em; }
 .tlWave { display: grid; grid-template-columns: 7.2em 2.4em minmax(0, 1fr); align-items: stretch; }
 .tlTime { display: flex; flex-direction: column; align-items: flex-end; padding-top: 0.35em; }
-.tlClock { font-size: 2.3em; font-weight: 850; line-height: 1; font-variant-numeric: tabular-nums; color: var(--tv-ink); }
+.tlClock { white-space: nowrap; font-size: 2.3em; font-weight: 850; line-height: 1; font-variant-numeric: tabular-nums; color: var(--tv-ink); }
+/* A 12-hour locale ("04:13 PM") is longer than the time column allows at full size. */
+.tlClock[data-long="true"] { font-size: 1.35em; }
 .startKind { display: block; margin-top: 0.25em; font-size: 0.68em; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--tv-ink-3); }
 /* The rail: a continuous vertical line, the node sits level with the wave title. */
 .tlRail { position: relative; display: flex; justify-content: center; }
@@ -410,7 +416,7 @@
   font-weight: 900;
   color: #06210f;
   background: var(--tv-bg-2);
-  box-shadow: inset 0 0 0 0.2em rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 0 0 0.2em rgba(var(--tv-fg-rgb), 0.35);
 }
 .tlWave[data-state="finished"] .tlNode { background: var(--tv-green); box-shadow: none; }
 .tlWave[data-state="running"] .tlNode { background: var(--tv-live); box-shadow: 0 0 0 0.35em rgba(255, 77, 85, 0.28); animation: tvPulse 1.6s ease-in-out infinite; }
@@ -435,7 +441,7 @@
 .tlCatTime { margin-left: auto; flex-shrink: 0; font-size: 0.9em; font-weight: 750; color: var(--tv-ink-3); font-variant-numeric: tabular-nums; }
 
 /* ---- results -------------------------------------------------------------- */
-.resultsGrid { display: grid; grid-template-columns: minmax(0, 32em) minmax(0, 1fr); gap: 2.2em; height: 100%; }
+.resultsGrid { display: grid; grid-template-columns: minmax(0, 22em) minmax(0, 1fr); gap: 1.6em; height: 100%; }
 .podium { align-self: center; display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 0.6em; padding-bottom: 0.5em; }
 .step { display: flex; flex-direction: column; align-items: stretch; text-align: center; min-width: 0; }
 .stepName { display: flex; flex-direction: column; font-size: 1.15em; line-height: 1.15; margin-bottom: 0.3em; min-width: 0; }
@@ -482,7 +488,7 @@
 .pager { display: inline-flex; align-items: center; gap: 0.8em; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
 .pageLabel { color: var(--tv-ink); }
 .dots { display: inline-flex; gap: 0.35em; }
-.dot { width: 0.55em; height: 0.55em; border-radius: 50%; background: rgba(255, 255, 255, 0.25); }
+.dot { width: 0.55em; height: 0.55em; border-radius: 50%; background: rgba(var(--tv-fg-rgb), 0.25); }
 .dot[data-on="true"] { background: var(--tv-accent); }
 .fresh { justify-self: end; font-variant-numeric: tabular-nums; }
 .fresh[data-freshness="stale"],
@@ -513,7 +519,7 @@
   gap: 0.3em;
   padding: 0.3em;
   border-radius: 0.6em;
-  background: rgba(5, 13, 28, 0.88);
+  background: var(--tv-panel);
   box-shadow: 0 0.4em 1.6em rgba(0, 0, 0, 0.5), inset 0 0 0 0.06em var(--tv-line);
   font-size: max(12px, 0.8em);
   opacity: 0;
@@ -609,6 +615,35 @@
 .sponsor img, .sponsor video { max-width: 100%; max-height: 5em; object-fit: contain; }
 @media (prefers-reduced-motion: reduce) { .tickerTrack { animation: none; padding-left: 1em; } }
 
+/* ---- TV settings panel (both layouts), above the controls bar ---------------- */
+.settings {
+  position: fixed;
+  right: 0.8em;
+  bottom: 8.4em;
+  z-index: 90;
+  width: 21em;
+  max-width: calc(100vw - 1.6em);
+  max-height: calc(100vh - 10em);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8em;
+  padding: 1em;
+  border-radius: 0.6em;
+  background: var(--tv-panel, rgba(5, 13, 28, 0.94));
+  color: var(--tv-ink, #fff);
+  border: 1px solid var(--tv-line, rgba(255, 255, 255, 0.2));
+  font-family: var(--font-sans, sans-serif);
+  font-size: 15px;
+  cursor: default;
+}
+.settings h2 { margin: 0; font-size: 1.1em; }
+.settings label { display: flex; align-items: center; justify-content: space-between; gap: 0.8em; font-weight: 700; }
+.settings select { min-width: 11em; min-height: 2.4em; font: inherit; color: #10161f; background: #fff; border-radius: 0.4em; }
+.settings input[type="checkbox"] { width: 1.4em; height: 1.4em; }
+.settings small { opacity: 0.75; }
+.settings button { min-height: 2.6em; font: inherit; font-weight: 800; border: 1px solid currentColor; border-radius: 0.4em; background: transparent; color: inherit; cursor: pointer; }
+
 /* ---- scene transition: a veil in the page colour fades out when a scene changes (no layout impact) ---- */
 .sceneVeil {
   position: absolute;
@@ -647,7 +682,7 @@
   gap: 0.8em;
   padding: 0.45em 0.9em 0.4em;
   border-top: 0.32em solid var(--cat-color);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02));
+  background: linear-gradient(180deg, rgba(var(--tv-fg-rgb), 0.09), rgba(var(--tv-fg-rgb), 0.02));
 }
 .catPanelName { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.55em; font-weight: 850; letter-spacing: 0.01em; }
 .catPanelMeta { flex-shrink: 0; font-size: 0.9em; font-weight: 700; color: var(--tv-ink-3); font-variant-numeric: tabular-nums; }
@@ -672,7 +707,7 @@
 .catRow[data-podium="2"] .catPos { color: var(--tv-silver-1); }
 .catRow[data-podium="3"] .catPos { color: var(--tv-bronze-1); }
 .catRow[data-podium="1"] { box-shadow: inset 0.22em 0 0 var(--tv-gold-2); }
-.catBib { justify-self: start; padding: 0.05em 0.45em; border-radius: 0.25em; background: rgba(255, 255, 255, 0.92); color: #0b1b35; font-weight: 850; font-variant-numeric: tabular-nums; }
+.catBib { justify-self: start; padding: 0.05em 0.45em; border-radius: 0.25em; background: rgba(var(--tv-fg-rgb), 0.92); color: #0b1b35; font-weight: 850; font-variant-numeric: tabular-nums; }
 .catName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tv-ink-2); }
 .catName b { color: var(--tv-ink); font-weight: 850; text-transform: uppercase; }
 .catRow[data-finished="true"] .num:last-child { color: var(--tv-green); }
@@ -690,6 +725,8 @@
 
 .statusRow:empty { display: none; }
 .tlMore { color: var(--tv-ink-3); font-style: italic; }
+/* Wave results list: the numbers are part of the text, no list markers on top of them. */
+.waveTop { list-style: none; margin-bottom: 0; padding: 0; }
 
 /* ---- Coming up next (between waves, auto scene) ------------------------------ */
 .nextCall { display: flex; flex-direction: column; align-items: center; gap: 0.35em; text-align: center; }
@@ -698,7 +735,7 @@
 .nextTitle { font-size: 3.6em; font-weight: 900; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1.05; }
 .nextTime { color: var(--tv-accent); font-variant-numeric: tabular-nums; }
 .nextState { display: flex; align-items: center; gap: 0.8em; margin-top: 0.3em; font-size: 1.3em; }
-.nextBadge { padding: 0.25em 0.8em; border-radius: 0.35em; font-weight: 850; letter-spacing: 0.12em; text-transform: uppercase; background: rgba(255, 255, 255, 0.1); color: var(--tv-ink-2); }
+.nextBadge { padding: 0.25em 0.8em; border-radius: 0.35em; font-weight: 850; letter-spacing: 0.12em; text-transform: uppercase; background: rgba(var(--tv-fg-rgb), 0.1); color: var(--tv-ink-2); }
 .nextCall[data-phase="soon"] .nextBadge { background: var(--tv-accent); color: #1d1404; }
 .nextCall[data-phase="due"] .nextBadge { background: rgba(61, 220, 132, 0.18); color: var(--tv-green); }
 .nextCount { font-weight: 850; font-variant-numeric: tabular-nums; color: var(--tv-ink); }
@@ -719,7 +756,7 @@
 
 /* ---- TV Results: category list on the right, the one on screen highlighted ---- */
 .resultsWithList { display: grid; grid-template-columns: minmax(0, 1fr) 15em; gap: 1.6em; height: 100%; min-height: 0; }
-.catList { display: flex; flex-direction: column; min-height: 0; border-left: 0.08em solid rgba(255, 255, 255, 0.14); padding-left: 1em; }
+.catList { display: flex; flex-direction: column; min-height: 0; border-left: 0.08em solid rgba(var(--tv-fg-rgb), 0.14); padding-left: 1em; }
 .catListHead { font-size: 0.85em; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--tv-ink-2); margin-bottom: 0.5em; }
 .catListItems { list-style: none; margin: 0; padding: 0; overflow: hidden; min-height: 0; flex: 1; position: relative; scroll-behavior: smooth; }
 .catListItem { display: flex; align-items: center; gap: 0.4em; padding: 0.35em 0.6em; border-radius: 0.35em; font-size: 1em; color: var(--tv-ink-2); transition: background-color 0.4s, color 0.4s; }

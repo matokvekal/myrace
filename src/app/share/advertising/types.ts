@@ -12,6 +12,7 @@ export type PlacementId =
   | "TV_TICKER"
   | "TV_FULLSCREEN"
   | "TV_RESULTS_SPONSOR"
+  | "TV_PARTNER_STRIP"
   | "MOBILE_TOP"
   | "MOBILE_INLINE"
   | "MOBILE_BOTTOM";
@@ -49,9 +50,13 @@ export type CampaignScope =
   | { kind: "race"; raceUuid: string }
   | { kind: "category"; raceUuid: string; categoryUuid: string };
 
+export type PartnerType = "federation" | "club" | "organizer" | "sponsor";
+
 export interface Campaign {
   id: string;
   advertiser: string;
+  /** How the partner is introduced where a layout labels it (Modern TV). Absent = "Partner". */
+  partnerType?: PartnerType;
   scope: CampaignScope;
   placements: PlacementId[];
   creatives: Creative[];
@@ -115,4 +120,5 @@ export interface AdContext {
 export interface SelectedCreative extends Creative {
   campaignId: string;
   advertiser: string;
+  partnerType?: PartnerType;
 }

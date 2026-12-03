@@ -47,7 +47,7 @@ const baseRiders = () => [
 const polling = (open = true) => ({ open, endsAt: open ? Date.now() + 3_600_000 : null, intervalMs: 10_000 });
 const snapshot = (over: { cats?: unknown[]; riders?: unknown[]; race?: Record<string, unknown>; open?: boolean; approvals?: unknown[]; resultsApproval?: unknown } = {}) => ({
   lastSeq: 5, serverTime: Date.now(), polling: polling(over.open ?? true),
-  race: { uuid: "R", name: "Guest Cup", date: today(), time: "00:00", location: "Ben Shemen", status: "running", ...over.race },
+  race: { uuid: "R", name: "Guest Cup", date: today(), time: "00:00", location: "Ben Shemen", status: "running", raceType: "Gravel", ...over.race },
   categories: over.cats ?? cats(), riders: over.riders ?? baseRiders(), ...(over.approvals ? { approvals: over.approvals } : {}),
   ...(over.resultsApproval !== undefined ? { resultsApproval: over.resultsApproval } : {}),
 });

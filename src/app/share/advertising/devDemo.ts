@@ -23,6 +23,16 @@ export function demoAdvertisingConfig(): AdvertisingConfig {
       postBumper: { ...DEFAULT_POST_AD_BUMPER },
     },
     campaigns: [
+      // Quiet partners of Modern TV (strip above the ticker; one at a time in the sidebar).
+      ...(["federation", "club", "organizer"] as const).map((partnerType) => ({
+        id: `demo-${partnerType}`,
+        advertiser: `Demo ${partnerType}`,
+        partnerType,
+        scope: { kind: "global" as const },
+        placements: ["TV_PARTNER_STRIP" as const, "TV_SIDE" as const],
+        priority: 1,
+        creatives: [{ id: `${partnerType}-name`, kind: "text" as const, text: `Demo ${partnerType === "federation" ? "Cycling Federation" : partnerType === "club" ? "Cycling Club" : "Race Organizer"}`, surface: "tv" as const }],
+      })),
       {
         id: "demo-alpha",
         advertiser: "Demo Sponsor Alpha",

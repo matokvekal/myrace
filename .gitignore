@@ -52,3 +52,6 @@ TODO.md# Simulator database setup: names real accounts/ids; keep out of the publ
 /docs/simulator-db/
 # Real rider start lists
 /data/
+
+# this machine's dev settings (cloud API for localhost; see docs/dev-cloud-api.md)
+.env.development.local

@@ -33,6 +33,7 @@ Never in the judge interface (`src/app/race/**`, `src/app/main/**`) — enforced
 | `TV_TICKER` | TV | ticker lines AFTER the race facts (`core/ticker.ts`, auto mode) | text |
 | `TV_FULLSCREEN` | TV | commercial break overlay (`AutoBroadcast`, auto mode) | image, video, animation, logo, text |
 | `TV_RESULTS_SPONSOR` | TV | TV Results under the podium (category campaigns honoured) | logo, image, text |
+| `TV_PARTNER_STRIP` | TV | Modern layout only: partner logo strip above the ticker (collapses when empty) | logo, image, text |
 | `MOBILE_TOP` | mobile | between the page header and the tabs | logo, image, animation, text |
 | `MOBILE_INLINE` | mobile | RACE tab after the active-wave strip; RESULTS after the first category | + video |
 | `MOBILE_BOTTOM` | mobile | end of the page content | logo, image, animation, text |
@@ -52,6 +53,7 @@ AdvertisingConfig {
 }
 Campaign {
   id, advertiser,
+  partnerType?,           // federation | club | organizer | sponsor (label on Modern TV)
   scope: global | federation(federation) | race(raceUuid) | category(raceUuid, categoryUuid),
   placements, creatives,
   priority, weight,              // order inside a level / share of the rotation

@@ -14,6 +14,7 @@ export const DEFAULT_BROADCAST_CONFIG: BroadcastConfig = {
     waveResults: 15_000,
     finalResults: 25_000,
     raceOverview: 12_000,
+    riderSpotlight: 10_000,
     fallback: 10_000,
   },
   disabled: [],
@@ -21,15 +22,23 @@ export const DEFAULT_BROADCAST_CONFIG: BroadcastConfig = {
   ticker: { enabled: true, messages: [], speedPxPerSec: 90 },
   slots: [],
   sceneSting: DEFAULT_SCENE_STING,
+  motion: { pageMs: 10_000, resultsPageMs: 8_000, pageTransitionMs: 350, tickerItemMs: 6_000, tickerFlipMs: 300, bumperWipeMs: 900 },
   theme: "default",
 };
 
 /** A config with some values replaced (nested records merged), for tests and future per-race configuration. */
-export function withConfig(over: Partial<Omit<BroadcastConfig, "dwellMs" | "ticker">> & { dwellMs?: Partial<BroadcastConfig["dwellMs"]>; ticker?: Partial<BroadcastConfig["ticker"]> } = {}): BroadcastConfig {
+export function withConfig(
+  over: Partial<Omit<BroadcastConfig, "dwellMs" | "ticker" | "motion">> & {
+    dwellMs?: Partial<BroadcastConfig["dwellMs"]>;
+    ticker?: Partial<BroadcastConfig["ticker"]>;
+    motion?: Partial<BroadcastConfig["motion"]>;
+  } = {},
+): BroadcastConfig {
   return {
     ...DEFAULT_BROADCAST_CONFIG,
     ...over,
     dwellMs: { ...DEFAULT_BROADCAST_CONFIG.dwellMs, ...(over.dwellMs ?? {}) },
     ticker: { ...DEFAULT_BROADCAST_CONFIG.ticker, ...(over.ticker ?? {}) },
+    motion: { ...DEFAULT_BROADCAST_CONFIG.motion, ...(over.motion ?? {}) },
   };
 }

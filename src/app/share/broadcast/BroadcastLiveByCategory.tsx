@@ -11,12 +11,11 @@
  * Rank changes glide (useRankFlip, as the overall board).
  */
 import React, { useMemo, useRef } from "react";
-import type { SharedCategory } from "../../../shared/race/state";
 import { activeWaves, categoryKey, categoryLabel, waveLabel } from "../waves/activeWaves";
-import { formatGap, lapsText, rankLive, type LiveEntry } from "../live/liveRanking";
+import { formatGap, lapsText } from "../live/liveRanking";
+import { livePanels, type LivePanel as Panel } from "./model/livePanels";
 import { useLiveTrend } from "../live/useLiveTrend";
 import { useRankFlip } from "../live/useRankFlip";
-import type { PublicRider } from "../usePublicRaceFeed";
 import { BroadcastHeader } from "./BroadcastHeader";
 import { BroadcastFooter } from "./BroadcastPagination";
 import { BroadcastLive, headerStatus, StaleFlag, type BroadcastCommon } from "./BroadcastLeaderboard";
@@ -58,37 +57,11 @@ export function panelPages<T>(items: T[], max = MAX_PANELS): T[][] {
   return out;
 }
 
-interface Panel {
-  category: SharedCategory;
-  waveKey: string;
-  ranking: LiveEntry[];
-  /** Riders who crossed the line at least once (have a position). */
-  racing: number;
-  total: number;
-}
-
 export function BroadcastLiveByCategory(props: BroadcastCommon) {
   const { race, waves, categoriesByKey, clockOffsetMs, freshness, updatedAt, raceFinished } = props;
   const active = useMemo(() => activeWaves(waves), [waves]);
 
-  const panels: Panel[] = useMemo(
-    () =>
-      active.flatMap((w) => {
-        const byCat = new Map<string, PublicRider[]>();
-        for (const r of w.riders) {
-          const k = categoryKey(r.category, r.subCategory);
-          (byCat.get(k) ?? byCat.set(k, []).get(k)!).push(r);
-        }
-        return w.categories
-          .map((c) => {
-            const riders = byCat.get(categoryKey(c.name, c.subCategory)) ?? [];
-            const ranking = rankLive(riders, categoriesByKey, "category");
-            return { category: c, waveKey: w.key, ranking, racing: ranking.filter((e) => e.position != null).length, total: riders.length };
-          })
-          .filter((p) => p.total > 0);
-      }),
-    [active, categoriesByKey],
-  );
+  const panels: Panel[] = useMemo(() => livePanels(active, categoriesByKey), [active, categoriesByKey]);
 
   const tablet = useTabletTv();
   const portrait = usePortrait();

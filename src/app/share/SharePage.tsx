@@ -15,7 +15,7 @@
  * the result hasn't changed since); otherwise its rankings show as PROVISIONAL. The podium
  * is shown only for APPROVED categories.
  */
-import React, { Fragment, useEffect, useMemo, useState } from "react";
+import React, { Fragment, lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { BadgeCheck, Calendar, ChevronDown, Clock, MapPin, Radio, RefreshCw, Share2, Trophy, Tv } from "lucide-react";
 import type { SharedCategory } from "../../shared/race/state";
@@ -49,6 +49,8 @@ import { resolveAdvertisingSource } from "./advertising/source";
 import { phaseOf } from "./broadcast/core/snapshot";
 
 type Rider = PublicRider;
+// TV preview with simulated data, development builds only (broadcast/dev/Simulator).
+const SimulatedTv = import.meta.env.DEV ? lazy(() => import("./broadcast/dev/Simulator")) : null;
 const TABS: { key: ShareTab; label: string }[] = [
   { key: "race", label: "Race" },
   { key: "results", label: "Results" },
@@ -90,6 +92,15 @@ export default function SharePage() {
   const { token = "" } = useParams();
   // Advertising: OFF unless a source supplies a config (today only `?ads=demo`, development builds only).
   const adSource = useMemo(() => resolveAdvertisingSource(window.location.search), []);
+  if (SimulatedTv && new URLSearchParams(window.location.search).has("sim")) {
+    return (
+      <AdvertisingProvider source={adSource} scope={{}}>
+        <Suspense fallback={null}>
+          <SimulatedTv />
+        </Suspense>
+      </AdvertisingProvider>
+    );
+  }
   return (
     <AdvertisingProvider source={adSource} scope={{}}>
       <SpectatorRace key={token} token={token} />
@@ -197,6 +208,17 @@ function SpectatorRace({ token }: { token: string }) {
       <BroadcastView
         auto={!params.has("tab")}
         theme={params.get("theme")}
+        layout={params.get("layout")}
+        spotlight={params.get("spotlight")}
+        animation={params.get("animation")}
+        onLinkParam={(key, value) =>
+          setParams((p) => {
+            const n = new URLSearchParams(p);
+            if (value == null) n.delete(key);
+            else n.set(key, value);
+            return n;
+          }, { replace: true })
+        }
         speed={Number(params.get("tvspeed")) || 1}
         race={race}
         tab={tab}

@@ -2,8 +2,9 @@
  * TV broadcast hooks: rows that fit the screen, automatic page rotation, screen wake lock,
  * auto-hiding controls. All pause or clean up with the component; nothing polls the network.
  */
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { rowsThatFit } from "./paging";
+import { PageDriver } from "./core/PageDriver";
 
 /** Seconds each leaderboard page stays on screen. */
 export const PAGE_MS = 10_000;
@@ -36,21 +37,30 @@ export function useFitRows(rowEm = ROW_EM, fallback = 12): [(el: HTMLElement | n
   return [setEl, rows];
 }
 
-/** Cycles 0..count-1 every `ms` while the tab is visible; restarts at 0 when `resetKey` changes. */
+/**
+ * Cycles 0..count-1 every `ms` while the tab is visible; restarts at 0 when `resetKey` changes.
+ * In automatic mode (PageDriver) the engine owns the page instead, so all pages air before the scene changes.
+ */
 export function usePager(count: number, ms = PAGE_MS, resetKey = ""): number {
+  const driver = useContext(PageDriver);
+  const driven = !!driver;
+  const report = driver?.report;
+  useEffect(() => {
+    if (count > 0) report?.(count, ms);
+  }, [report, count, ms]);
   const [page, setPage] = useState(0);
   const countRef = useRef(count);
   countRef.current = count;
   useEffect(() => setPage(0), [resetKey]);
   useEffect(() => {
-    if (count <= 1) return;
+    if (count <= 1 || driven) return;
     const t = setInterval(() => {
       if (document.visibilityState === "hidden") return;
       setPage((p) => (p + 1) % Math.max(1, countRef.current));
     }, ms);
     return () => clearInterval(t);
-  }, [count > 1, ms, resetKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  return count > 0 ? Math.min(page, count - 1) : 0;
+  }, [count > 1, ms, resetKey, driven]); // eslint-disable-line react-hooks/exhaustive-deps
+  return count > 0 ? Math.min(driver ? driver.page : page, count - 1) : 0;
 }
 
 /** Keep the screen awake while the broadcast is shown (where the browser supports it). */

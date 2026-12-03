@@ -43,6 +43,8 @@ export default defineConfig({
     {
       command: "npm run dev",
       url: "http://localhost:3000",
+      // These specs expect the local app: ignore a developer's cloud settings (.env.development.local).
+      env: { VITE_SERVER_URL: "", DEV_API_PROXY: "" },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },

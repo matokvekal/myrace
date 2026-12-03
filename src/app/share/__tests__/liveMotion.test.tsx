@@ -45,7 +45,7 @@ const cats = () => [
 const polling = () => ({ open: true, endsAt: Date.now() + 3_600_000, intervalMs: 10_000 });
 const snapshot = (riders: unknown[]) => ({
   lastSeq: 5, serverTime: Date.now(), polling: polling(),
-  race: { uuid: "R", name: "Guest Cup", date: today(), time: "00:00", location: "Ben Shemen", status: "running" },
+  race: { uuid: "R", name: "Guest Cup", date: today(), time: "00:00", location: "Ben Shemen", status: "running", raceType: "Gravel" },
   categories: cats(), riders,
 });
 let seq = 5;

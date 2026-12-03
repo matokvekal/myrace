@@ -100,9 +100,9 @@ export function WaveResults({ snapshot: s }: SceneProps) {
           <div key={c.uuid} className={styles.heroCard} data-state="idle" data-testid="tv-wave-cat">
             <div className={styles.heroKicker}>Approved</div>
             <div className={styles.heroTitle} dir="auto">{categoryLabel(c)}</div>
-            <ol className={styles.heroCats}>
+            <ol className={`${styles.heroCats} ${styles.waveTop}`}>
               {top.map((r, i) => (
-                <li key={r.uuid} dir="auto">{i + 1}. {r.bibNumber} {r.firstName} {r.lastName}</li>
+                <li key={r.uuid}>{i + 1}. {r.bibNumber} <bdi>{r.firstName} {r.lastName}</bdi></li>
               ))}
             </ol>
           </div>
