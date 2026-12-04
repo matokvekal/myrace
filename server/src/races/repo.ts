@@ -161,6 +161,7 @@ export const RACE_TABLES = [
   "race_members", "invitations", "riders", "categories",
   "category_approvals", // 013
   "trial_links", "temporary_users", // 014
+  "race_broadcast", "broadcast_plays", // 018
 ] as const;
 
 /**

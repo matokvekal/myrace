@@ -21,7 +21,12 @@ export function RiderSpotlight({ subject, content, shell }: { subject: Spotlight
   const [broken, setBroken] = useState<string | null>(null);
   const photo = content?.photoUrl && content.photoUrl !== broken ? content.photoUrl : null;
   const { lastMs, bestMs } = lapTimes(rider);
-  const facts: { label: string; value: string }[] = [
+  const { upcoming } = subject;
+  const facts: { label: string; value: string }[] = upcoming ? [
+    { label: "Category", value: categoryLabel(category) },
+    { label: "Bib", value: String(rider.bibNumber ?? "—") },
+    { label: "Start", value: upcoming.startTime ?? "—" },
+  ] : [
     { label: "Position", value: entry.position != null ? ordinal(entry.position) : "—" },
     { label: "Gap to leader", value: gapText(entry.gap) },
     { label: "Laps", value: entry.totalLaps ? `${entry.laps} / ${entry.totalLaps}` : String(entry.laps) },
@@ -47,7 +52,7 @@ export function RiderSpotlight({ subject, content, shell }: { subject: Spotlight
         {rider.flag && <span className={styles.country}>{rider.flag.toUpperCase()}</span>}
       </div>
       <div className={styles.profile}>
-        <div className={styles.kicker}>Meet the rider{content?.sample ? " · SAMPLE CONTENT" : ""}</div>
+        <div className={styles.kicker}>{upcoming ? "Rider to watch" : "Meet the rider"}{content?.sample ? " · SAMPLE CONTENT" : ""}</div>
         <h2 className={styles.hero}><bdi>{[rider.firstName, rider.middleName, rider.lastName].filter(Boolean).join(" ")}</bdi></h2>
         {rider.team && <div className={styles.spotTeam}><bdi>{rider.team}</bdi></div>}
         <dl className={styles.facts} data-count={facts.length}>

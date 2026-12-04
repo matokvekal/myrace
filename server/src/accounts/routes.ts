@@ -203,7 +203,8 @@ organizationsRouter.delete("/:accountId/members/:userId", route(async (req, res)
     if (t.role === "owner") throw new ApiError(403, "owner_protected", "The organization owner cannot be removed");
     if (t.role === "admin") throw new ApiError(403, "owner_only", "Admins are removed only by the platform");
     await d.query(
-      `UPDATE account_members SET status = 'removed', "updatedAt" = now() WHERE "accountId" = $1 AND "userId" = $2`,
+      // Studio permissions (018) never survive a removal: rejoining starts without them.
+      `UPDATE account_members SET status = 'removed', "canAdvertise" = false, "canRiderContent" = false, "updatedAt" = now() WHERE "accountId" = $1 AND "userId" = $2`,
       [v.org.id, t.userId],
     );
     await logAudit(d, {

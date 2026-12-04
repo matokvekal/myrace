@@ -94,6 +94,11 @@ const schema = z.object({
     .optional()
     .transform((v) => (v ?? "mictavim@gmail.com").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean)),
   RESULTS_SIGNING_KEY_ID: z.string().default("dev"),
+  // Broadcast Studio (018): off = no Studio API, no media, no content on any screen.
+  BROADCAST_STUDIO_ENABLED: bool,
+  // Where uploaded files live: outside the release folder and the web root, and backed up.
+  STUDIO_MEDIA_DIR: z.string().optional().default(""),
+  STUDIO_QUOTA_MB: z.coerce.number().int().positive().default(200),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
 
@@ -110,6 +115,9 @@ export function parseEnv(vars: NodeJS.ProcessEnv = process.env): Env {
   const deploymentEnv = env.DEPLOYMENT_ENV ?? (env.NODE_ENV === "test" ? "development" : env.NODE_ENV);
   if (env.NODE_ENV === "production" && env.MAIL_TRANSPORT === "smtp" && !env.SMTP_URL) {
     throw new Error("Invalid server configuration — SMTP_URL is required when MAIL_TRANSPORT=smtp");
+  }
+  if (env.BROADCAST_STUDIO_ENABLED && !env.STUDIO_MEDIA_DIR) {
+    throw new Error("Invalid server configuration — STUDIO_MEDIA_DIR is required when BROADCAST_STUDIO_ENABLED is on");
   }
   // Cloud PostgreSQL only: local development connects to the cloud database (verified TLS).
   // Only production may use loopback, because there the API and PostgreSQL share one server.

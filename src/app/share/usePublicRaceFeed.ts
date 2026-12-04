@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchPublicChanges, fetchPublicRace, fetchPublicSeq, PublicApiError, type PublicPolling } from "@/services/live/publicRace";
 import type { SharedCategory, SharedRace, SharedRider } from "../../shared/race/state";
 import type { CategoryApprovalView, ResultsApprovalView } from "../../shared/race/approval";
+import type { BroadcastStamp } from "../../shared/broadcast/studio";
 import { PUBLIC_FOCUS_REVALIDATE_MIN_MS, PUBLIC_MANUAL_REFRESH_MIN_MS, PUBLIC_RATE_LIMITED_MS, PUBLIC_RESULTS_STATUS_MS, publicRefreshDelay } from "./publicRefresh";
 
 export type PublicRider = Partial<SharedRider>;
@@ -54,6 +55,10 @@ export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resu
   const setApprovalList = (list: CategoryApprovalView[] | undefined) =>
     setApprovals(new Map((list ?? []).filter((a) => a.status === "approved").map((a) => [a.categoryUuid, a])));
 
+  /** Broadcast Studio revision and when the server last confirmed it; null = no Studio content. */
+  const [broadcast, setBroadcast] = useState<(BroadcastStamp & { at: number }) | null>(null);
+  const noteBroadcast = useCallback((b: BroadcastStamp | undefined) => setBroadcast(b ? { rev: b.rev, stopped: b.stopped, at: Date.now() } : null), []);
+
   const seq = useRef(0);
   const loaded = useRef(false);
   const pollingOpen = useRef(false);
@@ -66,6 +71,7 @@ export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resu
     const sentAt = Date.now();
     const r = await fetchPublicRace(token);
     noteServerTime(r.serverTime, sentAt);
+    noteBroadcast(r.broadcast);
     seq.current = r.lastSeq;
     loaded.current = true;
     pollingOpen.current = !!r.polling?.open;
@@ -75,13 +81,14 @@ export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resu
     setApprovalList(r.approvals);
     setResultsApproval(r.resultsApproval?.status === "approved" ? r.resultsApproval : null);
     setPolling(r.polling);
-  }, [token, noteServerTime]);
+  }, [token, noteServerTime, noteBroadcast]);
 
   const loadChanges = useCallback(async () => {
     try {
       const sentAt = Date.now();
       const ch = await fetchPublicChanges(token, seq.current);
       noteServerTime(ch.serverTime, sentAt);
+      noteBroadcast(ch.broadcast);
       if (ch.full) {
         seq.current = ch.lastSeq;
         setRace(ch.race ?? null);
@@ -108,7 +115,7 @@ export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resu
       }
       throw e;
     }
-  }, [token, loadAll, noteServerTime]);
+  }, [token, loadAll, noteServerTime, noteBroadcast]);
 
   /** One request at a time; a call while one runs returns that one. */
   const fetchNow = useCallback((): Promise<void> => {
@@ -190,7 +197,9 @@ export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resu
   // 1.2.1: polling closed, RESULTS/TV open → watch only lastSeq every minute (approval, its
   // withdrawal, an amendment) and reload the race once when it moved. Never while hidden.
   // Also for a race not finished yet: a wave approved after the live window closed must still appear.
-  const watchSeq = resultsTab && !!race && polling?.open === false;
+  // Broadcast Studio: a TV with Studio content checks this often too, so an emergency stop is quick
+  // even between waves (when the race itself refreshes only every few minutes).
+  const watchSeq = !!race && ((resultsTab && polling?.open === false) || (!!opts.tv && broadcast != null));
   useEffect(() => {
     if (!watchSeq) return;
     let stopped = false;
@@ -199,7 +208,8 @@ export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resu
       if (stopped || document.visibilityState !== "visible" || inFlight.current) return;
       lastCheck = Date.now();
       try {
-        const { lastSeq } = await fetchPublicSeq(token);
+        const { lastSeq, broadcast: stamp } = await fetchPublicSeq(token);
+        if (!stopped) noteBroadcast(stamp);
         if (!stopped && lastSeq !== seq.current) await fetchNow();
       } catch {
         /* offline / older server: keep what is shown */
@@ -215,7 +225,7 @@ export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resu
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [watchSeq, token, fetchNow, seqCheckMs]);
+  }, [watchSeq, token, fetchNow, seqCheckMs, noteBroadcast]);
 
   /** Refresh button: throttled, never overlapping. Returns false when ignored. */
   const refresh = useCallback((): boolean => {
@@ -224,7 +234,7 @@ export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resu
     return true;
   }, [fetchNow]);
 
-  return { race, liveEnded, categories: categoryList, riders, approvals, resultsApproval, polling, error, offline, updatedAt, refreshing, live: delay != null, delayMs: delay, clockOffsetMs, refresh };
+  return { race, liveEnded, categories: categoryList, riders, approvals, resultsApproval, polling, error, offline, updatedAt, refreshing, live: delay != null, delayMs: delay, clockOffsetMs, broadcast, refresh };
 }
 
 export type PublicRaceFeed = ReturnType<typeof usePublicRaceFeed>;

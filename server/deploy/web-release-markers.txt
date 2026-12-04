@@ -64,3 +64,8 @@ Ready to start · awaiting the start
 Back to the race
 tv-results-categories
 tv-brand-logo
+# Broadcast Studio (migration 018)
+Broadcast Studio
+nav-studio
+studio-stop
+studio-preview

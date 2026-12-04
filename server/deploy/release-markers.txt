@@ -54,3 +54,9 @@ races/:token/seq
 liveWindowEndsAt
 RiderRemoved
 correction_refused
+# 018 Broadcast Studio
+/api/v1/studio
+/api/v1/media
+/api/v1/screen
+/races/:token/broadcast
+broadcast_plays

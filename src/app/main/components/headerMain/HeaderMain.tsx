@@ -8,8 +8,9 @@ import { accountsEnabled, useLiveAccount } from "../../../live/useLiveAccount";
 import { useTranslation } from "react-i18next";
 import {
   Bike, ChevronDown, Download, FileSpreadsheet, Globe, House, LifeBuoy, LogIn, LogOut,
-  Mail, Menu, MessageCircle, Palette, Smartphone, Timer, X,
+  Mail, Menu, MessageCircle, Palette, Smartphone, Timer, Tv, X,
 } from "lucide-react";
+import { useStudioEntry } from "../../../studio/useStudioEntry";
 // Relative: tsconfig only aliases specific "@/…" prefixes, and config isn't one.
 import { VERSION } from "../../../config/index";
 import { SUPPORTED_LANGUAGES } from "../../../i18n/i18n";
@@ -46,6 +47,8 @@ function HeaderMain() {
   const { pathname } = useLocation();
   // The Commissaire server account (/account) is the only sign-in.
   const { user, logout } = useLiveAccount();
+  // Broadcast Studio: only for an account the server says has a Studio permission.
+  const studioEntry = useStudioEntry(accountsEnabled && user && !user.trial ? user.id : null, drawerOpen);
   const { t, i18n } = useTranslation();
   const { theme, setTheme } = useTheme();
   const { skin, setSkin } = useSkin();
@@ -255,6 +258,20 @@ function HeaderMain() {
               <Bike className={styles.navItemIcon} aria-hidden="true" />
               <span>{t("nav.myRaces", "My Races")}</span>
             </button>
+            {studioEntry && (
+              <button
+                type="button"
+                className={styles.navItem}
+                onClick={() => {
+                  setDrawerOpen(false);
+                  navigate("/studio");
+                }}
+                data-testid="nav-studio"
+              >
+                <Tv className={styles.navItemIcon} aria-hidden="true" />
+                <span>{t("nav.studio", "Broadcast Studio")}</span>
+              </button>
+            )}
             {/* Downloadable Excel start-list template — fill in your riders, then
                 import it. Served from public/ so it must go through BASE_URL. */}
             <a

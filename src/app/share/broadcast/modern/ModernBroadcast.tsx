@@ -3,7 +3,7 @@
  * shell (header · stage · rundown + QR · ticker — real grid areas, nothing floats over data) and presentation.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { activeWaves, categoryLabel, isFinishedRider, waveLabel } from "../../waves/activeWaves";
+import { categoryLabel, isFinishedRider, waveLabel } from "../../waves/activeWaves";
 import { RaceClock } from "../../waves/raceClock";
 import type { ShareTab } from "../../publicRefresh";
 import { AdBoundary, AdSlot } from "../../advertising/AdSlot";
@@ -16,7 +16,8 @@ import { buildSnapshot, type SnapshotInput } from "../core/snapshot";
 import { useBroadcastEngine, useLastGood } from "../core/engine";
 import { SceneBoundary } from "../core/SceneBoundary";
 import { DEFAULT_SCENES } from "../scenes/Scenes";
-import { livePanels } from "../model/livePanels";
+import { featuredRiders, profileSource, studioSpotlightOn } from "../../studio/spotlight";
+import { useAired, useProtection, useStudio } from "../../studio/context";
 import type { BroadcastConfig, BroadcastSnapshot, SceneDefinition, SceneId } from "../core/types";
 import { useWindowSize } from "./useWindowSize";
 import { planShell, type Shell } from "./shell";
@@ -25,7 +26,7 @@ import { LiveCategories, LiveOverall } from "./LiveScene";
 import { ResultsColumns } from "./ResultsScene";
 import { Preview, Schedule, UpNext } from "./InfoScenes";
 import { RiderSpotlight } from "./Spotlight";
-import { NO_SPOTLIGHT_CONTENT, spotlightSubjects, type SpotlightSource } from "./spotlightModel";
+import { NO_SPOTLIGHT_CONTENT, type SpotlightSource, type SpotlightSubject } from "./spotlightModel";
 import { Sidebar, type RundownStep } from "./Sidebar";
 import { ModernTicker } from "./Ticker";
 import { modernTicker } from "./tickerItems";
@@ -97,7 +98,7 @@ function headerFor(id: SceneId, page: ModernPage, s: BroadcastSnapshot): HeaderS
     };
   }
   if (page.kind === "waveResults") return { context: `${waveLabel(page.wave.key)} · approved results`, tag: null, status, clock: raceClock };
-  if (id === "riderSpotlight") return { context: "Rider spotlight", tag: "provisional", status, clock: raceClock };
+  if (id === "riderSpotlight") return { context: "Rider spotlight", tag: s.activeWaves.length ? "provisional" : null, status, clock: s.activeWaves.length ? raceClock : nextStart };
   return { context: place, tag: null, status, clock: raceClock };
 }
 
@@ -143,7 +144,7 @@ function Header({ s, spec }: { s: BroadcastSnapshot; spec: HeaderSpec }) {
   );
 }
 
-function Stage({ id, page, s, shell, spotlight, source }: { id: SceneId; page: ModernPage; s: BroadcastSnapshot; shell: Shell; spotlight: number; source: SpotlightSource }) {
+function Stage({ id, page, s, shell, subject, source }: { id: SceneId; page: ModernPage; s: BroadcastSnapshot; shell: Shell; subject: SpotlightSubject | null; source: SpotlightSource }) {
   const stale = s.freshness !== "fresh";
   const official = s.resultsApproval?.status === "approved";
   const next = s.nextWave;
@@ -156,11 +157,7 @@ function Stage({ id, page, s, shell, spotlight, source }: { id: SceneId; page: M
   if (page.kind === "waveResults") return <ResultsColumns categories={page.categories} ridersByCat={s.ridersByCat} approvals={s.approvals} official={official} shell={shell} topOnly={3} />;
   if (page.kind === "schedule") return <Schedule waves={page.waves} nextKey={next?.key ?? null} shell={shell} />;
 
-  if (id === "riderSpotlight") {
-    const subjects = spotlightSubjects(livePanels(activeWaves(s.waves), s.categoriesByKey));
-    const subject = subjects[spotlight % Math.max(1, subjects.length)];
-    if (subject) return <RiderSpotlight key={subject.entry.uuid} subject={subject} content={source(subject.entry.rider)} shell={shell} />;
-  }
+  if (id === "riderSpotlight" && subject) return <RiderSpotlight key={subject.entry.uuid} subject={subject} content={source(subject.entry.rider)} shell={shell} />;
   if (id === "finalResults") {
     return s.phase === "finished" ? (
       <Card kicker="Results" title="No finishers to show" />
@@ -214,18 +211,35 @@ export default function ModernBroadcast({ input, config, auto, tab, overall, ani
   const showOverall = !auto && tab === "live" && overall;
 
   const pagesFor = useCallback((id: SceneId) => scenePages(id, s, shell, { overall: showOverall }), [s, shell, showOverall]);
-  const hasLeader = useMemo(() => spotlightSubjects(livePanels(s.activeWaves, s.categoriesByKey)).length > 0, [s.activeWaves, s.categoriesByKey]);
+  // Rider Spotlight: the screen's own setting airs it in every round; Broadcast Studio airs it every N minutes.
+  const studio = useStudio();
+  const payload = studio.payload;
+  const protectedMoment = useProtection(s);
+  const fromStudio = studioSpotlightOn(payload);
+  const subjects = useMemo(() => featuredRiders(s, payload, spotlight), [s, payload, spotlight]);
+  const canSpot = subjects.length > 0 && protectedMoment == null;
+  const everyMs = (payload?.settings?.spotlightEveryMin ?? 0) * 60_000;
+  const spotAiredAt = useRef(Date.now());
+  const spotOnAir = useRef(false);
+  const due = fromStudio && (spotOnAir.current || Date.now() - spotAiredAt.current >= everyMs);
   const arrange = useCallback(
     (base: SceneId[]): SceneId[] => {
       if (!auto) return [TAB_SCENE[tab]];
-      if (!spotlight || !hasLeader) return base;
+      if (studio.force === "spot" && canSpot) return ["riderSpotlight"];
+      if (!canSpot || studio.force) return base;
       const at = base.indexOf("liveStandings");
-      return at < 0 ? base : [...base.slice(0, at + 1), "riderSpotlight", ...base.slice(at + 1)];
+      if (spotlight && at >= 0) return [...base.slice(0, at + 1), "riderSpotlight", ...base.slice(at + 1)];
+      // Appended at the end, so the scene on air keeps its place when it joins.
+      return due ? [...base, "riderSpotlight"] : base;
     },
-    [auto, tab, spotlight, hasLeader],
+    [auto, tab, spotlight, canSpot, due, studio.force],
+  );
+  const timing = useMemo(
+    () => (fromStudio ? { ...config, dwellMs: { ...config.dwellMs, riderSpotlight: payload!.settings!.spotlightSec * 1000 } } : config),
+    [config, fromStudio, payload],
   );
   const msFor = (id: SceneId) => (id === "finalResults" || id === "waveResults" ? config.motion.resultsPageMs : config.motion.pageMs);
-  const engine = useBroadcastEngine(s, config, SCENES, { arrange, pagesOf: (id) => ({ count: pagesFor(id).length, ms: msFor(id) }) });
+  const engine = useBroadcastEngine(s, timing, SCENES, { arrange, pagesOf: (id) => ({ count: pagesFor(id).length, ms: msFor(id) }) });
   const { current, playlist, index, durationMs, onSceneError } = engine;
   const pages = pagesFor(current);
   const pageNo = Math.min(engine.page, pages.length - 1);
@@ -250,15 +264,25 @@ export default function ModernBroadcast({ input, config, auto, tab, overall, ani
   const [spotTurn, setSpotTurn] = useState(0);
   const wasSpot = useRef(false);
   useEffect(() => {
-    if (wasSpot.current && current !== "riderSpotlight") setSpotTurn((n) => n + 1);
+    spotOnAir.current = current === "riderSpotlight";
+    if (wasSpot.current && current !== "riderSpotlight") {
+      spotAiredAt.current = Date.now();
+      setSpotTurn((n) => n + 1);
+    }
     wasSpot.current = current === "riderSpotlight";
   }, [current]);
+  const subject = subjects.length ? subjects[(spotTurn + (studio.turn ?? 0)) % subjects.length] : null;
+  const source = useMemo(() => profileSource(payload, spotlightSource), [payload, spotlightSource]);
+  const featuredProfile = current === "riderSpotlight" ? (payload?.riders.find((r) => r.riderUuid === subject?.entry.uuid)?.profileId ?? null) : null;
+  useAired(featuredProfile, "spotlight");
 
   const tickerAds = useAdCreatives("TV_TICKER");
   const ticker = useMemo(() => modernTicker(s, config, [...new Set(tickerAds.map((c) => c.text ?? "").filter(Boolean))]), [s, config, tickerAds]);
 
   // Commercial breaks: automatic mode only, over the stage and rundown; the race header stays.
-  const interlude = useInterlude({ phase: s.phase, runningWaves: s.activeWaves.map((w) => w.key).join(",") });
+  const interlude = useInterlude({ phase: s.phase, runningWaves: s.activeWaves.map((w) => w.key).join(","), blocked: protectedMoment != null, force: studio.force === "break" });
+  const airingAd = auto && interlude.state.stage === "ad" ? (interlude.state.creative?.campaignId ?? null) : null;
+  useAired(payload?.ads.some((a) => a.id === airingAd) ? airingAd : null, "break");
   const breakConfig = useMemo(
     () => ({ ...interlude.config, preBumper: modernBumper(interlude.config.preBumper), postBumper: modernBumper(interlude.config.postBumper) }),
     [interlude.config],
@@ -302,6 +326,7 @@ export default function ModernBroadcast({ input, config, auto, tab, overall, ani
         className={styles.root}
         style={rootStyle}
         data-testid="tv-view"
+        dir="ltr"
         data-layout="modern"
         data-tier={shell.tier}
         data-theme={config.theme}
@@ -318,7 +343,7 @@ export default function ModernBroadcast({ input, config, auto, tab, overall, ani
           <StageTransition viewKey={`${current}:${pageNo}`} scene={current} ms={config.motion.pageTransitionMs ? STAGE_MS : 0}>
             <SceneBoundary sceneId={current} onError={onSceneError}>
               <StoryContext.Provider value={story}>
-                <Stage id={current} page={page} s={s} shell={shell} spotlight={spotTurn} source={spotlightSource} />
+                <Stage id={current} page={page} s={s} shell={shell} subject={subject} source={source} />
               </StoryContext.Provider>
             </SceneBoundary>
           </StageTransition>

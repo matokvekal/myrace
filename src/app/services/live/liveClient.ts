@@ -277,11 +277,13 @@ function refreshSession(): Promise<RefreshOutcome> {
 }
 export async function api<T = unknown>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
   let r: Response;
+  // A file upload (Broadcast Studio) goes as its own bytes; everything else is JSON.
+  const file = typeof Blob !== "undefined" && body instanceof Blob ? body : null;
   try {
     r = await fetch(API + path, {
       method,
-      headers: { "content-type": "application/json", ...(session ? { authorization: `Bearer ${session.accessToken}` } : {}) },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { "content-type": file ? file.type || "application/octet-stream" : "application/json", ...(session ? { authorization: `Bearer ${session.accessToken}` } : {}) },
+      body: file ?? (body === undefined ? undefined : JSON.stringify(body)),
       cache: "no-store", // account data: never from the HTTP cache
     });
   } catch {

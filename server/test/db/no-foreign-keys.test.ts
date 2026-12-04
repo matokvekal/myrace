@@ -60,6 +60,10 @@ describe("race delete keeps every row (no cascades, no hard delete)", () => {
     // 0.3.5: an official podium approval (category_approvals) is race data too.
     expect((await api().post(`/api/v1/races/${a.raceUuid}/categories/${a.cats[0].uuid}/approval`).set(auth(owner.token)).send({ confirm: "APPROVED" })).status).toBe(201);
 
+    // Broadcast Studio (018): its race row and a venue screen total are race data too.
+    await db.query(`INSERT INTO race_broadcast ("raceUuid", "accountId") VALUES ($1, $2)`, [a.raceUuid, randomUUID()]);
+    await db.query(`INSERT INTO broadcast_plays ("raceUuid", "accountId", "itemId", day, placement, plays, seconds) VALUES ($1, $2, $3, CURRENT_DATE, 'break', 1, 10)`, [a.raceUuid, randomUUID(), randomUUID()]);
+
     const before = await rowsOf(a.raceUuid);
     for (const t of RACE_TABLES) expect(before[t], t).toBeGreaterThan(0); // every table really had rows
     const bBefore = await rowsOf(b.raceUuid);

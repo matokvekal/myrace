@@ -1,5 +1,9 @@
 # Commissaire — Current State (resume here)
 
+## Broadcast Studio MVP — release 1.2.1-rc.22 (web + API, migration 018), 2026-12-04
+Approved by the owner and released; **deployment is the Linux agent's**. Off by default and permission-based.
+Progress and open issues: `docs/broadcast-studio/PROGRESS.md`; setup, backup and rollback: `docs/server/deployment.md`.
+
 **Updated:** 2026-11-09 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes)
 
 ## V1.0 — FINAL RELEASE (feature freeze, 2026-11-09)
