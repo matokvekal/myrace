@@ -1,7 +1,7 @@
 import React, { useRef } from "react";
 import styles from "./finishRider.module.css";
 import { RiderProps } from "@/types/types";
-import { Flag } from "lucide-react";
+import { riderTotalTime } from "@/utils/timeUtils";
 
 interface Props {
   rider: RiderProps;
@@ -13,7 +13,8 @@ const FinishRider: React.FC<Props> = ({ rider, color, onDoubleClick }) => {
   const lastTapRef = useRef<number>(0);
 
   const isOut = rider.status === "DNF" || rider.status === "DSQ" || rider.status === "DNS";
-  const label = isOut ? rider.status : "FIN";
+  // A rider removed under the UCI rules is classified, not out: the card shows the rule instead of FIN.
+  const label = isOut ? rider.status : rider.removedRule ? (rider.removedRule === "pct80" ? "80%" : "LAPPED") : "FIN";
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     const now = Date.now();
@@ -28,19 +29,31 @@ const FinishRider: React.FC<Props> = ({ rider, color, onDoubleClick }) => {
 
   return (
     <div
+      data-testid={`finish-rider-${rider.bibNumber}`}
+      data-status={label}
       className={`${styles.rider} ${isOut ? styles.out : styles.fin}`}
       style={{ borderColor: color, borderTopColor: color }}
       onDoubleClick={(e) => { e.preventDefault(); onDoubleClick(); }}
       onTouchEnd={handleTouchEnd}
     >
       <div className={styles.bib}>{rider.bibNumber}</div>
-      {!isOut && <div className={styles.flag}><Flag size={18} /></div>}
+      {!isOut && (
+        <div className={styles.flag} title="Finished">
+          <div className={styles.flagCloth} />
+          <div className={styles.flagPole} />
+        </div>
+      )}
       <div className={`${styles.badge} ${isOut ? styles.badgeOut : styles.badgeFin}`}>
         {label}
       </div>
+      {rider.totalLaps > 0 && (
+        <div className={styles.laps}>
+          {rider.lapsCounter}/{rider.totalLaps}
+        </div>
+      )}
       {!isOut && <div className={styles.pos}>P{rider.position_category ?? "—"}</div>}
       <div className={styles.time}>
-        {rider.elapsedTimeFromStart || rider.elapsedLastLap || "—"}
+        {riderTotalTime(rider)}
       </div>
     </div>
   );
