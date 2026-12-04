@@ -63,3 +63,4 @@ Approved categories · finishers · race in progress
 Ready to start · awaiting the start
 Back to the race
 tv-results-categories
+tv-brand-logo
