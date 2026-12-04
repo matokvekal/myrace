@@ -6,7 +6,8 @@ import { useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
-import { useLiveAccount } from "../../../live/useLiveAccount";
+import { accountsEnabled, useLiveAccount } from "../../../live/useLiveAccount";
+import { useStudioEntry } from "../../../studio/useStudioEntry";
 import { usePwaInstall, isIos } from "@/components/pwa/usePwaInstall";
 
 export const MENU_BUTTON_ID = "main-menu-button";
@@ -23,6 +24,8 @@ export function useSideMenu() {
   const { pathname } = useLocation();
   // The Commissaire server account (/account) is the only sign-in.
   const { user, logout } = useLiveAccount();
+  // Broadcast Studio: only for an account the server says has a Studio permission.
+  const studioEntry = useStudioEntry(accountsEnabled && user && !user.trial ? user.id : null, drawerOpen);
   const { t } = useTranslation();
   const { hasNativePrompt, installed, promptInstall } = usePwaInstall();
 
@@ -68,7 +71,7 @@ export function useSideMenu() {
     setOpenSection(cur => (cur === s ? null : s));
   return {
     drawerOpen, setDrawerOpen, openSection, toggleSection, closeBtnRef, closeDrawer,
-    navigate, pathname, user, handleLogout, installed, handleInstall,
+    navigate, pathname, user, studioEntry, handleLogout, installed, handleInstall,
   };
 }
 

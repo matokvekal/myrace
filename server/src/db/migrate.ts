@@ -45,6 +45,7 @@ export const REQUIRED_TABLES = [
   "category_approvals", // 013
   "trial_links", "temporary_users", // 014
   "column_mappings", // 015
+  "race_broadcast", "studio_ads", "rider_profiles", "broadcast_plays", // 018
 ];
 
 /**

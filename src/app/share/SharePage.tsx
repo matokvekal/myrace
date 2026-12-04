@@ -45,7 +45,11 @@ import { BroadcastView, enterFullscreen } from "./broadcast/BroadcastView";
 import { MyRidersContext, useMyRiders } from "./myRiders/myRiders";
 import { AdScope, AdvertisingProvider } from "./advertising/AdvertisingProvider";
 import { AdSlot } from "./advertising/AdSlot";
-import { resolveAdvertisingSource } from "./advertising/source";
+import { resolveAdvertisingSource, staticSource } from "./advertising/source";
+import { useBroadcastContent } from "./studio/useBroadcastContent";
+import { studioAdvertising } from "./studio/adSource";
+import { createPlayRecorder } from "./studio/plays";
+import type { RecordPlay, StudioView } from "./studio/context";
 import { phaseOf } from "./broadcast/core/snapshot";
 
 type Rider = PublicRider;
@@ -103,12 +107,12 @@ export default function SharePage() {
   }
   return (
     <AdvertisingProvider source={adSource} scope={{}}>
-      <SpectatorRace key={token} token={token} />
+      <SpectatorRace key={token} token={token} adSource={adSource} />
     </AdvertisingProvider>
   );
 }
 
-function SpectatorRace({ token }: { token: string }) {
+function SpectatorRace({ token, adSource }: { token: string; adSource: ReturnType<typeof resolveAdvertisingSource> }) {
   const [params, setParams] = useSearchParams();
   const tab = shareTabFromParam(params.get("tab"));
   const tv = params.get("view") === "tv";
@@ -118,6 +122,22 @@ function SpectatorRace({ token }: { token: string }) {
   // Hotfix: spectators star riders on LIVE to follow them (this browser only, per share link).
   const myRiders = useMyRiders(token);
   const { race, categories, riders, error, offline, updatedAt, refreshing, live } = feed;
+  // Broadcast Studio: TV only. `screen=<key>` (the Studio's venue screen link) records playback totals.
+  const studioPayload = useBroadcastContent(token, tv ? feed.broadcast : null);
+  const studioAds = useMemo(() => studioAdvertising(studioPayload), [studioPayload]);
+  const tvAdSource = useMemo(() => (studioAds ? staticSource(studioAds, "studio") : adSource), [studioAds, adSource]);
+  const screenKey = tv ? params.get("screen") : null;
+  const [record, setRecord] = useState<RecordPlay | undefined>(undefined);
+  useEffect(() => {
+    if (!screenKey) return;
+    const recorder = createPlayRecorder(token, screenKey);
+    setRecord(() => recorder.record);
+    return () => {
+      recorder.close();
+      setRecord(undefined);
+    };
+  }, [token, screenKey]);
+  const studio = useMemo<StudioView>(() => ({ payload: studioPayload, record }), [studioPayload, record]);
   // 2.0: a tab change is a history entry, so Back/Forward move between tabs.
   const setParam = (key: string, value: string | null) =>
     setParams((p) => {
@@ -204,8 +224,9 @@ function SpectatorRace({ token }: { token: string }) {
   const adScope = { raceUuid: race.uuid ?? null, phase: phaseOf(race, waves) };
   if (tv) {
     return (
-      <AdScope scope={adScope}>
+      <AdvertisingProvider source={tvAdSource} scope={adScope}>
       <BroadcastView
+        studio={studio}
         auto={!params.has("tab")}
         theme={params.get("theme")}
         layout={params.get("layout")}
@@ -234,7 +255,7 @@ function SpectatorRace({ token }: { token: string }) {
         onSelectTab={selectTab}
         onExit={() => setParam("view", null)}
       />
-      </AdScope>
+      </AdvertisingProvider>
     );
   }
   const liveLabel = finished ? "Race finished" : live ? (offline ? "Reconnecting…" : "Live") : "Live updates ended";

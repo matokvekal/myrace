@@ -1,11 +1,11 @@
--- verify.sql — read-only checks after running 001–015 on the Commissaire database.
+-- verify.sql — read-only checks after running 001–018 on the Commissaire database.
 -- Run: psql "<commissaire_live connection>" -f verify.sql
 -- Every query should return the "expected" shown in its comment.
 
--- 1. All migrations applied. Expected: 001…015, fifteen rows.
+-- 1. All migrations applied. Expected: 001…018, eighteen rows.
 SELECT version, "appliedAt" FROM schema_migrations ORDER BY version;
 
--- 2. All tables present. Expected: 27 rows, missing = false everywhere.
+-- 2. All tables present. Expected: 31 rows, missing = false everywhere.
 SELECT t AS table_name, to_regclass('public.' || t) IS NULL AS missing
 FROM unnest(ARRAY[
   'schema_migrations', 'users', 'user_identities', 'sessions', 'otp_codes',
@@ -16,7 +16,8 @@ FROM unnest(ARRAY[
   'accounts', 'account_members', 'account_invitations', 'audit_logs',
   'category_approvals',
   'trial_links', 'temporary_users',
-  'column_mappings'
+  'column_mappings',
+  'race_broadcast', 'studio_ads', 'rider_profiles', 'broadcast_plays'
 ]) AS t
 ORDER BY 1;
 
@@ -24,10 +25,12 @@ ORDER BY 1;
 SELECT table_name, column_name
 FROM information_schema.columns
 WHERE table_schema = 'public'
-  AND column_name ~* '(id_?number|national|passport|teudat|extra_?fields|birth)';
+  AND column_name ~* '(id_?number|national|passport|teudat|extra_?fields|birth)'
+  -- 018, approved exception: Studio rider profiles keep the birth YEAR only (consent required to publish).
+  AND NOT (table_name = 'rider_profiles' AND column_name = 'birthYear');
 
 -- 4. Race isolation: every race-data table has a NOT NULL "raceUuid" that leads an index
---    (no foreign keys: the API keeps the relation). Expected: 11 rows, nullable = 'NO', indexed = true.
+--    (no foreign keys: the API keeps the relation). Expected: 13 rows, nullable = 'NO', indexed = true.
 SELECT c.table_name, c.is_nullable AS nullable,
        EXISTS (
          SELECT 1 FROM pg_index i

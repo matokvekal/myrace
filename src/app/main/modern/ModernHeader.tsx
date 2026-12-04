@@ -3,7 +3,7 @@
  * useSideMenu and the preferences are MenuPreferences, shared with Classic.
  */
 import { useTranslation } from "react-i18next";
-import { Bike, Download, FileSpreadsheet, House, LifeBuoy, LogIn, LogOut, Mail, Menu, Plus, Smartphone, X } from "lucide-react";
+import { Bike, Download, FileSpreadsheet, House, LifeBuoy, LogIn, LogOut, Mail, Menu, Plus, Smartphone, Tv, X } from "lucide-react";
 import Images from "@/constants/Images";
 import Version from "@/components/Version/Version";
 import { accountsEnabled } from "../../live/useLiveAccount";
@@ -18,7 +18,7 @@ const initials = (name: string) =>
   name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
 
 export default function ModernHeader({ menu, raceCount, onCreateRace }: { menu: SideMenu; raceCount: number; onCreateRace?: () => void }) {
-  const { drawerOpen, setDrawerOpen, closeBtnRef, closeDrawer, navigate, pathname, user, handleLogout, installed, handleInstall } = menu;
+  const { drawerOpen, setDrawerOpen, closeBtnRef, closeDrawer, navigate, pathname, user, studioEntry, handleLogout, installed, handleInstall } = menu;
   const { t } = useTranslation();
   const go = (to: string) => {
     setDrawerOpen(false);
@@ -75,6 +75,12 @@ export default function ModernHeader({ menu, raceCount, onCreateRace }: { menu: 
               <Bike aria-hidden="true" />
               <span>{t("nav.myRaces", "My Races")}</span>
             </button>
+            {studioEntry && (
+              <button type="button" className={styles.item} onClick={() => go("/studio")} data-testid="nav-studio">
+                <Tv aria-hidden="true" />
+                <span>{t("nav.studio", "Broadcast Studio")}</span>
+              </button>
+            )}
             <button type="button" className={styles.item} onClick={() => go("/")} data-testid="nav-home">
               <House aria-hidden="true" />
               <span>{t("nav.home", "Home")}</span>

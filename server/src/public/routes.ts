@@ -26,6 +26,7 @@ import { GUEST_POLL_INTERVAL_MS, guestPollingEndsAt } from "../../../src/shared/
 import type { RaceState } from "../../../src/shared/race/state.js";
 import { raceUuidFromShareToken } from "./shareToken.js";
 import { approvalViews, resultsApprovalView } from "../races/approvals.js";
+import { broadcastStamp, publicPayload } from "../studio/payload.js";
 
 export const publicRouter = Router();
 // A guest page polls every 10 s; this leaves room for several open tabs behind one address.
@@ -51,21 +52,28 @@ const polling = (state: RaceState, now = Date.now()) => {
   return { open: now < endsAt, endsAt: endsAt || null, intervalMs: GUEST_POLL_INTERVAL_MS };
 };
 
-const send = (res: Response, state: RaceState, body: Record<string, unknown>) =>
-  res.json({ lastSeq: state.race.lastSeq, serverTime: Date.now(), polling: polling(state), ...body });
+// `broadcast` (018): present only when the race has Studio content; a screen reloads it when `rev` moves.
+const send = async (res: Response, state: RaceState, body: Record<string, unknown>) =>
+  res.json({ lastSeq: state.race.lastSeq, serverTime: Date.now(), polling: polling(state), broadcast: await broadcastStamp(db, state.race.uuid), ...body });
 
 publicRouter.get("/races/:token", route(async (req, res) => {
   const state = await stateOf(String(req.params.token));
   // 0.3.5: only VALID approvals (result unchanged since APPROVED), no judge identity.
   // 1.2.1: race-wide approval → RESULTS OFFICIAL (valid only, no judge identity); null = PROVISIONAL.
-  send(res, state, { ...projectPublicState(state), approvals: await approvalViews(db, state, { guest: true }), resultsApproval: await resultsApprovalView(db, state, { guest: true }) });
+  await send(res, state, { ...projectPublicState(state), approvals: await approvalViews(db, state, { guest: true }), resultsApproval: await resultsApprovalView(db, state, { guest: true }) });
 }));
 
 publicRouter.get("/races/:token/seq", route(async (req, res) => {
   const uuid = raceUuidFromShareToken(String(req.params.token));
   const row = uuid ? await db.one<{ lastSeq: number }>(`SELECT "lastSeq" FROM races WHERE uuid = $1 AND "publishedAt" IS NOT NULL AND "deletedAt" IS NULL`, [uuid]) : null;
   if (!row) throw linkNotFound();
-  res.json({ lastSeq: Number(row.lastSeq) });
+  res.json({ lastSeq: Number(row.lastSeq), broadcast: await broadcastStamp(db, uuid!) });
+}));
+
+// Published Studio content (ads, rider profiles, timing) of a published race.
+publicRouter.get("/races/:token/broadcast", route(async (req, res) => {
+  const state = await stateOf(String(req.params.token));
+  res.json(await publicPayload(db, state.race.uuid));
 }));
 
 publicRouter.get("/races/:token/changes", route(async (req, res) => {
@@ -84,7 +92,7 @@ publicRouter.get("/races/:token/changes", route(async (req, res) => {
   if (removed || state.race.lastSeq - afterSeq > 5000) return send(res, state, { full: true, ...pub, approvals, resultsApproval });
   const riders = new Set((await db.query<{ uuid: string }>(`SELECT uuid FROM riders WHERE "raceUuid" = $1 AND "changedSeq" > $2`, [state.race.uuid, afterSeq])).map((r) => r.uuid));
   const cats = new Set((await db.query<{ uuid: string }>(`SELECT uuid FROM categories WHERE "raceUuid" = $1 AND "changedSeq" > $2`, [state.race.uuid, afterSeq])).map((c) => c.uuid));
-  send(res, state, {
+  await send(res, state, {
     race: pub.race,
     categories: pub.categories.filter((c) => cats.has(c.uuid)),
     riders: pub.riders.filter((r) => r.uuid && riders.has(r.uuid)),

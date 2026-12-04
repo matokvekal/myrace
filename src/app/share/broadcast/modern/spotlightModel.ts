@@ -22,6 +22,8 @@ export const NO_SPOTLIGHT_CONTENT: SpotlightSource = () => null;
 export interface SpotlightSubject {
   entry: LiveEntry;
   category: SharedCategory;
+  /** A selected rider whose category has not started yet ("Rider to watch"). */
+  upcoming?: { startTime: string | null };
 }
 
 /** Who may be featured: each running category's current leader, in category order. */

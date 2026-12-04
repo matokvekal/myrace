@@ -16,6 +16,7 @@ import { publicRouter } from "./public/routes.js";
 import { racesRouter } from "./races/routes.js";
 import { resultsRouter, signingKeyStatus } from "./results/routes.js";
 import { trialLinksRouter, trialRouter } from "./races/trialAccess.js";
+import { mediaRouter, screenRouter, studioRouter } from "./studio/routes.js";
 
 export function createApp() {
   const app = express();
@@ -49,6 +50,10 @@ export function createApp() {
   app.get("/api/v1/time", (_req, res) => res.json({ now: Date.now() }));
 
   app.use("/api/v1/auth", authRouter);
+  // Broadcast Studio (018): management (signed in), media files, venue screen playback totals.
+  app.use("/api/v1/studio", studioRouter);
+  app.use("/api/v1/media", mediaRouter);
+  app.use("/api/v1/screen", screenRouter);
   // Guests: read-only, one race per share link, no account (public/routes.ts).
   app.use("/api/v1/public", publicRouter);
   app.use("/api/v1/me/invitations", myInvitationsRouter);

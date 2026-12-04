@@ -30,6 +30,7 @@ import { ShareQr } from "../ShareQr";
 import qrStyles from "../shareQr.module.css";
 import { AdSlot } from "../advertising/AdSlot";
 import styles from "./broadcast.module.css";
+import { StudioContext, type StudioView } from "../studio/context";
 import { hasOverallClassification } from "./model/overall";
 
 // Modern (with its fonts and logo) loads only when chosen: Classic stays as light as before.
@@ -79,6 +80,8 @@ export function BroadcastView(props: {
   speed?: number;
   onSelectTab: (t: ShareTab) => void;
   onExit: () => void;
+  /** Broadcast Studio content for this screen (nothing = as before). */
+  studio?: StudioView;
 }) {
   const { race, tab, onExit } = props;
   const [autoMode, setAutoMode] = useState(!!props.auto);
@@ -186,7 +189,7 @@ export function BroadcastView(props: {
   );
 
   const classic = (
-    <div className={styles.tv} data-testid="tv-view" data-layout="classic" data-tab={autoMode ? "auto" : tab} data-freshness={props.freshness} data-idle={active ? undefined : "true"} data-theme={config.theme} style={themeStyle(config.theme)}>
+    <div className={styles.tv} dir="ltr" data-testid="tv-view" data-layout="classic" data-tab={autoMode ? "auto" : tab} data-freshness={props.freshness} data-idle={active ? undefined : "true"} data-theme={config.theme} style={themeStyle(config.theme)}>
       {autoMode ? (
         <AutoBroadcast input={snapshotInput} config={config} />
       ) : tab === "live" ? (
@@ -209,8 +212,10 @@ export function BroadcastView(props: {
     </div>
   );
 
-  if (settings.layout !== "modern") return classic;
+  const studio = props.studio ?? NO_STUDIO;
+  if (settings.layout !== "modern") return <StudioContext.Provider value={studio}>{classic}</StudioContext.Provider>;
   return (
+    <StudioContext.Provider value={studio}>
     <Suspense fallback={<div className={styles.tv} data-testid="tv-loading" style={themeStyle(config.theme)} />}>
       <ModernBroadcast
         input={snapshotInput}
@@ -226,8 +231,11 @@ export function BroadcastView(props: {
         controls={controls}
       />
     </Suspense>
+    </StudioContext.Provider>
   );
 }
+
+const NO_STUDIO: StudioView = { payload: null };
 
 /** Rider Spotlight content: none (no data source yet). Sample content in development with `spotlight=demo` only. */
 function useSpotlightSource(param: string | null | undefined): SpotlightSource | undefined {

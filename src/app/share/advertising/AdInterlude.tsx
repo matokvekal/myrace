@@ -16,11 +16,12 @@ const TICK_MS = 250;
  * advertising is on, breaks are enabled and a TV_FULLSCREEN campaign exists. `runningWaves` = the keys of
  * the waves on course; any change during a break is a critical race event → back to the race at once.
  */
-export function useInterlude({ phase, runningWaves, preload = preloadCreative }: { phase: RacePhase; runningWaves: string; preload?: Preloader }) {
+export function useInterlude({ phase, runningWaves, blocked = false, force = false, preload = preloadCreative }: { phase: RacePhase; runningWaves: string; blocked?: boolean; force?: boolean; preload?: Preloader }) {
   const { config, scope, airings } = useAdvertising();
   const cfg = config.interlude;
   const active = config.enabled && cfg.enabled && !config.disabledPlacements.includes("TV_FULLSCREEN");
-  const allowed = cfg.fullscreenPhases.includes(phase);
+  // `blocked`: a protected race moment (share/studio/protection.ts).
+  const allowed = !blocked && cfg.fullscreenPhases.includes(phase);
   const [state, setState] = useState<InterludeState>(() => initialInterlude(Date.now()));
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const [readyKey, setReadyKey] = useState<string | null>(null);
@@ -84,7 +85,10 @@ export function useInterlude({ phase, runningWaves, preload = preloadCreative }:
   }, [cfg, state.creative]);
   const onBumperFailed = useCallback(() => setState((s) => stepInterlude(s, { type: "bumperFailed", now: Date.now() }, cfg)), [cfg]);
 
-  return { state: active ? state : initialInterlude(0), config: cfg, onMediaFailed, onBumperFailed };
+  // `force` (Studio preview only): the next advertisement at once, under the same phase and protection rules.
+  let shown = active ? state : initialInterlude(0);
+  if (force) shown = candidate ? { ...initialInterlude(0), stage: "ad", creative: candidate } : initialInterlude(0);
+  return { state: shown, config: cfg, onMediaFailed, onBumperFailed };
 }
 
 /** The break overlay: renders nothing during the broadcast. Its own error boundary: a failure = back to the race. */

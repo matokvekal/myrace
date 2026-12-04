@@ -277,6 +277,137 @@ hand, after review; deployments never change `bin/`.
   the frontend makes the app local-only again.
 - Database: deployments change no schema or data, so nothing to undo.
 
+## Broadcast Studio (migration 018)
+
+Needed once, with the first release that has it. Off until step 4; even then, only accounts holding a Studio
+permission see or use it.
+
+**1. Back up the database** and keep the file with the release notes:
+
+```bash
+pg_dump -Fc -h 127.0.0.1 -U commissaire_app commissaire > commissaire-before-018-$(date +%Y%m%dT%H%M%S).dump
+pg_restore --list commissaire-before-018-*.dump | head   # the dump must be readable
+```
+
+**2. Apply the migration** (additive; safe to re-run), as the role that owns the database:
+
+```bash
+psql -h 127.0.0.1 -U commissaire_app -d commissaire -1 -v ON_ERROR_STOP=1 -f server/sql/018-broadcast-studio.sql
+node dist/db/migrate-cli.js --check
+```
+
+The new API refuses to start without it.
+
+**3. Media storage.** Uploaded advertisements and rider photos are files on disk, outside every release folder and
+outside the web root. The folder must be writable by the user the API runs as (`commissaire` below; check with
+`ps -o user= -p "$(pm2 pid server-commissaire)"`):
+
+```bash
+sudo install -d -o commissaire -g commissaire -m 750 /var/lib/commissaire /var/lib/commissaire/media
+```
+
+The API serves the files itself under `/api/v1/media/`; add no Nginx location. Uploads are at most 10 MB, so
+`client_max_body_size` on the API location must be at least `12m`. Add the folder to the server's backup, together
+with the database: one without the other leaves missing or orphaned files. Each organization is limited to
+`STUDIO_QUOTA_MB`.
+
+**4. Settings** in `/opt/commissaire-api/shared/.env`, then restart `server-commissaire` by name:
+
+```
+BROADCAST_STUDIO_ENABLED=true
+STUDIO_MEDIA_DIR=/var/lib/commissaire/media
+STUDIO_QUOTA_MB=200
+```
+
+**5. Web server headers.** The planner's TV preview is a same-site frame (`/studio-preview`): the app's Nginx block
+must not send `X-Frame-Options: DENY` or `frame-ancestors 'none'`.
+
+**6. Permissions** are given by hand, only to the people the owner names. Everyone else has none: both columns are
+`false` by default, and no application code names any account.
+
+**6a. The first user (the owner's instruction): `mictavim@gmail.com`, both permissions.** The account must already
+exist (it signs in to the app). The block uses that user's organization if they have exactly one active one, creates
+the organization "Commissaire" if they have none, and stops if they have several. Safe to run again.
+
+```bash
+psql -h 127.0.0.1 -U commissaire_app -d commissaire -1 -v ON_ERROR_STOP=1 -f studio-grant.sql
+```
+
+`studio-grant.sql`:
+
+```sql
+DO $$
+DECLARE
+  who text := 'mictavim@gmail.com';   -- sign-in email, lowercase
+  uid uuid;
+  org uuid;
+  n   integer;
+BEGIN
+  SELECT id INTO uid FROM users WHERE email = who AND "isActive";
+  IF uid IS NULL THEN
+    RAISE EXCEPTION 'No active user with this email. Sign in to the app once, then run again.';
+  END IF;
+
+  SELECT count(*), min(a.id::text)::uuid INTO n, org
+    FROM account_members m JOIN accounts a ON a.id = m."accountId"
+   WHERE m."userId" = uid AND m.status = 'active' AND a.type = 'organization' AND a.status = 'active';
+  IF n > 1 THEN
+    RAISE EXCEPTION 'This user has % active organizations. Ask the owner which one gets the Studio.', n;
+  END IF;
+
+  IF n = 0 THEN
+    INSERT INTO accounts (type, name, slug, status, "requestedBy")
+    VALUES ('organization', 'Commissaire', 'commissaire-studio', 'active', uid)
+    RETURNING id INTO org;
+    INSERT INTO account_members ("accountId", "userId", role, status, "addedBy")
+    VALUES (org, uid, 'owner', 'active', uid);
+  END IF;
+
+  UPDATE account_members
+     SET "canAdvertise" = true, "canRiderContent" = true, "updatedAt" = now()
+   WHERE "accountId" = org AND "userId" = uid;
+
+  INSERT INTO audit_logs ("accountId", "actorUserId", action, "entityType", "entityId", data)
+  VALUES (org, uid, 'organization.studio_permissions_granted', 'account_member', uid::text,
+          '{"canAdvertise": true, "canRiderContent": true, "by": "database"}');
+END
+$$;
+```
+
+**6b. Check** that exactly this one membership has permissions:
+
+```sql
+SELECT u.email, a.name AS organization, m.role, m.status, m."canAdvertise", m."canRiderContent"
+  FROM account_members m
+  JOIN users u ON u.id = m."userId"
+  JOIN accounts a ON a.id = m."accountId"
+ WHERE m."canAdvertise" OR m."canRiderContent";
+```
+
+**6c. Remove** them again, if asked:
+
+```sql
+UPDATE account_members SET "canAdvertise" = false, "canRiderContent" = false, "updatedAt" = now()
+ WHERE "userId" = (SELECT id FROM users WHERE email = 'mictavim@gmail.com');
+```
+
+**7. Check with that user** (after the API restarted with the settings of step 4):
+
+1. Sign in, open the side menu: "Broadcast Studio" is there. Signed out, or as any other user, it is not.
+2. Rider Profiles: create a profile, add a photo and an achievement.
+3. Advertisements: upload an image.
+4. Race Planner: "+ Add my race" (only races this user **owns** are offered), assign the advertisement, Save.
+5. Publish the advertisement; a screen opens only a race that is itself published (race → Info).
+6. Delete any test profile and advertisement afterwards.
+
+**Rollback**
+
+- Switch the feature off without a rollback: `BROADCAST_STUDIO_ENABLED=false`, restart `server-commissaire`.
+- Roll the API back as below and restore the web backup. The previous release runs with 018 applied (it only adds
+  two columns and four tables), so leave the database as it is.
+- Restore the database dump only if the data itself is damaged: it discards everything recorded since the dump.
+- Keep the media folder; nothing else reads it.
+
 ## Nginx: `api.commissaire.us`
 
 This is a new file, `/etc/nginx/sites-available/api.commissaire.us`, enabled

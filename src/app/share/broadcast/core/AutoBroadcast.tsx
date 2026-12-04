@@ -11,6 +11,7 @@ import { BumperView, bumperOn } from "../../branding/bumpers";
 import type { BumperSpec } from "../../branding/types";
 import { buildSnapshot, type SnapshotInput } from "./snapshot";
 import { buildTicker } from "./ticker";
+import { useAired, useProtection, useStudio } from "../../studio/context";
 import { DEFAULT_SCENES } from "../scenes/Scenes";
 import styles from "../broadcast.module.css";
 import type { BroadcastConfig, SceneDefinition, SceneId } from "./types";
@@ -38,7 +39,11 @@ export function AutoBroadcast({ input, config = DEFAULT_BROADCAST_CONFIG, scenes
   const ticker = useMemo(() => buildTicker(snapshot, config, [...new Set(tickerAds.map((c) => c.text ?? "").filter(Boolean))]), [snapshot, config, tickerAds]);
   // Commercial breaks (TV_FULLSCREEN): an overlay ABOVE the scene. The scene engine keeps rotating with live
   // data underneath, so the race returns with fresh standings, never a frozen snapshot.
-  const interlude = useInterlude({ phase: snapshot.phase, runningWaves: snapshot.activeWaves.map((w) => w.key).join(",") });
+  const protectedMoment = useProtection(snapshot);
+  const studio = useStudio();
+  const interlude = useInterlude({ phase: snapshot.phase, runningWaves: snapshot.activeWaves.map((w) => w.key).join(","), blocked: protectedMoment != null, force: studio.force === "break" });
+  const airingAd = interlude.state.stage === "ad" ? (interlude.state.creative?.campaignId ?? null) : null;
+  useAired(studio.payload?.ads.some((a) => a.id === airingAd) ? airingAd : null, "break");
   const sting = useSceneSting(scene?.id ?? null, config.sceneSting);
   if (!scene) return null;
   const Scene = scene.Component;

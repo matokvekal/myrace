@@ -9,6 +9,7 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-001 | Approved UI redesign: Race Portal B (Metallic Edition) + Side Menu A | HIGH | DONE |
 | TASK-002 | Project cleanup and documentation governance | MEDIUM | PENDING |
 | TASK-003 | Modern design for the remaining screens, one at a time | HIGH | IN_PROGRESS |
+| TASK-004 | Broadcast Studio: non-critical follow-ups (released in 1.2.1-rc.22) | LOW | PENDING |
 
 ---
 
@@ -109,3 +110,21 @@ approval after every screen.**
 - Do not invent functionality from Stitch mockups. Do not modify Race TV. Do not interfere with the Broadcast Studio
   worktree. Do not push or deploy without approval.
 
+---
+
+## TASK-004: Broadcast Studio follow-ups (recorded 2026-12-04, release 1.2.1-rc.22)
+
+None blocks the release. `main` at `140f10e` holds the Studio.
+
+1. Redesigned side menu (Classic and Modern) must show the Studio entry: `useStudioEntry` in
+   `src/app/studio/useStudioEntry.ts`, test id `nav-studio`, text key `nav.studio`. Check this when merging `main`.
+   **Done** in the merge into `feature/stitch-ui-redesign` (2026-12-04), covered by `main/__tests__/studioEntry.test.tsx`.
+2. Switching race or Studio screen drops unsaved choices without asking (only closing the Planner warns).
+3. Classic TV has no Rider Spotlight; spectator phones show no Studio content.
+4. Emergency stop reaches a screen in about 30 s; unpublishing one ad lets its current airing finish.
+5. Playback totals can be low or inflated by anyone with the venue link: not proof for billing.
+6. A venue screen link needs a published race.
+7. Legal review before real rider data is published.
+8. Client unit tests can time out at full parallelism; they pass with fewer workers.
+9. CI on `main` is red since before rc.22: 3 Playwright TV tests (`live-motion`, `live-tracking`, `tv-row`).
+10. Independent QA review of Broadcast Studio (AGENTS.md) was not run.
