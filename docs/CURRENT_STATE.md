@@ -1,9 +1,27 @@
 # Commissaire — Current State (resume here)
 
-## Race TV sports priority + sidebar TOP 3 FINISHERS (2026-12-04, branch `feature/tv-priority-top3`)
+**Updated:** 2026-12-04 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
+`docs/BACKLOG.md` (tasks)
 
-Built in the Studio worktree from `main` (140f10e). **Not committed or released: waiting for the owner's approval of
-the simulated preview.** Client only, no server change or migration. Rules: `docs/race-tv/MODERN.md` "Sports priority".
+## Now: TASK-003, Screen 03 (Check-In) design (IN_PROGRESS)
+- Screens 01 and 02 are owner-approved and released in **1.2.1-rc.24** (web only; the API stays rc.23 `05b9ae0`).
+  Production reported `05b9ae0` before the release. Deployment is the Linux agent's; this machine deploys nothing.
+- Screen 03: prepare design alternatives; no code before the owner chooses.
+- Later, minor: filter popup is still the shared Classic look; some timeline words stay English in Hebrew.
+- Order of screens: `docs/ui-redesign/INVENTORY.md`. Approved Screen 01 designs: Stitch project "COMMISSAIRE APP UI"
+  (`4899327763075244991`), exports in `docs/ui-redesign/01-home/stitch/approved/`.
+- TASK-002: PENDING until the inventory review ends: `docs/tmp/TMP_cleanup-inventory.md`.
+- Known, not caused by this work: 3 Race TV browser tests fail on `de92756` too; `wave-overlap` and
+  `syncBadgeCompact` have failed under load and pass alone; race screens never opened online are not available offline.
+- Careful: `.env.development.local` points `npm run dev` at the **real cloud** API. Preview and test with
+  `VITE_SERVER_URL=` and `DEV_API_PROXY=` empty.
+
+## Race TV sports priority + sidebar TOP 3 FINISHERS: release 1.2.1-rc.25 (web only), 2026-12-04
+TASK-006, owner-approved. Automatic Race TV only; no server change or migration. Rules: `docs/race-tv/MODERN.md`
+"Sports priority". Deployment is the Linux agent's.
+
+The sections below describe earlier releases (the latest released build is newer than they say; see
+`src/app/version.json`).
 
 ## Broadcast Studio MVP — release 1.2.1-rc.22 (web + API, migration 018), 2026-12-04
 Approved by the owner and released; **deployment is the Linux agent's**. Off by default and permission-based.

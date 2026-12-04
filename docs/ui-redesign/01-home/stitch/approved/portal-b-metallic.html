@@ -1,0 +1,484 @@
+<!DOCTYPE html><html class="light" lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>COMMISSAIRE — Races</title>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "outline-variant": "#bdc8d1",
+            "tertiary": "#bc004f",
+            "on-tertiary-fixed-variant": "#90003b",
+            "on-primary-fixed-variant": "#004c6b",
+            "inverse-surface": "#313030",
+            "primary": "#00658d",
+            "tertiary-fixed": "#ffd9de",
+            "primary-fixed": "#c6e7ff",
+            "surface-dim": "#dcd9d9",
+            "on-tertiary": "#ffffff",
+            "on-secondary-container": "#6f5c00",
+            "secondary-fixed-dim": "#e9c400",
+            "on-primary": "#ffffff",
+            "on-background": "#1c1b1b",
+            "surface-container": "#f0edec",
+            "on-error": "#ffffff",
+            "tertiary-container": "#ff7696",
+            "surface": "#fcf8f8",
+            "on-primary-fixed": "#001e2d",
+            "outline": "#6e7881",
+            "surface-container-low": "#f6f3f2",
+            "primary-fixed-dim": "#82cfff",
+            "surface-container-highest": "#e5e2e1",
+            "on-error-container": "#93000a",
+            "surface-tint": "#00658d",
+            "inverse-primary": "#82cfff",
+            "surface-container-lowest": "#ffffff",
+            "on-tertiary-fixed": "#3f0016",
+            "error": "#ba1a1a",
+            "error-container": "#ffdad6",
+            "on-secondary-fixed": "#221b00",
+            "surface-bright": "#fcf8f8",
+            "secondary-fixed": "#ffe170",
+            "background": "#fcf8f8",
+            "on-primary-container": "#003e58",
+            "secondary": "#705d00",
+            "on-surface-variant": "#3e4850",
+            "surface-container-high": "#ebe7e7",
+            "on-secondary-fixed-variant": "#544600",
+            "on-secondary": "#ffffff",
+            "secondary-container": "#fdd400",
+            "surface-variant": "#e5e2e1",
+            "tertiary-fixed-dim": "#ffb2bf",
+            "primary-container": "#00aeef",
+            "inverse-on-surface": "#f3f0ef",
+            "on-surface": "#1c1b1b",
+            "on-tertiary-container": "#76002f"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "margin": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-xl": "2rem",
+            "gutter": "1rem",
+            "space-sm": "0.5rem",
+            "space-md": "1rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "race-name": ["Inter"],
+            "headline-sm": ["Barlow Condensed"],
+            "display-lg-mobile": ["Barlow Condensed"],
+            "headline-lg-mobile": ["Barlow Condensed"],
+            "headline-md": ["Barlow Condensed"],
+            "body-lg": ["Inter"],
+            "label-md": ["Inter"],
+            "label-lg": ["Inter"],
+            "headline-lg": ["Barlow Condensed"],
+            "body-md": ["Inter"],
+            "display-lg": ["Barlow Condensed"],
+            "label-sm": ["Inter"]
+          },
+          "fontSize": {
+            "race-name": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "headline-sm": ["20px", { "lineHeight": "24px", "letterSpacing": "0em", "fontWeight": "700" }],
+            "display-lg-mobile": ["40px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "30px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "headline-md": ["26px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "body-lg": ["18px", { "lineHeight": "26px", "fontWeight": "500" }],
+            "label-md": ["13px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "700" }],
+            "label-lg": ["14px", { "lineHeight": "18px", "letterSpacing": "0.04em", "fontWeight": "700" }],
+            "headline-lg": ["36px", { "lineHeight": "38px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "display-lg": ["56px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-sm": ["12px", { "lineHeight": "14px", "letterSpacing": "0.06em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    @keyframes pulse-fast {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .live-pulse {
+      animation: pulse-fast 1.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    body {
+      min-height: max(884px, 100dvh);
+    }
+    .metallic-blue {
+      background: linear-gradient(135deg, #0052cc 0%, #00aeef 50%, #003d99 100%);
+      box-shadow: 0 8px 20px -4px rgba(0, 82, 204, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    .metallic-gold {
+      background: linear-gradient(135deg, #b8860b 0%, #f5d061 50%, #9a7209 100%);
+      box-shadow: 0 8px 20px -4px rgba(154, 114, 9, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+    .metallic-silver {
+      background: linear-gradient(135deg, #cbd5e1 0%, #f8fafc 50%, #94a3b8 100%);
+      box-shadow: 0 6px 16px -4px rgba(100, 116, 139, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md antialiased selection:bg-primary-container selection:text-on-primary-fixed">
+<!-- Mobile Viewport Shell (390px) -->
+<div class="max-w-[390px] mx-auto min-h-screen bg-surface relative pb-24">
+<!-- TopAppBar -->
+<header class="sticky top-0 z-40 bg-surface/95 backdrop-blur-md border-b border-surface-container-highest px-4 pt-3 pb-3">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-3">
+<button aria-label="Menu" class="w-10 h-10 -ml-2 flex items-center justify-center text-on-surface hover:bg-surface-container-low rounded-full transition-colors" id="menu-btn" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="menu">menu</span>
+</button>
+<div class="flex flex-col">
+<span class="font-headline-lg-mobile text-[22px] font-bold tracking-[0.14em] text-on-surface uppercase leading-none">COMMISSAIRE</span>
+<span class="text-[10px] font-medium tracking-[0.12em] text-on-surface-variant uppercase mt-1 leading-none">Race Control · 133 Events</span>
+</div>
+</div>
+<div class="flex items-center gap-1">
+<button aria-label="Add race" class="w-10 h-10 flex items-center justify-center text-on-surface hover:bg-surface-container-low rounded-full transition-colors" type="button">
+<span class="material-symbols-outlined text-[21px]" data-icon="add">add</span>
+</button>
+<button aria-label="User profile" class="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center text-[11px] font-bold tracking-wider shadow-sm" type="button">
+            CC
+          </button>
+</div>
+</div>
+<!-- Sleek Search & Filter Bar -->
+<div class="mt-3 flex items-center gap-2">
+<div class="relative flex-1">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" data-icon="search">search</span>
+<input class="w-full h-10 pl-9 pr-3 bg-surface-container-low border-0 rounded-lg text-[13px] font-medium text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:ring-1 focus:ring-primary/40" id="race-search" placeholder="Search races, cities, Ben Shemen..." type="search">
+</div>
+<button aria-pressed="false" class="h-10 px-3 bg-surface-container-low text-on-surface rounded-lg text-[11px] font-semibold uppercase tracking-[0.08em] flex items-center gap-1.5 hover:bg-surface-container transition-colors" id="fav-toggle" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="favorite" id="fav-toggle-icon">favorite</span>
+<span>Saved</span>
+</button>
+<button aria-label="Filter" class="w-10 h-10 bg-surface-container-low text-on-surface rounded-lg flex items-center justify-center hover:bg-surface-container transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="tune">tune</span>
+</button>
+</div>
+<!-- Quick Filter Chips -->
+<div class="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+<button class="px-3 py-1 rounded-full bg-primary text-on-primary text-[11px] font-bold uppercase tracking-[0.08em] shrink-0" type="button">All</button>
+<button class="px-3 py-1 rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface text-[11px] font-semibold uppercase tracking-[0.08em] shrink-0" type="button">Live (2)</button>
+<button class="px-3 py-1 rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface text-[11px] font-semibold uppercase tracking-[0.08em] shrink-0" type="button">Upcoming</button>
+<button class="px-3 py-1 rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface text-[11px] font-semibold uppercase tracking-[0.08em] shrink-0" type="button">10-Yr History</button>
+</div>
+</header>
+<!-- Slide-over NavigationDrawer -->
+<div class="fixed inset-0 bg-on-surface/40 backdrop-blur-xs z-50 hidden" id="drawer-backdrop"></div>
+<aside class="fixed top-0 left-0 h-full w-80 max-w-[85vw] z-50 -translate-x-full transition-transform duration-200 bg-surface flex flex-col p-6 gap-4 shadow-2xl" id="nav-drawer">
+<div class="flex items-center justify-between pb-4 border-b border-surface-container-highest">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-primary text-on-primary flex items-center justify-center text-xs font-bold tracking-wider">CC</div>
+<div>
+<div class="text-[15px] font-bold text-on-surface tracking-tight">Chief Commissaire</div>
+<div class="text-[11px] font-medium text-on-surface-variant uppercase tracking-[0.08em]">UCI / National Official</div>
+</div>
+</div>
+<button aria-label="Close menu" class="w-10 h-10 flex items-center justify-center text-on-surface hover:bg-surface-container-low rounded-full" id="close-drawer-btn" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="close">close</span>
+</button>
+</div>
+<nav class="flex flex-col gap-1 mt-2">
+<a class="bg-primary text-on-primary font-semibold rounded-lg px-4 py-3 flex items-center gap-3 text-[13px] uppercase tracking-[0.08em]" href="#">
+<span class="material-symbols-outlined text-[18px]" data-icon="flag">flag</span>
+<span>Start Line</span>
+</a>
+<a class="text-on-surface px-4 py-3 flex items-center gap-3 hover:bg-surface-container-low rounded-lg text-[13px] font-medium uppercase tracking-[0.08em]" href="#">
+<span class="material-symbols-outlined text-[18px]" data-icon="timer">timer</span>
+<span>Live Timing</span>
+</a>
+<a class="text-on-surface px-4 py-3 flex items-center gap-3 hover:bg-surface-container-low rounded-lg text-[13px] font-medium uppercase tracking-[0.08em]" href="#">
+<span class="material-symbols-outlined text-[18px]" data-icon="mail">mail</span>
+<span>Messages</span>
+</a>
+<a class="text-on-surface px-4 py-3 flex items-center gap-3 hover:bg-surface-container-low rounded-lg text-[13px] font-medium uppercase tracking-[0.08em]" href="#">
+<span class="material-symbols-outlined text-[18px]" data-icon="badge">badge</span>
+<span>Officials</span>
+</a>
+</nav>
+</aside>
+<!-- Main Content -->
+<main class="px-4 pt-5 space-y-8">
+<!-- SECTION 1: MY COMMISSAIRE RACES (Live & Upcoming) -->
+<section aria-label="My Commissaire Races">
+<div class="flex items-baseline justify-between mb-3 px-0.5">
+<h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-on-surface-variant">My Commissaire Races</h2>
+<span class="text-[11px] font-semibold uppercase tracking-[0.1em] text-primary">2 Active · Swipe →</span>
+</div>
+<!-- Multiple Simultaneous Live/Active Races (Horizontal Swipeable Metallic Cards) -->
+<div class="flex overflow-x-auto snap-x snap-mandatory gap-3 no-scrollbar -mx-4 px-4 pb-2">
+<!-- Active Card 1: LIVE NOW (Electric/Cobalt Metallic Blue + Road Cycling Photo) -->
+<article class="snap-center shrink-0 w-[328px] relative overflow-hidden rounded-xl metallic-blue text-white cursor-pointer group">
+<div class="relative h-28 w-full overflow-hidden">
+<img alt="Carmel Forest road cycling peloton" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCKZXyJdRT4426q88xDaM_BBezPvwy2VECFaN54azOtAp9Ym9pwJNBiXrM4jW1bue2S_ccY9lZ7QFgUf-Vl9pF-grKmMcemPZ0x5jVPCNlIcLoD33ReEFNTnN58qxMwQ3yS3Y0pRLljgeq_rbeeh3Jd_vOksrKCsp0nORFzf6DaYb4hd4sKEN7zv3e4ly8C9vki7ZaqJJ3Enw2mL737YFzv3GnOIUpclblgLViwm_A">
+<div class="absolute inset-0 bg-gradient-to-t from-[#003d99]/90 via-[#003d99]/30 to-transparent"></div>
+<div class="absolute top-3 left-3 right-3 flex items-center justify-between">
+<div class="inline-flex items-center gap-1.5 bg-white/95 text-[#003d99] px-2.5 py-1 rounded-full shadow-sm">
+<span class="w-2 h-2 rounded-full bg-[#0052cc] live-pulse"></span>
+<span class="text-[10px] font-bold uppercase tracking-[0.14em]">LIVE NOW</span>
+</div>
+<div class="flex items-center gap-1.5">
+<button aria-label="Upload race photo" class="w-8 h-8 rounded-full bg-black/35 backdrop-blur-xs text-white flex items-center justify-center hover:bg-black/55 transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="photo_camera">photo_camera</span>
+</button>
+<button aria-label="Toggle favourite" class="fav-btn w-8 h-8 rounded-full bg-black/35 backdrop-blur-xs flex items-center justify-center hover:bg-black/55 transition-colors" data-fav="true" type="button">
+<span class="material-symbols-outlined text-[18px] text-tertiary-container" data-icon="favorite" style="font-variation-settings: 'FILL' 1;">favorite</span>
+</button>
+</div>
+</div>
+</div>
+<div class="p-4 pt-2">
+<h1 class="font-display-lg-mobile text-[26px] leading-[1.05] font-bold uppercase tracking-tight text-white drop-shadow-xs mb-2.5">
+              Carmel Forest XC Cup · Round 3
+            </h1>
+<div class="flex items-center justify-between pt-2.5 border-t border-white/25 text-[12px]">
+<div class="font-medium text-white/95">
+<span class="font-bold">186 Riders</span>
+<span class="mx-1.5 text-white/60">·</span>
+<span>Carmel Forest</span>
+</div>
+<span class="text-[11px] font-bold uppercase tracking-[0.12em] text-white group-hover:translate-x-0.5 transition-transform">
+                Open →
+              </span>
+</div>
+</div>
+</article>
+<!-- Active Card 2: NOT FINISHED (Brushed Metallic Gold) -->
+<article class="snap-center shrink-0 w-[328px] relative overflow-hidden rounded-xl metallic-gold text-[#221b00] cursor-pointer group flex flex-col justify-between p-5">
+<div class="flex items-center justify-between mb-4">
+<div class="inline-flex items-center gap-1.5 bg-[#221b00]/90 text-[#f5d061] px-2.5 py-1 rounded-full">
+<span class="w-1.5 h-1.5 rounded-full bg-[#f5d061]"></span>
+<span class="text-[10px] font-bold uppercase tracking-[0.14em]">NOT FINISHED</span>
+</div>
+<div class="flex items-center gap-1.5">
+<button aria-label="Upload race photo" class="w-8 h-8 rounded-full bg-white/30 text-[#221b00] flex items-center justify-center hover:bg-white/50 transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="photo_camera">photo_camera</span>
+</button>
+<button aria-label="Toggle favourite" class="fav-btn w-8 h-8 rounded-full bg-white/30 flex items-center justify-center hover:bg-white/50 transition-colors" data-fav="false" type="button">
+<span class="material-symbols-outlined text-[18px] text-[#221b00]" data-icon="favorite">favorite</span>
+</button>
+</div>
+</div>
+<div>
+<div class="text-[10px] font-bold uppercase tracking-[0.14em] text-[#221b00]/75 mb-1">Featured Commissaire</div>
+<h3 class="font-display-lg-mobile text-[26px] leading-[1.05] font-bold uppercase tracking-tight text-[#221b00] mb-3">
+              Ben Shemen Night Race
+            </h3>
+</div>
+<div class="flex items-center justify-between pt-3 border-t border-[#221b00]/20 text-[12px]">
+<div class="font-semibold text-[#221b00]/90">
+<span class="font-bold">114 Riders</span>
+<span class="mx-1.5 opacity-50">·</span>
+<span>Ben Shemen</span>
+</div>
+<span class="text-[11px] font-bold uppercase tracking-[0.12em] text-[#221b00] group-hover:translate-x-0.5 transition-transform">
+              Judge →
+            </span>
+</div>
+</article>
+</div>
+<!-- Upcoming Assigned Races (Silver Metallic Cards with Photos) -->
+<div class="mt-4 space-y-3">
+<!-- Upcoming 1: 12 DEC (Hebrew RTL + Jerusalem Hills Photo) -->
+<article class="rounded-xl metallic-silver overflow-hidden text-[#1c1b1b]">
+<div class="relative h-24 w-full overflow-hidden">
+<img alt="Jerusalem Hills winding mountain road cyclists" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAIo1FoBCaTxyAcDUi8SEo1fNTYN-zmQ-WX93avvKMHecyMpXL4D89wnqHeT9MOJFL6tjiyqxav_LQf6YyoUJBs3tZ5z2q96O5ammmAQTUEsFHAioXIDJQz5FIyR5XY1d8OgWndlN5lYpNc89s2-n79EU00gWwfreS9sy9EcDeydk1Vl7gK6cAxJMdDR-XV3eF3wAej-m-PyPJMNDBK-f67VzJmScFC21KciB9BkNA">
+<div class="absolute inset-0 bg-gradient-to-t from-slate-900/50 via-transparent to-transparent"></div>
+<div class="absolute top-2.5 left-3 right-3 flex items-center justify-between">
+<span class="inline-block bg-white/95 text-[#1c1b1b] px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-[0.14em] shadow-xs">12 DEC</span>
+<div class="flex items-center gap-1.5">
+<button aria-label="Upload race photo" class="w-7 h-7 rounded-full bg-black/40 backdrop-blur-xs text-white flex items-center justify-center hover:bg-black/60 transition-colors" type="button">
+<span class="material-symbols-outlined text-[15px]" data-icon="photo_camera">photo_camera</span>
+</button>
+<button aria-label="Toggle favourite" class="fav-btn w-7 h-7 rounded-full bg-black/40 backdrop-blur-xs text-white flex items-center justify-center hover:bg-black/60 transition-colors" data-fav="false" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="favorite">favorite</span>
+</button>
+</div>
+</div>
+</div>
+<div class="p-4">
+<h3 class="font-race-name text-[19px] font-bold text-[#1c1b1b] text-right leading-snug mb-1" dir="rtl">מרוץ הרי ירושלים</h3>
+<div class="flex items-center justify-between text-[12px] text-[#3e4850] font-medium mt-1.5">
+<span class="font-semibold text-[#1c1b1b]">142 Riders</span>
+<span dir="rtl">הרי ירושלים · 08:00</span>
+</div>
+</div>
+</article>
+<!-- Upcoming 2: 19 DEC (Negev Gravel 120 + Negev Desert Photo) -->
+<article class="rounded-xl metallic-silver overflow-hidden text-[#1c1b1b]">
+<div class="relative h-24 w-full overflow-hidden">
+<img alt="Negev desert highway cyclists" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC1-HvG6Fx7iZLrjOU3rx5JEyPncb3U6smGrqTu_1Dl7kzK_BaUPbk2ADrpSOWjFatU9gP2etIvVc9uAn9W0i2lzqwjOWhVD-jyBM3mqk_UUxO4B2AwCG2FiACNC7OUit7XScGCpnxPyJNlrWQSMp0wtMNrAtHLJ0qecBCv_Emb2PMXY-4IZ-ahAxoFVRXGcWaexzirBdIWqQZoiMvjsH2Io_vZCiVkT4f3m19hnU0">
+<div class="absolute inset-0 bg-gradient-to-t from-slate-900/50 via-transparent to-transparent"></div>
+<div class="absolute top-2.5 left-3 right-3 flex items-center justify-between">
+<span class="inline-block bg-white/95 text-[#1c1b1b] px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-[0.14em] shadow-xs">19 DEC</span>
+<div class="flex items-center gap-1.5">
+<button aria-label="Upload race photo" class="w-7 h-7 rounded-full bg-black/40 backdrop-blur-xs text-white flex items-center justify-center hover:bg-black/60 transition-colors" type="button">
+<span class="material-symbols-outlined text-[15px]" data-icon="photo_camera">photo_camera</span>
+</button>
+<button aria-label="Toggle favourite" class="fav-btn w-7 h-7 rounded-full bg-black/40 backdrop-blur-xs text-white flex items-center justify-center hover:bg-black/60 transition-colors" data-fav="false" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="favorite">favorite</span>
+</button>
+</div>
+</div>
+</div>
+<div class="p-4">
+<h3 class="font-race-name text-[19px] font-bold text-[#1c1b1b] leading-snug mb-1">Negev Gravel 120</h3>
+<div class="flex items-center justify-between text-[12px] text-[#3e4850] font-medium mt-1.5">
+<span>Mitzpe Ramon · 06:30</span>
+<span class="font-semibold text-[#1c1b1b]">96 Riders</span>
+</div>
+</div>
+</article>
+</div>
+</section>
+<!-- SECTION 2: MY PAST RACES (Commissaire History) -->
+<section aria-label="My Past Races">
+<div class="flex items-baseline justify-between mb-3 px-0.5">
+<h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-on-surface-variant">My Past Races</h2>
+<span class="text-[11px] font-medium uppercase tracking-[0.1em] text-on-surface-variant">Official Log</span>
+</div>
+<div class="rounded-xl metallic-silver divide-y divide-slate-400/35 px-4 text-[#1c1b1b]">
+<!-- Past Row 1 -->
+<article class="py-3.5 flex items-center justify-between gap-3">
+<div class="min-w-0 flex-1">
+<h3 class="text-[14px] font-bold text-[#1c1b1b] truncate">Sharon Winter Criterium</h3>
+<div class="text-[11px] text-[#3e4850] font-medium mt-0.5">28 Nov · Netanya · 118 Riders</div>
+</div>
+<div class="flex items-center gap-2.5 shrink-0">
+<span class="inline-flex items-center gap-1 bg-white/70 text-[#1c1b1b] px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">
+<span class="material-symbols-outlined text-[12px]" data-icon="lock">lock</span>Final
+              </span>
+<button aria-label="Toggle favourite" class="fav-btn text-[#3e4850] hover:text-[#1c1b1b]" data-fav="false" type="button">
+<span class="material-symbols-outlined text-[17px]" data-icon="favorite">favorite</span>
+</button>
+</div>
+</article>
+<!-- Past Row 2 (Hebrew RTL, Favourite) -->
+<article class="py-3.5 flex items-center justify-between gap-3">
+<div class="min-w-0 flex-1">
+<h3 class="text-[14px] font-bold text-[#1c1b1b] truncate text-right" dir="rtl">אליפות הגליל XCO</h3>
+<div class="text-[11px] text-[#3e4850] font-medium mt-0.5 text-right" dir="rtl">21 Nov · משגב · 164 רוכבים</div>
+</div>
+<div class="flex items-center gap-2.5 shrink-0">
+<span class="inline-flex items-center gap-1 bg-white/70 text-[#1c1b1b] px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">
+<span class="material-symbols-outlined text-[12px]" data-icon="lock">lock</span>Final
+              </span>
+<button aria-label="Toggle favourite" class="fav-btn text-tertiary" data-fav="true" type="button">
+<span class="material-symbols-outlined text-[17px]" data-icon="favorite" style="font-variation-settings: 'FILL' 1;">favorite</span>
+</button>
+</div>
+</article>
+</div>
+</section>
+<!-- SECTION 3: BROWSE & DOWNLOAD RACES -->
+<section aria-label="Browse and Download Races"><div class="flex items-baseline justify-between mb-2.5 px-0.5"><h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-on-surface-variant">Browse &amp; Download Races</h2><span class="text-[10px] font-bold uppercase tracking-[0.14em] text-[#64748b]">Public · Archive</span></div><div class="space-y-2"><article class="h-[54px] px-3.5 rounded-lg bg-gradient-to-r from-[#f1f5f9] via-[#ffffff] to-[#e2e8f0] border border-[#94a3b8]/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_6px_-2px_rgba(15,23,42,0.12)] flex items-center justify-between gap-3"><div class="min-w-0 flex-1"><div class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#00658d] shrink-0"></span><h3 class="text-[13px] font-bold tracking-tight text-[#0f172a] truncate">Galilee XCM Marathon</h3></div><div class="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#475569] tabular-nums mt-0.5 pl-3.5">09 JAN · MISGOV · STARTLIST PDF</div></div><button aria-label="Download race package" class="w-8 h-8 rounded-full bg-gradient-to-b from-[#ffffff] to-[#cbd5e1] border border-[#94a3b8]/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_1px_2px_rgba(15,23,42,0.15)] hover:from-[#00658d] hover:to-[#004c6b] hover:text-white hover:border-[#004c6b] text-[#1e293b] flex items-center justify-center transition-all shrink-0" type="button"><span class="material-symbols-outlined text-[16px]" data-icon="download">download</span></button></article><article class="h-[54px] px-3.5 rounded-lg bg-gradient-to-r from-[#f1f5f9] via-[#ffffff] to-[#e2e8f0] border border-[#94a3b8]/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_6px_-2px_rgba(15,23,42,0.12)] flex items-center justify-between gap-3"><div class="min-w-0 flex-1"><div class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#00658d] shrink-0"></span><h3 class="text-[13px] font-bold tracking-tight text-[#0f172a] truncate">Eilat Desert Epic</h3></div><div class="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#475569] tabular-nums mt-0.5 pl-3.5">14 NOV · EILAT · RESULTS CSV</div></div><button aria-label="Download race package" class="w-8 h-8 rounded-full bg-gradient-to-b from-[#ffffff] to-[#cbd5e1] border border-[#94a3b8]/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_1px_2px_rgba(15,23,42,0.15)] hover:from-[#00658d] hover:to-[#004c6b] hover:text-white hover:border-[#004c6b] text-[#1e293b] flex items-center justify-center transition-all shrink-0" type="button"><span class="material-symbols-outlined text-[16px]" data-icon="download">download</span></button></article></div></section>
+<!-- SECTION 4: RIDER 10-YEAR HISTORY (100+ RACES) -->
+<section aria-label="Rider 10-Year History"><div class="flex items-baseline justify-between mb-2.5 px-0.5"><h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-on-surface-variant">Rider 10-Year History · 100+</h2><span class="text-[10px] font-bold uppercase tracking-[0.14em] text-[#64748b] tabular-nums">Chronograph</span></div><div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2.5"><button class="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-[11px] font-bold uppercase tracking-[0.06em] shrink-0 tabular-nums" type="button">2026–2016</button><button class="px-3 py-1.5 rounded-lg bg-surface-container-low text-on-surface text-[11px] font-semibold uppercase tracking-[0.06em] shrink-0 hover:bg-surface-container" type="button">Ben Shemen</button><button class="px-3 py-1.5 rounded-lg bg-surface-container-low text-on-surface text-[11px] font-semibold uppercase tracking-[0.06em] shrink-0 hover:bg-surface-container flex items-center gap-1" type="button"><span class="material-symbols-outlined text-[13px] text-secondary" data-icon="emoji_events">emoji_events</span>Wins</button><button class="px-3 py-1.5 rounded-lg bg-surface-container-low text-on-surface text-[11px] font-semibold uppercase tracking-[0.06em] shrink-0 hover:bg-surface-container flex items-center gap-1" type="button"><span class="material-symbols-outlined text-[13px] text-tertiary" data-icon="favorite">favorite</span>Likes</button></div><div class="space-y-2"><article class="h-[54px] px-3.5 rounded-lg bg-gradient-to-r from-[#f8fafc] via-[#ffffff] to-[#f1f5f9] border border-[#94a3b8]/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_6px_-2px_rgba(15,23,42,0.1)] flex items-center justify-between gap-3"><div class="min-w-0 flex-1"><h3 class="text-[13px] font-bold tracking-tight text-[#0f172a] truncate">Ben Shemen Forest Classic</h3><div class="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#475569] tabular-nums mt-0.5">2024 · ELITE MEN · 1ST PLACE</div></div><span class="inline-flex items-center gap-1 bg-gradient-to-b from-[#fef08a] via-[#f5d061] to-[#ca8a04] text-[#221b00] border border-[#a16207]/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-[0.1em] tabular-nums shrink-0"><span class="material-symbols-outlined text-[11px]" data-icon="emoji_events">emoji_events</span>1ST</span></article><article class="h-[54px] px-3.5 rounded-lg bg-gradient-to-r from-[#f8fafc] via-[#ffffff] to-[#f1f5f9] border border-[#94a3b8]/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_6px_-2px_rgba(15,23,42,0.1)] flex items-center justify-between gap-3"><div class="min-w-0 flex-1"><h3 class="text-[13px] font-bold tracking-tight text-[#0f172a] truncate">Carmel Ridge Time Trial</h3><div class="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#475569] tabular-nums mt-0.5">2021 · MASTERS 30+ · 3RD PLACE</div></div><span class="inline-flex items-center gap-1 bg-gradient-to-b from-[#f8fafc] via-[#e2e8f0] to-[#94a3b8] text-[#0f172a] border border-[#64748b]/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-[0.1em] tabular-nums shrink-0">3RD</span></article><article class="h-[54px] px-3.5 rounded-lg bg-gradient-to-r from-[#f8fafc] via-[#ffffff] to-[#f1f5f9] border border-[#94a3b8]/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_6px_-2px_rgba(15,23,42,0.1)] flex items-center justify-between gap-3"><div class="min-w-0 flex-1"><h3 class="text-[13px] font-bold tracking-tight text-[#0f172a] truncate">Arava Gran Fondo 140</h3><div class="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#475569] tabular-nums mt-0.5">2018 · OPEN · FINISHED</div></div><span class="inline-flex items-center bg-gradient-to-b from-[#475569] to-[#1e293b] text-[#f8fafc] border border-[#0f172a]/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-[0.1em] tabular-nums shrink-0">2018</span></article></div><button class="mt-3 w-full h-10 bg-gradient-to-b from-[#334155] to-[#0f172a] hover:from-[#1e293b] hover:to-[#020617] text-white border border-[#475569]/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_2px_6px_rgba(15,23,42,0.2)] rounded-lg text-[10px] font-bold uppercase tracking-[0.16em] tabular-nums transition-all" type="button">View All 104 Races (2016–2026)</button></section>
+</main>
+<!-- BottomNavBar (Minimal & Cohesive) -->
+<nav aria-label="Primary navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-40 bg-surface/95 backdrop-blur-md border-t border-surface-container-highest flex justify-around items-center px-3 py-2">
+<a class="flex flex-col items-center justify-center text-on-surface px-3 py-1 transition-colors" href="#">
+<span class="material-symbols-outlined text-[21px]" data-icon="directions_bike" style="font-variation-settings: 'FILL' 1;">directions_bike</span>
+<span class="text-[10px] font-bold uppercase tracking-[0.1em] mt-0.5">Races</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-on-surface px-3 py-1 transition-colors" href="#">
+<span class="material-symbols-outlined text-[21px]" data-icon="timer">timer</span>
+<span class="text-[10px] font-medium uppercase tracking-[0.1em] mt-0.5">Live</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-on-surface px-3 py-1 transition-colors" href="#">
+<span class="material-symbols-outlined text-[21px]" data-icon="mail">mail</span>
+<span class="text-[10px] font-medium uppercase tracking-[0.1em] mt-0.5">Messages</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-on-surface px-3 py-1 transition-colors" href="#">
+<span class="material-symbols-outlined text-[21px]" data-icon="person">person</span>
+<span class="text-[10px] font-medium uppercase tracking-[0.1em] mt-0.5">Profile</span>
+</a>
+</nav>
+</div>
+<script>
+    // Navigation Drawer toggle
+    const menuBtn = document.getElementById('menu-btn');
+    const closeDrawerBtn = document.getElementById('close-drawer-btn');
+    const navDrawer = document.getElementById('nav-drawer');
+    const drawerBackdrop = document.getElementById('drawer-backdrop');
+
+    function openDrawer() {
+      navDrawer.classList.remove('-translate-x-full');
+      drawerBackdrop.classList.remove('hidden');
+    }
+
+    function closeDrawer() {
+      navDrawer.classList.add('-translate-x-full');
+      drawerBackdrop.classList.add('hidden');
+    }
+
+    menuBtn.addEventListener('click', openDrawer);
+    closeDrawerBtn.addEventListener('click', closeDrawer);
+    drawerBackdrop.addEventListener('click', closeDrawer);
+
+    // Favourite heart toggles on race items
+    document.querySelectorAll('.fav-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isFav = btn.dataset.fav === 'true';
+        const icon = btn.querySelector('.material-symbols-outlined');
+        if (isFav) {
+          btn.dataset.fav = 'false';
+          icon.style.fontVariationSettings = "'FILL' 0";
+          icon.classList.remove('text-tertiary', 'text-tertiary-container');
+        } else {
+          btn.dataset.fav = 'true';
+          icon.style.fontVariationSettings = "'FILL' 1";
+          icon.classList.add(btn.closest('article').classList.contains('metallic-blue') ? 'text-tertiary-container' : 'text-tertiary');
+        }
+      });
+    });
+
+    // Saved / Favourites filter toggle
+    const favToggle = document.getElementById('fav-toggle');
+    const favToggleIcon = document.getElementById('fav-toggle-icon');
+    favToggle.addEventListener('click', () => {
+      const pressed = favToggle.getAttribute('aria-pressed') === 'true';
+      favToggle.setAttribute('aria-pressed', String(!pressed));
+      if (!pressed) {
+        favToggle.classList.remove('bg-surface-container-low', 'text-on-surface');
+        favToggle.classList.add('bg-primary', 'text-on-primary');
+        favToggleIcon.style.fontVariationSettings = "'FILL' 1";
+        favToggleIcon.classList.add('text-tertiary-container');
+      } else {
+        favToggle.classList.remove('bg-primary', 'text-on-primary');
+        favToggle.classList.add('bg-surface-container-low', 'text-on-surface');
+        favToggleIcon.style.fontVariationSettings = "'FILL' 0";
+        favToggleIcon.classList.remove('text-tertiary-container');
+      }
+    });
+  </script>
+
+
+</body></html>

@@ -69,3 +69,10 @@ Broadcast Studio
 nav-studio
 studio-stop
 studio-preview
+# Appearance: Classic | Modern (My Races and side menu)
+modern-header
+modern-add
+commissaire.appearance.v1
+# Modern race page and the new My Races cards (1.2.1-rc.24)
+modern-race-header
+modern-saved

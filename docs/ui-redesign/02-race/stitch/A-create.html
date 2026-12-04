@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Carmel Forest XC Cup - COMMISSAIRE</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&amp;family=Inter:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary-fixed": "#c6e7ff",
+            "on-surface-variant": "#3e4850",
+            "surface-bright": "#fcf8f8",
+            "inverse-primary": "#82cfff",
+            "outline": "#6e7881",
+            "tertiary-fixed-dim": "#ffb2bf",
+            "secondary-fixed-dim": "#e9c400",
+            "surface-container-low": "#f6f3f2",
+            "primary": "#00658d",
+            "on-error": "#ffffff",
+            "tertiary": "#bc004f",
+            "on-secondary": "#ffffff",
+            "on-primary-fixed-variant": "#004c6b",
+            "on-error-container": "#93000a",
+            "surface-dim": "#dcd9d9",
+            "tertiary-fixed": "#ffd9de",
+            "error-container": "#ffdad6",
+            "background": "#fcf8f8",
+            "on-tertiary": "#ffffff",
+            "on-primary-fixed": "#001e2d",
+            "secondary-fixed": "#ffe170",
+            "surface-container-highest": "#e5e2e1",
+            "surface-container": "#f0edec",
+            "on-secondary-fixed-variant": "#544600",
+            "surface": "#fcf8f8",
+            "primary-fixed-dim": "#82cfff",
+            "outline-variant": "#bdc8d1",
+            "on-tertiary-container": "#76002f",
+            "on-tertiary-fixed-variant": "#90003b",
+            "secondary-container": "#fdd400",
+            "surface-variant": "#e5e2e1",
+            "on-secondary-container": "#6f5c00",
+            "on-surface": "#1c1b1b",
+            "on-tertiary-fixed": "#3f0016",
+            "on-primary-container": "#003e58",
+            "surface-container-high": "#ebe7e7",
+            "on-secondary-fixed": "#221b00",
+            "on-primary": "#ffffff",
+            "primary-container": "#00aeef",
+            "inverse-surface": "#313030",
+            "error": "#ba1a1a",
+            "on-background": "#1c1b1b",
+            "surface-container-lowest": "#ffffff",
+            "inverse-on-surface": "#f3f0ef",
+            "secondary": "#705d00",
+            "tertiary-container": "#ff7696",
+            "surface-tint": "#00658d"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-lg": "1.5rem",
+            "space-xl": "2rem",
+            "space-md": "1rem",
+            "margin": "1.5rem",
+            "space-sm": "0.5rem",
+            "gutter": "1rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "race-name": ["Inter"],
+            "headline-sm": ["Barlow Condensed"],
+            "headline-lg-mobile": ["Barlow Condensed"],
+            "label-md": ["Inter"],
+            "display-lg": ["Barlow Condensed"],
+            "label-sm": ["Inter"],
+            "headline-md": ["Barlow Condensed"],
+            "body-lg": ["Inter"],
+            "label-lg": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-lg": ["Barlow Condensed"],
+            "display-lg-mobile": ["Barlow Condensed"]
+          },
+          "fontSize": {
+            "race-name": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "headline-sm": ["20px", { "lineHeight": "24px", "letterSpacing": "0em", "fontWeight": "700" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "30px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "label-md": ["13px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "700" }],
+            "display-lg": ["56px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-sm": ["12px", { "lineHeight": "14px", "letterSpacing": "0.06em", "fontWeight": "700" }],
+            "headline-md": ["26px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "body-lg": ["18px", { "lineHeight": "26px", "fontWeight": "500" }],
+            "label-lg": ["14px", { "lineHeight": "18px", "letterSpacing": "0.04em", "fontWeight": "700" }],
+            "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "headline-lg": ["36px", { "lineHeight": "38px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "display-lg-mobile": ["40px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      background-color: #f2f4f7;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+    .metallic-card {
+      background: linear-gradient(155deg, #fdfeff 0%, #dce3ec 100%);
+      border-radius: 16px;
+      box-shadow: 0 10px 24px -4px rgba(15, 23, 42, 0.14), inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+    }
+    .podium-stripe {
+      background: linear-gradient(90deg, #FFD600 0%, #FFD600 33.33%, #00AEEF 33.33%, #00AEEF 66.66%, #D81B60 66.66%, #D81B60 100%);
+    }
+    .status-not-started {
+      background-color: #0a56a8;
+      color: #ffffff;
+    }
+    .ink-primary {
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center">
+<div class="w-full max-w-[390px] min-h-screen flex flex-col" style="background-color: #f2f4f7;">
+<!-- 1. Top Bar -->
+<header class="flex justify-between items-center w-full px-3 min-h-[56px] bg-surface-container-lowest sticky top-0 z-30">
+<button aria-label="Menu" class="flex items-center justify-center min-w-[44px] min-h-[44px] rounded-lg hover:bg-surface-container active:bg-primary-container transition-colors duration-150 ink-primary" type="button">
+<span class="material-symbols-outlined text-[26px]">menu</span>
+</button>
+<h1 class="font-headline-sm text-headline-sm uppercase tracking-tight ink-primary truncate px-2">
+        Carmel Forest XC Cup
+      </h1>
+<div class="flex items-center justify-center min-h-[44px]">
+<span class="px-3 py-1.5 rounded-full bg-on-surface text-on-primary font-label-sm text-label-sm uppercase tracking-wider">
+          Race
+        </span>
+</div>
+</header>
+<!-- 2. Full-width Race Photo -->
+<div class="w-full h-[200px] relative overflow-hidden bg-surface-dim">
+<img alt="Mountain bike XC racers on sunlit forest singletrack trail" class="w-full h-full object-cover object-center" src="https://lh3.googleusercontent.com/aida/ALJJyrCoodqMnncQvsb9_dUHYbtH6hOcTzHA871CXExkU0jCDzd1cuiCs0PBM5RSGqVAL1ysVg-KOOZqXPkP_p-WFE44LaZVsdjgK-5oMHcLrG_UFbvdEvhmETRlgFIpMQi2jm-dUW5A56e-IG8FNDHGgEQknMMU86y7XGq_IALPAaa18jrR2V7c8udGEdhETiOowk8__3hylFCKmjJ3uij9ZSCusrS3UlfaEBFWcm0cYJxi"/>
+</div>
+<!-- 3. Overlapping Silver Metallic Race Card -->
+<main class="px-3 -mt-8 relative z-20 flex-1 flex flex-col gap-4 pb-6">
+<section class="metallic-card overflow-hidden border border-outline-variant">
+<!-- Thin yellow / cyan / magenta podium stripe -->
+<div class="h-1.5 w-full podium-stripe"></div>
+<div class="p-4 flex flex-col gap-3">
+<div class="flex items-start justify-between gap-2">
+<h2 class="font-headline-lg-mobile text-headline-lg-mobile uppercase ink-primary leading-tight">
+              Carmel Forest XC Cup
+            </h2>
+<span class="status-not-started shrink-0 px-3 py-1 rounded-full font-label-sm text-label-sm uppercase tracking-wider">
+              NOT STARTED
+            </span>
+</div>
+<div class="grid grid-cols-2 gap-y-2.5 gap-x-4 pt-1 border-t border-outline-variant/60">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm uppercase ink-primary opacity-80">Date</span>
+<span class="font-body-md text-body-md font-bold ink-primary">04/12/2026</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm uppercase ink-primary opacity-80">Start</span>
+<span class="font-body-md text-body-md font-bold ink-primary">08:00</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm uppercase ink-primary opacity-80">Location</span>
+<span class="font-body-md text-body-md font-bold ink-primary">Carmel Forest</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm uppercase ink-primary opacity-80">Field</span>
+<span class="font-body-md text-body-md font-bold ink-primary">102 riders</span>
+</div>
+</div>
+</div>
+</section>
+<!-- 4. Segmented Tab Bar (5 tabs) -->
+<nav aria-label="Race sections" class="w-full bg-surface-container-highest p-1 rounded-xl border border-outline-variant grid grid-cols-5 gap-1">
+<button class="min-h-[44px] px-1 rounded-lg font-label-sm text-label-sm ink-primary hover:bg-surface-container-lowest transition-colors flex items-center justify-center text-center" type="button">
+          Schedule
+        </button>
+<button class="min-h-[44px] px-1 rounded-lg font-label-sm text-label-sm ink-primary hover:bg-surface-container-lowest transition-colors flex items-center justify-center text-center" type="button">
+          Categories
+        </button>
+<button aria-current="page" class="min-h-[44px] px-1 rounded-lg font-label-sm text-label-sm bg-on-surface text-on-primary shadow-sm flex items-center justify-center text-center" type="button">
+          Riders
+        </button>
+<button class="min-h-[44px] px-1 rounded-lg font-label-sm text-label-sm ink-primary hover:bg-surface-container-lowest transition-colors flex items-center justify-center text-center" type="button">
+          Map
+        </button>
+<button class="min-h-[44px] px-1 rounded-lg font-label-sm text-label-sm ink-primary hover:bg-surface-container-lowest transition-colors flex items-center justify-center text-center" type="button">
+          Info
+        </button>
+</nav>
+<!-- 5. Sync Status Line -->
+<div class="flex items-center justify-between px-1">
+<div class="flex items-center gap-2 min-h-[44px]">
+<span aria-hidden="true" class="w-3 h-3 rounded-full inline-block" style="background-color: #16a34a;"></span>
+<span class="font-label-lg text-label-lg ink-primary">Synced</span>
+</div>
+<button class="min-h-[44px] px-4 rounded-lg bg-surface-container-lowest border-2 border-on-surface font-label-lg text-label-lg ink-primary flex items-center gap-1.5 hover:bg-surface-container active:bg-primary-container transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">share</span>
+<span>Share</span>
+</button>
+</div>
+<!-- 6. Plain Empty White Panel Labelled "Riders list" -->
+<section aria-label="Riders list" class="flex-1 min-h-[240px] bg-surface-container-lowest rounded-xl border border-outline-variant p-4">
+<h3 class="font-label-lg text-label-lg uppercase ink-primary">Riders list</h3>
+</section>
+</main>
+</div>
+</body></html>

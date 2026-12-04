@@ -6,6 +6,8 @@ import { getCategoryBibIssues } from "@/utils/bibIssues";
 import { buildTimelineAxis, timelineRange } from "./timelineAxis";
 import { daysSinceRace, waveProblem } from "./waveHealth";
 import styles from "./waveTimeline.module.css";
+import modernStyles from "./waveTimeline.modern.module.css";
+import { useAppearance } from "@/stores/appearanceStore";
 import { STATUS_LABEL } from "@/utils/statusLabels";
 
 export type WaveState = "upcoming" | "running" | "finished";
@@ -43,16 +45,15 @@ const hhmm = (min: number) => {
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 };
 
-const PX_PER_MIN = 2; // 120 px per hour
-const CARD_GAP_PX = 10;
-const COMPACT_CARD_PX = 62;
-// Card rows have these fixed heights in waveTimeline.module.css (--row-*), so the
-// axis knows each card's height before it renders.
-const CARD_PADDING_PX = 18; // padding + border
-const HEAD_ROW_PX = 24;
-const START_ROW_PX = 28;
-const CAT_ROW_PX = 26;
-const ACTIONS_ROW_PX = 34;
+/* Card rows have fixed heights in the CSS (--row-*), so the axis knows each card's height before it renders.
+   Change a value here and in that appearance's stylesheet together. */
+const METRICS = {
+  // waveTimeline.module.css · 120 px per hour
+  classic: { pxPerMin: 2, gap: 10, compact: 62, padding: 18, head: 24, start: 28, cat: 26, actions: 34 },
+  // waveTimeline.modern.module.css · 72 px per hour and tighter rows, so more of the day is on screen
+  modern: { pxPerMin: 1.2, gap: 8, compact: 62, padding: 16, head: 46, start: 24, cat: 22, actions: 44 },
+};
+type Metrics = (typeof METRICS)["classic"];
 
 interface WaveStart {
   label: string;
@@ -69,14 +70,10 @@ interface Item {
   startLabel: string;
 }
 
-const cardHeight = (it: Item, compact: boolean, hasActions: boolean) =>
+const cardHeight = (m: Metrics, it: Item, compact: boolean, hasActions: boolean) =>
   compact
-    ? COMPACT_CARD_PX
-    : CARD_PADDING_PX +
-      HEAD_ROW_PX +
-      it.starts.length * START_ROW_PX +
-      it.cats.length * CAT_ROW_PX +
-      (hasActions ? ACTIONS_ROW_PX : 0);
+    ? m.compact
+    : m.padding + m.head + it.starts.length * m.start + it.cats.length * m.cat + (hasActions ? m.actions : 0);
 
 /** Results approval of a finished wave: approved | needs (this member may approve it) | not-approved (view only). */
 export type WaveApproval = "approved" | "needs" | "not-approved";
@@ -107,6 +104,8 @@ interface Props {
  * selecting a wave just sets the shared selected wave.
  */
 const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onSelect, date, compact = false, current, onAction, changeCounts, approvalByWave }) => {
+  const modern = useAppearance((s) => s.appearance) === "modern";
+  const metrics = METRICS[modern ? "modern" : "classic"];
   const [now, setNow] = useState(nowMinutes);
   useEffect(() => {
     const t = setInterval(() => setNow(nowMinutes()), 30_000);
@@ -148,12 +147,12 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
     () =>
       range &&
       buildTimelineAxis(
-        items.map((it) => ({ start: it.start, height: cardHeight(it, compact, hasActions) })),
+        items.map((it) => ({ start: it.start, height: cardHeight(metrics, it, compact, hasActions) })),
         range,
-        PX_PER_MIN,
-        CARD_GAP_PX
+        metrics.pxPerMin,
+        metrics.gap
       ),
-    [items, range, compact, hasActions]
+    [items, range, compact, hasActions, metrics]
   );
 
   // A running or finished wave also fills its time on course, up to the next wave
@@ -161,12 +160,12 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
     if (!axis) return [];
     return items.map((it, i) => {
       const top = axis.tops[i];
-      const content = cardHeight(it, compact, hasActions);
+      const content = cardHeight(metrics, it, compact, hasActions);
       const nextTop = axis.tops[i + 1] ?? axis.height;
-      const duration = it.end != null ? Math.min(axis.toY(it.end), nextTop - CARD_GAP_PX) - top : 0;
+      const duration = it.end != null ? Math.min(axis.toY(it.end), nextTop - metrics.gap) - top : 0;
       return { it, top, height: Math.max(content, duration) };
     });
-  }, [items, axis, compact, hasActions]);
+  }, [items, axis, compact, hasActions, metrics]);
 
   // Scroll once on open: the active wave, else the next one, else now.
   // The first wave opens at the top, with the hour before it in view.
@@ -193,11 +192,11 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
   const showNow = range && now >= range.from && now <= range.to;
 
   return (
-    <div className={`${styles.wrap} ${compact ? styles.compact : ""}`}>
-      <div className={styles.toolbar}>
-        <span className={styles.dayLabel}>
+    <div className={`${styles.wrap} ${compact ? styles.compact : ""} ${modern ? modernStyles.root : ""}`}>
+      <div className={styles.toolbar} data-part="toolbar">
+        <span className={styles.dayLabel} data-part="clock">
           <Clock size={14} /> {hhmm(now)}
-          {date && <span className={styles.date}> · {date}</span>}
+          {date && <span className={styles.date} data-part="date">{modern ? date : ` · ${date}`}</span>}
         </span>
       </div>
 
@@ -209,12 +208,14 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
                 key={m}
                 className={`${styles.tick} ${m % 60 === 0 ? styles.tickHour : styles.tickHalf}`}
                 style={{ top: axis.toY(m) }}
+                data-part="tick"
+                data-half={m % 60 === 0 ? undefined : "true"}
               >
-                <span className={styles.tickLabel}>{hhmm(m)}</span>
+                <span className={styles.tickLabel} data-part="tick-label">{hhmm(m)}</span>
               </div>
             ))}
 
-            <div className={styles.lane}>
+            <div className={styles.lane} data-part="lane">
               {laid.map(({ it, top, height }) => {
                 const s = waveStats(it.cats, riders);
                 const isSel = it.wave === selected;
@@ -247,6 +248,8 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
                     }}
                     className={`${styles.card} ${styles[`card_${it.state}`]} ${problem ? styles.cardProblem : styles.cardOk} ${isSel ? styles.cardSel : ""}`}
                     data-problem={problem ?? undefined}
+                    data-part="card"
+                    data-state={it.state}
                     style={{ top, height }}
                     onClick={() => onSelect(it.wave)}
                     aria-pressed={isSel}
@@ -256,9 +259,9 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
                     data-opens={it.state === "finished" ? "none" : "sheet"}
                   >
                     <span className={styles.cardTop}>
-                      <span className={styles.cardName}>{compact ? `W${it.wave}` : `Wave ${it.wave}`}</span>
-                      <span className={styles.cardTime}>{it.startLabel}</span>
-                      <span className={styles.cardStats}>
+                      <span className={styles.cardName} data-part="wave-name">{compact ? `W${it.wave}` : `Wave ${it.wave}`}</span>
+                      <span className={styles.cardTime} data-part="wave-time">{it.startLabel}</span>
+                      <span className={styles.cardStats} data-part="stats">
                         {it.state === "running" ? (
                           <b>{s.onCourse}/{s.started} riding</b>
                         ) : (
@@ -269,13 +272,14 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
                             className={`${styles.ciTag} ${s.accounted === s.registered ? styles.ciDone : ciWarn ? styles.ciWarn : s.accounted > 0 ? styles.ciPart : ""}`}
                             title={`Check-In ${s.accounted} / ${s.registered}`}
                             aria-label={`Check-In ${s.accounted} of ${s.registered}`}
+                            data-part="ci-tag"
                           >
                             {s.accounted === s.registered ? <CheckCircle2 size={12} /> : <ClipboardCheck size={12} />}
                             {s.accounted}/{s.registered}
                           </span>
                         )}
                       </span>
-                      <span className={`${styles.state} ${problem ? styles.stateProblem : styles[`state_${it.state}`]}`} title={stateLabel}>
+                      <span className={`${styles.state} ${problem ? styles.stateProblem : styles[`state_${it.state}`]}`} title={stateLabel} data-part="state">
                         {problem ? <AlertTriangle size={13} /> : <StateIcon s={it.state} />} <span className={styles.stateLabel}>{stateLabel}</span>
                       </span>
                     </span>
@@ -283,21 +287,21 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
                       <span className={styles.starts}>
                         {it.starts.map((st, si) => (
                           <span key={st.label} className={styles.startBlock} data-testid={`timeline-start-${it.wave}-${si + 1}`}>
-                            <span className={styles.startRow}>
+                            <span className={styles.startRow} data-part="start-row">
                               <span className={styles.startName}>Start {si + 1}</span>
-                              <span className={styles.startClock}>{st.label}</span>
-                              <span className={styles.startCount} data-testid={`timeline-start-count-${it.wave}-${si + 1}`}>
+                              <span className={styles.startClock} data-part="start-clock">{st.label}</span>
+                              <span className={styles.startCount} data-part="start-count" data-testid={`timeline-start-count-${it.wave}-${si + 1}`}>
                                 {waveStats(st.cats, riders).registered} riders
                               </span>
                             </span>
                             {st.cats.map((c) => {
                               const n = waveStats([c], riders).registered;
                               return (
-                                <span key={c.id} className={styles.catLine} title={`${c.name} · ${n} rider${n === 1 ? "" : "s"}`}>
-                                  <span className={styles.catDot} style={{ background: c.color ?? "#9ca3af" }} />
+                                <span key={c.id} className={styles.catLine} data-part="cat-line" title={`${c.name} · ${n} rider${n === 1 ? "" : "s"}`}>
+                                  <span className={styles.catDot} data-part="cat-dot" style={{ background: c.color ?? "#9ca3af" }} />
                                   <span className={styles.catLineName} dir="auto">{c.name}{c.subCategory ? ` · ${c.subCategory}` : ""}</span>
-                                  <span className={styles.catLineCount} data-testid={`timeline-cat-count-${c.id}`} aria-label={`${n} riders`}>{n}</span>
-                                  <span className={styles.catLineTime}>{normalizeTime(c.startTime) ?? "TBD"}</span>
+                                  <span className={styles.catLineCount} data-part="cat-count" data-testid={`timeline-cat-count-${c.id}`} aria-label={`${n} riders`}>{n}</span>
+                                  <span className={styles.catLineTime} data-part="cat-time">{normalizeTime(c.startTime) ?? "TBD"}</span>
                                 </span>
                               );
                             })}
@@ -306,9 +310,9 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
                       </span>
                     )}
                     {hasActions && onAction && (
-                      <span className={styles.actions} onClick={(e) => e.stopPropagation()}>
+                      <span className={styles.actions} data-part="actions" onClick={(e) => e.stopPropagation()}>
                         {!!changeCounts?.get(it.wave) && (
-                          <button type="button" className={`${styles.act} ${styles.actChanges}`} onClick={() => onAction(it.wave, "changes")} aria-label={`${changeCounts.get(it.wave)} Check-In changes, wave ${it.wave}`} title="Check-In changes" data-testid={`wave-act-changes-${it.wave}`}>
+                          <button type="button" className={`${styles.act} ${styles.actChanges}`} onClick={() => onAction(it.wave, "changes")} aria-label={`${changeCounts.get(it.wave)} Check-In changes, wave ${it.wave}`} title="Check-In changes" data-testid={`wave-act-changes-${it.wave}`} data-act="changes">
                             <AlertTriangle size={14} /> {changeCounts.get(it.wave)}
                           </button>
                         )}
@@ -337,7 +341,7 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
                         {/* Before the start: Check-In; once everyone is accounted for, Start too.
                             After the start: Live / Finish (+ Start while a later group still waits). */}
                         {it.state === "upcoming" && (
-                          <button type="button" className={`${styles.act} ${missing > 0 ? styles.actTodo : styles.actDone}`} onClick={() => onAction(it.wave, "checkin")} aria-label={`Check-In, wave ${it.wave}`} data-testid={`wave-act-checkin-${it.wave}`}>
+                          <button type="button" className={`${styles.act} ${missing > 0 ? styles.actTodo : styles.actDone}`} onClick={() => onAction(it.wave, "checkin")} aria-label={`Check-In, wave ${it.wave}`} data-testid={`wave-act-checkin-${it.wave}`} data-act="checkin" data-todo={missing > 0}>
                             <ClipboardCheck size={13} /> Check-In
                           </button>
                         )}
@@ -360,6 +364,7 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
                                 aria-label={`Live, wave ${it.wave}`}
                                 data-testid={`wave-act-live-${it.wave}`}
                                 data-primary={allIn ? undefined : "true"}
+                                data-act="live"
                               >
                                 <Radio size={allIn ? 13 : 16} /> Live
                               </button>
@@ -370,6 +375,7 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
                                 aria-label={`Finish, wave ${it.wave}`}
                                 data-testid={`wave-act-finish-${it.wave}`}
                                 data-primary={allIn ? "true" : undefined}
+                                data-act="finish"
                               >
                                 <FlagTriangleRight size={allIn ? 16 : 13} /> {allIn ? "Finish Wave" : "Finish"}
                               </button>
@@ -386,8 +392,8 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
             </div>
 
             {showNow && (
-              <div className={styles.now} style={{ top: axis.toY(now) }} aria-label={`Now ${hhmm(now)}`}>
-                <span className={styles.nowLabel}>{hhmm(now)}</span>
+              <div className={styles.now} data-part="now" style={{ top: axis.toY(now) }} aria-label={`Now ${hhmm(now)}`}>
+                <span className={styles.nowLabel} data-part="now-label">{hhmm(now)}</span>
               </div>
             )}
           </div>
@@ -395,7 +401,7 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
       )}
 
       {unscheduled.length > 0 && (
-        <div className={styles.unscheduled}>
+        <div className={styles.unscheduled} data-part="unscheduled">
           <span className={styles.unschedLabel}>No start time</span>
           {unscheduled.map((it) => (
             <button

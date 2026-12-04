@@ -36,7 +36,7 @@ const RaceTopBar: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
 
   return (
     <>
-      <header className={styles.topBar} data-mode={nav.mode}>
+      <header className={styles.topBar} data-mode={nav.mode} data-part="topbar">
         <button
           id={MENU_BUTTON_ID}
           type="button"
@@ -49,8 +49,8 @@ const RaceTopBar: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
         >
           <Menu aria-hidden="true" />
         </button>
-        <div className={styles.titleBlock}>
-          <div className={styles.raceName} dir="auto">
+        <div className={styles.titleBlock} data-part="title">
+          <div className={styles.raceName} dir="auto" data-part="race-name">
             {race?.name || t("heat.defaultRaceName", "Race")}
           </div>
           {nav.finalized && nav.mode === "setup" ? (
