@@ -1,0 +1,187 @@
+.card,
+.row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--m-silver);
+  color: var(--m-silver-ink);
+  border: 1px solid var(--m-line);
+  box-shadow: var(--m-shadow), var(--m-sheen);
+  font-family: var(--m-body);
+  overflow: hidden;
+}
+
+.card { border-radius: 16px; }
+.row { border-radius: 12px; }
+
+.card[data-tone="live"],
+.row[data-tone="live"] { background: var(--m-blue); color: var(--m-blue-ink); border-color: transparent; }
+.card[data-tone="warn"],
+.row[data-tone="warn"] { background: var(--m-gold); color: var(--m-gold-ink); border-color: #8a6500; }
+
+/* Without a photo the podium colours are the card's picture. */
+.card:not([data-photo])::before {
+  content: "";
+  height: 6px;
+  flex: none;
+  background: linear-gradient(90deg, #ffd600 0 33%, #00aeef 33% 67%, #d81b60 67%);
+}
+
+.open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: inherit;
+}
+
+.open:focus-visible { outline: 3px solid var(--m-accent); outline-offset: -4px; }
+
+.photo { width: 100%; height: 128px; object-fit: cover; display: block; }
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 10px 0 16px;
+}
+
+.row .top { padding-top: 4px; padding-inline: 12px 4px; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  box-sizing: border-box;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--m-surface);
+  color: var(--m-ink);
+  border: 1px solid var(--m-line);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.badge svg { width: 13px; height: 13px; }
+/* One solid colour per status, each with its own ink: readable on every card and in every theme. */
+.badge[data-status="running"] {
+  min-height: 32px;
+  background: #19e36b;
+  color: #00210d;
+  border: 2px solid #ffffff;
+  font-size: 13px;
+}
+
+.badge[data-status="notStarted"] { background: #0a56a8; color: #ffffff; border-color: #0a56a8; }
+.badge[data-status="unfinished"] { background: #a33a00; color: #ffffff; border-color: #a33a00; }
+.badge[data-status="finished"] { background: #3a4658; color: #ffffff; border-color: #8b97a8; }
+.badge[data-status="final"] { background: #f4cb45; color: #171200; border-color: #7a5a00; }
+
+/* A running race is also framed in the same green. */
+.card[data-tone="live"],
+.row[data-tone="live"] { box-shadow: 0 0 0 3px #19e36b, var(--m-shadow); }
+
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #00210d; }
+
+.iconBtn {
+  position: relative;
+  z-index: 2;
+  min-width: 48px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.iconBtn svg { width: 22px; height: 22px; }
+
+/* A favourite is a filled heart on its own white disc: shape and fill, not colour alone. */
+.iconBtn[data-fav] svg {
+  width: 36px;
+  height: 36px;
+  padding: 7px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #b3004a;
+}
+
+.iconBtn[data-confirm] { background: #a3001f; color: #ffffff; padding: 0 12px; }
+.confirm { font-size: 13px; font-weight: 800; }
+
+.main { flex: 1; display: flex; align-items: center; gap: 14px; padding: 8px 16px 10px; min-width: 0; }
+.row .main { padding: 0 14px; }
+
+.plate {
+  flex: none;
+  width: 62px;
+  padding: 6px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 10px;
+  background: var(--m-surface);
+  color: var(--m-ink);
+  border: 1px solid var(--m-line);
+  line-height: 1;
+}
+
+.plate b { font-family: var(--m-head); font-size: 32px; font-weight: 700; }
+.plate span { font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+
+.name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--m-head);
+  font-weight: 700;
+  font-size: 27px;
+  line-height: 1.08;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.row .name { font-family: var(--m-body); font-size: 18px; line-height: 1.3; text-transform: none; }
+
+.foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px 12px;
+  border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.row .foot { border-top: 0; padding: 4px 14px 12px; }
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  row-gap: 2px;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.meta b { font-weight: 800; }
+.go { flex: none; width: 22px; height: 22px; }
+:global(html[dir="rtl"]) .go { transform: scaleX(-1); }
+:global(html[dir="rtl"]) .card *,
+:global(html[dir="rtl"]) .row * { letter-spacing: 0; }

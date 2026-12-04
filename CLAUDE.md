@@ -5,6 +5,18 @@
 
 > Note: uses `[id]` folder names and `layout.tsx` but is NOT Next.js — routing is React Router v6.
 
+## Task workflow (permanent rules)
+
+- At the beginning of every session and after context compaction, review `docs/BACKLOG.md` and
+  `docs/CURRENT_STATE.md`.
+- When the owner gives a future task, save it to `docs/BACKLOG.md` without interrupting the current task, then
+  confirm once that it has been saved.
+- Preserve all of its requirements and acceptance criteria.
+- Give each task an ID, a priority and a status: PENDING, IN_PROGRESS, DONE or BLOCKED.
+- Keep `docs/CURRENT_STATE.md` up to date with current progress.
+- Do not start a pending task without the owner's approval.
+- Reuse existing documentation files instead of creating duplicates.
+
 ---
 
 ## Quick Navigation
@@ -479,6 +491,19 @@ still open).
   `serverReceivedAt`). LIVE refuses an older Undo itself (`lapUndoExpired`) instead of sending a refused one.
 - **Status wording:** `utils/statusLabels.ts` — NOT STARTED / STANDING / RUNNING / FINISHED for race/wave status.
 - Tests: `server/test/db/judge-checkin-sync.test.ts`, `services/live/__tests__/raceCheckInSync.test.ts`.
+
+### Appearance: Classic | Modern (My Races + side menu only)
+- Side menu → Appearance → Design. `stores/appearanceStore.ts` (localStorage `commissaire.appearance.v1`),
+  default Classic; switching needs no reload and writes no race data.
+- ONE model for both: `main/useRaceList.ts` (list, filter, favourites, delete, create) and
+  `components/headerMain/useSideMenu.ts` + `MenuPreferences.tsx`. Views are presentation only: `main/classic/`
+  and `main/modern/` (lazy, with its fonts). A new action goes into the shared model, then into BOTH views.
+- Removing Classic = delete `main/classic/` (and its CSS) and its references in `main/page.tsx` and `HeaderMain.tsx`.
+- `main/useModernViews.ts` downloads Modern when My Races opens (offline switching); if it can't, Classic stays.
+- Responsive: Modern uses CONTAINER queries for columns (touch tablets enlarge the page by `--tablet-zoom`, which
+  media queries don't see). Modern on touch tablets uses 1.25x; short screens (<=500px high) 1x. Drawer uses top/bottom, not vh.
+- Modern tokens: `main/modern/tokens.module.css` (light / dark / Sun). Keep solid ink on the metallic gradients.
+- Test: `tests/appearance.spec.ts`.
 
 ### App version
 - Single source of truth: `src/app/version.json` (`{ version, date }`), imported

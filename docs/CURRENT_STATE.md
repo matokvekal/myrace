@@ -1,6 +1,22 @@
 # Commissaire — Current State (resume here)
 
-**Updated:** 2026-11-09 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes)
+**Updated:** 2026-12-04 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
+`docs/BACKLOG.md` (tasks)
+
+## Now: TASK-003, Screen 02 (Race page) design (IN_PROGRESS)
+- Screen 01 (TASK-001) **approved and committed locally** on `feature/stitch-ui-redesign`. Not pushed, not deployed.
+- `main` (rc.22, Broadcast Studio) merged into this branch; the Studio menu entry is in both Classic and Modern.
+- Screen 02: three Stitch alternatives for the owner to choose from. **No Screen 02 code before a design is approved.**
+- Order of screens: `docs/ui-redesign/INVENTORY.md`. Approved Screen 01 designs: Stitch project "COMMISSAIRE APP UI"
+  (`4899327763075244991`), exports in `docs/ui-redesign/01-home/stitch/approved/`.
+- TASK-002: PENDING until the inventory review ends: `docs/tmp/TMP_cleanup-inventory.md`.
+- Known, not caused by this work: 3 Race TV browser tests fail on `de92756` too; `wave-overlap` and
+  `syncBadgeCompact` have failed under load and pass alone; race screens never opened online are not available offline.
+- Careful: `.env.development.local` points `npm run dev` at the **real cloud** API. Preview and test with
+  `VITE_SERVER_URL=` and `DEV_API_PROXY=` empty.
+
+The sections below describe earlier releases (the latest released build is newer than they say; see
+`src/app/version.json`).
 
 ## V1.0 — FINAL RELEASE (feature freeze, 2026-11-09)
 | Item | Value |
