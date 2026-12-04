@@ -39,6 +39,24 @@ The LIVE badge is a status mark and is lower (about 5:1) to stay vivid. Stale da
 `modern/StageTransition.tsx`, 500 ms, stage only: another page slides sideways, another scene rises and fades in. Off
 with the Transitions setting or reduced motion. New data never restarts a transition.
 
+## Sports priority (both layouts, automatic mode only)
+
+Rules in `broadcast/model/decided.ts`; nothing there ranks riders or changes data.
+
+- **Top N**: 5 by default; `top=3..10` in the link or "Top results" in TV settings. Fewer eligible riders (not
+  DNF/DSQ/DNS) lower it.
+- **Settled**: those places are all finished (or removed), and nobody still on course has as many laps as the Nth.
+  Derived on every update, so a correction puts the category back.
+- A settled category leaves automatic LIVE. Open ones are ordered closest to the finish first; a Modern page with a
+  category on its last lap or finishing stays 1.5 times longer.
+- A newly settled category gets one TOP N RESULTS screen (10 s, `core/useTopAnnouncement.ts`), marked provisional
+  until approved; no advertisement or Spotlight meanwhile. Not replayed when a screen is opened later.
+- With nothing left to fight for, LIVE gives way to the TOP N results of the settled categories.
+- Pinned LIVE / RESULTS / RACE views are unchanged. RESULTS still publishes only approved categories before Finish Race.
+- **Modern sidebar, TOP 3 FINISHERS** (`modern/TopFinishers.tsx`): one settled category every 9 s in the side zone,
+  taking turns with partners. A classification, never called a podium. The ticker is unchanged.
+- Preview (development): `/share/demo?view=tv&sim=3&phase=finish&layout=modern&ads=demo&step=6`.
+
 ## Overall classification (both layouts)
 
 `model/overall.ts`: no Overall on TV for cross-country. The race's free-text Type decides when it names a format

@@ -14,6 +14,9 @@ import { BroadcastRace } from "../BroadcastRace";
 import { NextWaveCallout } from "../NextWaveCallout";
 import { BroadcastResults } from "../BroadcastResults";
 import type { BroadcastSnapshot, SceneDefinition, SceneProps } from "../core/types";
+import { usePager } from "../useBroadcast";
+import { competitivePanels, DEFAULT_TOP_N, liveOpen, topResultsEligible, topResultsList } from "../model/decided";
+import { resultKind } from "../model/results";
 import styles from "../broadcast.module.css";
 
 const commonOf = (s: BroadcastSnapshot): BroadcastCommon => ({
@@ -112,12 +115,41 @@ export function WaveResults({ snapshot: s }: SceneProps) {
   );
 }
 
+const KIND_TEXT = { official: "Official", approved: "Approved", provisional: "Provisional · not yet approved" } as const;
+
+/** One settled category per page: the current classification of its first places, never called a podium. */
+export function TopResults({ snapshot: s }: SceneProps) {
+  const list = topResultsList(s);
+  const page = usePager(list.length, 8_000, list.map((f) => f.category.uuid).join(","));
+  const f = list[page];
+  if (!f) return <BeforeRace snapshot={s} />;
+  const n = s.topN ?? DEFAULT_TOP_N;
+  return (
+    <Frame s={s} note={`Top ${n} · current classification`} context={categoryLabel(f.category)} testId="tv-top-results">
+      <div className={styles.heroCard} data-state="idle" data-testid="tv-top-card">
+        <div className={styles.heroKicker}>Top {n} results · {KIND_TEXT[resultKind(s.approvals, f.category.uuid, s.resultsApproval?.status === "approved")]}</div>
+        <div className={styles.heroTitle} dir="auto">{categoryLabel(f.category)}</div>
+        <ol className={`${styles.heroCats} ${styles.waveTop} ${styles.topList}`} style={f.top.length > 5 ? { columns: 2 } : undefined}>
+          {f.top.map((e) => (
+            <li key={e.uuid}>{e.position}. {e.rider.bibNumber} <bdi>{e.rider.firstName} {e.rider.lastName}</bdi></li>
+          ))}
+        </ol>
+      </div>
+    </Frame>
+  );
+}
+
 const eligibleWaveResults = (s: BroadcastSnapshot) => s.phase !== "finished" && !!s.lastFinishedWave && s.lastFinishedWave.categories.some((c) => s.approvals.has(c.uuid));
 
 export const DEFAULT_SCENES: SceneDefinition[] = [
   { id: "beforeRace", eligible: (s) => s.phase === "before", Component: BeforeRace },
   { id: "comingUpNext", eligible: (s) => !!s.nextWave && s.phase !== "finished", Component: ComingUpNext },
-  { id: "liveStandings", eligible: (s) => s.activeWaves.length > 0, Component: ({ snapshot }) => <BroadcastLiveByCategory {...commonOf(snapshot)} /> },
+  {
+    id: "liveStandings",
+    eligible: liveOpen,
+    Component: ({ snapshot }) => <BroadcastLiveByCategory {...commonOf(snapshot)} panels={competitivePanels(snapshot)} />,
+  },
+  { id: "topResults", eligible: topResultsEligible, Component: TopResults },
   { id: "waveResults", eligible: eligibleWaveResults, Component: WaveResults },
   {
     id: "finalResults",

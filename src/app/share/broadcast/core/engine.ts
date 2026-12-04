@@ -22,6 +22,8 @@ export function useLastGood(snapshot: BroadcastSnapshot): BroadcastSnapshot {
 export interface ScenePages {
   count: number;
   ms: number;
+  /** This page stays longer (a category finishing). Default 1. */
+  boost?: number;
 }
 
 /**
@@ -30,13 +32,14 @@ export interface ScenePages {
  */
 export function stepMs(id: SceneId, config: BroadcastConfig, pages: ScenePages | undefined): number {
   const dwell = dwellFor(id, config);
-  if (!pages || pages.count <= 1) return dwell;
-  return Math.max(pages.ms, Math.round(dwell / pages.count));
+  const boost = pages?.boost ?? 1;
+  if (!pages || pages.count <= 1) return Math.round(dwell * boost);
+  return Math.round(Math.max(pages.ms, Math.round(dwell / pages.count)) * boost);
 }
 
 export interface EngineOptions {
   /** Pages of a scene (default: one). */
-  pagesOf?: (id: SceneId) => ScenePages | undefined;
+  pagesOf?: (id: SceneId, page: number) => ScenePages | undefined;
   /** Adjust the phase playlist (a pinned view, an extra optional scene). Must not return an empty list. */
   arrange?: (playlist: SceneId[]) => SceneId[];
 }
@@ -52,7 +55,7 @@ export function useBroadcastEngine(snapshot: BroadcastSnapshot, config: Broadcas
   const [step, setStep] = useState({ index: 0, page: 0 });
   const safeIndex = step.index % playlist.length;
   const current: SceneId = playlist[safeIndex] ?? "fallback";
-  const info = options.pagesOf?.(current);
+  const info = options.pagesOf?.(current, step.page);
   const pages = Math.max(1, info?.count ?? 1);
   const page = Math.min(step.page, pages - 1);
   const durationMs = stepMs(current, config, info);

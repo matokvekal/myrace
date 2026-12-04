@@ -24,6 +24,11 @@ import { planShell, type Shell } from "./shell";
 import { scenePages, type ModernPage } from "./pages";
 import { LiveCategories, LiveOverall } from "./LiveScene";
 import { ResultsColumns } from "./ResultsScene";
+import { TopResultsScene } from "./TopResultsScene";
+import type { FinishersCard } from "./TopFinishers";
+import { useTopAnnouncement } from "../core/useTopAnnouncement";
+import { decidedCategories, DEFAULT_TOP_N } from "../model/decided";
+import { resultKind } from "../model/results";
 import { Preview, Schedule, UpNext } from "./InfoScenes";
 import { RiderSpotlight } from "./Spotlight";
 import { NO_SPOTLIGHT_CONTENT, type SpotlightSource, type SpotlightSubject } from "./spotlightModel";
@@ -51,6 +56,7 @@ const SCENE_LABEL: Record<SceneId, string> = {
   finalResults: "Results",
   raceOverview: "Schedule",
   riderSpotlight: "Spotlight",
+  topResults: "Top results",
   fallback: "Race",
 };
 
@@ -61,6 +67,7 @@ const pageSub = (page: ModernPage): string | null => {
   if (page.kind === "results" || page.kind === "waveResults") return page.categories.map(categoryLabel).join(" · ");
   if (page.kind === "schedule") return page.waves.map((w) => waveLabel(w.key)).join(" · ");
   if (page.kind === "overall") return waveLabel(page.wave.key);
+  if (page.kind === "top") return categoryLabel(page.fight.category);
   return null;
 };
 
@@ -97,6 +104,8 @@ function headerFor(id: SceneId, page: ModernPage, s: BroadcastSnapshot): HeaderS
       clock: s.phase === "finished" ? { kind: "text", label: "Race", text: "" } : raceClock,
     };
   }
+  // The panel itself says provisional or approved.
+  if (page.kind === "top") return { context: `Top ${s.topN ?? DEFAULT_TOP_N} results`, tag: null, status, clock: raceClock };
   if (page.kind === "waveResults") return { context: `${waveLabel(page.wave.key)} · approved results`, tag: null, status, clock: raceClock };
   if (id === "riderSpotlight") return { context: "Rider spotlight", tag: s.activeWaves.length ? "provisional" : null, status, clock: s.activeWaves.length ? raceClock : nextStart };
   return { context: place, tag: null, status, clock: raceClock };
@@ -155,6 +164,7 @@ function Stage({ id, page, s, shell, subject, source }: { id: SceneId; page: Mod
   if (page.kind === "overall") return <LiveOverall wave={page.wave} categoriesByKey={s.categoriesByKey} leaderFinishAll={finishAll} shell={shell} stale={stale} />;
   if (page.kind === "results") return <ResultsColumns categories={page.categories} ridersByCat={s.ridersByCat} approvals={s.approvals} official={official} shell={shell} />;
   if (page.kind === "waveResults") return <ResultsColumns categories={page.categories} ridersByCat={s.ridersByCat} approvals={s.approvals} official={official} shell={shell} topOnly={3} />;
+  if (page.kind === "top") return <TopResultsScene fight={page.fight} topN={s.topN ?? DEFAULT_TOP_N} approvals={s.approvals} official={official} shell={shell} />;
   if (page.kind === "schedule") return <Schedule waves={page.waves} nextKey={next?.key ?? null} shell={shell} />;
 
   if (id === "riderSpotlight" && subject) return <RiderSpotlight key={subject.entry.uuid} subject={subject} content={source(subject.entry.rider)} shell={shell} />;
@@ -207,17 +217,19 @@ export default function ModernBroadcast({ input, config, auto, tab, overall, ani
   const strip = useMemo(() => distinct(stripAds), [stripAds]);
   const shell = useMemo(() => planShell(size.w, size.h, strip.length > 0), [size.w, size.h, strip.length]);
   const fresh = useMemo(() => buildSnapshot(input, Date.now()), [input]);
-  const s = useLastGood(fresh);
+  const base = useLastGood(fresh);
+  const announce = useTopAnnouncement(base, config.dwellMs.topResults, auto);
+  const s = useMemo(() => ({ ...base, announce }), [base, announce]);
   const showOverall = !auto && tab === "live" && overall;
 
-  const pagesFor = useCallback((id: SceneId) => scenePages(id, s, shell, { overall: showOverall }), [s, shell, showOverall]);
+  const pagesFor = useCallback((id: SceneId) => scenePages(id, s, shell, { overall: showOverall, priority: auto }), [s, shell, showOverall, auto]);
   // Rider Spotlight: the screen's own setting airs it in every round; Broadcast Studio airs it every N minutes.
   const studio = useStudio();
   const payload = studio.payload;
   const protectedMoment = useProtection(s);
   const fromStudio = studioSpotlightOn(payload);
   const subjects = useMemo(() => featuredRiders(s, payload, spotlight), [s, payload, spotlight]);
-  const canSpot = subjects.length > 0 && protectedMoment == null;
+  const canSpot = subjects.length > 0 && protectedMoment == null && announce == null;
   const everyMs = (payload?.settings?.spotlightEveryMin ?? 0) * 60_000;
   const spotAiredAt = useRef(Date.now());
   const spotOnAir = useRef(false);
@@ -225,6 +237,8 @@ export default function ModernBroadcast({ input, config, auto, tab, overall, ani
   const arrange = useCallback(
     (base: SceneId[]): SceneId[] => {
       if (!auto) return [TAB_SCENE[tab]];
+      // A category just settled: its TOP N takes the screen once, then the rotation carries on where it was.
+      if (announce) return ["topResults"];
       if (studio.force === "spot" && canSpot) return ["riderSpotlight"];
       if (!canSpot || studio.force) return base;
       const at = base.indexOf("liveStandings");
@@ -232,14 +246,25 @@ export default function ModernBroadcast({ input, config, auto, tab, overall, ani
       // Appended at the end, so the scene on air keeps its place when it joins.
       return due ? [...base, "riderSpotlight"] : base;
     },
-    [auto, tab, spotlight, canSpot, due, studio.force],
+    [auto, tab, spotlight, canSpot, due, studio.force, announce],
   );
   const timing = useMemo(
     () => (fromStudio ? { ...config, dwellMs: { ...config.dwellMs, riderSpotlight: payload!.settings!.spotlightSec * 1000 } } : config),
     [config, fromStudio, payload],
   );
-  const msFor = (id: SceneId) => (id === "finalResults" || id === "waveResults" ? config.motion.resultsPageMs : config.motion.pageMs);
-  const engine = useBroadcastEngine(s, timing, SCENES, { arrange, pagesOf: (id) => ({ count: pagesFor(id).length, ms: msFor(id) }) });
+  const msFor = (id: SceneId) => (id === "finalResults" || id === "waveResults" || id === "topResults" ? config.motion.resultsPageMs : config.motion.pageMs);
+  // A LIVE page with a category on its last lap or finishing stays half as long again.
+  const boostOf = (list: ModernPage[], n: number) => {
+    const p = list[Math.min(n, list.length - 1)];
+    return auto && p.kind === "live" && p.panels.some((x) => x.finishing) ? 1.5 : 1;
+  };
+  const engine = useBroadcastEngine(s, timing, SCENES, {
+    arrange,
+    pagesOf: (id, n) => {
+      const list = pagesFor(id);
+      return { count: list.length, ms: msFor(id), boost: boostOf(list, n) };
+    },
+  });
   const { current, playlist, index, durationMs, onSceneError } = engine;
   const pages = pagesFor(current);
   const pageNo = Math.min(engine.page, pages.length - 1);
@@ -280,7 +305,7 @@ export default function ModernBroadcast({ input, config, auto, tab, overall, ani
   const ticker = useMemo(() => modernTicker(s, config, [...new Set(tickerAds.map((c) => c.text ?? "").filter(Boolean))]), [s, config, tickerAds]);
 
   // Commercial breaks: automatic mode only, over the stage and rundown; the race header stays.
-  const interlude = useInterlude({ phase: s.phase, runningWaves: s.activeWaves.map((w) => w.key).join(","), blocked: protectedMoment != null, force: studio.force === "break" });
+  const interlude = useInterlude({ phase: s.phase, runningWaves: s.activeWaves.map((w) => w.key).join(","), blocked: protectedMoment != null || announce != null, force: studio.force === "break" });
   const airingAd = auto && interlude.state.stage === "ad" ? (interlude.state.creative?.campaignId ?? null) : null;
   useAired(payload?.ads.some((a) => a.id === airingAd) ? airingAd : null, "break");
   const breakConfig = useMemo(
@@ -304,6 +329,19 @@ export default function ModernBroadcast({ input, config, auto, tab, overall, ani
         { label: "Riders", value: String(s.waves.reduce((n, w) => n + w.total, 0)) },
         ...(s.nextWave?.scheduledStart ? [{ label: "Next start", value: s.nextWave.scheduledStart }] : []),
       ];
+
+  const official = s.resultsApproval?.status === "approved";
+  const finishers: FinishersCard[] = decidedCategories(s)
+    .map((f) => ({
+      key: f.category.uuid,
+      label: categoryLabel(f.category),
+      color: f.category.color ?? null,
+      kind: resultKind(s.approvals, f.category.uuid, official),
+      riders: f.top
+        .filter((e) => e.position! <= 3 && e.finished)
+        .map((e) => ({ uuid: e.uuid, position: e.position!, bib: e.rider.bibNumber ?? null, first: e.rider.firstName ?? "", last: e.rider.lastName ?? "" })),
+    }))
+    .filter((c) => c.riders.length > 0);
 
   const at = s.updatedAt ? new Date(s.updatedAt).toLocaleTimeString() : "—";
   const rootStyle = {
@@ -348,7 +386,7 @@ export default function ModernBroadcast({ input, config, auto, tab, overall, ani
             </SceneBoundary>
           </StageTransition>
         </main>
-        <Sidebar steps={rundown} active={activeStep} durationMs={durationMs} timerKey={stepKey} rotating={playlist.length > 1 || pages.length > 1} shell={shell} facts={facts} />
+        <Sidebar steps={rundown} active={activeStep} durationMs={durationMs} timerKey={stepKey} rotating={playlist.length > 1 || pages.length > 1} shell={shell} facts={facts} finishers={finishers} />
         <div className={styles.stripArea}>
           <PartnerStrip items={strip} />
         </div>

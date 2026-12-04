@@ -7,6 +7,7 @@ import { ShareQr } from "../../ShareQr";
 import { useAdCreatives } from "../../advertising/AdvertisingProvider";
 import { distinct, PartnerZone, type RaceFact } from "./Partners";
 import type { Shell } from "./shell";
+import type { FinishersCard } from "./TopFinishers";
 import styles from "./modern.module.css";
 
 export interface RundownStep {
@@ -45,8 +46,10 @@ export function Sidebar({
   rotating,
   shell,
   facts,
+  finishers,
 }: {
   facts: RaceFact[];
+  finishers?: FinishersCard[];
   steps: RundownStep[];
   active: number;
   durationMs: number;
@@ -77,7 +80,7 @@ export function Sidebar({
           );
         })}
       </ol>
-      <PartnerZone items={partners} facts={facts} />
+      <PartnerZone items={partners} facts={facts} finishers={finishers} />
       <div className={styles.qrCard} data-testid="tv-qr">
         <ShareQr size={qr} />
         <span>Follow on your phone</span>

@@ -10,6 +10,7 @@ import { useAdvertising } from "../../advertising/AdvertisingProvider";
 import { CreativeView } from "../../advertising/renderers";
 import { rotationDelay } from "../../advertising/select";
 import type { PartnerType, SelectedCreative } from "../../advertising/types";
+import { TopFinishers, type FinishersCard } from "./TopFinishers";
 import styles from "./modern.module.css";
 
 const LABEL: Record<PartnerType, string> = { federation: "Federation partner", club: "Club partner", organizer: "Organizer", sponsor: "Sponsor" };
@@ -38,11 +39,13 @@ function useUsable(items: SelectedCreative[]) {
   };
 }
 
-function Spotlight({ items }: { items: SelectedCreative[] }) {
+/** `at`: which creative to show when the zone is shared and the parent counts the turns. */
+function Spotlight({ items, at }: { items: SelectedCreative[]; at?: number }) {
   const { config } = useAdvertising();
   const { usable, fail } = useUsable(items);
   const current = usable.length ? usable[0] : null;
-  const turn = useTurn(usable.length, current ? rotationDelay(usable[0], config) : 8000);
+  const own = useTurn(at == null ? usable.length : 0, current ? rotationDelay(usable[0], config) : 8000);
+  const turn = at ?? own;
   const shown = usable.length ? usable[turn % usable.length] : null;
   if (!shown) return null;
   return (
@@ -83,25 +86,39 @@ export interface RaceFact {
   value: string;
 }
 
-/** The side partner zone. With no partner configured it carries race facts instead — never a placeholder. */
-export const PartnerZone = ({ items, facts }: { items: SelectedCreative[]; facts: RaceFact[] }) => (
-  <div className={styles.zone} data-testid="tv-side-zone">
-    <AdBoundary>
-      {items.length ? (
-        <Spotlight items={items} />
-      ) : (
-        <dl className={styles.raceFacts} data-testid="tv-race-facts">
-          {facts.map((f) => (
-            <div key={f.label}>
-              <dt>{f.label}</dt>
-              <dd dir="ltr">{f.value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-    </AdBoundary>
-  </div>
-);
+/** How long each card of a shared zone stays. */
+export const SLOT_MS = 9_000;
+
+/**
+ * The side zone. With settled categories it rotates their TOP 3 FINISHERS, taking turns with the partners when there are
+ * any (category, partner, next category, next partner…). Otherwise: the partners, or race facts — never a placeholder.
+ */
+export function PartnerZone({ items, facts, finishers = [] }: { items: SelectedCreative[]; facts: RaceFact[]; finishers?: FinishersCard[] }) {
+  const shared = finishers.length > 0 && items.length > 0;
+  const turn = useTurn(finishers.length * (shared ? 2 : 1), SLOT_MS);
+  const partnerTurn = shared && turn % 2 === 1;
+  const card = finishers.length && !partnerTurn ? finishers[(shared ? turn / 2 : turn) % finishers.length] : null;
+  return (
+    <div className={styles.zone} data-testid="tv-side-zone">
+      <AdBoundary>
+        {card ? (
+          <TopFinishers key={card.key} card={card} />
+        ) : items.length ? (
+          <Spotlight items={items} at={shared ? (turn - 1) / 2 : undefined} />
+        ) : (
+          <dl className={styles.raceFacts} data-testid="tv-race-facts">
+            {facts.map((f) => (
+              <div key={f.label}>
+                <dt>{f.label}</dt>
+                <dd dir="ltr">{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </AdBoundary>
+    </div>
+  );
+}
 
 export const PartnerStrip = ({ items }: { items: SelectedCreative[] }) => (
   <AdBoundary>

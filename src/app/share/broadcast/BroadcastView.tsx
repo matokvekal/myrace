@@ -74,6 +74,8 @@ export function BroadcastView(props: {
   spotlight?: string | null;
   /** `animation=static|smooth|dynamic` in the TV link (Modern). */
   animation?: string | null;
+  /** `top=3..10` in the TV link: places a category is fought for (default 5). */
+  top?: string | null;
   /** A setting chosen on screen: keep the link in step (replace, no history entry). */
   onLinkParam?: (key: string, value: string | null) => void;
   /** Preview speed-up of the scene timings (`tvspeed=` in the link, 1..30). Default 1. */
@@ -94,8 +96,12 @@ export function BroadcastView(props: {
     setAutoMode(false);
     props.onSelectTab(t);
   };
+  const [stored, setStored] = useState(loadStoredSettings);
+  const link: TvLinkParams = { layout: props.layout, theme: props.theme, spotlight: props.spotlight, animation: props.animation, top: props.top };
+  const settings = resolveSettings(link, stored);
   const snapshotInput = useMemo(
     () => ({
+      topN: settings.topN,
       race: props.race,
       waves: props.waves,
       categories: props.categories,
@@ -107,12 +113,9 @@ export function BroadcastView(props: {
       freshness: props.freshness,
       updatedAt: props.updatedAt,
     }),
-    [props.race, props.waves, props.categories, props.ridersByCat, props.categoriesByKey, props.approvals, props.resultsApproval, props.clockOffsetMs, props.freshness, props.updatedAt],
+    [props.race, props.waves, props.categories, props.ridersByCat, props.categoriesByKey, props.approvals, props.resultsApproval, props.clockOffsetMs, props.freshness, props.updatedAt, settings.topN],
   );
   // Settings of this screen. What the link names wins; a change on screen updates both.
-  const [stored, setStored] = useState(loadStoredSettings);
-  const link: TvLinkParams = { layout: props.layout, theme: props.theme, spotlight: props.spotlight, animation: props.animation };
-  const settings = resolveSettings(link, stored);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const changeSettings = (patch: Partial<TvSettings>) => {
     storeSettings(patch);
@@ -120,6 +123,7 @@ export function BroadcastView(props: {
     if (patch.layout && props.layout) props.onLinkParam?.("layout", patch.layout);
     if (patch.theme && props.theme) props.onLinkParam?.("theme", patch.theme);
     if (patch.animation && props.animation) props.onLinkParam?.("animation", patch.animation);
+    if (patch.topN && props.top) props.onLinkParam?.("top", String(patch.topN));
     if (patch.spotlight !== undefined && props.spotlight) props.onLinkParam?.("spotlight", null);
   };
   const speed = Math.min(30, Math.max(1, Number(props.speed) || 1));

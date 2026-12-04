@@ -1,5 +1,10 @@
 # Commissaire — Current State (resume here)
 
+## Race TV sports priority + sidebar TOP 3 FINISHERS (2026-12-04, branch `feature/tv-priority-top3`)
+
+Built in the Studio worktree from `main` (140f10e). **Not committed or released: waiting for the owner's approval of
+the simulated preview.** Client only, no server change or migration. Rules: `docs/race-tv/MODERN.md` "Sports priority".
+
 ## Broadcast Studio MVP — release 1.2.1-rc.22 (web + API, migration 018), 2026-12-04
 Approved by the owner and released; **deployment is the Linux agent's**. Off by default and permission-based.
 Progress and open issues: `docs/broadcast-studio/PROGRESS.md`; setup, backup and rollback: `docs/server/deployment.md`.

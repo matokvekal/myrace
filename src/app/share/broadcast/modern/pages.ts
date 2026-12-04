@@ -8,6 +8,7 @@ import { activeWaves, type WaveSummary } from "../../waves/activeWaves";
 import { panelPages } from "../BroadcastLiveByCategory";
 import { livePanels, type LivePanel } from "../model/livePanels";
 import { isApproved, publishedResultCategories } from "../model/results";
+import { competitivePanels, topResultsList, type CategoryFight } from "../model/decided";
 import type { BroadcastSnapshot, SceneId } from "../core/types";
 import { panelsPerPage, type Shell } from "./shell";
 
@@ -17,6 +18,7 @@ export type ModernPage =
   | { kind: "results"; categories: SharedCategory[] }
   | { kind: "schedule"; waves: WaveSummary[] }
   | { kind: "waveResults"; categories: SharedCategory[]; wave: WaveSummary }
+  | { kind: "top"; fight: CategoryFight }
   | { kind: "single" };
 
 /** Results follow the same limit as LIVE: at most three categories, fewer on a small screen. */
@@ -46,14 +48,18 @@ export function schedulePages(waves: WaveSummary[], s: Shell): WaveSummary[][] {
 
 const chunk = <T,>(list: T[], n: number): T[][] => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, (i + 1) * n));
 
-export function scenePages(id: SceneId, snap: BroadcastSnapshot, s: Shell, opts: { overall?: boolean } = {}): ModernPage[] {
+export function scenePages(id: SceneId, snap: BroadcastSnapshot, s: Shell, opts: { overall?: boolean; /** Automatic mode: only categories still open, closest to the finish first. */ priority?: boolean } = {}): ModernPage[] {
   const single: ModernPage[] = [{ kind: "single" }];
   if (id === "liveStandings") {
     const active = activeWaves(snap.waves);
     if (opts.overall) return active.length ? active.map((wave) => ({ kind: "overall" as const, wave })) : single;
-    const panels = livePanels(active, snap.categoriesByKey);
+    const panels = opts.priority ? competitivePanels(snap) : livePanels(active, snap.categoriesByKey);
     const pages = panelPages(panels, panelsPerPage(panels.length, s));
     return pages.length ? pages.map((p) => ({ kind: "live" as const, panels: p, total: panels.length })) : single;
+  }
+  if (id === "topResults") {
+    const list = topResultsList(snap);
+    return list.length ? list.map((fight) => ({ kind: "top" as const, fight })) : single;
   }
   if (id === "finalResults") {
     const cats = publishedResultCategories(snap.categories, snap.ridersByCat, snap.approvals, snap.phase === "finished");
