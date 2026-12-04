@@ -78,5 +78,8 @@
   "main.trialEmptyHint": "Aparece aquí cuando termina de descargarse.",
   "main.noOwnRaces": "Aún no tiene carreras propias",
   "main.noOwnRacesHint": "Las carreras que sigue están arriba. Cree la suya o pruebe la demostración.",
-  "main.finishedBelow": "Sus carreras finalizadas están abajo."
+  "main.finishedBelow": "Sus carreras finalizadas están abajo.",
+  "race.manager": "Director de carrera",
+  "race.rules": "Reglamento",
+  "main.open": "Abrir"
 }

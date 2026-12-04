@@ -78,5 +78,8 @@
   "main.trialEmptyHint": "डाउनलोड होने पर यहाँ दिखेगी।",
   "main.noOwnRaces": "अभी आपकी कोई रेस नहीं",
   "main.noOwnRacesHint": "जिन रेस को आप देखते हैं वे ऊपर हैं। अपनी बनाएँ या डेमो आज़माएँ।",
-  "main.finishedBelow": "आपकी समाप्त रेस नीचे हैं।"
+  "main.finishedBelow": "आपकी समाप्त रेस नीचे हैं।",
+  "race.manager": "रेस प्रबंधक",
+  "race.rules": "नियम",
+  "main.open": "खोलें"
 }

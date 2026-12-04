@@ -1,6 +1,10 @@
 import React, { useState, useEffect, useMemo, Suspense, lazy } from "react";
 import { Lock } from "lucide-react";
 import styles from "./race.module.css";
+import tokens from "../../main/modern/tokens.module.css";
+import modernStyles from "./modern/racePage.module.css";
+import ModernRaceHeader from "./modern/ModernRaceHeader";
+import { useAppearance } from "@/stores/appearanceStore";
 import HeaderRace from "../components/headerRace/HeaderRace";
 import Loader from "@/components/Loader";
 import { resolveRaceImage } from "@/utils/resolveRaceImage";
@@ -55,6 +59,8 @@ const Race: React.FC = () => {
   const raceUuid = params?.id as string;
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+  // Classic | Modern: presentation only. Both show the same race, tabs, actions and permissions.
+  const modern = useAppearance((s) => s.appearance) === "modern";
   const [ridersEdit, setRidersEdit] = useState(false);
 
   const getRaces = useRaceStore((s) => s.getRaces);
@@ -160,7 +166,10 @@ const Race: React.FC = () => {
   ) as Tab;
 
   return (
-    <div className={styles.race}>
+    <div
+      className={modern ? `${styles.race} ${tokens.theme} ${tokens.keepAppZoom} ${modernStyles.modern}` : styles.race}
+      data-appearance={modern ? "modern" : "classic"}
+    >
       <HeaderRace>
         {/* RACE screen: the owner's Invite Judges (working access; public results are shared from Board / Results). */}
         {serverConfigured && isRaceMode && race && (
@@ -170,7 +179,7 @@ const Race: React.FC = () => {
         )}
       </HeaderRace>
       {/* Hero (image + race card) belongs to Create only; Race mode goes straight to work. */}
-      {!isRaceMode && (
+      {!isRaceMode && (modern ? <ModernRaceHeader race={race} /> : (
       <div className={styles.top}>
         <div className={styles.imageWrapper}>
           <img
@@ -189,13 +198,13 @@ const Race: React.FC = () => {
           <RaceInfo {...race} />
         </div>
       </div>
-      )}
+      ))}
 
       <div className={styles.bottom}>
         {isRaceMode && !finalized ? (
           categoriesLoaded && filteredCategories.length === 0 ? (
             // Nothing to run yet, and Race mode has no tabs: point at where riders are added.
-            <div className={styles.emptyRace} data-testid="race-mode-empty">
+            <div className={styles.emptyRace} data-testid="race-mode-empty" data-part="race-empty">
               <p>This race has no riders yet.</p>
               <button
                 type="button"
@@ -211,7 +220,7 @@ const Race: React.FC = () => {
           )
         ) : (
           <>
-            <div className={styles.tabs} role="group" aria-label="Create sections">
+            <div className={styles.tabs} role="group" aria-label="Create sections" data-part="tabs">
               {visibleTabs.map((tab) => (
                 <button
                   key={tab}

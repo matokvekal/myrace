@@ -1,0 +1,110 @@
+/*
+ * MODERN race page frame: top bar, CREATE header and tabs, warnings. Everything is scoped under .modern, so
+ * Classic is untouched. The timeline's own look is raceMode/waveTimeline.modern.module.css.
+ */
+.modern { font-family: var(--m-body); background: var(--m-bg); color: var(--m-ink); }
+
+/* ── Top bar (shared component, restyled only here) ── */
+.modern [data-part="topbar"] { height: 56px; background: var(--m-surface); border-bottom: 2px solid var(--m-line); color: var(--m-ink); }
+.modern [data-part="title"] { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+.modern [data-part="race-name"] { max-width: 100%; font: 700 21px/1.1 var(--m-head); text-transform: uppercase; }
+.modern [data-part="title"] > span { height: 20px; padding: 0 8px; border: 0; background: var(--m-accent); color: var(--m-on-accent); font-size: 11px; }
+
+/* ── CREATE header ── */
+.header {
+  position: relative;
+  box-sizing: border-box;
+  width: calc(100% - 24px);
+  max-width: 720px;
+  margin: 10px auto 0;
+  padding: 12px 12px 10px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--m-blue);
+  color: var(--m-blue-ink);
+  box-shadow: var(--m-shadow), var(--m-sheen);
+}
+
+.header::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 6px;
+  background: linear-gradient(90deg, #ffd600 0 33%, #00aeef 33% 67%, #d81b60 67%);
+}
+
+.headTop { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.plate { flex: 0 0 auto; min-width: 50px; padding: 4px 6px; text-align: center; border-radius: 10px; background: #ffffff; color: #0b0f17; }
+.plate b { display: block; font: 700 28px/1 var(--m-head); }
+.plate small { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; }
+.headMain { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.headMain h1 { margin: 0; font: 700 24px/1.1 var(--m-head); text-transform: uppercase; overflow-wrap: anywhere; }
+.thumb { flex: 0 0 auto; width: 56px; height: 56px; object-fit: cover; border-radius: 10px; border: 2px solid rgba(255, 255, 255, 0.8); }
+
+.badge { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.badge[data-status="running"] { background: #19e36b; color: #00210d; }
+.badge[data-status="notStarted"] { background: #ffffff; color: #0a3f7a; }
+.badge[data-status="unfinished"] { background: #a33a00; color: #ffffff; }
+.badge[data-status="finished"] { background: #3a4658; color: #ffffff; }
+.badge[data-status="final"] { background: #f4cb45; color: #171200; }
+
+.facts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 9px 0 0; padding: 0; list-style: none; font-size: 14px; font-weight: 600; }
+.facts li { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.facts a { display: inline-flex; align-items: center; gap: 5px; color: inherit; text-decoration: underline; }
+.modern .facts svg { width: 15px; height: 15px; flex: 0 0 auto; }
+
+/* ── CREATE tabs: every tab visible, none cut off ── */
+.modern [data-part="tabs"] {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(max-content, 1fr);
+  gap: 4px;
+  width: 100%;
+  max-width: 720px;
+  margin: 10px auto 0;
+  padding: 4px;
+  box-sizing: border-box;
+  border: 1px solid var(--m-line);
+  border-radius: 14px;
+  background: var(--m-silver);
+}
+
+.modern [data-part="tabs"] button {
+  height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--m-silver-ink);
+  font: 700 13px var(--m-body);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.modern [data-part="tabs"] button[aria-pressed="true"] { background: var(--m-blue); color: var(--m-blue-ink); box-shadow: var(--m-sheen); }
+
+/* ── Race mode ── */
+.modern [data-part="bib-warning"] { border: 1px solid #7a5a00; border-radius: 12px; background: var(--m-gold); color: var(--m-gold-ink); }
+.modern [data-part="bib-warning"] > button { min-height: 40px; color: var(--m-gold-ink); font-weight: 800; }
+/* The timeline takes whatever height is left, so as many waves as possible are on screen. */
+.modern [data-part="race-mode"]:not([data-sheet]) { height: calc(100dvh - 68px); min-height: 420px; }
+.modern [data-part="race-mode"]:not([data-sheet]) > [data-part="rdc"] { flex: 1; height: auto; min-height: 0; }
+@media (min-width: 700px) and (max-width: 1024px) and (pointer: coarse) {
+  .modern [data-part="race-mode"]:not([data-sheet]) { height: calc(100dvh / 1.75 - 68px); }
+}
+@media (min-width: 1025px) and (max-width: 1366px) and (pointer: coarse) {
+  .modern [data-part="race-mode"]:not([data-sheet]) { height: calc(100dvh / 1.5 - 68px); }
+}
+
+.modern [data-part="race-empty"] button { min-height: 48px; border-radius: 12px; background: var(--m-blue); color: var(--m-blue-ink); }
+
+:global(html[dir="rtl"]) .headMain h1,
+:global(html[dir="rtl"]) .badge,
+:global(html[dir="rtl"]) .modern [data-part="race-name"] { letter-spacing: 0; }
+
+/* A phone held sideways is not a tablet: no page enlargement (as on My Races) */
+@media (max-height: 500px) {
+  :global(body):has(.modern) { zoom: 1; }
+  .modern.modern [data-part="race-mode"]:not([data-sheet]) { height: calc(100dvh - 68px); min-height: 240px; }
+}

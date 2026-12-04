@@ -7,7 +7,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowUpDown, Bike, ChevronLeft, ChevronRight, Download, Eye, Heart, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import CloudRacesSection from "@/components/cloud/CloudRacesSection";
-import { dashStatus, isFiltering, type DashStatus } from "@/utils/raceDashboard";
+import { dashStatus, isFiltering } from "@/utils/raceDashboard";
 import { forgetOtherRace, listOtherRaces } from "../../share/otherRaces";
 import { useLiveAccount } from "../../live/useLiveAccount";
 import type { RaceListModel } from "../useRaceList";
@@ -15,16 +15,9 @@ import ModernRaceCard from "./ModernRaceCard";
 import styles from "./home.module.css";
 import "./fonts";
 
-const CHIPS: { key: DashStatus | null; label: string; i18n: string }[] = [
-  { key: null, label: "All", i18n: "main.all" },
-  { key: "live", label: "Live", i18n: "main.live" },
-  { key: "upcoming", label: "Upcoming", i18n: "main.upcoming" },
-  { key: "finished", label: "Finished", i18n: "main.finishedRaces" },
-];
-
 export default function ModernHome({ model }: { model: RaceListModel }) {
   const {
-    requestCreate, setShowDownload, showAll, setShowAll, search, setSearch, cycleSort, sortLabel,
+    setShowDownload, showAll, setShowAll, search, setSearch, cycleSort, sortLabel,
     showFavoritesOnly, setShowFavoritesOnly, dashFilter, applyFilter, setShowFilter, finishedShown, showMoreFinished,
     races, riderCounts, isEmpty, dash, allFiltered,
     handleToggleFavorite, handleDeleteRace, handleLoadDemo, loadingDemo,
@@ -57,6 +50,9 @@ export default function ModernHome({ model }: { model: RaceListModel }) {
   const onlyFinished = dashFilter.statuses.length === 1 && dashFilter.statuses[0] === "finished" && dash.finished.length > 0;
   const live = dash.active.filter((r) => dashStatus(r) === "live");
   const upcoming = dash.active.filter((r) => dashStatus(r) !== "live");
+  // Only past races: they start right under the search row, with no empty panel above them.
+  const onlyPast = dash.active.length === 0 && dash.finished.length > 0 && !isFiltering(dashFilter);
+  const seeAll = <button type="button" className={styles.link} onClick={() => setShowAll(true)}>{t("main.seeAll", "See All")}</button>;
   const card = (race: (typeof races)[number], variant: "card" | "row", removable = false) => (
     <ModernRaceCard
       key={race.uuid}
@@ -91,19 +87,9 @@ export default function ModernHome({ model }: { model: RaceListModel }) {
             <h2>{title}</h2>
             <p>{hint}</p>
             <div className={styles.heroActions}>
-              {kind === "organizer" && (
-                <button type="button" className={styles.primary} onClick={() => void requestCreate()}>
-                  <Plus aria-hidden="true" /> {t("main.createNew", "Create new race")}
-                </button>
-              )}
               <button type="button" className={styles.secondary} onClick={handleLoadDemo} disabled={loadingDemo}>
                 {loadingDemo ? "Loading..." : "▶ Try Demo Race"}
               </button>
-              {kind === "follower" && (
-                <button type="button" className={styles.secondary} onClick={() => void requestCreate()}>
-                  <Plus aria-hidden="true" /> {t("main.createNew", "Create new race")}
-                </button>
-              )}
             </div>
           </div>
         </section>
@@ -115,7 +101,6 @@ export default function ModernHome({ model }: { model: RaceListModel }) {
   return (
     <div className={styles.page}>
       <div className={styles.searchBar}>
-        <div className={styles.searchLayout}>
         <div className={styles.searchRow}>
           <label className={styles.search}>
             <Search aria-hidden="true" />
@@ -129,28 +114,15 @@ export default function ModernHome({ model }: { model: RaceListModel }) {
               data-testid="modern-search"
             />
           </label>
-          <button type="button" className={styles.tool} aria-pressed={showFavoritesOnly} onClick={() => setShowFavoritesOnly((v) => !v)} aria-label={t("main.showFavorites", "Show favorites")}>
+          <button type="button" className={styles.tool} aria-pressed={showFavoritesOnly} onClick={() => setShowFavoritesOnly((v) => !v)} aria-label={t("main.showFavorites", "Show favorites")} data-testid="modern-saved">
             <Heart aria-hidden="true" fill={showFavoritesOnly ? "currentColor" : "none"} />
-            <span>{t("main.saved", "Saved")}</span>
           </button>
+          {/* Status (live / upcoming / finished), year, month and name are all in this one popup. */}
           {!listView && (
             <button type="button" className={styles.tool} onClick={() => setShowFilter(true)} aria-label={t("main.filter", "Filter races")} data-testid="dash-filter-open" data-active={isFiltering(dashFilter) ? "true" : undefined}>
               <SlidersHorizontal aria-hidden="true" />
             </button>
           )}
-        </div>
-        {!listView && (
-          <div className={styles.chips}>
-            {CHIPS.map((c) => {
-              const on = c.key === null ? dashFilter.statuses.length === 0 : dashFilter.statuses.length === 1 && dashFilter.statuses[0] === c.key;
-              return (
-                <button key={c.label} type="button" className={styles.chip} aria-pressed={on} onClick={() => applyFilter({ ...dashFilter, statuses: c.key ? [c.key] : [] })}>
-                  {t(c.i18n, c.label)}
-                </button>
-              );
-            })}
-          </div>
-        )}
         </div>
       </div>
 
@@ -174,6 +146,7 @@ export default function ModernHome({ model }: { model: RaceListModel }) {
         </section>
       ) : (
         <>
+          {!onlyPast && (
           <section className={styles.section}>
             <div className={styles.heading}>
               <h2>{t("main.myRaces", "My Races")} <span>{races.length}</span></h2>
@@ -184,7 +157,7 @@ export default function ModernHome({ model }: { model: RaceListModel }) {
                     <button type="button" className={styles.tool} onClick={() => scrollLive(1)} aria-label={t("main.nextRace", "Next race")} data-testid="dash-next"><ChevronRight aria-hidden="true" /></button>
                   </div>
                 )}
-                <button type="button" className={styles.link} onClick={() => setShowAll(true)}>{t("main.seeAll", "See All")}</button>
+                {seeAll}
               </div>
             </div>
             <div className={styles.active} data-testid="dash-active">
@@ -196,25 +169,14 @@ export default function ModernHome({ model }: { model: RaceListModel }) {
             {dash.active.length === 0 && isFiltering(dashFilter) && !onlyFinished && (
               <p className={styles.none} data-testid="dash-active-empty">{t("main.noMatch", "No races match the filter")}</p>
             )}
-            {dash.active.length === 0 && !isFiltering(dashFilter) && (
-              <div className={styles.quiet} data-testid="dash-active-empty">
-                <div>
-                  <b>{t("main.noActive", "No live or upcoming races")}</b>
-                  {dash.finished.length > 0 && <span>{t("main.finishedBelow", "Your finished races are below.")}</span>}
-                </div>
-                {canCreate && (
-                  <button type="button" className={styles.primary} onClick={() => void requestCreate()}>
-                    <Plus aria-hidden="true" /> {t("main.createNew", "Create new race")}
-                  </button>
-                )}
-              </div>
-            )}
           </section>
+          )}
 
           {dash.finished.length > 0 && (
             <section className={styles.section} data-testid="dash-finished-section">
               <div className={styles.heading}>
                 <h2>{t("main.finishedRaces", "Finished")} <span>{dash.finished.length}</span></h2>
+                {onlyPast && seeAll}
               </div>
               <div className={styles.rows} data-testid="dash-finished">{dash.finished.slice(0, finishedShown).map((r) => card(r, "row"))}</div>
               {dash.finished.length > finishedShown && (

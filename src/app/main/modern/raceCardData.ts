@@ -35,9 +35,9 @@ export function racePhoto(image: string | null | undefined): string | null {
 }
 
 /** Day and month for the date plate ("12", "Dec"), or null when the stored date can't be read. */
-export function datePlate(date: string | undefined): { day: string; month: string } | null {
+export function datePlate(date: string | undefined): { day: string; month: string; year: number } | null {
   const t = parseRaceDate(date);
   if (!t) return null;
   const d = new Date(t);
-  return { day: String(d.getDate()).padStart(2, "0"), month: d.toLocaleDateString("en-GB", { month: "short" }) };
+  return { day: String(d.getDate()).padStart(2, "0"), month: d.toLocaleDateString("en-GB", { month: "short" }), year: d.getFullYear() };
 }

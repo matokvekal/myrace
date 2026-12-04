@@ -173,7 +173,9 @@ test.describe("Appearance: Classic and Modern", () => {
     await page.evaluate(() => localStorage.setItem("commissaire.appearance.v1", JSON.stringify({ state: { appearance: "modern" }, version: 0 })));
     await page.reload();
     const empty = page.locator('[data-empty="organizer"]');
-    await expect(empty.getByRole("button", { name: /Create new race/ })).toBeVisible();
+    // One Create control only: the header's +.
+    await expect(page.getByRole("button", { name: /Create new race/ })).toHaveCount(1);
+    await expect(page.getByTestId("modern-add")).toBeVisible();
     await expect(empty.getByRole("button", { name: /Try Demo Race/ })).toBeVisible();
 
     const put = (id: number, status: string) =>
@@ -195,16 +197,22 @@ test.describe("Appearance: Classic and Modern", () => {
         { id, status },
       );
 
-    // Only completed races: say so, offer Create, and still list them.
+    // Only completed races: they are listed straight away, with no empty panel and no second Create button.
     await put(1, "finished");
     await page.reload();
-    await expect(page.getByTestId("dash-active-empty")).toContainText("No live or upcoming races");
-    await expect(page.getByTestId("dash-active-empty").getByRole("button", { name: /Create new race/ })).toBeVisible();
     await expect(page.locator('[data-race="state-1"] [data-status="finished"]')).toBeVisible();
-    // Choosing "Finished" is not a failed search for running races.
-    await page.getByRole("button", { name: "Finished", exact: true }).click();
     await expect(page.getByTestId("dash-active-empty")).toHaveCount(0);
-    await page.getByRole("button", { name: "All", exact: true }).click();
+    await expect(page.getByRole("button", { name: /Create new race/ })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "See All" })).toBeVisible();
+    // Status filters live in the filter popup.
+    await expect(page.getByRole("button", { name: "Upcoming", exact: true })).toHaveCount(0);
+    await page.getByTestId("dash-filter-open").click();
+    await page.getByTestId("race-filter-finished").click();
+    await page.getByTestId("race-filter-close").click();
+    await expect(page.locator('[data-race="state-1"]')).toBeVisible();
+    await page.getByTestId("dash-filter-open").click();
+    await page.getByTestId("race-filter-clear").click();
+    await page.getByTestId("race-filter-close").click();
 
     await put(2, "running");
     await page.reload();
@@ -223,5 +231,28 @@ test.describe("Appearance: Classic and Modern", () => {
     await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
     await expect(page.getByRole("button", { name: "See All" })).toBeAttached();
     expect(await page.evaluate(() => localStorage.getItem("commissaire.appearance.v1"))).toContain("modern");
+  });
+
+  test("Download a Race: full width on a phone, compact and centred on wider screens, in both directions", async ({ page }) => {
+    await demoOnMain(page);
+    await switchTo(page, "modern");
+    const button = page.getByRole("button", { name: /Download a Race/ });
+    for (const dir of ["ltr", "rtl"]) {
+      for (const width of [320, 360, 390, 430, 700, 820, 1024, 1366, 1920]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.evaluate((d) => document.documentElement.setAttribute("dir", d), dir);
+        const box = await button.evaluate((el) => {
+          const own = el.getBoundingClientRect();
+          const section = el.parentElement!;
+          const outer = section.getBoundingClientRect();
+          const pad = parseFloat(getComputedStyle(section).paddingLeft);
+          return { left: own.left - outer.left - pad, right: outer.right - pad - own.right, width: own.width, room: outer.width - 2 * pad };
+        });
+        const at = `${dir} ${width}px`;
+        expect(Math.abs(box.left - box.right), at).toBeLessThan(2);
+        if (width < 500) expect(Math.abs(box.width - box.room), at).toBeLessThan(2);
+        else expect(box.width, at).toBeLessThan(460);
+      }
+    }
   });
 });

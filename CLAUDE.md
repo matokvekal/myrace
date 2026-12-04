@@ -492,7 +492,7 @@ still open).
 - **Status wording:** `utils/statusLabels.ts` — NOT STARTED / STANDING / RUNNING / FINISHED for race/wave status.
 - Tests: `server/test/db/judge-checkin-sync.test.ts`, `services/live/__tests__/raceCheckInSync.test.ts`.
 
-### Appearance: Classic | Modern (My Races + side menu only)
+### Appearance: Classic | Modern (My Races, side menu, race page)
 - Side menu → Appearance → Design. `stores/appearanceStore.ts` (localStorage `commissaire.appearance.v1`),
   default Classic; switching needs no reload and writes no race data.
 - ONE model for both: `main/useRaceList.ts` (list, filter, favourites, delete, create) and
@@ -504,6 +504,13 @@ still open).
   media queries don't see). Modern on touch tablets uses 1.25x; short screens (<=500px high) 1x. Drawer uses top/bottom, not vh.
 - Modern tokens: `main/modern/tokens.module.css` (light / dark / Sun). Keep solid ink on the metallic gradients.
 - Test: `tests/appearance.spec.ts`.
+- My Races cards (rc.24, owner-approved): one metal per status, no photo needed (`modern/card.module.css`); never plain
+  white or grey cards. Status filters live in the filter popup; the header + is the only Create control; Download a
+  Race is full width on phones, centred below the grid when wider.
+- Race page (rc.24): the SAME `WaveTimeline`, restyled through `data-part` attributes
+  (`raceMode/waveTimeline.modern.module.css`); card row heights live in `METRICS.modern` AND that CSS. CREATE header is
+  `race/[id]/modern/ModernRaceHeader`. The race card shows only real race fields (`raceInfo/useRaceFacts.ts`), in both
+  appearances: never add placeholder text. Test: `tests/race-appearance.spec.ts`.
 
 ### App version
 - Single source of truth: `src/app/version.json` (`{ version, date }`), imported

@@ -78,5 +78,8 @@
   "main.trialEmptyHint": "Elle apparaît ici une fois téléchargée.",
   "main.noOwnRaces": "Pas encore de course à vous",
   "main.noOwnRacesHint": "Les courses que vous suivez sont ci-dessus. Créez la vôtre ou essayez la démo.",
-  "main.finishedBelow": "Vos courses terminées sont ci-dessous."
+  "main.finishedBelow": "Vos courses terminées sont ci-dessous.",
+  "race.manager": "Directeur de course",
+  "race.rules": "Règlement",
+  "main.open": "Ouvrir"
 }

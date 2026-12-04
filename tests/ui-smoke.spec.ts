@@ -30,7 +30,8 @@ test.describe("UI smoke", () => {
   test("Schedule: open a rider, edit the name, see it update", async ({ page }) => {
     await loadDemoRace(page);
     await openTab(page, "Schedule");
-    await page.getByText(/\d+ riders/).first().click();
+    // The race card above the tabs also says "40 riders": skip it and open the first schedule group.
+    await page.getByText(/\d+ riders/).nth(1).click();
     await page.getByTitle("Rider details").first().click();
     await page.getByRole("button", { name: /^Edit$/ }).click();
     const first = page.getByPlaceholder("First name");

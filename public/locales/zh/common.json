@@ -78,5 +78,8 @@
   "main.trialEmptyHint": "下载完成后会显示在这里。",
   "main.noOwnRaces": "还没有自己的赛事",
   "main.noOwnRacesHint": "您关注的赛事在上方。创建赛事或试用演示。",
-  "main.finishedBelow": "已结束的赛事在下方。"
+  "main.finishedBelow": "已结束的赛事在下方。",
+  "race.manager": "赛事经理",
+  "race.rules": "规则",
+  "main.open": "打开"
 }

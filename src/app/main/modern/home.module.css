@@ -16,13 +16,13 @@
   position: sticky;
   top: 0;
   z-index: 15;
-  padding: 10px 16px;
+  padding: 7px 12px;
   background: var(--m-bg);
   border-bottom: 1px solid var(--m-line);
   container-type: inline-size;
 }
 
-.searchRow { display: flex; gap: 8px; }
+.searchRow { display: flex; gap: 6px; }
 
 .search {
   flex: 1;
@@ -30,7 +30,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 48px;
+  min-height: 44px;
   box-sizing: border-box;
   padding: 0 12px;
   background: var(--m-surface);
@@ -72,28 +72,12 @@
   text-transform: uppercase;
 }
 
+.searchRow .tool { min-width: 44px; min-height: 44px; padding: 0; }
+
 .tool[aria-pressed="true"],
 .tool[data-active="true"] { background: var(--m-accent); color: var(--m-on-accent); border-color: var(--m-accent); }
 
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-
-.chip {
-  flex: 1 0 auto;
-  min-height: 40px;
-  padding: 0 10px;
-  border: 1px solid var(--m-line);
-  border-radius: 999px;
-  background: var(--m-surface);
-  color: var(--m-ink);
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.chip[aria-pressed="true"] { background: var(--m-accent); color: var(--m-on-accent); border-color: var(--m-accent); }
-
-.section { padding: 18px 16px 0; display: flex; flex-direction: column; gap: 12px; container-type: inline-size; }
+.section { padding: 10px 12px 0; display: flex; flex-direction: column; gap: 9px; container-type: inline-size; }
 .heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .heading h2,
 .link { white-space: nowrap; }
@@ -121,7 +105,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 48px;
+  min-height: 40px;
   padding: 0 4px;
   border: 0;
   background: transparent;
@@ -135,7 +119,8 @@
 .listBar { display: flex; align-items: center; gap: 8px; }
 .listBar .link { margin-inline-end: auto; }
 .headingActions { display: flex; align-items: center; gap: 12px; }
-.nav { display: flex; gap: 8px; }
+.nav { display: flex; gap: 6px; }
+.nav .tool { min-width: 40px; min-height: 40px; padding: 0; }
 .active { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 
 /* Several races running at once: a swipe row, one card and a peek of the next. */
@@ -167,7 +152,6 @@
   /* Nothing scrolls sideways here, so the previous / next arrows are not needed. */
   .nav { display: none; }
   .others { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
-  .download { align-self: flex-start; min-width: 320px; }
 }
 
 .none { margin: 0; padding: 24px 8px; text-align: center; font-size: 16px; font-weight: 600; color: var(--m-ink-2); }
@@ -194,9 +178,12 @@
 .empty h2 { margin: 0; font: 700 36px var(--m-head); text-transform: uppercase; }
 .empty p { margin: 0 0 8px; font-size: 16px; color: var(--m-ink-2); }
 
+/* Phone: full width. Wider: compact and centred under the whole race grid. Icon and text are centred as one group. */
 .download {
   display: flex;
   align-items: center;
+  justify-content: center;
+  align-self: stretch;
   gap: 14px;
   min-height: 72px;
   padding: 12px 16px;
@@ -227,22 +214,9 @@
 .others a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 14px; color: inherit; text-decoration: none; }
 .others button { width: 52px; border: 0; background: transparent; color: inherit; }
 
-@container (min-width: 520px) {
-  .chip { flex: 0 0 auto; padding: 0 18px; }
-}
-
-/* Narrow phones: the heart alone, so the search field keeps its room. */
-@container (max-width: 400px) {
-  .searchRow .tool span { display: none; }
-  .searchRow .tool { padding: 0; }
-}
-
-/* Short screens (phone held sideways): search and filters share one line and scroll away with the page. */
+/* Short screens (phone held sideways): the search row scrolls away with the page. */
 @media (max-height: 500px) {
   .searchBar { position: static; padding-block: 6px; }
-  .searchLayout { display: flex; align-items: center; gap: 8px; }
-  .searchLayout .searchRow { flex: 1; min-width: 0; }
-  .searchLayout .chips { flex: none; margin-top: 0; }
   .section { padding-top: 8px; gap: 8px; }
 }
 
@@ -260,7 +234,6 @@
 /* Spacing out Hebrew letters hurts reading. */
 :global(html[dir="rtl"]) .page * { letter-spacing: 0; }
 /* Hebrew letters read smaller than Latin capitals at the same size. */
-:global(html[dir="rtl"]) .chip,
 :global(html[dir="rtl"]) .tool,
 :global(html[dir="rtl"]) .link,
 :global(html[dir="rtl"]) .heading h2 { font-size: 15px; }
@@ -312,24 +285,9 @@
 .hero p { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.45; }
 .heroActions { align-self: stretch; display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
 
-/* No race running or planned, above the finished ones. */
-.quiet {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 16px;
-  padding: 16px;
-  background: var(--m-silver);
-  color: var(--m-silver-ink);
-  border: 1px dashed var(--m-line);
-  border-radius: 16px;
-}
-
-.quiet div { flex: 1 1 220px; min-width: 0; }
-.quiet b { display: block; font: 700 24px/1.15 var(--m-head); text-transform: uppercase; }
-.quiet span { display: block; font-size: 15px; font-weight: 500; }
-.quiet .primary { width: auto; flex: 0 0 auto; padding: 0 22px; }
-@container (max-width: 400px) {
-  .quiet .primary { width: 100%; }
-}
 :global(html[dir="rtl"]) .heroIcon svg { transform: scaleX(-1); }
+
+/* After the base rules, so it wins on wider screens. */
+@container (min-width: 500px) {
+  .download { align-self: center; min-width: 320px; max-width: 100%; }
+}

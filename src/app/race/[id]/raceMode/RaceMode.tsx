@@ -215,7 +215,7 @@ const RaceMode: React.FC<Props> = ({ raceUuid, categories }) => {
   const deny = <p style={{ padding: 16 }}>Your role in this race does not include this screen.</p>;
 
   return (
-    <div className={styles.container}>
+    <div className={styles.container} data-part="race-mode" data-sheet={sheet ? "true" : undefined}>
       {/* The 24 h LIVE window is over and a wave is still running: finish it (never automatic) */}
       <LiveWindowWarning race={race ? { status: race.status, date: race.date, time: race.time, finalized: race.finalized } : undefined} categories={categories} onOpenWave={(w) => navigate(`/race/${raceUuid}/heat/${w}`)} />
       {/* Bib problems anywhere in the race, before anyone reaches Start */}
@@ -232,7 +232,7 @@ const RaceMode: React.FC<Props> = ({ raceUuid, categories }) => {
       />
 
       {/* Race day timeline: the main screen. A wave tap opens its bottom sheet. */}
-      <div className={`${styles.rdc} ${sheet ? styles.rdcWithSheet : ""}`}>
+      <div className={`${styles.rdc} ${sheet ? styles.rdcWithSheet : ""}`} data-part="rdc">
         <WaveTimeline
           schedule={schedule}
           states={waveStatusMap}

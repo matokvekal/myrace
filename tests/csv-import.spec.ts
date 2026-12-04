@@ -19,7 +19,8 @@ test.describe("CSV upload", () => {
       await page.getByTestId("rider-manage-btn").click();
       await page.getByRole("button", { name: "Edit Riders" }).click();
       await expect(page.getByPlaceholder(/Name or bib/i)).toBeVisible();
-      await expect(page.getByText(`${DEMO_RIDER_COUNT} riders`)).toBeVisible();
+      // The last one is the list's count; the race card above says the same number.
+      await expect(page.getByText(`${DEMO_RIDER_COUNT} riders`).last()).toBeVisible();
     });
 
     await test.step("upload the CSV file", async () => {
@@ -32,7 +33,7 @@ test.describe("CSV upload", () => {
 
     await test.step("riders were added", async () => {
       await expect(
-        page.getByText(`${DEMO_RIDER_COUNT + IMPORT_COUNT} riders`)
+        page.getByText(`${DEMO_RIDER_COUNT + IMPORT_COUNT} riders`).last()
       ).toBeVisible();
       // The imported riders now appear in the list (search by name to isolate).
       // Retried: the row count updates as soon as the import lands, but the list

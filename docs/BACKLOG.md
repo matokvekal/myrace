@@ -10,6 +10,7 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-002 | Project cleanup and documentation governance | MEDIUM | PENDING |
 | TASK-003 | Modern design for the remaining screens, one at a time | HIGH | IN_PROGRESS |
 | TASK-004 | Broadcast Studio: non-critical follow-ups (released in 1.2.1-rc.22) | LOW | PENDING |
+| TASK-005 | My Races Modern: production feedback and design-fidelity audit | HIGH | DONE |
 
 ---
 
@@ -128,3 +129,22 @@ None blocks the release. `main` at `140f10e` holds the Studio.
 8. Client unit tests can time out at full parallelism; they pass with fewer workers.
 9. CI on `main` is red since before rc.22: 3 Playwright TV tests (`live-motion`, `live-tracking`, `tv-row`).
 10. Independent QA review of Broadcast Studio (AGENTS.md) was not run.
+
+---
+
+## TASK-005: My Races Modern, production feedback (given 2026-12-04)
+
+- Status filter buttons move into the filter popup; "Saved" becomes a compact heart; search and icons on one row.
+- No large empty-state panel when completed races exist; no second Create button when the header has +.
+- The premium Metallic card is the default for ALL races, with no image needed: rich metallic gradients, CSS brushed
+  texture, strong typography, branded accents, date blocks, status indicators; no plain white or grey fallback.
+  Photos are optional. Completed cards compact, several columns on wide screens.
+- Fidelity audit against the approved Stitch Race Portal B, element by element: calendar date tile, branded top strip,
+  condensed type, compact badges, elegant heart, title/details separation, optional cover images.
+- Preserve Classic, filters, permissions and functionality.
+
+**Acceptance:** side-by-side comparison and preview shown to the owner. **No release before approval.**
+
+**DONE:** approved by the owner, with the Download a Race alignment fix (full width on phones, centred below the grid on
+wider screens, LTR and RTL); released with Screen 02 in 1.2.1-rc.24. Minor visual refinements may follow later.
+

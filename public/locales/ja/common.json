@@ -78,5 +78,8 @@
   "main.trialEmptyHint": "ダウンロードが完了すると表示されます。",
   "main.noOwnRaces": "自分のレースはまだありません",
   "main.noOwnRacesHint": "フォロー中のレースは上にあります。作成するかデモをお試しください。",
-  "main.finishedBelow": "終了したレースは下にあります。"
+  "main.finishedBelow": "終了したレースは下にあります。",
+  "race.manager": "レースマネージャー",
+  "race.rules": "規則",
+  "main.open": "開く"
 }

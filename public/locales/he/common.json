@@ -557,5 +557,8 @@
   "studio.status.draft": "טיוטה",
   "studio.status.published": "פורסם",
   "studio.title": "אולפן שידור",
-  "studio.unpublish": "ביטול פרסום"
+  "studio.unpublish": "ביטול פרסום",
+  "race.manager": "מנהל המרוץ",
+  "race.rules": "תקנון",
+  "main.open": "פתיחה"
 }

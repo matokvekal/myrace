@@ -57,12 +57,15 @@
   --m-shadow: 0 0 0 transparent;
 }
 
+/* A screen that must keep the app's own tablet zoom (the race page). */
+.keepAppZoom { }
+
 /* globals.css enlarges touch tablets 1.5-1.75x, which leaves room for one huge card. Modern keeps its text large
    already, so 1.25x is enough and cards sit side by side. A phone held sideways (short screen) is not enlarged. */
 @media (min-width: 700px) and (pointer: coarse) {
-  :global(body):has(.theme) { zoom: 1.25; }
+  :global(body):has(.theme:not(.keepAppZoom)) { zoom: 1.25; }
 }
 
 @media (max-height: 500px) {
-  :global(body):has(.theme) { zoom: 1; }
+  :global(body):has(.theme:not(.keepAppZoom)) { zoom: 1; }
 }

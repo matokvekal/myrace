@@ -27,7 +27,7 @@ const BibWarning: React.FC<Props> = ({ raceUuid, categories, riders, onFix }) =>
   if (warnings.length === 0) return null;
 
   return (
-    <div className={styles.banner} role="alert" data-testid="bib-warning">
+    <div className={styles.banner} data-part="bib-warning" role="alert" data-testid="bib-warning">
       <button type="button" className={styles.head} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         <AlertTriangle size={16} className={styles.icon} />
         <span className={styles.title}>

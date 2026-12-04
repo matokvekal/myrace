@@ -78,5 +78,8 @@
   "main.trialEmptyHint": "Es erscheint hier, sobald es geladen ist.",
   "main.noOwnRaces": "Noch keine eigenen Rennen",
   "main.noOwnRacesHint": "Ihre verfolgten Rennen stehen oben. Erstellen Sie ein eigenes oder testen Sie die Demo.",
-  "main.finishedBelow": "Ihre beendeten Rennen stehen unten."
+  "main.finishedBelow": "Ihre beendeten Rennen stehen unten.",
+  "race.manager": "Rennleiter",
+  "race.rules": "Reglement",
+  "main.open": "Öffnen"
 }

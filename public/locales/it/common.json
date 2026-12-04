@@ -78,5 +78,8 @@
   "main.trialEmptyHint": "Appare qui una volta scaricata.",
   "main.noOwnRaces": "Ancora nessuna gara tua",
   "main.noOwnRacesHint": "Le gare che segui sono sopra. Creane una o prova la demo.",
-  "main.finishedBelow": "Le gare concluse sono qui sotto."
+  "main.finishedBelow": "Le gare concluse sono qui sotto.",
+  "race.manager": "Direttore di gara",
+  "race.rules": "Regolamento",
+  "main.open": "Apri"
 }

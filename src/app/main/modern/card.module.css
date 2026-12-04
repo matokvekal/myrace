@@ -1,27 +1,95 @@
+/*
+ * MODERN race card (Race Portal B, Metallic Edition). One card for every status: podium strip, calendar date tile,
+ * condensed title, hairline, details. No photo is needed: each status has its own metal, brushed texture and artwork.
+ * A race's own picture, when it has one, lies behind the card under a scrim of the same metal.
+ */
 .card,
 .row {
+  --ink: #ffffff;
+  --metal: linear-gradient(135deg, #00296b 0%, #0047b3 48%, #00235c 100%);
+  --glow: rgba(0, 174, 239, 0.75);
+  --scrim: 0, 30, 82;
+  --edge: rgba(255, 255, 255, 0.22);
+  --disc: rgba(0, 0, 0, 0.34);
+  --fav: #ff7696;
   position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: var(--m-silver);
-  color: var(--m-silver-ink);
-  border: 1px solid var(--m-line);
-  box-shadow: var(--m-shadow), var(--m-sheen);
-  font-family: var(--m-body);
   overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  color: var(--ink);
+  font-family: var(--m-body);
+  background:
+    /* brushed metal: fine hairlines */
+    repeating-linear-gradient(100deg, rgba(255, 255, 255, 0.055) 0 1px, rgba(0, 0, 0, 0.04) 1px 2px, transparent 2px 4px),
+    /* light catching the top corner */
+    radial-gradient(75% 95% at 100% 0%, var(--glow), transparent 62%),
+    var(--metal);
+  box-shadow: 0 8px 20px -6px rgba(0, 25, 70, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
-.card { border-radius: 16px; }
-.row { border-radius: 12px; }
+/* Default artwork, drawn in CSS so it works offline: hill lines and a road */
+.card::after,
+.row::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  z-index: -1;
+  width: 78%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.2;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 120' preserveAspectRatio='xMaxYMax slice'%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.4'%3E%3Cpath d='M0 108L46 70l26 18 44-52 34 34 24-20 66 52'/%3E%3Cpath d='M0 118L52 88l30 14 40-38 32 26 28-16 58 36' opacity='.6'/%3E%3Cpath d='M150 120c8-22 44-20 40-40s-30-16-22-34' stroke-dasharray='5 5'/%3E%3C/g%3E%3C/svg%3E") bottom right / cover no-repeat;
+}
 
-.card[data-tone="live"],
-.row[data-tone="live"] { background: var(--m-blue); color: var(--m-blue-ink); border-color: transparent; }
-.card[data-tone="warn"],
-.row[data-tone="warn"] { background: var(--m-gold); color: var(--m-gold-ink); border-color: #8a6500; }
+/* ── One metal per status ── */
+.card[data-status="notStarted"],
+.row[data-status="notStarted"] {
+  --metal: linear-gradient(135deg, #063a4a 0%, #0b6178 48%, #042c39 100%);
+  --glow: rgba(64, 224, 208, 0.55);
+  --scrim: 4, 44, 57;
+}
 
-/* Without a photo the podium colours are the card's picture. */
-.card:not([data-photo])::before {
+.card[data-status="finished"],
+.row[data-status="finished"] {
+  --metal: linear-gradient(135deg, #1b2746 0%, #3a4f7d 48%, #111a31 100%);
+  --glow: rgba(150, 180, 255, 0.5);
+  --scrim: 17, 26, 49;
+}
+
+.card[data-status="final"],
+.row[data-status="final"] {
+  --metal: linear-gradient(135deg, #241b08 0%, #5c4712 48%, #17110a 100%);
+  --glow: rgba(255, 214, 102, 0.55);
+  --scrim: 29, 22, 8;
+  --edge: #c9a23a;
+}
+
+.card[data-status="unfinished"],
+.row[data-status="unfinished"] {
+  --ink: #221b00;
+  --metal: linear-gradient(135deg, #d9a31f 0%, #f7d873 48%, #c4900f 100%);
+  --glow: rgba(255, 255, 255, 0.65);
+  --scrim: 233, 187, 62;
+  --edge: #8a6500;
+  --disc: rgba(255, 255, 255, 0.5);
+  --fav: #bc004f;
+}
+
+.card[data-status="unfinished"]::after,
+.row[data-status="unfinished"]::after { filter: invert(1); }
+
+/* A running race is framed in the green of its badge */
+.card[data-status="running"],
+.row[data-status="running"] { box-shadow: 0 0 0 3px #19e36b, 0 8px 20px -6px rgba(0, 25, 70, 0.45); }
+
+/* Podium strip */
+.card::before,
+.row::before {
   content: "";
   height: 6px;
   flex: none;
@@ -38,150 +106,172 @@
   border-radius: inherit;
 }
 
-.open:focus-visible { outline: 3px solid var(--m-accent); outline-offset: -4px; }
+.open:focus-visible { outline: 3px solid #ffd600; outline-offset: -4px; }
 
-.photo { width: 100%; height: 128px; object-fit: cover; display: block; }
+/* The race's own picture, behind everything, darkened to the card's metal where the text is */
+.photo,
+.shade { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+.photo { object-fit: cover; }
+.shade { background: linear-gradient(180deg, rgba(var(--scrim), 0.2) 0%, rgba(var(--scrim), 0.88) 52%, rgba(var(--scrim), 0.97) 100%); }
+.card[data-photo]::after,
+.row[data-photo]::after { display: none; }
 
-.top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 10px 0 16px;
+.head { display: flex; align-items: flex-start; gap: 12px; padding: 10px 8px 9px 12px; min-width: 0; flex: 1; }
+:global(html[dir="rtl"]) .head { padding-inline: 12px 8px; }
+.card[data-photo] .head { padding-top: 62px; }
+
+/* ── Calendar tile ── */
+.plate {
+  flex: none;
+  width: 56px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #ffffff, #e9eef5);
+  color: #0b0f17;
+  text-align: center;
+  line-height: 1;
+  box-shadow: 0 4px 10px -2px rgba(0, 0, 0, 0.4);
 }
 
-.row .top { padding-top: 4px; padding-inline: 12px 4px; }
+.plate span {
+  display: block;
+  padding: 4px 0 3px;
+  background: #00aeef;
+  color: #00131f;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
 
+.plate b { display: block; padding: 4px 0 5px; font-family: var(--m-head); font-size: 34px; font-weight: 700; }
+.plate small { display: block; padding-bottom: 4px; margin-top: -3px; font-size: 10px; font-weight: 800; }
+.card[data-status="final"] .plate span,
+.row[data-status="final"] .plate span { background: #f4cb45; color: #171200; }
+
+.titleCol { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+
+/* ── Status badge ── */
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 28px;
+  gap: 5px;
+  height: 22px;
   box-sizing: border-box;
-  padding: 4px 12px;
+  padding: 0 9px;
   border-radius: 999px;
-  background: var(--m-surface);
-  color: var(--m-ink);
-  border: 1px solid var(--m-line);
-  font-size: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(0, 0, 0, 0.38);
+  color: #ffffff;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
 }
 
-.badge svg { width: 13px; height: 13px; }
-/* One solid colour per status, each with its own ink: readable on every card and in every theme. */
-.badge[data-status="running"] {
-  min-height: 32px;
-  background: #19e36b;
-  color: #00210d;
-  border: 2px solid #ffffff;
-  font-size: 13px;
+.badge.badge svg { width: 12px; height: 12px; }
+.badge[data-status="running"] { background: #19e36b; color: #00210d; border-color: #ffffff; }
+.badge[data-status="notStarted"] { background: #ffffff; color: #063a4a; border-color: #ffffff; }
+.badge[data-status="unfinished"] { background: #221b00; color: #f7d873; border-color: #221b00; }
+.badge[data-status="final"] { background: #f4cb45; color: #171200; border-color: #ffe9a3; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #00210d; }
+
+.name {
+  align-self: stretch;
+  margin: 0;
+  font-family: var(--m-head);
+  font-weight: 700;
+  font-size: 25px;
+  line-height: 1.05;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  text-align: start;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
-.badge[data-status="notStarted"] { background: #0a56a8; color: #ffffff; border-color: #0a56a8; }
-.badge[data-status="unfinished"] { background: #a33a00; color: #ffffff; border-color: #a33a00; }
-.badge[data-status="finished"] { background: #3a4658; color: #ffffff; border-color: #8b97a8; }
-.badge[data-status="final"] { background: #f4cb45; color: #171200; border-color: #7a5a00; }
+.card[data-status="unfinished"] .name,
+.row[data-status="unfinished"] .name { text-shadow: none; }
 
-/* A running race is also framed in the same green. */
-.card[data-tone="live"],
-.row[data-tone="live"] { box-shadow: 0 0 0 3px #19e36b, var(--m-shadow); }
-
-.dot { width: 10px; height: 10px; border-radius: 50%; background: #00210d; }
-
+/* ── Favourite / remove: a small disc inside a full-size touch target ── */
 .iconBtn {
   position: relative;
   z-index: 2;
-  min-width: 48px;
-  height: 48px;
+  flex: none;
+  min-width: 44px;
+  height: 44px;
+  margin-top: -6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0;
   border: 0;
-  border-radius: 999px;
   background: transparent;
-  color: inherit;
+  color: var(--ink);
   cursor: pointer;
 }
 
-.iconBtn svg { width: 22px; height: 22px; }
-
-/* A favourite is a filled heart on its own white disc: shape and fill, not colour alone. */
-.iconBtn[data-fav] svg {
-  width: 36px;
-  height: 36px;
-  padding: 7px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  background: #ffffff;
-  color: #b3004a;
-}
-
-.iconBtn[data-confirm] { background: #a3001f; color: #ffffff; padding: 0 12px; }
+.iconBtn.iconBtn svg { width: 34px; height: 34px; padding: 8px; box-sizing: border-box; border-radius: 50%; background: var(--disc); }
+.iconBtn.iconBtn[data-fav] svg { color: var(--fav); }
+.iconBtn[data-confirm] { margin-top: 0; height: 32px; border-radius: 999px; background: #a3001f; color: #ffffff; padding: 0 12px; }
 .confirm { font-size: 13px; font-weight: 800; }
 
-.main { flex: 1; display: flex; align-items: center; gap: 14px; padding: 8px 16px 10px; min-width: 0; }
-.row .main { padding: 0 14px; }
-
-.plate {
-  flex: none;
-  width: 62px;
-  padding: 6px 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  border-radius: 10px;
-  background: var(--m-surface);
-  color: var(--m-ink);
-  border: 1px solid var(--m-line);
-  line-height: 1;
-}
-
-.plate b { font-family: var(--m-head); font-size: 32px; font-weight: 700; }
-.plate span { font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
-
-.name {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-family: var(--m-head);
-  font-weight: 700;
-  font-size: 27px;
-  line-height: 1.08;
-  text-transform: uppercase;
-  overflow-wrap: anywhere;
-  text-align: start;
-}
-
-.row .name { font-family: var(--m-body); font-size: 18px; line-height: 1.3; text-transform: none; }
-
+/* ── Details, under their own hairline ── */
 .foot {
-  margin-top: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 16px 12px;
-  border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  margin: 0 12px;
+  padding: 7px 0 9px;
+  border-top: 1px solid color-mix(in srgb, currentColor 32%, transparent);
 }
 
-.row .foot { border-top: 0; padding: 4px 14px 12px; }
-
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 12px;
-  row-gap: 2px;
-  font-size: 15px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
+.meta { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 7px; row-gap: 2px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .meta b { font-weight: 800; }
-.go { flex: none; width: 22px; height: 22px; }
-:global(html[dir="rtl"]) .go { transform: scaleX(-1); }
+.meta > span + span::before { content: "·"; margin-inline-end: 7px; opacity: 0.7; }
+.go { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.go.go svg { width: 16px; height: 16px; }
+:global(html[dir="rtl"]) .go svg { transform: scaleX(-1); }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ── Compact form: past races and lists ── */
+.row .head { padding-block: 8px 7px; gap: 10px; }
+.row[data-photo] .head { padding-top: 26px; }
+.row .plate { width: 48px; }
+.row .plate b { font-size: 26px; padding: 3px 0 4px; }
+.row .plate span { font-size: 10px; padding: 3px 0 2px; }
+.row .titleCol { gap: 4px; }
+.row .name { font-size: 20px; }
+.row .badge { height: 19px; font-size: 10px; padding: 0 7px; }
+.row .foot { padding: 5px 0 7px; }
+.row .meta { font-size: 13px; }
+
+/* "Sun": flat solid colour, no texture or artwork */
+:global([data-theme="contrast"]) .card,
+:global([data-theme="contrast"]) .row { background: var(--flat, #00296b); box-shadow: none; border: 2px solid #000000; }
+:global([data-theme="contrast"]) .card::after,
+:global([data-theme="contrast"]) .row::after { display: none; }
+:global([data-theme="contrast"]) .card[data-status="running"],
+:global([data-theme="contrast"]) .row[data-status="running"] { box-shadow: 0 0 0 3px #00a046; }
+:global([data-theme="contrast"]) .card[data-status="notStarted"],
+:global([data-theme="contrast"]) .row[data-status="notStarted"] { --flat: #043442; }
+:global([data-theme="contrast"]) .card[data-status="finished"],
+:global([data-theme="contrast"]) .row[data-status="finished"] { --flat: #101a31; }
+:global([data-theme="contrast"]) .card[data-status="final"],
+:global([data-theme="contrast"]) .row[data-status="final"] { --flat: #2a2008; }
+:global([data-theme="contrast"]) .card[data-status="unfinished"],
+:global([data-theme="contrast"]) .row[data-status="unfinished"] { --flat: #ffd633; }
+
 :global(html[dir="rtl"]) .card *,
 :global(html[dir="rtl"]) .row * { letter-spacing: 0; }
+
+/* Narrow phones: a smaller tile and title, so a long name keeps whole words together */
+@container (max-width: 340px) {
+  .head { gap: 8px; padding-inline: 8px 4px; }
+  .plate { width: 46px; }
+  .plate b { font-size: 27px; }
+  .name { font-size: 21px; }
+  .row .name { font-size: 18px; }
+  .foot { margin-inline: 8px; }
+}
