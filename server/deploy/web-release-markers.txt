@@ -69,3 +69,7 @@ Broadcast Studio
 nav-studio
 studio-stop
 studio-preview
+# Appearance: Classic | Modern (My Races and side menu)
+modern-header
+modern-add
+commissaire.appearance.v1

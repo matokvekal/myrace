@@ -4,8 +4,9 @@
 `docs/BACKLOG.md` (tasks)
 
 ## Now: TASK-003, Screen 02 (Race page) design (IN_PROGRESS)
-- Screen 01 (TASK-001) **approved and committed locally** on `feature/stitch-ui-redesign`. Not pushed, not deployed.
-- `main` (rc.22, Broadcast Studio) merged into this branch; the Studio menu entry is in both Classic and Modern.
+- Screen 01 (TASK-001) **approved for release** and published in **1.2.1-rc.23** (web + API, migration 018), with
+  Broadcast Studio. Classic is the default. Deployment is the Linux agent's; this machine deploys nothing.
+- Screen 02 work continues on `feature/screen-02-race-page`.
 - Screen 02: three Stitch alternatives for the owner to choose from. **No Screen 02 code before a design is approved.**
 - Order of screens: `docs/ui-redesign/INVENTORY.md`. Approved Screen 01 designs: Stitch project "COMMISSAIRE APP UI"
   (`4899327763075244991`), exports in `docs/ui-redesign/01-home/stitch/approved/`.
