@@ -21,11 +21,11 @@ const field = () => Array.from({ length: 8 }, (_, i) => rider(`r${i}`, 100 + i, 
 const categories = [{ uuid: "c1", raceUuid: "r", name: "Elite", subCategory: null, laps: 5, startTime: "09:00", heat: 1, status: "running", startedAt: T0, color: "#e53935", ignored: false, importOrder: 1 }];
 const polling = { open: true, endsAt: Date.now() + 3_600_000, intervalMs: 10_000 };
 
-async function mock(page: Page, updates: unknown[][]) {
+async function mock(page: Page, updates: unknown[][], raceOver: Record<string, unknown> = {}) {
   let n = 0;
   await page.route(`${SERVER}/api/v1/**`, (r) => r.fulfill({ status: 401, json: { error: { code: "unauthorized" } } }));
   await page.route(`${SERVER}/api/v1/public/races/${TOKEN}`, (r) =>
-    r.fulfill({ json: { lastSeq: 5, serverTime: Date.now(), polling, race: { uuid: "R", name: "Motion Cup", date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date()), time: "00:00", location: "Ben Shemen", status: "running", lastSeq: 5 }, categories, riders: field() } }));
+    r.fulfill({ json: { lastSeq: 5, serverTime: Date.now(), polling, race: { uuid: "R", name: "Motion Cup", date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date()), time: "00:00", location: "Ben Shemen", status: "running", lastSeq: 5, ...raceOver }, categories, riders: field() } }));
   await page.route(`${SERVER}/api/v1/public/races/${TOKEN}/changes*`, (r) => {
     const riders = updates[n++];
     return r.fulfill({ json: riders ? { lastSeq: 5 + n, serverTime: Date.now(), polling, riders } : { lastSeq: 5 + n, serverTime: Date.now(), polling, unchanged: true } });
@@ -96,8 +96,12 @@ for (const vp of [{ name: "PC", width: 1280, height: 860 }, { name: "phone", wid
 test("TV broadcast: the mover glides on the board, no page scroll, rows never doubled", async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await mock(page, [[rider("r6", 106, [10, 20.6, 30])]]);
+  // The overall board exists only for formats with an overall classification; TV LIVE opens by category.
+  await mock(page, [[rider("r6", 106, [10, 20.6, 30])]], { type: "Road" });
   await page.goto(`/share/${TOKEN}?tab=live&view=tv`);
+  await expect(page.getByTestId("tv-cat-row").first()).toBeVisible();
+  await page.mouse.move(640, 360); // shows the auto-hiding TV controls
+  await page.getByTestId("tv-live-view").click();
   await expect(page.getByTestId("tv-row").first()).toBeVisible();
   const before = await page.getByTestId("tv-row").count();
   await expect(page.getByTestId("tv-row").first()).toHaveAttribute("aria-label", /^Position 1, bib 106/, { timeout: 25_000 }); // the 20 s LIVE poll

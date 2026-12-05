@@ -14,6 +14,7 @@ import { useAdCreatives } from "../../advertising/AdvertisingProvider";
 import { categoryResult, resultKind } from "../model/results";
 import { catVars, RiderName, u, zoomStyle } from "./parts";
 import { columnsFor, liveColumns, MAX_ROWS, nameWidth, panelBoxes, panelHeadHeight, rowPlan, zoomFor, type Shell } from "./shell";
+import { plateStyle } from "../../bibPlate";
 import styles from "./modern.module.css";
 
 const KIND_TEXT = { official: "Official", approved: "Approved", provisional: "Provisional" } as const;
@@ -23,7 +24,7 @@ const SPONSOR_H = 56;
 /** Narrower columns list riders 1–6 instead of drawing a cramped podium. */
 const PODIUM_MIN_W = 330;
 
-function Podium({ riders, time }: { riders: PublicRider[]; time: (r: PublicRider) => string }) {
+function Podium({ riders, time, color }: { riders: PublicRider[]; time: (r: PublicRider) => string; color: string | null | undefined }) {
   return (
     <div className={styles.podium} data-testid="tv-podium" aria-label="Podium">
       {PODIUM_ORDER.filter((i) => riders[i]).map((i) => {
@@ -34,13 +35,19 @@ function Podium({ riders, time }: { riders: PublicRider[]; time: (r: PublicRider
               <bdi>{r.firstName}</bdi>
               <b><bdi>{r.lastName}</bdi></b>
             </span>
-            <span className={styles.stepTime} dir="ltr">{r.bibNumber ?? "—"} · {time(r)}</span>
+            <span className={styles.stepTime} dir="ltr"><span className={styles.stepPlate} style={plateStyle(color)}>{r.bibNumber ?? "—"}</span>{time(r)}</span>
             <span className={styles.stepBlock}>{i + 1}</span>
           </div>
         );
       })}
     </div>
   );
+}
+
+/** A square plate in the category colour, as large as its column and row allow; four digits fit. */
+export function squarePlate(color: string | null | undefined, column: number, rowH: number): React.CSSProperties {
+  const side = Math.min(column, rowH - 6);
+  return { ...plateStyle(color), width: u(side), height: u(side), fontSize: u(Math.round(side * 0.38)) };
 }
 
 /** Time of a finisher; "-1 LAP" when classified behind in laps; the removal label for a removed rider. */
@@ -107,7 +114,7 @@ export function ResultsColumns({
                 {!podium && <span data-testid="tv-podium-pending">Podium after approval</span>}
               </span>
             </header>
-            {showPodium && <Podium riders={podium!} time={time} />}
+            {showPodium && <Podium riders={podium!} time={time} color={c.color} />}
             <ol className={styles.rows} aria-label={`${categoryLabel(c)} results`}>
               {rows.map((r) => (
                 <li
@@ -118,7 +125,7 @@ export function ResultsColumns({
                   data-testid="tv-result-row"
                 >
                   <span className={styles.posCell}><span className={styles.pos}>{isOutRider(r) ? "–" : r.position_category || "–"}</span></span>
-                  <span className={styles.bib}>{r.bibNumber ?? "—"}</span>
+                  <span className={`${styles.bib} ${styles.bibSquare}`} style={squarePlate(c.color, before[1], plan.rowH)} data-testid="tv-bib-plate">{r.bibNumber ?? "—"}</span>
                   <RiderName rider={r} stacked={cols.stacked} team={cols.team} width={name.width} base={name.base} />
                   <span className={`${styles.num} ${styles.gap}`} dir="ltr">{time(r)}</span>
                 </li>

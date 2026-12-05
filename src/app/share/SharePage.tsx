@@ -29,6 +29,7 @@ import { usePublicRaceFeed, type PublicRider } from "./usePublicRaceFeed";
 import { shareTabFromParam, type ShareTab } from "./publicRefresh";
 import { rememberOtherRace } from "./otherRaces";
 import styles from "./sharePage.module.css";
+import { plateStyle } from "./bibPlate";
 import { ridersByCategory, summarizeWaves, categoryKey as waveCategoryKey } from "./waves/activeWaves";
 import { ActiveWaveStrip } from "./waves/ActiveWaveStrip";
 import { useTicker } from "./waves/raceClock";
@@ -446,7 +447,7 @@ function ResultsTab({
                     <li className={`${styles.resultItem} ${medal}`}>
                       <button type="button" className={styles.resultRow} onClick={() => setOpenRider(open ? null : openId)} aria-expanded={open} data-testid="share-rider-row">
                         <span className={styles.place}>{out ? "–" : r.position_category ?? "–"}</span>
-                        <span className={styles.bib}>{r.bibNumber ?? "—"}</span>
+                        <span className={`${styles.bib} ${styles.bibPlate}`} style={plateStyle(c.color)} data-testid="share-bib-plate">{r.bibNumber ?? "—"}</span>
                         <span className={styles.riderMain}>
                           <span className={styles.name} dir="auto">{fullName(r)}</span>
                           <span className={styles.sub} dir="auto">{[r.team, `${r.lapsCounter ?? 0}${c.laps ? `/${c.laps}` : ""} laps`].filter(Boolean).join(" · ")}</span>

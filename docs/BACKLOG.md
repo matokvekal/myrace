@@ -18,6 +18,7 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-010 | COMMISSAIRE Training Simulator (full race + quick practice, isolated, offline) | MEDIUM | PENDING |
 | TASK-011 | Relay races (with RFID integration) | LOW | PENDING |
 | TASK-012 | Screen 04: START (Modern design); after the production review of 1.2.1-rc.26 | HIGH | PENDING |
+| TASK-013 | Race TV: dynamic sports priority, sidebar TOP 3 FINISHERS, category-colour BIB plates | HIGH | IN_PROGRESS |
 
 ---
 
@@ -295,3 +296,19 @@ given by the owner. RFID input itself belongs to the plugin architecture (TASK-0
 
 PENDING. Owner: "Do not start designing additional screens. After production deployment, we will review the application
 and continue with Screen 04 — START."
+
+---
+
+## TASK-013: Race TV sports priority and TOP 3 FINISHERS (given and approved 2026-12-04)
+
+Numbered TASK-006 in the Race TV session. Never published as rc.25; ships in **1.2.1-rc.26**. DONE once verified in production. Rules: `docs/race-tv/MODERN.md` "Sports priority". Ticker, rankings, official
+statuses, judging and manual views unchanged.
+
+Minor refinements the owner may ask for later (none requested yet):
+
+1. The TOP 5 screen appears at once, even while another category is on its last lap.
+2. The existing ticker says "winner on the line: … (provisional)", more definite than the sidebar.
+3. Public RESULTS still lists only approved categories before Finish Race; unapproved TOP 5 lists are on TV only.
+4. Full-screen breaks stay blocked while slower riders are still finishing.
+5. Classic has the rotation and TOP 5 screen, but no sidebar. Its footer note sits under the QR code (older).
+6. Not tried on real race data or a real TV.

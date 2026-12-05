@@ -103,7 +103,7 @@ for (const vp of [{ name: "PC", width: 1280, height: 860 }, { name: "phone", wid
       await mock(page, []);
       await page.addInitScript((t) => localStorage.setItem(`commissaire.myRiders.v1.${t}`, JSON.stringify(["r0"])), TOKEN);
       await page.goto(`/share/${TOKEN}?tab=live&view=tv`);
-      await expect(page.getByTestId("tv-row").first()).toBeVisible();
+      await expect(page.getByTestId("tv-cat-row").first()).toBeVisible(); // TV LIVE opens by category
       await expect(page.getByTestId("share-star")).toHaveCount(0);
     });
   });

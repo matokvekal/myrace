@@ -55,6 +55,8 @@ Rules in `broadcast/model/decided.ts`; nothing there ranks riders or changes dat
 - Pinned LIVE / RESULTS / RACE views are unchanged. RESULTS still publishes only approved categories before Finish Race.
 - **Modern sidebar, TOP 3 FINISHERS** (`modern/TopFinishers.tsx`): one settled category every 9 s in the side zone,
   taking turns with partners. A classification, never called a podium. The ticker is unchanged.
+- **RESULTS bib plates**: square, in the category colour (`share/bibPlate.ts`), on Race TV results screens (both
+  layouts) and the spectator RESULTS tab. LIVE and the app's own Results tab are unchanged.
 - Preview (development): `/share/demo?view=tv&sim=3&phase=finish&layout=modern&ads=demo&step=6`.
 
 ## Overall classification (both layouts)

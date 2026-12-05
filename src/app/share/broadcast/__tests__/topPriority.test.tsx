@@ -17,6 +17,7 @@ import { competitivePanels, decidedCategories, fightOf, topResultsList } from ".
 import { livePanels } from "../model/livePanels";
 import { DEFAULT_SCENES } from "../scenes/Scenes";
 import { resolveSettings } from "../settings";
+import { plateStyle } from "../../bibPlate";
 import { PartnerZone, SLOT_MS } from "../modern/Partners";
 import type { FinishersCard } from "../modern/TopFinishers";
 
@@ -123,6 +124,14 @@ describe("automatic rotation", () => {
     expect(resolveSettings({}, {}).topN).toBe(5);
     expect(resolveSettings({ top: "3" }, { topN: 10 }).topN).toBe(3);
     expect(resolveSettings({ top: "1" }, { topN: 99 }).topN).toBe(5);
+  });
+});
+
+describe("RESULTS bib plates", () => {
+  it("take the category colour, with the ink that reads on it", () => {
+    expect(plateStyle("#DC143C")).toEqual({ background: "#DC143C", color: "#FFFFFF" });
+    expect(plateStyle("#FFD700")).toEqual({ background: "#FFD700", color: "#000000" });
+    expect(plateStyle(null).color).toBe("#FFFFFF");
   });
 });
 

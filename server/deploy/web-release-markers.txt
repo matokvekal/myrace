@@ -83,3 +83,9 @@ commissaire.liveCardsStyle.v1
 input-plugins-btn
 rider-modal-more
 unknown-rider-btn
+# Race TV sports priority (1.2.1-rc.25)
+Top 3 finishers
+tv-top-finishers
+tv-top-results
+tv-bib-plate
+share-bib-plate

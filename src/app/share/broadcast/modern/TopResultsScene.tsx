@@ -9,7 +9,7 @@ import { resultKind } from "../model/results";
 import type { CategoryApprovalView } from "../../../../shared/race/approval";
 import { catVars, RiderName, u, zoomStyle } from "./parts";
 import { columnsFor, liveColumns, nameWidth, panelBoxes, panelHeadHeight, rowMinHeight, zoomFor, type Shell } from "./shell";
-import { resultTime } from "./ResultsScene";
+import { resultTime, squarePlate } from "./ResultsScene";
 import styles from "./modern.module.css";
 
 const KIND_TEXT = { official: "Official", approved: "Approved", provisional: "Provisional" } as const;
@@ -43,7 +43,7 @@ export function TopResultsScene({ fight, topN, approvals, official, shell }: { f
           {top.map((e) => (
             <li key={e.uuid} className={styles.row} style={{ gridTemplateColumns: grid, height: u(rowH) }} data-podium={e.position! <= 3 ? String(e.position) : undefined} data-testid="tv-top-row">
               <span className={styles.posCell}><span className={styles.pos}>{e.position}</span></span>
-              <span className={styles.bib}>{e.rider.bibNumber ?? "—"}</span>
+              <span className={`${styles.bib} ${styles.bibSquare}`} style={squarePlate(category.color, before[1], rowH)} data-testid="tv-bib-plate">{e.rider.bibNumber ?? "—"}</span>
               <RiderName rider={e.rider} stacked={cols.stacked} team={cols.team} width={name.width} base={name.base} />
               <span className={`${styles.num} ${styles.gap}`} dir="ltr">{resultTime(e.rider, winnerLaps, category.laps)}</span>
             </li>

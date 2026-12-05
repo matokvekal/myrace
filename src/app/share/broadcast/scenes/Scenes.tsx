@@ -17,6 +17,7 @@ import type { BroadcastSnapshot, SceneDefinition, SceneProps } from "../core/typ
 import { usePager } from "../useBroadcast";
 import { competitivePanels, DEFAULT_TOP_N, liveOpen, topResultsEligible, topResultsList } from "../model/decided";
 import { resultKind } from "../model/results";
+import { plateStyle } from "../../bibPlate";
 import styles from "../broadcast.module.css";
 
 const commonOf = (s: BroadcastSnapshot): BroadcastCommon => ({
@@ -105,7 +106,7 @@ export function WaveResults({ snapshot: s }: SceneProps) {
             <div className={styles.heroTitle} dir="auto">{categoryLabel(c)}</div>
             <ol className={`${styles.heroCats} ${styles.waveTop}`}>
               {top.map((r, i) => (
-                <li key={r.uuid}>{i + 1}. {r.bibNumber} <bdi>{r.firstName} {r.lastName}</bdi></li>
+                <li key={r.uuid}>{i + 1}. <span className={styles.listPlate} style={plateStyle(c.color)}>{r.bibNumber ?? "—"}</span> <bdi>{r.firstName} {r.lastName}</bdi></li>
               ))}
             </ol>
           </div>
@@ -131,7 +132,7 @@ export function TopResults({ snapshot: s }: SceneProps) {
         <div className={styles.heroTitle} dir="auto">{categoryLabel(f.category)}</div>
         <ol className={`${styles.heroCats} ${styles.waveTop} ${styles.topList}`} style={f.top.length > 5 ? { columns: 2 } : undefined}>
           {f.top.map((e) => (
-            <li key={e.uuid}>{e.position}. {e.rider.bibNumber} <bdi>{e.rider.firstName} {e.rider.lastName}</bdi></li>
+            <li key={e.uuid}>{e.position}. <span className={styles.listPlate} style={plateStyle(f.category.color)}>{e.rider.bibNumber ?? "—"}</span> <bdi>{e.rider.firstName} {e.rider.lastName}</bdi></li>
           ))}
         </ol>
       </div>

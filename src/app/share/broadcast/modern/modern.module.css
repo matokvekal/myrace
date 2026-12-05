@@ -414,3 +414,8 @@
   .layer, .marquee, .progress, .bumperMark, .partnerBody, .stripItems, .finishers, .row, .badge, .delta { animation: none !important; transition: none; }
   .wipe { display: none; }
 }
+
+/* RESULTS: square bib plates in the category colour; the colour and size come from the row (../../bibPlate.ts). */
+.bib.bibSquare { display: grid; place-items: center; padding: 0; border-radius: calc(3 * var(--u)); }
+.root .panel[data-tight="true"] .bib.bibSquare { padding: 0; }
+.stepPlate { display: inline-grid; place-items: center; min-width: 2.2em; height: 2.2em; margin-inline-end: 0.5em; padding-inline: 0.15em; vertical-align: middle; border-radius: calc(3 * var(--u)); font-weight: 800; }

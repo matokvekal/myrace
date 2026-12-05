@@ -768,3 +768,8 @@
 
 /* TOP N results: read from a distance; ten places still fit. */
 .heroCats.topList { font-size: clamp(20px, 4.2vh, 56px); line-height: 1.35; color: inherit; }
+
+/* RESULTS: square plates in the category colour (../bibPlate.ts). */
+.bib.bibPlate { display: inline-grid; place-items: center; width: 2.3em; height: 2.3em; min-width: 0; padding: 0; border-radius: 0.2em; font-size: 1em; }
+.stepMeta .bib.bibPlate { vertical-align: middle; margin-inline-end: 0.3em; }
+.listPlate { display: inline-grid; place-items: center; width: 2.1em; height: 2.1em; margin-block: 0.08em; vertical-align: middle; border-radius: 0.2em; font-size: 0.62em; font-weight: 850; font-variant-numeric: tabular-nums; }

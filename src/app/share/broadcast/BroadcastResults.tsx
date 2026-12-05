@@ -18,6 +18,7 @@ import { BroadcastFooter, chunk } from "./BroadcastPagination";
 import { headerStatus, type BroadcastCommon } from "./BroadcastLeaderboard";
 import { useFitRows, usePager } from "./useBroadcast";
 import { AdSlot } from "../advertising/AdSlot";
+import { plateStyle } from "../bibPlate";
 import styles from "./broadcast.module.css";
 
 /** Results pages turn faster than the other TV screens (the category list shows where we are). */
@@ -93,7 +94,7 @@ export function BroadcastResults(
                   </div>
                 );
               })()}
-              <Podium podium={current.podium} />
+              <Podium podium={current.podium} color={current.category.color} />
               <AdSlot placement="TV_RESULTS_SPONSOR" categoryUuid={current.category.uuid} className={styles.resultsSponsor} />
             </div>
             <div className={styles.board}>
@@ -104,7 +105,7 @@ export function BroadcastResults(
                 {current.rows.map((r) => (
                   <li key={r.uuid} className={styles.resultRow} data-podium={r.position_category && r.position_category <= 3 ? String(r.position_category) : undefined} data-testid="tv-result-row">
                     <span className={styles.pos}>{isOutRider(r) ? "–" : r.position_category || "–"}</span>
-                    <span className={styles.bibCell}><span className={styles.bib}>{r.bibNumber ?? "—"}</span></span>
+                    <span className={styles.bibCell}><span className={`${styles.bib} ${styles.bibPlate}`} style={plateStyle(current.category.color)} data-testid="tv-bib-plate">{r.bibNumber ?? "—"}</span></span>
                     <span className={styles.name} dir="auto">
                       <span className={styles.first}>{[r.firstName, r.middleName].filter(Boolean).join(" ")} </span>
                       <span className={styles.last}>{r.lastName}</span>
@@ -161,7 +162,7 @@ function CategoryList({ categories, currentUuid, approvals }: { categories: Shar
 
 const MEDAL = ["Gold", "Silver", "Bronze"];
 
-function Podium({ podium }: { podium: PublicRider[] | null }) {
+function Podium({ podium, color }: { podium: PublicRider[] | null; color: string | null | undefined }) {
   if (!podium) {
     return (
       <div className={styles.podiumWait} data-testid="tv-podium-pending">
@@ -182,7 +183,7 @@ function Podium({ podium }: { podium: PublicRider[] | null }) {
               <span className={styles.first}>{r.firstName}</span>
               <span className={styles.last}>{r.lastName}</span>
             </div>
-            <div className={styles.stepMeta}><span className={styles.bib}>{r.bibNumber ?? "—"}</span> {r.elapsedTimeFromStart ?? ""}</div>
+            <div className={styles.stepMeta}><span className={`${styles.bib} ${styles.bibPlate}`} style={plateStyle(color)}>{r.bibNumber ?? "—"}</span> {r.elapsedTimeFromStart ?? ""}</div>
             <div className={styles.stepBlock}>{i + 1}</div>
           </div>
         );
