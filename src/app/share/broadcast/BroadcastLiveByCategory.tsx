@@ -57,11 +57,12 @@ export function panelPages<T>(items: T[], max = MAX_PANELS): T[][] {
   return out;
 }
 
-export function BroadcastLiveByCategory(props: BroadcastCommon) {
+/** `panels`: automatic mode's choice (categories still open, closest to the finish first). Without it, all of them. */
+export function BroadcastLiveByCategory(props: BroadcastCommon & { panels?: Panel[] }) {
   const { race, waves, categoriesByKey, clockOffsetMs, freshness, updatedAt, raceFinished } = props;
   const active = useMemo(() => activeWaves(waves), [waves]);
 
-  const panels: Panel[] = useMemo(() => livePanels(active, categoriesByKey), [active, categoriesByKey]);
+  const panels: Panel[] = useMemo(() => props.panels ?? livePanels(active, categoriesByKey), [props.panels, active, categoriesByKey]);
 
   const tablet = useTabletTv();
   const portrait = usePortrait();

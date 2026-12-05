@@ -13,6 +13,7 @@ import { buildSnapshot, type SnapshotInput } from "./snapshot";
 import { buildTicker } from "./ticker";
 import { useAired, useProtection, useStudio } from "../../studio/context";
 import { DEFAULT_SCENES } from "../scenes/Scenes";
+import { useTopAnnouncement } from "./useTopAnnouncement";
 import styles from "../broadcast.module.css";
 import type { BroadcastConfig, SceneDefinition, SceneId } from "./types";
 
@@ -22,11 +23,15 @@ import type { BroadcastConfig, SceneDefinition, SceneId } from "./types";
  */
 export function AutoBroadcast({ input, config = DEFAULT_BROADCAST_CONFIG, scenes = DEFAULT_SCENES }: { input: SnapshotInput; config?: BroadcastConfig; scenes?: SceneDefinition[] }) {
   const fresh = useMemo(() => buildSnapshot(input, Date.now()), [input]);
-  const snapshot = useLastGood(fresh);
+  const base = useLastGood(fresh);
+  const announce = useTopAnnouncement(base, config.dwellMs.topResults, true);
+  const snapshot = useMemo(() => ({ ...base, announce }), [base, announce]);
   // The scene on air tells how many pages it has; the engine airs them all before moving on.
   const [reported, setReported] = useState<{ id: SceneId; count: number; ms: number } | null>(null);
   const { current, page, onSceneError } = useBroadcastEngine(snapshot, config, scenes, {
     pagesOf: (id) => (reported?.id === id ? reported : undefined),
+    // A category just settled: its TOP N takes the screen once, then the rotation carries on where it was.
+    arrange: (list) => (announce ? ["topResults"] : list),
   });
   const report = useCallback(
     (count: number, ms: number) => setReported((r) => (r?.id === current && r.count === count && r.ms === ms ? r : { id: current, count, ms })),
@@ -41,7 +46,7 @@ export function AutoBroadcast({ input, config = DEFAULT_BROADCAST_CONFIG, scenes
   // data underneath, so the race returns with fresh standings, never a frozen snapshot.
   const protectedMoment = useProtection(snapshot);
   const studio = useStudio();
-  const interlude = useInterlude({ phase: snapshot.phase, runningWaves: snapshot.activeWaves.map((w) => w.key).join(","), blocked: protectedMoment != null, force: studio.force === "break" });
+  const interlude = useInterlude({ phase: snapshot.phase, runningWaves: snapshot.activeWaves.map((w) => w.key).join(","), blocked: protectedMoment != null || announce != null, force: studio.force === "break" });
   const airingAd = interlude.state.stage === "ad" ? (interlude.state.creative?.campaignId ?? null) : null;
   useAired(studio.payload?.ads.some((a) => a.id === airingAd) ? airingAd : null, "break");
   const sting = useSceneSting(scene?.id ?? null, config.sceneSting);

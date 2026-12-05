@@ -16,6 +16,7 @@ export interface SnapshotInput {
   clockOffsetMs: number;
   freshness: FeedFreshness;
   updatedAt: number | null;
+  topN?: number;
 }
 
 /** Where the race stands, from the public data only (never inferred from a rider's position or laps). */
@@ -50,6 +51,7 @@ export function buildSnapshot(input: SnapshotInput, now: number): BroadcastSnaps
     clockOffsetMs: input.clockOffsetMs,
     freshness: input.freshness,
     updatedAt: input.updatedAt,
+    topN: input.topN,
     now,
   };
 }

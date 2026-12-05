@@ -321,6 +321,30 @@
 .raceFacts dt { font-family: var(--font-head); font-size: calc(11 * var(--u)); letter-spacing: 0.16em; text-transform: uppercase; color: var(--tv-ink-2); }
 .raceFacts dd { font-family: var(--font-mono); font-size: calc(30 * var(--u)); font-weight: 700; }
 
+/* TOP 3 FINISHERS: shares the side zone with the partners. */
+.finishers { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: calc(8 * var(--u)); padding: calc(10 * var(--u)); overflow: hidden; border-top: calc(8 * var(--u)) solid var(--cat); animation: modernFade 0.6s ease-out both; }
+.finishersTitle { font-family: var(--font-head); font-size: calc(14 * var(--u)); font-weight: 700; letter-spacing: 0.1em; text-align: center; text-transform: uppercase; color: var(--tv-ink); white-space: nowrap; }
+.finishersCat { padding: calc(5 * var(--u)) calc(8 * var(--u)); border-radius: calc(4 * var(--u)); background: var(--cat); color: var(--cat-ink); font-family: var(--font-head); font-size: calc(17 * var(--u)); font-weight: 700; text-align: center; line-height: 1.15; }
+.finishers .kind { align-self: center; }
+.finishers ol { display: flex; flex-direction: column; gap: calc(6 * var(--u)); min-height: 0; }
+.finishers li { display: flex; align-items: center; gap: calc(9 * var(--u)); min-width: 0; padding: calc(5 * var(--u)) calc(6 * var(--u)); background: var(--tv-s3); border: 2px solid var(--tv-edge); border-radius: calc(5 * var(--u)); }
+.finisherPos { flex-shrink: 0; display: grid; place-items: center; width: calc(34 * var(--u)); height: calc(34 * var(--u)); border-radius: 50%; background: var(--tv-gold); color: #000; font-family: var(--font-mono); font-size: calc(19 * var(--u)); font-weight: 700; }
+.finishers li[data-place="2"] .finisherPos { background: var(--tv-silver); }
+.finishers li[data-place="3"] .finisherPos { background: var(--tv-bronze); }
+.finisherName { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.finisherName b { font-size: calc(17 * var(--u)); color: var(--tv-strong); overflow-wrap: anywhere; }
+.finisherName > span { display: flex; gap: calc(6 * var(--u)); font-size: calc(13 * var(--u)); color: var(--tv-ink-2); white-space: nowrap; overflow: hidden; }
+.finisherName i { font-style: normal; font-family: var(--font-mono); }
+/* The narrower side column of smaller screens: the surname stays whole. */
+.root:not([data-tier="tv"]) .finishers { gap: calc(5 * var(--u)); padding: calc(7 * var(--u)) calc(5 * var(--u)); }
+.root:not([data-tier="tv"]) .finishers ol { gap: calc(4 * var(--u)); }
+.root:not([data-tier="tv"]) .finishers li { gap: calc(5 * var(--u)); padding: calc(3 * var(--u)) calc(4 * var(--u)); }
+.root:not([data-tier="tv"]) .finisherPos { width: calc(22 * var(--u)); height: calc(22 * var(--u)); font-size: calc(14 * var(--u)); }
+.root:not([data-tier="tv"]) .finisherName b { font-size: calc(14 * var(--u)); }
+.root:not([data-tier="tv"]) .finisherName > span { font-size: calc(11 * var(--u)); gap: calc(4 * var(--u)); }
+.root:not([data-tier="tv"]) .finishersTitle { font-size: calc(12 * var(--u)); letter-spacing: 0.06em; }
+.root:not([data-tier="tv"]) .finishersCat { font-size: calc(14 * var(--u)); }
+
 /* ---- zone 2: partner strip above the ticker ---------------------------------- */
 .stripArea { grid-area: strip; min-height: 0; overflow: hidden; }
 .strip { display: flex; align-items: center; gap: calc(28 * var(--u)); height: 100%; padding: 0 var(--gap); background: var(--tv-s1); border-top: 2px solid var(--tv-edge); --ad-max-h: calc(54 * var(--u)); font-size: calc(19 * var(--u)); }
@@ -384,9 +408,9 @@
 @keyframes modernProgress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes modernWipe { from { transform: translateX(0); } to { transform: translateX(101%); } }
 
-.root[data-motion="off"] :is(.layer, .bumperMark, .partnerBody, .stripItems) { animation: none; }
+.root[data-motion="off"] :is(.layer, .bumperMark, .partnerBody, .stripItems, .finishers) { animation: none; }
 .root[data-motion="off"] .wipe { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .layer, .marquee, .progress, .bumperMark, .partnerBody, .stripItems, .row, .badge, .delta { animation: none !important; transition: none; }
+  .layer, .marquee, .progress, .bumperMark, .partnerBody, .stripItems, .finishers, .row, .badge, .delta { animation: none !important; transition: none; }
   .wipe { display: none; }
 }

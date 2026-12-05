@@ -765,3 +765,6 @@
 .catListOk { color: var(--tv-green); font-weight: 800; }
 .catListItem[data-current="true"] .catListOk { color: #1d1404; }
 @media (prefers-reduced-motion: reduce) { .catListItem { transition: none; } .catListItems { scroll-behavior: auto; } }
+
+/* TOP N results: read from a distance; ten places still fit. */
+.heroCats.topList { font-size: clamp(20px, 4.2vh, 56px); line-height: 1.35; color: inherit; }

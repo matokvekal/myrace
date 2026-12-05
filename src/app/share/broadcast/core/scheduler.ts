@@ -2,13 +2,14 @@ import type { BroadcastConfig, BroadcastPhase, BroadcastSnapshot, SceneDefinitio
 
 /**
  * The order scenes air in, per phase. LIVE standings gets the largest share while a wave is on course (it appears
- * between every other scene). A scene only airs when it is eligible AND not switched off AND has not failed this
+ * between every other scene). A category whose top N is settled leaves LIVE; when none is left to fight for, LIVE gives way
+ * to the TOP N results (model/decided.ts). A scene only airs when it is eligible AND not switched off AND has not failed this
  * round; the overview is always eligible, so the playlist is never empty (and a static card is the last resort).
  */
 export const PHASE_ORDER: Record<BroadcastPhase, SceneId[]> = {
   before: ["beforeRace", "comingUpNext", "raceOverview"],
-  running: ["liveStandings", "comingUpNext", "liveStandings", "waveResults", "liveStandings", "raceOverview"],
-  between: ["waveResults", "comingUpNext", "raceOverview"],
+  running: ["liveStandings", "comingUpNext", "liveStandings", "topResults", "waveResults", "liveStandings", "raceOverview"],
+  between: ["topResults", "waveResults", "comingUpNext", "raceOverview"],
   finished: ["finalResults", "raceOverview"],
 };
 

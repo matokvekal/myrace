@@ -3,7 +3,8 @@
  * no real race). Loaded only behind `import.meta.env.DEV`, so production builds don't contain it.
  *
  *   sim=1|3|6|9          number of categories
- *   phase=live|before|between|finished
+ *   phase=live|finish|before|between|finished
+ *   top=5                places a category is fought for
  *   step=7               seconds between simulated line crossings (ranking changes)
  *   at=3                 freeze at one step
  *   layout=, theme=, animation=, tab=, spotlight=, ads=demo — the normal TV parameters
@@ -15,9 +16,9 @@ import { shareTabFromParam } from "../../publicRefresh";
 import { categoryKey, ridersByCategory, summarizeWaves } from "../../waves/activeWaves";
 import { BroadcastView } from "../BroadcastView";
 import { phaseOf } from "../core/snapshot";
-import { SIM_STEPS, simRace, type SimPhase } from "./simData";
+import { finishSteps, SIM_STEPS, simRace, type SimPhase } from "./simData";
 
-const PHASES: SimPhase[] = ["live", "before", "between", "finished"];
+const PHASES: SimPhase[] = ["live", "finish", "before", "between", "finished"];
 
 export default function Simulator() {
   const [params, setParams] = useSearchParams();
@@ -33,8 +34,9 @@ export default function Simulator() {
     const t = setInterval(() => setTick((n) => n + 1), stepMs);
     return () => clearInterval(t);
   }, [stepMs, frozen]);
-  const step = frozen ?? tick % SIM_STEPS;
-  const run = frozen != null ? 0 : Math.floor(tick / SIM_STEPS);
+  const length = phase === "finish" ? finishSteps(count) : SIM_STEPS;
+  const step = frozen ?? tick % length;
+  const run = frozen != null ? 0 : Math.floor(tick / length);
 
   const data = useMemo(() => simRace(count, phase, step, origin, run), [count, phase, step, origin, run]);
   const waves = useMemo(() => summarizeWaves(data.categories, ridersByCategory(data.riders)), [data]);
@@ -56,6 +58,7 @@ export default function Simulator() {
         layout={params.get("layout")}
         spotlight={params.get("spotlight")}
         animation={params.get("animation")}
+        top={params.get("top")}
         onLinkParam={setParam}
         speed={Number(params.get("tvspeed")) || 1}
         race={data.race}

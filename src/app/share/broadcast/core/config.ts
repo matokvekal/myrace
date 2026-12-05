@@ -15,6 +15,7 @@ export const DEFAULT_BROADCAST_CONFIG: BroadcastConfig = {
     finalResults: 25_000,
     raceOverview: 12_000,
     riderSpotlight: 10_000,
+    topResults: 10_000,
     fallback: 10_000,
   },
   disabled: [],

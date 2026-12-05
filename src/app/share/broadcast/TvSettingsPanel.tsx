@@ -43,6 +43,14 @@ export function TvSettingsPanel({ settings, onChange, onClose }: { settings: TvS
         </select>
       </label>
       <label>
+        Top results
+        <select value={settings.topN} onChange={(e) => onChange({ topN: Number(e.target.value) })} data-testid="tv-set-top">
+          {[...new Set([3, 5, 10, settings.topN])].sort((a, b) => a - b).map((n) => (
+            <option key={n} value={n}>Top {n}</option>
+          ))}
+        </select>
+      </label>
+      <label>
         Transitions
         <input type="checkbox" checked={settings.transitions} onChange={(e) => onChange({ transitions: e.target.checked })} data-testid="tv-set-transitions" />
       </label>

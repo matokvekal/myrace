@@ -50,6 +50,10 @@
 - Careful: `.env.development.local` points `npm run dev` at the **real cloud** API. Preview and test with
   `VITE_SERVER_URL=` and `DEV_API_PROXY=` empty.
 
+## Race TV sports priority + sidebar TOP 3 FINISHERS: release 1.2.1-rc.25 (web only), 2026-12-04
+TASK-006, owner-approved. Automatic Race TV only; no server change or migration. Rules: `docs/race-tv/MODERN.md`
+"Sports priority". Deployment is the Linux agent's.
+
 The sections below describe earlier releases (the latest released build is newer than they say; see
 `src/app/version.json`).
 

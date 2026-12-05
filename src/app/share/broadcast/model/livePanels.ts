@@ -14,6 +14,8 @@ export interface LivePanel {
   /** Riders who crossed the line at least once (have a position). */
   racing: number;
   total: number;
+  /** Set by automatic mode (model/decided.ts): on the last lap or finishing. */
+  finishing?: boolean;
 }
 
 export function livePanels(active: WaveSummary[], categoriesByKey: Map<string, SharedCategory>): LivePanel[] {

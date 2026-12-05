@@ -11,7 +11,7 @@ import type { PublicRider } from "../../usePublicRaceFeed";
 import type { WaveSummary } from "../../waves/activeWaves";
 import type { BumperSpec } from "../../branding/types";
 
-export type SceneId = "beforeRace" | "comingUpNext" | "liveStandings" | "waveResults" | "finalResults" | "raceOverview" | "riderSpotlight" | "fallback";
+export type SceneId = "beforeRace" | "comingUpNext" | "liveStandings" | "waveResults" | "finalResults" | "raceOverview" | "riderSpotlight" | "topResults" | "fallback";
 
 /** Where the race stands: nothing started, a wave on course, between waves, or finished (Finish Race). */
 export type BroadcastPhase = "before" | "running" | "between" | "finished";
@@ -32,6 +32,10 @@ export interface BroadcastSnapshot {
   clockOffsetMs: number;
   freshness: FeedFreshness;
   updatedAt: number | null;
+  /** Places that decide whether a category is still a fight (model/decided.ts); default 5. */
+  topN?: number;
+  /** Automatic mode: the category whose TOP N presentation is on air. */
+  announce?: string | null;
   /** Epoch ms the snapshot was taken at. */
   now: number;
 }

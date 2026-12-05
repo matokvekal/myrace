@@ -5,6 +5,7 @@
 import { resolveTheme } from "./core/themes";
 import { withConfig } from "./core/config";
 import type { BroadcastConfig } from "./core/types";
+import { DEFAULT_TOP_N, MAX_TOP_N, MIN_TOP_N } from "./model/decided";
 
 export type LayoutId = "classic" | "modern";
 export type Pace = "relaxed" | "normal" | "brisk";
@@ -19,10 +20,12 @@ export interface TvSettings {
   pace: Pace;
   transitions: boolean;
   spotlight: boolean;
+  /** Places a category is fought for; once settled it leaves the automatic LIVE rotation. */
+  topN: number;
 }
 
 export const TV_SETTINGS_KEY = "commissaire.tvSettings.v1";
-export const DEFAULT_TV_SETTINGS: TvSettings = { layout: "classic", theme: "default", animation: "smooth", pace: "normal", transitions: true, spotlight: false };
+export const DEFAULT_TV_SETTINGS: TvSettings = { layout: "classic", theme: "default", animation: "smooth", pace: "normal", transitions: true, spotlight: false, topN: DEFAULT_TOP_N };
 export const PACE_FACTOR: Record<Pace, number> = { relaxed: 1.5, normal: 1, brisk: 0.75 };
 
 export function loadStoredSettings(): Partial<TvSettings> {
@@ -47,7 +50,10 @@ export interface TvLinkParams {
   theme?: string | null;
   animation?: string | null;
   spotlight?: string | null;
+  top?: string | null;
 }
+
+const topNOf = (v: unknown) => (Number.isInteger(Number(v)) && Number(v) >= MIN_TOP_N && Number(v) <= MAX_TOP_N ? Number(v) : null);
 
 export function resolveSettings(link: TvLinkParams, stored: Partial<TvSettings> = {}): TvSettings {
   const layout = (link.layout ?? stored.layout) === "modern" ? "modern" : "classic";
@@ -59,6 +65,7 @@ export function resolveSettings(link: TvLinkParams, stored: Partial<TvSettings> 
     pace,
     transitions: stored.transitions !== false,
     spotlight: link.spotlight ? link.spotlight !== "off" : stored.spotlight === true,
+    topN: topNOf(link.top) ?? topNOf(stored.topN) ?? DEFAULT_TOP_N,
   };
 }
 

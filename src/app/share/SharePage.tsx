@@ -232,6 +232,7 @@ function SpectatorRace({ token, adSource }: { token: string; adSource: ReturnTyp
         layout={params.get("layout")}
         spotlight={params.get("spotlight")}
         animation={params.get("animation")}
+        top={params.get("top")}
         onLinkParam={(key, value) =>
           setParams((p) => {
             const n = new URLSearchParams(p);
