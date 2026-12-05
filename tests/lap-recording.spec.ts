@@ -107,7 +107,7 @@ test.describe("Lap recording core", () => {
 
     // ── Undo restores the previous lap count ────────────────────────────────
     await card(page, bib).dblclick();
-    await expect(page.getByText("Note / Comment")).toBeVisible();
+    await expect(page.getByTestId("rider-modal")).toBeVisible();
     await page.getByRole("button", { name: /Revert Last Lap/ }).click();
     await expect(card(page, bib)).toHaveAttribute("data-laps", new RegExp(`^${before + 1}/`));
   });
@@ -177,7 +177,7 @@ test.describe("Lap recording core", () => {
 
     // Revert Last Lap while the card is still waiting to move.
     await card(page, bib).dblclick();
-    await expect(page.getByText("Note / Comment")).toBeVisible();
+    await expect(page.getByTestId("rider-modal")).toBeVisible();
     await page.getByRole("button", { name: /Revert Last Lap/ }).click();
     await expect(card(page, bib)).not.toHaveAttribute("data-recorded", "true");
 
@@ -276,14 +276,14 @@ test.describe("Lap recording core", () => {
 
     const dnfBib = await anyRacingBib(page);
     await card(page, dnfBib).dblclick();
-    await expect(page.getByText("Note / Comment")).toBeVisible();
+    await expect(page.getByTestId("rider-modal")).toBeVisible();
     await page.getByRole("button", { name: "DNF", exact: true }).click();
     await expect(card(page, dnfBib)).toHaveCount(0);
     await expect(finished(page, dnfBib)).toHaveAttribute("data-status", "DNF");
 
     const dsqBib = await anyRacingBib(page);
     await card(page, dsqBib).dblclick();
-    await expect(page.getByText("Note / Comment")).toBeVisible();
+    await expect(page.getByTestId("rider-modal")).toBeVisible();
     await page.getByRole("button", { name: "DSQ", exact: true }).click();
     await expect(card(page, dsqBib)).toHaveCount(0);
     await expect(finished(page, dsqBib)).toHaveAttribute("data-status", "DSQ");

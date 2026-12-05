@@ -15,6 +15,9 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-007 | Schedule empty state: never an empty page (Classic and Modern); built, ships with the next release | MEDIUM | IN_PROGRESS |
 | TASK-008 | LIVE rider registration screens: study, document, design (critical) | HIGH | IN_PROGRESS |
 | TASK-009 | Open Plugin Architecture and Input SDK (future; proposal documented, not implemented) | LOW | PENDING |
+| TASK-010 | COMMISSAIRE Training Simulator (full race + quick practice, isolated, offline) | MEDIUM | PENDING |
+| TASK-011 | Relay races (with RFID integration) | LOW | PENDING |
+| TASK-012 | Screen 04: START (Modern design); after the production review of 1.2.1-rc.26 | HIGH | PENDING |
 
 ---
 
@@ -222,6 +225,10 @@ Classic and Modern, even with no riders imported and no waves configured:
 
 ## TASK-008: LIVE rider registration screens (given 2026-12-04)
 
+**Final brief (owner, 2026-12-05):** `docs/ui-redesign/05-live/FINAL-REQUIREMENTS.md` (verbatim, replaces earlier partial
+requirements where they differ). Approved visual reference: `docs/ui-redesign/05-live/approved/`. IN_PROGRESS: faithful
+A/B/C, keypad, Joker, Plugins menu, rider window, known fixes, tests. No publish/deploy before review.
+
 **Order (owner, 2026-12-04):** next after the Check-In + Schedule release, **before Screen 04**. Study every existing
 keyboard and button variant before the Stitch proposals. No LIVE redesign code before the owner approves a design.
 
@@ -273,3 +280,18 @@ registration, voice recognition, camera recognition, RFID, chip timing systems, 
 Principles: standardized, versioned rider input events; shared validation and deduplication; offline-first; device
 identification and health monitoring; plugin permissions and isolation; no direct database access by plugins; the
 existing race engine remains the single authority for race logic; future open-source SDK for external developers.
+
+## TASK-010: COMMISSAIRE Training Simulator (given 2026-12-05)
+
+Requirements (both owner messages), existing code and proposed minimum changes: `docs/training-simulator.md`.
+PENDING: not started; must not interrupt TASK-008. Priority is a proposal (the owner did not set one).
+
+## TASK-011: Relay races (recorded 2026-12-05 as its own task)
+
+PENDING, not started. Earlier mention (TASK-002 phase 3): "relay races and RFID integration". Requirements not yet
+given by the owner. RFID input itself belongs to the plugin architecture (TASK-009).
+
+## TASK-012: Screen 04, START (recorded 2026-12-05)
+
+PENDING. Owner: "Do not start designing additional screens. After production deployment, we will review the application
+and continue with Screen 04 — START."

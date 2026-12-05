@@ -1,26 +1,39 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { renderHook } from "@testing-library/react";
 import { LIVE_CARDS_STYLE_KEY } from "../liveCardsStyleStore";
+import { APPEARANCE_KEY } from "../appearanceStore";
 
 const load = async () => {
   vi.resetModules();
-  return (await import("../liveCardsStyleStore")).useLiveCardsStyle;
+  return await import("../liveCardsStyleStore");
 };
+const effective = async () => {
+  const m = await load();
+  return renderHook(() => m.useLiveCardsStyle()).result.current;
+};
+const appearance = (a: string) => localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ state: { appearance: a }, version: 0 }));
 
 describe("LIVE Cards style preference", () => {
   beforeEach(() => localStorage.clear());
 
-  it("is Sunlight until the judge chooses", async () => {
-    expect((await load()).getState().style).toBe("sunlight");
+  it("keeps the Original design in the Classic appearance until the judge chooses", async () => {
+    expect(await effective()).toBe("original");
   });
 
-  it("keeps the judge's choice on this device", async () => {
-    (await load()).getState().setStyle("metallic");
+  it("is Sunlight in the Modern appearance until the judge chooses", async () => {
+    appearance("modern");
+    expect(await effective()).toBe("sunlight");
+  });
+
+  it("keeps the judge's choice on this device, whatever the appearance", async () => {
+    (await load()).useLiveCardsStyleChoice.getState().setStyle("metallic");
     expect(localStorage.getItem(LIVE_CARDS_STYLE_KEY)).toContain("metallic");
-    expect((await load()).getState().style).toBe("metallic");
+    appearance("modern");
+    expect(await effective()).toBe("metallic");
   });
 
-  it("falls back to Sunlight for an unknown stored value", async () => {
+  it("treats an unknown stored value as not chosen", async () => {
     localStorage.setItem(LIVE_CARDS_STYLE_KEY, JSON.stringify({ state: { style: "neon" }, version: 0 }));
-    expect((await load()).getState().style).toBe("sunlight");
+    expect(await effective()).toBe("original");
   });
 });

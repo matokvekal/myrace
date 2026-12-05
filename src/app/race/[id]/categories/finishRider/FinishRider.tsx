@@ -32,6 +32,7 @@ const FinishRider: React.FC<Props> = ({ rider, color, onDoubleClick }) => {
       data-testid={`finish-rider-${rider.bibNumber}`}
       data-status={label}
       data-part="card-out"
+      data-out={isOut ? "true" : undefined}
       className={`${styles.rider} ${isOut ? styles.out : styles.fin}`}
       style={{ borderColor: color, borderTopColor: color }}
       onDoubleClick={(e) => { e.preventDefault(); onDoubleClick(); }}
@@ -44,7 +45,7 @@ const FinishRider: React.FC<Props> = ({ rider, color, onDoubleClick }) => {
           <div className={styles.flagPole} />
         </div>
       )}
-      <div className={`${styles.badge} ${isOut ? styles.badgeOut : styles.badgeFin}`}>
+      <div data-part="out-badge" className={`${styles.badge} ${isOut ? styles.badgeOut : styles.badgeFin}`}>
         {label}
       </div>
       {rider.totalLaps > 0 && (

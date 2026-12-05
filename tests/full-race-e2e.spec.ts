@@ -171,13 +171,13 @@ async function racingBibs(page: Page): Promise<number[]> {
 async function openRiderModal(page: Page, bib: number, finished = false): Promise<void> {
   const card = finished ? finishedCard(page, bib) : racingCard(page, bib);
   await card.dblclick();
-  await expect(page.getByText("Note / Comment")).toBeVisible();
+  await expect(page.getByTestId("rider-modal")).toBeVisible();
 }
 
 async function closeRiderModal(page: Page): Promise<void> {
   // Scoped to the modal's own close button — the live screen has other ✕ controls.
   await page.locator('[class*="closeBtn"]').locator("visible=true").first().click();
-  await expect(page.getByText("Note / Comment")).toHaveCount(0);
+  await expect(page.getByTestId("rider-modal")).toHaveCount(0);
 }
 
 async function markLiveStatus(page: Page, bib: number, status: "DNF" | "DSQ"): Promise<void> {

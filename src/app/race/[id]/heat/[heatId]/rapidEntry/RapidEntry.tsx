@@ -421,6 +421,7 @@ export default function RapidEntry(props: Props) {
       className={`${styles.key} ${extra?.className ?? ""}`}
       aria-label={extra?.aria}
       data-testid={extra?.testId}
+      data-part={extra?.className === styles.enter ? "enter" : undefined}
       // pointerdown: no 300 ms click delay, no focus steal; keyboard activation still works via onClick.
       onPointerDown={(e) => {
         e.preventDefault();
@@ -450,14 +451,14 @@ export default function RapidEntry(props: Props) {
       data-zoom={box?.zoomed?.layout}
       data-testid="rapid-entry"
     >
-      <div className={styles.history} aria-label={t("rapid.history", "Entries")} data-testid="rapid-history">
+      <div className={styles.history} data-part="history" aria-label={t("rapid.history", "Entries")} data-testid="rapid-history">
         {entries.map((e, i) => {
             const st = statusOf(e);
             const blocked = undoBlockedReason(e);
             return (
-              <div key={e.id} className={styles.row} data-status={st} data-testid="rapid-row">
+              <div key={e.id} className={styles.row} data-part="row" data-status={st} data-testid="rapid-row">
                 {/* Order arrows: this list only — lap times and official order never change here. */}
-                <span className={styles.rowMove}>
+                <span className={styles.rowMove} data-part="move">
                   <button type="button" className={styles.moveBtn} disabled={i === 0} onClick={() => moveEntry(e.id, -1)} aria-label={t("rapid.moveUp", "Move up")} data-testid="rapid-row-up">
                     <ChevronUp size={16} aria-hidden="true" />
                   </button>
@@ -465,17 +466,18 @@ export default function RapidEntry(props: Props) {
                     <ChevronDown size={16} aria-hidden="true" />
                   </button>
                 </span>
-                <span className={styles.rowColor} style={e.color ? { background: e.color } : undefined} />
-                <span className={styles.rowBib}>{e.bib}</span>
-                <span className={styles.rowName} dir="auto">{e.name ?? ""}</span>
-                <span className={styles.rowStatus} dir="auto">{statusLabel(e)}</span>
-                <span className={styles.rowTime} title={`${t("rapid.accepted", "accepted")} ${clock(e.acceptedAt)}`}>{clock(e.typedAt)}</span>
+                <span className={styles.rowColor} data-part="color" style={e.color ? { background: e.color } : undefined} />
+                <span className={styles.rowBib} data-part="bib">{e.bib}</span>
+                <span className={styles.rowName} data-part="name" dir="auto">{e.name ?? ""}</span>
+                <span className={styles.rowStatus} data-part="status" dir="auto">{statusLabel(e)}</span>
+                <span className={styles.rowTime} data-part="time" title={`${t("rapid.accepted", "accepted")} ${clock(e.acceptedAt)}`}>{clock(e.typedAt)}</span>
                 {st === "undone" ? (
-                  <span className={styles.rowX} />
+                  <span className={styles.rowX} data-part="x" />
                 ) : (
                   <button
                     type="button"
                     className={`${styles.rowX} ${armed === e.id ? styles.rowXArmed : ""}`}
+                    data-part="x"
                     disabled={!!blocked}
                     title={blocked ?? (st === "recorded" ? t("rapid.undoLap", "Undo this lap") : t("rapid.remove", "Remove from list"))}
                     aria-label={st === "recorded" ? t("rapid.undoLap", "Undo this lap") : t("rapid.remove", "Remove from list")}
@@ -490,8 +492,8 @@ export default function RapidEntry(props: Props) {
           })}
       </div>
 
-      <div className={styles.entry} data-no-swipe>
-        <div className={styles.display} data-match={match ?? (flash ? flash.status : "idle")} data-testid="rapid-display" aria-live="polite">
+      <div className={styles.entry} data-part="entry" data-no-swipe>
+        <div className={styles.display} data-part="display" data-match={match ?? (flash ? flash.status : "idle")} data-testid="rapid-display" aria-live="polite">
           {input ? (
             <span className={styles.digits}>{input}</span>
           ) : flash ? (
@@ -508,7 +510,7 @@ export default function RapidEntry(props: Props) {
         </div>
 
         {/* Original layout: no attributes at all — exactly the keypad as it always was. */}
-        <div className={styles.pad} data-layout={custom?.variant} dir={custom ? "ltr" : undefined}>
+        <div className={styles.pad} data-part="pad" data-layout={custom?.variant} dir={custom ? "ltr" : undefined}>
           {(custom ? custom.digits : ["1", "2", "3", "4", "5", "6", "7", "8", "9"]).map((d) => (
             <span key={d} className={styles.cell}>{key(d, () => pressDigit(d), { testId: `rapid-key-${d}` })}</span>
           ))}

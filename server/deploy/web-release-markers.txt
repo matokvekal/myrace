@@ -76,3 +76,10 @@ commissaire.appearance.v1
 # Modern race page and the new My Races cards (1.2.1-rc.24)
 modern-race-header
 modern-saved
+# Check-In layouts, empty Schedule, LIVE redesign (1.2.1-rc.26)
+commissaire.checkinLayout.v1
+Waves not set yet
+commissaire.liveCardsStyle.v1
+input-plugins-btn
+rider-modal-more
+unknown-rider-btn

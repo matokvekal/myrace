@@ -27,7 +27,6 @@ import RiderLiveModal from "./RiderLiveModal";
 import { VoiceIndicator } from "@/components/voice/VoiceIndicator";
 import { useVoiceRecognition } from "@/components/voice/useVoiceRecognition";
 import { MicPermissionModal } from "@/components/voice/MicPermissionModal";
-import { VoiceRadarIcon } from "@/components/voice/VoiceRadarIcon";
 import { DetectedNumbers } from "@/components/voice/DetectedNumbers";
 import { RiderActionLog } from "@/components/voice/RiderActionLog";
 import { extractNumbers } from "@/utils/numberParser";
@@ -41,6 +40,7 @@ import { useJokerQueue, type JokerEntry } from "./useJokerQueue";
 import JokerCard from "./jokerCard/JokerCard";
 import { useLiveCardsStyle } from "@/stores/liveCardsStyleStore";
 import "@fontsource/barlow-condensed/700.css";
+import "@fontsource/barlow-condensed/800.css";
 import "./liveCards.css";
 import JokerResolveModal from "./JokerResolveModal";
 import { jokerResolveBlock } from "./jokerResolve";
@@ -49,7 +49,8 @@ import { planWaveFinish } from "@/utils/waveFinish";
 import { useRecapMode, RECAP_MIN_LAP_SECONDS } from "./useRecapMode";
 import { liveFilterOptions } from "./liveFilter";
 import FinishWaveModal from "./FinishWaveModal";
-import { Bike, List, ChevronDown, Flag, LayoutGrid, Grid3x3, Search } from "lucide-react";
+import InputPlugins from "./InputPlugins";
+import { Bike, X, ChevronDown, Flag, LayoutGrid, Grid3x3, Search } from "lucide-react";
 import RapidEntry from "./rapidEntry/RapidEntry";
 import { useLiveEntryMode, useModeSwipe, type LiveEntryMode } from "./rapidEntry/useLiveEntryMode";
 import rapidStyles from "./rapidEntry/rapidEntry.module.css";
@@ -67,7 +68,7 @@ const riderCatKey = (r: { category: string; subCategory?: string | null }) =>
   catKey(r.category, r.subCategory);
 
 /**
- * Cards mode: the wave-info chip and the entry row (Joker · Bib input · RECAP) are hidden
+ * Cards mode: the wave-info chip and the entry row (Bib input · RECAP) are hidden
  * for now (user request, 0.2.2). The code stays — flip to true to bring them back.
  */
 const SHOW_CARD_INFO_INPUT = false;
@@ -108,8 +109,6 @@ const Heat: React.FC = () => {
   const [displayOrder, setDisplayOrder] = useState<number[]>([]);
   const [voiceActive, setVoiceActive] = useState(false);
   const [showMicPrompt, setShowMicPrompt] = useState(false);
-  const [voiceAudioLevel, setVoiceAudioLevel] = useState(0);
-  const [voiceIsListening, setVoiceIsListening] = useState(false);
   const [detectedNumbers, setDetectedNumbers] = useState<Array<{ bib: string; categoryColor?: string; timestamp: number }>>([]);
   const [showActionLog, setShowActionLog] = useState(false);
   // Voice buffer (BUGS.md voice assist modes): every recognized bib gets logged
@@ -438,6 +437,12 @@ const Heat: React.FC = () => {
 
     processNext();
   };
+
+  /** The rider window adapts to the rider's wave: DNS is a pre-start status, history comes first once it is over. */
+  const categoryOf = (r: RiderProps) => categories.find((c) => riderInCategory(r, c));
+  const isStartedCategory = (r: RiderProps) => ["running", "finished"].includes(categoryOf(r)?.status ?? "");
+  const isRaceOver = (r: RiderProps) =>
+    categoryOf(r)?.status === "finished" || (r.raceStatus === "finished" && !["DNF", "DSQ", "DNS"].includes(r.status));
 
   const handleStatusChange = (shown: RiderProps, status: RiderProps["status"]) => {
     const rider = freshRider(shown);
@@ -808,11 +813,7 @@ const Heat: React.FC = () => {
     enabled: voiceActive && voiceSettings.enabled,
   });
 
-  useEffect(() => {
-    setVoiceIsListening(isListening);
-  }, [isListening]);
-
-  // Its toggle button only exists while voice is on — close the panel along
+  // Its menu entry only exists while voice is on — close the panel along
   // with it so it can't get stuck open with no way to dismiss it.
   useEffect(() => {
     if (!voiceActive) setShowVoiceLog(false);
@@ -929,13 +930,12 @@ const Heat: React.FC = () => {
 
   // ── Rapid Entry (keypad) — a second Live mode next to the cards; same recordLap.
   const [entryMode, setEntryModeRaw] = useLiveEntryMode(raceUuid);
-  const cardsStyle = useLiveCardsStyle((st) => st.style);
-  // Dialogs and sheets are portalled to <body>, so the style is also named on <html> while LIVE Cards is open.
+  const cardsStyle = useLiveCardsStyle();
+  // Dialogs and sheets are portalled to <body>, so the style is also named on <html> while LIVE is open.
   useEffect(() => {
-    if (entryMode !== "cards") return;
     document.documentElement.setAttribute("data-live-style", cardsStyle);
     return () => document.documentElement.removeAttribute("data-live-style");
-  }, [cardsStyle, entryMode]);
+  }, [cardsStyle]);
   const setEntryMode = (mode: LiveEntryMode) => {
     if (mode === "keypad" && voiceActive) setVoiceActive(false); // the mic lives on the cards screen
     setEntryModeRaw(mode);
@@ -980,7 +980,7 @@ const Heat: React.FC = () => {
       className={`${styles.heat} ${recap.active ? styles.heatRecap : ""}`}
       data-recap-mode={recap.active ? "on" : undefined}
       data-entry-mode={entryMode}
-      data-cards-style={entryMode === "cards" ? cardsStyle : undefined}
+      data-cards-style={cardsStyle}
       onTouchStart={modeSwipe.onTouchStart}
       onTouchEnd={modeSwipe.onTouchEnd}
     >
@@ -1017,12 +1017,16 @@ const Heat: React.FC = () => {
             status dot + warning icon with count (opens the details / not-applied list);
             (cards) also the Sync icon. Errors show in BOTH modes. */}
         <div className={rapidStyles.modeRight}>
+          {/* Same plugin entry point on the keypad: settings only there (listening is a Cards feature). */}
+          {entryMode === "keypad" && (
+            <InputPlugins audio={{ active: false, isListening: false, heardCount: 0, onUseCards: () => setEntryMode("cards") }} />
+          )}
           {/* Reserved for future camera/video controls and connected CAM/MIC status (Cards and every keypad layout).
               Empty today, and an empty slot takes no room (liveCards.css). */}
           <div data-live-slot="devices" />
           <div data-live-slot="vision" />
           {entryMode === "keypad" && (
-            <span className={rapidStyles.modeInfo}>
+            <span className={rapidStyles.modeInfo} data-part="mode-info">
               {heatId != null ? `Wave ${heatId} · ` : ""}{elapsedTime}
             </span>
           )}
@@ -1040,6 +1044,8 @@ const Heat: React.FC = () => {
       {/* Rider detail modal (double-click) */}
       {contextRider && (
         <RiderLiveModal
+          waveStarted={isStartedCategory(contextRider)}
+          raceOver={isRaceOver(contextRider)}
           rider={contextRider}
           catColor={getCatColor(contextRider)}
           gapToLeader={getGapToLeader(contextRider)}
@@ -1183,7 +1189,7 @@ const Heat: React.FC = () => {
             </div>
           )}
           {/* Timer row with wave-info button: which wave is live + its started categories */}
-          <div className={styles.timerRow}>
+          <div className={styles.timerRow} data-part="timer-row">
             {/* Rider action log — lives in the timer row's empty left column so it
                 scrolls/reflows with the clock and wave chip instead of floating
                 over them on its own fixed coordinates. */}
@@ -1244,20 +1250,6 @@ const Heat: React.FC = () => {
 
           {/* Entry row: Unknown Rider · bib (prominent) · RECAP MODE */}
           <div className={styles.entryRow} data-part="entry-row" style={SHOW_CARD_INFO_INPUT ? undefined : { display: "none" }}>
-            {jokerEnabled && (
-              <button
-                data-lv="btn" className={styles.jokerBtn}
-                onClick={jokerReady ? addJoker : undefined}
-                disabled={!jokerReady}
-                aria-label="Unknown Rider"
-                title={jokerReady ? "Unknown Rider" : "Unknown Rider: available once riders are racing in this wave"}
-                data-testid="unknown-rider-btn"
-              >
-                <Bike size={22} aria-hidden="true" />
-                <span className={styles.jokerQ} aria-hidden="true">?</span>
-                {jokers.length > 0 && <span className={styles.jokerBadge}>{jokers.length}</span>}
-              </button>
-            )}
             <div data-lv="input" className={`${styles.inputContainer} ${styles.bibEntry}`}>
               <input
                 type="text"
@@ -1286,7 +1278,7 @@ const Heat: React.FC = () => {
           </div>
 
           {/* Wave row, apart from timing entry: switch wave · Finish Wave */}
-          <div className={styles.waveRow}>
+          <div className={styles.waveRow} data-part="wave-row">
             <div className={styles.waveRowStart}>
                 {scheduleWaves.length === 0 && (
                   <span className={styles.noWaves} data-testid="no-waves">No waves configured</span>
@@ -1322,6 +1314,31 @@ const Heat: React.FC = () => {
                     <ChevronDown size={14} className={styles.waveSwitcherChevron} aria-hidden="true" />
                   </label>
                 )}
+                {/* Joker (switched on in Preferences): one tap stamps an unidentified crossing — same queue as before. */}
+                {jokerEnabled && (
+                  <button
+                    type="button"
+                    className={styles.toolJoker}
+                    onClick={jokerReady ? addJoker : undefined}
+                    disabled={!jokerReady}
+                    aria-label="Unknown Rider"
+                    title={jokerReady ? "Joker: unknown rider crossing now" : "Joker: available once riders are racing in this wave"}
+                    data-testid="unknown-rider-btn"
+                  >
+                    <Bike size={18} aria-hidden="true" />
+                    JOKER
+                    {jokers.length > 0 && <span className={styles.jokerBadge}>{jokers.length}</span>}
+                  </button>
+                )}
+                <InputPlugins
+                  audio={{
+                    active: voiceActive && voiceSettings.enabled,
+                    isListening,
+                    heardCount: voiceLog.length,
+                    onToggle: handleToggleVoice,
+                    onShowHeard: () => setShowVoiceLog(true),
+                  }}
+                />
             </div>
             {waveCategories.length > 0 && (
               waveAllFinished ? (
@@ -1330,12 +1347,14 @@ const Heat: React.FC = () => {
                 <button
                   type="button"
                   className={styles.finishWaveBtn}
+                  data-part="finish-wave"
                   data-testid="finish-wave-btn"
                   disabled={startedWaveCats.length === 0}
+                  aria-label={`Finish Wave ${heatId}`}
                   title={startedWaveCats.length === 0 ? "This wave has not started" : "Finish this wave now"}
                   onClick={() => setShowFinishWave(true)}
                 >
-                  <Flag size={15} aria-hidden="true" /> Finish Wave {heatId}
+                  <Flag size={15} aria-hidden="true" /> <span>Finish <span className={styles.finishWaveWord}>Wave </span>{heatId}</span>
                 </button>
               )
             )}
@@ -1446,7 +1465,7 @@ const Heat: React.FC = () => {
               ))}
             </div>
           )}
-          <div className={styles.ridersWrapper}>
+          <div className={styles.ridersWrapper} data-part="riders">
             <div className={styles.riderGrid} data-part="grid">
               {displayedRiders.map((rider) => (
                 <RacingRider
@@ -1528,8 +1547,8 @@ const Heat: React.FC = () => {
         <div className={styles.voiceDebug}>
           <div className={styles.voiceDebugRow}>
             <span className={styles.voiceDebugLabel}>status:</span>
-            <span className={`${styles.voiceDebugValue} ${voiceIsListening ? styles.green : styles.red}`}>
-              {voiceIsListening ? 'listening' : 'not connected'}
+            <span className={`${styles.voiceDebugValue} ${isListening ? styles.green : styles.red}`}>
+              {isListening ? 'listening' : 'not connected'}
             </span>
           </div>
           <div className={styles.voiceDebugRow}>
@@ -1569,7 +1588,7 @@ const Heat: React.FC = () => {
         </div>
       )}
 
-      {/* Floating mic button and voice indicator */}
+      {/* Voice indicator, detected numbers and the heard list (the controls are in Input Plugins) */}
       {entryMode === "cards" && (
       <div className={styles.voiceContainer}>
         {voiceActive && <VoiceIndicator isListening={isListening} lastTranscript={lastTranscript} />}
@@ -1579,51 +1598,14 @@ const Heat: React.FC = () => {
             {detectedNumbers.length > 0 && <DetectedNumbers numbers={detectedNumbers} />}
           </div>
 
-          {/* Mic + voice-buffer toggle stay side by side as a pair even when
-              .controlRow stacks to a column on narrow phones — this row never
-              wraps to vertical on its own. */}
-          <div className={styles.micRow}>
-            {/* Voice is experimental: no mic at all unless it is switched on in Race Setup. */}
-            {voiceSettings.enabled && (
-            <button
-              data-lv="audio-btn"
-              className={styles.micButtonRadar}
-              onClick={handleToggleVoice}
-              title={
-                voiceActive
-                  ? `Disable voice input${voiceSettings.enabled && voiceOnDevice != null ? (voiceOnDevice ? " · on device — works offline" : " · cloud — needs internet") : ""}`
-                  : "Enable voice input"
-              }
-            >
-              <VoiceRadarIcon
-                isActive={voiceActive}
-                audioLevel={voiceAudioLevel}
-                isListening={voiceIsListening}
-              />
-            </button>
-            )}
-
-            {/* Voice buffer toggle — every heard bib lands here (assist mode's
-                only output; active mode logs it too, alongside the real record).
-                Only exists once voice is actually on — nothing to show before that. */}
-            {voiceActive && (
-              <button
-                data-lv="audio-btn"
-                className={`${styles.voiceLogBtn} ${showVoiceLog ? styles.voiceLogBtnActive : ""}`}
-                onClick={() => setShowVoiceLog((v) => !v)}
-                aria-label="Voice buffer"
-                title="Show bibs heard by voice"
-              >
-                <List size={24} aria-hidden="true" />
-                {voiceLog.length > 0 && <span className={styles.voiceLogBadge}>{voiceLog.length}</span>}
-              </button>
-            )}
-          </div>
         </div>
 
         {showVoiceLog && (
           <div data-lv="sheet" className={styles.voiceLogPanel}>
-            <div data-lv="title" className={styles.voiceLogPanelTitle}>Heard ({voiceLog.length})</div>
+            <div data-lv="title" className={styles.voiceLogPanelTitle}>
+              Heard ({voiceLog.length})
+              <button type="button" className={styles.voiceLogClose} onClick={() => setShowVoiceLog(false)} aria-label="Close heard numbers"><X size={16} aria-hidden="true" /></button>
+            </div>
             {voiceLog.length === 0 ? (
               <div data-lv="muted" className={styles.voiceLogEmpty}>Nothing yet</div>
             ) : (

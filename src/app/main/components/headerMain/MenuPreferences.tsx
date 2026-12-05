@@ -11,7 +11,8 @@ import { useTheme, type Theme } from "@/hooks/useTheme";
 import { useSkin, type Skin } from "@/hooks/useSkin";
 import { useAppearance, APPEARANCES } from "@/stores/appearanceStore";
 import { useCheckInLayout, CHECKIN_LAYOUTS } from "@/stores/checkInLayoutStore";
-import { useLiveCardsStyle, LIVE_CARDS_STYLES, type LiveCardsStyle } from "@/stores/liveCardsStyleStore";
+import { useLiveCardsStyle } from "@/stores/liveCardsStyleStore";
+import LiveCardsStylePicker, { useCardsStyleLabel } from "@/components/raceSetup/LiveCardsStylePicker";
 import RaceSetupSettings, { useRaceSetupSummary } from "@/components/raceSetup/RaceSetupSettings";
 import type { PrefSection, SideMenu } from "./useSideMenu";
 
@@ -20,13 +21,6 @@ const THEME_OPTIONS: { value: Theme; labelKey: string; label: string; bg: string
   { value: 'dark',     labelKey: 'prefs.themeDark',  label: 'Dark',  bg: '#161b22', accent: '#63a6fc' },
   { value: 'contrast', labelKey: 'prefs.themeSun',   label: 'Sun',   bg: '#ffffff', accent: '#0057ff' },
 ];
-
-const CARDS_STYLE_OPTIONS: Record<LiveCardsStyle, { label: string; bg: string; accent: string }> = {
-  sunlight: { label: 'Sunlight', bg: '#ffffff', accent: '#0a0a0a' },
-  night:    { label: 'Night', bg: '#0d0f12', accent: '#ffd600' },
-  metallic: { label: 'Metallic Plates', bg: '#f8fafc', accent: '#8b97a8' },
-  original: { label: 'Original', bg: '#4a8ee7', accent: '#10151f' },
-};
 
 const SKIN_OPTIONS: { value: Skin; label: string; bg: string; radius: string }[] = [
   { value: 'classic', label: 'Classic', bg: 'linear-gradient(145deg, #63a6fc, #4a8ee7)', radius: '4px' },
@@ -45,9 +39,8 @@ export default function MenuPreferences({ menu, styles }: { menu: SideMenu; styl
   const setCheckInLayout = useCheckInLayout((s) => s.setLayout);
   const appearanceLabel = (a: string) => t(`prefs.design.${a}`, a === "modern" ? "Modern" : "Classic");
 
-  const cardsStyle = useLiveCardsStyle((s) => s.style);
-  const setCardsStyle = useLiveCardsStyle((s) => s.setStyle);
-  const cardsStyleLabel = (v: LiveCardsStyle) => t(`prefs.cards.${v}`, CARDS_STYLE_OPTIONS[v].label);
+  const cardsStyle = useLiveCardsStyle();
+  const cardsStyleLabel = useCardsStyleLabel();
 
   const currentLang =
     SUPPORTED_LANGUAGES.find(l => l.code === i18n.resolvedLanguage) ?? SUPPORTED_LANGUAGES[0];
@@ -175,26 +168,7 @@ export default function MenuPreferences({ menu, styles }: { menu: SideMenu; styl
             ))}
 
             {section('liveCards', <LayoutGrid />, t("prefs.liveCardsStyle", "LIVE Cards Style"), (
-              <div className={styles.segmented} style={{ flexWrap: "wrap" }} role="group" aria-label={t("prefs.liveCardsStyle", "LIVE Cards Style")}>
-                {LIVE_CARDS_STYLES.map(v => (
-                  <button
-                    key={v}
-                    type="button"
-                    className={styles.segment}
-                    style={{ flex: "1 0 45%", minHeight: 44 }}
-                    aria-pressed={cardsStyle === v}
-                    onClick={() => setCardsStyle(v)}
-                    data-testid={`cards-style-${v}`}
-                  >
-                    <span
-                      className={styles.swatch}
-                      style={{ background: `linear-gradient(135deg, ${CARDS_STYLE_OPTIONS[v].bg} 55%, ${CARDS_STYLE_OPTIONS[v].accent} 55%)` }}
-                      aria-hidden="true"
-                    />
-                    {cardsStyleLabel(v)}
-                  </button>
-                ))}
-              </div>
+              <LiveCardsStylePicker classes={{ group: styles.segmented, option: styles.segment, swatch: styles.swatch }} />
             ))}
 
             {section('language', <Globe />, t("prefs.language", "Language"), (

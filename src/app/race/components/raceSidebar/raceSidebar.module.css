@@ -436,3 +436,12 @@
     animation: none;
   }
 }
+
+/* LIVE Cards Style, switchable without leaving LIVE. */
+.cardsStyle { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 10px; font-weight: 700; }
+.cardsStyleGroup { gap: 6px; }
+.cardsStyleOption {
+  border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit;
+  font: inherit; font-size: 0.85rem; cursor: pointer;
+}
+.cardsStyleOption[aria-pressed="true"] { outline: 3px solid #2563eb; outline-offset: -1px; }

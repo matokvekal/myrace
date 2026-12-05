@@ -20,6 +20,10 @@ interface Props {
   onSaveComment: (rider: RiderProps, comment: string) => void;
   /** Manually finish just this rider (no lap added, no category-wide effect). */
   onFinishRace?: (rider: RiderProps) => void;
+  /** The rider's wave has started: DNS no longer applies. */
+  waveStarted?: boolean;
+  /** The rider's race is over: lap history and timing are shown at once. */
+  raceOver?: boolean;
 }
 
 const RiderLiveModal: React.FC<Props> = ({
@@ -34,9 +38,13 @@ const RiderLiveModal: React.FC<Props> = ({
   onUciRemove,
   onSaveComment,
   onFinishRace,
+  waveStarted = false,
+  raceOver = false,
 }) => {
   const [comment, setComment] = useState(rider.comment ?? "");
   const [commentSaved, setCommentSaved] = useState(false);
+  const [more, setMore] = useState(false);
+  const showDetails = raceOver || more;
 
   const isOut = ["DNF", "DSQ", "DNS"].includes(rider.status);
   const hasLaps = (rider.lapsDetails ?? []).length > 0;
@@ -48,9 +56,70 @@ const RiderLiveModal: React.FC<Props> = ({
     setTimeout(() => setCommentSaved(false), 1500);
   };
 
+  const actionBlock = (
+        <div className={raceOver ? styles.actions : `${styles.actions} ${styles.actionsTop}`}>
+          {/* Order (left → right): DSQ · DNF, DNF (the most used) on the right; DNS only before the wave starts.
+              Their own line, so a narrow phone never wraps one under another. */}
+          <div className={styles.statusRow} data-testid="live-status-row">
+          {rider.status !== "DSQ" && (
+            <button data-lv="action" className={`${styles.actionBtn} ${styles.dsq}`} onClick={() => { onStatusChange(rider, "DSQ"); onClose(); }}>
+              DSQ
+            </button>
+          )}
+          {rider.status !== "DNS" && !waveStarted && (
+            <button data-lv="action" className={`${styles.actionBtn} ${styles.dns}`} onClick={() => { onStatusChange(rider, "DNS"); onClose(); }}>
+              DNS
+            </button>
+          )}
+          {rider.status !== "DNF" && (
+            <button data-lv="action" className={`${styles.actionBtn} ${styles.dnf}`} onClick={() => { onStatusChange(rider, "DNF"); onClose(); }}>
+              DNF
+            </button>
+          )}
+          </div>
+          {onUciRemove && !isOut && (rider.removedRule || (rider.raceStatus === "running" && (uciRules?.rule80 || uciRules?.ruleLapped))) && (
+            <div className={styles.statusRow} data-testid="live-uci-row">
+              {rider.removedRule ? (
+                <button type="button" data-lv="action" className={`${styles.actionBtn} ${styles.clear}`} data-testid="uci-reinstate" onClick={() => onUciRemove(rider, null)}>
+                  ↩ Reinstate ({rider.removedRule === "pct80" ? "80%" : "LAPPED"})
+                </button>
+              ) : (
+                <>
+                  {uciRules?.rule80 && (
+                    <button type="button" data-lv="action" className={`${styles.actionBtn} ${styles.uci}`} data-testid="uci-remove-80" data-suggested={uciAlert === "pct80" ? "true" : undefined} title="Remove under the UCI 80% rule" onClick={() => onUciRemove(rider, "pct80")}>
+                      80%
+                    </button>
+                  )}
+                  {uciRules?.ruleLapped && (
+                    <button type="button" data-lv="action" className={`${styles.actionBtn} ${styles.uci}`} data-testid="uci-remove-lapped" data-suggested={uciAlert === "lapped" ? "true" : undefined} title="Remove a lapped rider" onClick={() => onUciRemove(rider, "lapped")}>
+                      LAPPED
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+          {isOut && (
+            <button data-lv="action" className={`${styles.actionBtn} ${styles.clear}`} onClick={() => { onStatusChange(rider, "standing"); onClose(); }}>
+              ✓ Clear
+            </button>
+          )}
+          {(rider.lapsCounter ?? 0) > 0 && (
+            <button data-lv="action" className={styles.revertBtn} onClick={() => { onRevertLap(rider); onClose(); }}>
+              ↩ Revert Last Lap
+            </button>
+          )}
+          {onFinishRace && !isOut && rider.raceStatus === "running" && (
+            <button data-lv="action" className={`${styles.actionBtn} ${styles.clear}`} onClick={() => { onFinishRace(rider); onClose(); }}>
+              🏁 Finish Race
+            </button>
+          )}
+        </div>
+  );
+
   return (
     <div className={styles.overlay} onClick={onClose}>
-      <div data-lv="sheet" className={styles.modal} onClick={(e) => e.stopPropagation()}>
+      <div data-lv="sheet" className={styles.modal} data-testid="rider-modal" data-over={raceOver ? "true" : undefined} onClick={(e) => e.stopPropagation()}>
 
         {/* ── Header ── */}
         <div data-lv="head" className={styles.header} style={{ borderTopColor: catColor }}>
@@ -65,6 +134,7 @@ const RiderLiveModal: React.FC<Props> = ({
                 {rider.category}
                 {rider.subCategory && <span className={styles.sub}> · {rider.subCategory}</span>}
               </span>
+              {isOut && <span className={styles.outTag} data-testid="rider-modal-status">{rider.status}</span>}
               {rider.team && (
                 <span data-lv="muted" className={styles.club} dir="auto">🏳️ {rider.team}</span>
               )}
@@ -73,6 +143,23 @@ const RiderLiveModal: React.FC<Props> = ({
           <button data-lv="btn" className={styles.closeBtn} onClick={onClose}>✕</button>
         </div>
 
+        {/* During the race: judging actions first, everything else under MORE.
+            Once it is over: history and timing first, corrections after. */}
+        {raceOver ? null : actionBlock}
+        {!raceOver && (
+          <button
+            type="button"
+            data-lv="btn"
+            className={styles.moreBtn}
+            aria-expanded={more}
+            data-testid="rider-modal-more"
+            onClick={() => setMore((m) => !m)}
+          >
+            {more ? "LESS ▲" : "MORE ▼"}
+          </button>
+        )}
+        {showDetails && (
+          <>
         {/* ── Race stats ── */}
         <div className={styles.statsRow}>
           <div data-lv="band" className={styles.stat}>
@@ -150,66 +237,9 @@ const RiderLiveModal: React.FC<Props> = ({
           </button>
         </div>
 
-        {/* ── Actions ── */}
-        <div className={styles.actions}>
-          {(rider.lapsCounter ?? 0) > 0 && (
-            <button data-lv="action" className={styles.revertBtn} onClick={() => { onRevertLap(rider); onClose(); }}>
-              ↩ Revert Last Lap
-            </button>
-          )}
-          {onFinishRace && !isOut && rider.raceStatus === "running" && (
-            <button data-lv="action" className={`${styles.actionBtn} ${styles.clear}`} onClick={() => { onFinishRace(rider); onClose(); }}>
-              🏁 Finish Race
-            </button>
-          )}
-          {/* Order (left → right): DSQ · DNS · DNF — DNF, the most used, sits on the right.
-              Their own line, so a narrow phone never wraps DNS/DNF under DSQ. */}
-          <div className={styles.statusRow} data-testid="live-status-row">
-          {rider.status !== "DSQ" && (
-            <button data-lv="action" className={`${styles.actionBtn} ${styles.dsq}`} onClick={() => { onStatusChange(rider, "DSQ"); onClose(); }}>
-              DSQ
-            </button>
-          )}
-          {rider.status !== "DNS" && (
-            <button data-lv="action" className={`${styles.actionBtn} ${styles.dns}`} onClick={() => { onStatusChange(rider, "DNS"); onClose(); }}>
-              DNS
-            </button>
-          )}
-          {rider.status !== "DNF" && (
-            <button data-lv="action" className={`${styles.actionBtn} ${styles.dnf}`} onClick={() => { onStatusChange(rider, "DNF"); onClose(); }}>
-              DNF
-            </button>
-          )}
-          </div>
-          {onUciRemove && !isOut && (rider.removedRule || (rider.raceStatus === "running" && (uciRules?.rule80 || uciRules?.ruleLapped))) && (
-            <div className={styles.statusRow} data-testid="live-uci-row">
-              {rider.removedRule ? (
-                <button type="button" data-lv="action" className={`${styles.actionBtn} ${styles.clear}`} data-testid="uci-reinstate" onClick={() => onUciRemove(rider, null)}>
-                  ↩ Reinstate ({rider.removedRule === "pct80" ? "80%" : "LAPPED"})
-                </button>
-              ) : (
-                <>
-                  {uciRules?.rule80 && (
-                    <button type="button" data-lv="action" className={`${styles.actionBtn} ${styles.uci}`} data-testid="uci-remove-80" data-suggested={uciAlert === "pct80" ? "true" : undefined} title="Remove under the UCI 80% rule" onClick={() => onUciRemove(rider, "pct80")}>
-                      80%
-                    </button>
-                  )}
-                  {uciRules?.ruleLapped && (
-                    <button type="button" data-lv="action" className={`${styles.actionBtn} ${styles.uci}`} data-testid="uci-remove-lapped" data-suggested={uciAlert === "lapped" ? "true" : undefined} title="Remove a lapped rider" onClick={() => onUciRemove(rider, "lapped")}>
-                      LAPPED
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-          {isOut && (
-            <button data-lv="action" className={`${styles.actionBtn} ${styles.clear}`} onClick={() => { onStatusChange(rider, "standing"); onClose(); }}>
-              ✓ Clear
-            </button>
-          )}
-        </div>
-
+          </>
+        )}
+        {raceOver ? actionBlock : null}
       </div>
     </div>
   );

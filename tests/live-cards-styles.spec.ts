@@ -78,7 +78,7 @@ async function workflow(page: Page) {
 
   // Double tap: rider window, Revert Last Lap.
   await card(page, bibs[1]).dblclick();
-  await expect(page.getByText("Note / Comment")).toBeVisible();
+  await expect(page.getByTestId("rider-modal")).toBeVisible();
   await page.getByRole("button", { name: /Revert Last Lap/ }).click();
   await expect.poll(() => done(page, bibs[1])).toBe(before - 1);
 
@@ -136,11 +136,19 @@ test.describe("LIVE Cards styles", () => {
     }
   });
 
-  test("Sunlight is the default; choosing another style in the side menu keeps the race", async ({ page }) => {
+  test("Classic keeps the Original design, Modern starts on Sunlight, until the judge chooses", async ({ page }) => {
+    await openLiveDemo(page);
+    const html = page.locator("html");
+    await expect(html).toHaveAttribute("data-live-style", "original");
+    await page.evaluate(() => localStorage.setItem("commissaire.appearance.v1", JSON.stringify({ state: { appearance: "modern" }, version: 0 })));
+    await page.reload();
+    await expect(html).toHaveAttribute("data-live-style", "sunlight");
+  });
+
+  test("choosing a style in the side menu or on LIVE keeps the race", async ({ page }) => {
     await page.clock.install({ time: new Date("2026-07-21T09:00:00") });
     await openLiveDemo(page);
     const html = page.locator("html");
-    await expect(html).toHaveAttribute("data-live-style", "sunlight");
     await page.clock.fastForward(5 * 60 * 1000);
     const bib = (await order(page))[0];
     const before = await done(page, bib);
@@ -149,22 +157,29 @@ test.describe("LIVE Cards styles", () => {
     await page.clock.fastForward(3_000);
     const liveUrl = page.url();
 
-    await page.goto("/main");
-    await acceptTerms(page);
-    for (const style of ["night", "metallic", "original"]) {
-      await page.getByRole("button", { name: "Open menu" }).click();
+    // From the LIVE menu, without leaving the race.
+    for (const style of ["night", "metallic", "sunlight"]) {
+      await page.getByTestId("race-menu-btn").click();
       const option = page.getByTestId(`cards-style-${style}`);
-      if (!(await option.isVisible())) await page.getByTestId("prefs-liveCards").click();
+      if (!(await option.isVisible())) await page.getByTestId("race-nav-setup-settings").click();
       await option.click();
-      await expect(option).toHaveAttribute("aria-pressed", "true");
-      await page.getByRole("button", { name: "Close menu" }).click();
-      // The style is only named on <html> while LIVE is open.
-      await expect(html).not.toHaveAttribute("data-live-style", /.+/);
-      await page.goto(liveUrl);
       await expect(html).toHaveAttribute("data-live-style", style);
+      await page.keyboard.press("Escape");
       await expect.poll(() => done(page, bib)).toBe(before + 1);
       await expect(page.getByLabel("View rider action history")).toContainText("1");
-      await page.goto("/main");
     }
+
+    // From the main side menu, and it persists.
+    await page.goto("/main");
+    await acceptTerms(page);
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await page.getByTestId("prefs-liveCards").click();
+    await page.getByTestId("cards-style-original").click();
+    await expect(page.getByTestId("cards-style-original")).toHaveAttribute("aria-pressed", "true");
+    // LIVE styling ends with LIVE.
+    await expect(html).not.toHaveAttribute("data-live-style", /.+/);
+    await page.goto(liveUrl);
+    await expect(html).toHaveAttribute("data-live-style", "original");
+    await expect.poll(() => done(page, bib)).toBe(before + 1);
   });
 });

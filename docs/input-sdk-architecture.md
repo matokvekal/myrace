@@ -72,6 +72,13 @@ these indicators (`data-live-slot="devices"` and `"vision"`); it does not know a
 Event schema and TypeScript types, adapter lifecycle (`connect`, `disconnect`, `health`), a simulator, a conformance
 test kit and a sample adapter. Licence, signing/review of third-party plugins and the compatibility policy are open.
 
+### 9a. What exists in the app today (release 1.2.1-rc.26)
+
+LIVE has one entry point for input sources: the plug button, "Input plugins" (`heat/[heatId]/InputPlugins.tsx`). It
+lists only what really works on the device: Audio / Microphone, the existing voice input. Vision, RFID, chip timing,
+Garmin / GPS and external APIs are not listed until they exist. The plug shows off / active / connection problem. This
+is a menu, **not** the plugin architecture below: no interface, event schema or engine change was made for it.
+
 ## 10. Suggested order, each step needing approval
 1. Agree the event schema and the merge/priority rules.
 2. Put the existing manual and voice inputs behind the gateway with no behaviour change, proven by regression tests.

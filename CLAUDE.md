@@ -313,16 +313,23 @@ still open).
   (`tapCard` / `openCard` in page.tsx delegate through `handleRiderClickRef`). Add new shown props to
   `sameCardProps`, or the card won't update.
 
-### LIVE Cards styles (TASK-008, unreleased)
-- `stores/liveCardsStyleStore.ts` (`commissaire.liveCardsStyle.v1`, per device): sunlight (default) | night | metallic |
-  original; chosen in the main side menu → Preferences → LIVE Cards Style. Presentation only, in
-  `heat/[heatId]/liveCards.css`, keyed on `data-cards-style`, `<html data-live-style>` (portalled windows) and
-  `data-part` / `data-lv` hooks. Never put logic behind a style; "original" must match no rule. A new Live element needs a
-  hook and a row in `docs/ui-redesign/05-live/AUDIT.md`.
-- `data-live-slot="vision" | "devices"` in the mode bar are empty places for future controls (one 28px item each).
-- Test: `tests/live-cards-styles.spec.ts` (same results in all four styles).
+### LIVE redesign (TASK-008, 1.2.1-rc.26)
+- Styles: `stores/liveCardsStyleStore.ts` (`commissaire.liveCardsStyle.v1`, per device): sunlight | night | metallic |
+  original. No choice yet = Modern appearance → sunlight, Classic → original. Picker (`raceSetup/LiveCardsStylePicker`)
+  in the main side menu → Preferences AND LIVE menu → Race Setup. Presentation only: `heat/[heatId]/liveCards.css`,
+  keyed on `data-cards-style`, `<html data-live-style>` (portalled windows), `data-part` / `data-lv` hooks. Never put
+  logic behind a style; "original" matches no rule. Per-style overrides need the doubled attribute
+  (`[data-cards-style="metallic"][data-cards-style]`). A new Live element needs a hook and a row in
+  `docs/ui-redesign/05-live/AUDIT.md`.
+- Toolbar is ONE row: wave · JOKER (when enabled) · plug · Finish Wave. Input sources go through
+  `heat/[heatId]/InputPlugins.tsx` (lists only what works; today Audio). `data-live-slot="vision" | "devices"` stay empty.
+- Rider window: running race = status actions first, stats / history / note under MORE (`rider-modal-more`); DNS only
+  before the wave starts; race over = details at once. Tests wait for `rider-modal`, not for the note.
+- Tests: `tests/live-cards-styles.spec.ts` (same results in all four styles), `heat/[heatId]/__tests__/liveRedesign.test.tsx`.
 
 ### Joker button (heat page) — unidentified-rider taps
+- The button sits in the LIVE toolbar (`unknown-rider-btn`); `useJokerMode` is a shared store, so the LIVE menu toggle
+  applies at once.
 - Opt-in via a side-menu checkbox (`useJokerMode`, localStorage
   `commissaire.jokerEnabled`, default off — `HeaderMain.tsx`). Off means the
   button/strip never render; nothing about the normal tap path changes.

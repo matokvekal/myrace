@@ -662,3 +662,12 @@
 }
 .studioUse:disabled { background: var(--re-surface); color: var(--re-ok); border: 1px solid var(--re-surface-edge); cursor: default; }
 .studioNote { margin: 0 10px 4px; font-size: 12px; color: var(--re-ink-soft); text-align: center; }
+
+/* Keypad bar now also holds the Input plugins button: the tabs give up room first and never overlap it. */
+:global(div[data-entry-mode="keypad"]) .modeSwitch { flex: 1 1 0; max-width: 260px; overflow: hidden; }
+:global(div[data-entry-mode="keypad"]) .modeBtn { min-width: 0; padding: 0 6px; overflow: hidden; white-space: nowrap; }
+:global(div[data-entry-mode="keypad"]) .modeRight { flex: 0 0 auto; gap: 6px; }
+@media (max-width: 429px) {
+  :global(div[data-entry-mode="keypad"]) .modeBtn svg { display: none; }
+  :global(div[data-entry-mode="keypad"]) .modeInfo { font-size: 13px; }
+}

@@ -156,7 +156,7 @@ const RacingRider: React.FC<Props> = ({ rider, color, phase: groupPhase, isFlash
     return () => ro.disconnect();
   }, []);
 
-  const original = useLiveCardsStyle((s) => s.style === "original");
+  const original = useLiveCardsStyle() === "original";
   const radii = original ? PACE_RING_CARD_RADIUS : STYLED_CARD_RADIUS;
   const cardRadius = isPro ? radii.gaming : radii.classic;
 

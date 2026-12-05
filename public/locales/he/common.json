@@ -571,5 +571,16 @@
   "prefs.cards.sunlight": "אור שמש",
   "prefs.cards.night": "לילה",
   "prefs.cards.metallic": "לוחיות מתכת",
-  "prefs.cards.original": "מקורי"
+  "prefs.cards.original": "מקורי",
+  "plugins.title": "תוספי קלט",
+  "plugins.audio": "שמע / מיקרופון",
+  "plugins.off": "כבוי",
+  "plugins.listening": "מקשיב",
+  "plugins.notConnected": "לא מחובר",
+  "plugins.start": "התחל להקשיב",
+  "plugins.stop": "הפסק להקשיב",
+  "plugins.heard": "מספרים שנשמעו",
+  "plugins.cardsOnly": "ההקשבה פועלת במצב כרטיסים.",
+  "plugins.useCards": "מעבר לכרטיסים",
+  "plugins.none": "אין תוספי קלט זמינים במכשיר זה."
 }

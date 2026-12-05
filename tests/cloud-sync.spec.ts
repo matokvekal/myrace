@@ -175,7 +175,7 @@ test("PC creates, phone runs the race, both stay in sync; logout + cleared stora
       await phone.page.waitForTimeout(450); // single vs double tap window
     }
     await racingCard(phone.page, DNF_BIB).dblclick().catch(async () => finishedCard(phone.page, DNF_BIB).dblclick());
-    await expect(phone.page.getByText("Note / Comment")).toBeVisible();
+    await expect(phone.page.getByTestId("rider-modal")).toBeVisible();
     await phone.page.getByRole("button", { name: "DNF", exact: true }).click();
     await expect(finishedCard(phone.page, DNF_BIB)).toHaveAttribute("data-status", "DNF", { timeout: 15_000 });
   });
@@ -202,7 +202,7 @@ test("PC creates, phone runs the race, both stay in sync; logout + cleared stora
     await expect.poll(() => racingBibs(pc.page), { timeout: SYNC_MS }).toEqual(expected);
     await expect(finishedCard(pc.page, DNF_BIB)).toHaveAttribute("data-status", "DNF");
     await racingCard(pc.page, DSQ_BIB).dblclick();
-    await expect(pc.page.getByText("Note / Comment")).toBeVisible();
+    await expect(pc.page.getByTestId("rider-modal")).toBeVisible();
     await pc.page.getByRole("button", { name: "DSQ", exact: true }).click();
     await expect(finishedCard(pc.page, DSQ_BIB)).toHaveAttribute("data-status", "DSQ", { timeout: 15_000 });
     await expect.poll(async () => (await serverRace()).riders.find((r) => r.bibNumber === DSQ_BIB)!.status, { timeout: SYNC_MS }).toBe("DSQ");
