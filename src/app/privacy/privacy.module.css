@@ -55,3 +55,11 @@
   color: #c2cddf;
   margin: 0 0 8px;
 }
+
+/* ── Modern (hand made): a readable document page in the Modern surfaces ── */
+:global(html[data-design="modern"]) .page { background: var(--m-bg); color: var(--m-ink); }
+:global(html[data-design="modern"]) .content { background: var(--m-surface); border: 1px solid var(--m-line-soft); border-top: 6px solid var(--m-accent); border-radius: 14px; box-shadow: var(--m-shadow); box-sizing: border-box; padding: 12px 18px 18px; }
+:global(html[data-design="modern"]) .back { color: var(--m-accent); min-height: 44px; }
+:global(html[data-design="modern"]) .title, :global(html[data-design="modern"]) .heading { font-family: var(--m-head); }
+:global(html[data-design="modern"]) .meta, :global(html[data-design="modern"]) .para { color: var(--m-ink-2); }
+:global(html[data-design="modern"]) .draftNote { color: var(--m-ink); font-weight: 700; }

@@ -9,6 +9,7 @@ import "../../i18n/i18n";
 import "../../globals.css";
 import Loader from "../../components/Loader";
 import AppToasts from "../../components/toast/AppToasts";
+import DesignLayer from "../../components/design/DesignLayer";
 import RacePage from "../../race/[id]/page";
 import HeatPage from "../../race/[id]/heat/[heatId]/page";
 import StandingPage from "../../race/[id]/standing/[heatId]/page";
@@ -105,6 +106,7 @@ export async function run(boot: Boot, clock: SimClock) {
 
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <HashRouter>
+      <DesignLayer />
       <Suspense fallback={<Loader />}>
         <Routes>
           <Route path="/race/:id" element={<RacePage />} />

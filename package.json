@@ -11,6 +11,7 @@
     "lint": "eslint . --ext .ts,.tsx",
     "deploy": "gh-pages -d dist",
     "gen-images": "node scripts/gen-images-manifest.mjs",
+    "modern:skin": "node scripts/modern-skin.cjs",
     "ocr-assets": "node scripts/fetch-ocr-assets.mjs",
     "test": "npm run test:unit && npm run test:sync && playwright test",
     "test:full": "playwright test full-race-e2e",

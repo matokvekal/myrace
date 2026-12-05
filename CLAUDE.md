@@ -568,6 +568,16 @@ still open).
 - Countdown dock, error window and wave notice are the same markup restyled through `data-part`.
 - Tests: `tests/start-layouts.spec.ts` (SHOTS=<folder> saves screenshots).
 
+### Modern design layer (screens 06-11, 1.2.1-rc.30, TASK-014)
+- `components/design/DesignLayer` (App and the simulator frame) sets `<html data-design="modern">` for the Modern
+  appearance, EXCEPT LIVE, Race TV and Broadcast Studio (`designRoutes.ts`). Tokens: `main/modern/design.css`.
+- Per-screen rules are GENERATED into each stylesheet below a marker by `scripts/modern-skin.cjs`
+  (`npm run modern:skin` after editing a listed stylesheet; `designLayer.test.ts` fails when a block is stale).
+  Never edit below the marker. Hand-made Modern rules go ABOVE it and need higher specificity than the generated ones.
+- Every added rule is gated by the attribute: Classic cannot match it. A new screen = add its stylesheet to `FILES`.
+- Guests and public pages follow the same device setting, so they see Classic unless Modern was chosen there.
+- UI-only changes: targeted tests + screenshots (phone, desktop; light, dark, Sun; Hebrew); full suite once per release.
+
 ### App version
 - Single source of truth: `src/app/version.json` (`{ version, date }`), imported
   by `components/Version/Version.tsx` and shown in the side-menu footer. Edit it

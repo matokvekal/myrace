@@ -8,6 +8,7 @@ import { UpdatePrompt } from "./app/components/pwa/UpdatePrompt";
 import { isCloudConfigured } from "./app/services/cloud/cloudConfig";
 import { initAnalytics } from "./app/services/analytics/analyticsClient";
 import AccountOnly from "./app/live/AccountOnly";
+import DesignLayer from "./app/components/design/DesignLayer";
 
 // Route-level code splitting (BUGS.md #1). The landing page (`/`) stays eager as
 // the first paint; every other screen — especially the heavy Race/Heat views that
@@ -83,6 +84,7 @@ export default function App() {
 
   return (
     <>
+      <DesignLayer />
       <Suspense fallback={<Loader />}>
         <Routes>
           <Route path="/" element={<LandingPage />} />

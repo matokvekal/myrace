@@ -8,7 +8,7 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 |---|---|---|---|
 | TASK-001 | Approved UI redesign: Race Portal B (Metallic Edition) + Side Menu A | HIGH | DONE |
 | TASK-002 | Project cleanup and documentation governance | MEDIUM | PENDING |
-| TASK-003 | Modern design for the remaining screens, one at a time | HIGH | IN_PROGRESS |
+| TASK-003 | Modern design for the remaining screens, one at a time | HIGH | DONE |
 | TASK-004 | Broadcast Studio: non-critical follow-ups (released in 1.2.1-rc.22) | LOW | PENDING |
 | TASK-005 | My Races Modern: production feedback and design-fidelity audit | HIGH | DONE |
 | TASK-006 | Horizontal scrolling on all screens (phone): cancelled, was accidental pinch-zoom | HIGH | DONE |
@@ -19,7 +19,7 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-011 | Relay races (with RFID integration) | LOW | PENDING |
 | TASK-012 | Screen 04: START; owner approved all three designs, judge chooses (Preferences → START Layout) | HIGH | DONE |
 | TASK-013 | Race TV: dynamic sports priority, sidebar TOP 3 FINISHERS, category-colour BIB plates | HIGH | IN_PROGRESS |
-| TASK-014 | Remaining Modern UI redesign (Screens 04, 06-11 + full UI inventory), released incrementally | HIGH | IN_PROGRESS |
+| TASK-014 | Remaining Modern UI redesign (Screens 04, 06-11 + full UI inventory), released incrementally | HIGH | DONE |
 | TASK-015 | Training Simulator: remaining limitations | LOW | PENDING |
 | TASK-016 | Wave start is not atomic: a reload during GO can leave categories running with no riders on course | HIGH | DONE |
 | TASK-017 | Finish actions (Finish start / category / wave) are saved write by write, like GO before TASK-016 | HIGH | PENDING |
@@ -444,3 +444,6 @@ style ("Pro" skin, `useSkin`) has the same gap. Acceptance: a reload on any scre
 Owner, 2026-12-05 (later): rc.29 approved after final regression tests; continue with BOARD and all remaining screens
 without design approval; **Race TV and Broadcast Studio stay unchanged**; keep functionality, Classic and the simulator;
 release completed screens incrementally.
+
+**TASK-014 closed (2026-12-05, 1.2.1-rc.30):** screens 06-11 done through the shared Modern design layer. The owner's
+consolidated review feedback becomes new tasks.
