@@ -21,7 +21,7 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-013 | Race TV: dynamic sports priority, sidebar TOP 3 FINISHERS, category-colour BIB plates | HIGH | IN_PROGRESS |
 | TASK-014 | Remaining Modern UI redesign (Screens 04, 06-11 + full UI inventory), released incrementally | HIGH | IN_PROGRESS |
 | TASK-015 | Training Simulator: remaining limitations | LOW | PENDING |
-| TASK-016 | Wave start is not atomic: a reload during GO can leave categories running with no riders on course | HIGH | IN_PROGRESS |
+| TASK-016 | Wave start is not atomic: a reload during GO can leave categories running with no riders on course | HIGH | DONE |
 | TASK-017 | Finish actions (Finish start / category / wave) are saved write by write, like GO before TASK-016 | HIGH | PENDING |
 | TASK-018 | Intermittent unit test `finishRacePending` ("offline" case) failed once in CI | MEDIUM | PENDING |
 | TASK-019 | Second judge's offline GO leaves a "not applied: locked" entry for the saved wave | LOW | PENDING |

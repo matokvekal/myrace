@@ -8,10 +8,11 @@ Owner approved the Simulator (TASK-010, `docs/training-simulator.md`); released 
 `05b9ae04d685`). rc.26 is live in production (front page identical to the release archive); its two-device sync check
 has not been reported.
 
-## Now: 1.2.1-rc.28 hotfix, GO is atomic (TASK-016), owner-approved release
-Web only, branch `hotfix/atomic-wave-start` from `main`. No START redesign in it.
-**After it:** TASK-012, all three START designs (A, B, C) approved: Preferences → START Layout, A default for Modern,
-Classic unchanged; mockups `docs/ui-redesign/04-start/preview.html`.
+## Now: 1.2.1-rc.28 published (GO is saved in one step, TASK-016), waiting for the Linux deploy
+https://github.com/matokvekal/myrace/releases/tag/v1.2.1-rc.28, commit `5f420ad`, web only; deploy and check steps are
+in the release notes. Before release: type check, lint, 1228 unit tests, 137 browser tests (14 need a real server).
+**Next (owner approved, no per-screen approval):** TASK-012 (START layouts A, B, C; A default for Modern; Classic
+unchanged; mockups `docs/ui-redesign/04-start/preview.html`), then TASK-014 screens 06-11 and the full UI inventory.
 
 ## Now: 1.2.1-rc.26 published (web only); waiting for the Linux deployment and production verification
 - Release: https://github.com/matokvekal/myrace/releases/tag/v1.2.1-rc.26 (commit `e8bc9f4`, `main`). Deploy steps are in its notes.
