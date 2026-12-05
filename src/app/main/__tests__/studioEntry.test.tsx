@@ -20,6 +20,7 @@ const menu = (studioEntry: boolean): SideMenu => ({
   handleLogout: vi.fn(),
   installed: true,
   handleInstall: vi.fn(),
+  openSimulator: vi.fn(),
 });
 
 afterEach(cleanup);
