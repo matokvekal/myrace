@@ -3,6 +3,12 @@
 **Updated:** 2026-12-05 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## 1.2.1-rc.29: START layouts (TASK-012), web only
+Three Modern START layouts, theme kept after reload, Training Simulator unchanged in scope and included.
+Checks: type check, lint (0 errors), unit 1227/1228 (TASK-020 flaky, passes alone), browser 136 + 25 guest, 14 skipped
+(need a real server). Under full CPU load several browser tests timed out and passed on one rerun.
+**Next:** TASK-014, screens 06-11 with one shared Modern design layer; the owner reviews all screens afterwards.
+
 ## 1.2.1-rc.27: Training Simulator (2026-12-05)
 Owner approved the Simulator (TASK-010, `docs/training-simulator.md`); released as rc.27, web only (API stays
 `05b9ae04d685`). rc.26 is live in production (front page identical to the release archive); its two-device sync check

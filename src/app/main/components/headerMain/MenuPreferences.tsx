@@ -4,7 +4,7 @@
  */
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, Globe, LayoutGrid, Palette, Timer } from "lucide-react";
+import { ChevronDown, Flag, Globe, LayoutGrid, Palette, Timer } from "lucide-react";
 import { SUPPORTED_LANGUAGES } from "../../../i18n/i18n";
 import RiderFlag from "../../../race/components/riderFlag/RiderFlag";
 import { useTheme, type Theme } from "@/hooks/useTheme";
@@ -13,6 +13,8 @@ import { useAppearance, APPEARANCES } from "@/stores/appearanceStore";
 import { useCheckInLayout, CHECKIN_LAYOUTS } from "@/stores/checkInLayoutStore";
 import { useLiveCardsStyle } from "@/stores/liveCardsStyleStore";
 import LiveCardsStylePicker, { useCardsStyleLabel } from "@/components/raceSetup/LiveCardsStylePicker";
+import StartLayoutPicker, { useStartLayoutLabel } from "@/components/raceSetup/StartLayoutPicker";
+import { useStartLayout } from "@/stores/startLayoutStore";
 import RaceSetupSettings, { useRaceSetupSummary } from "@/components/raceSetup/RaceSetupSettings";
 import type { PrefSection, SideMenu } from "./useSideMenu";
 
@@ -42,6 +44,9 @@ export default function MenuPreferences({ menu, styles }: { menu: SideMenu; styl
   const cardsStyle = useLiveCardsStyle();
   const cardsStyleLabel = useCardsStyleLabel();
 
+  const startLayout = useStartLayout((s) => s.layout);
+  const startLayoutLabel = useStartLayoutLabel();
+
   const currentLang =
     SUPPORTED_LANGUAGES.find(l => l.code === i18n.resolvedLanguage) ?? SUPPORTED_LANGUAGES[0];
   const themeOpt = THEME_OPTIONS.find(o => o.value === theme) ?? THEME_OPTIONS[0];
@@ -51,6 +56,7 @@ export default function MenuPreferences({ menu, styles }: { menu: SideMenu; styl
   const summaries: Record<PrefSection, string> = {
     appearance: `${appearanceLabel(appearance)} · ${t(themeOpt.labelKey, themeOpt.label)} · ${t(`prefs.skin.${skinOpt.value}`, skinOpt.label)}`,
     liveCards: cardsStyleLabel(cardsStyle),
+    startLayout: startLayoutLabel(startLayout),
     language: currentLang.label,
     timing: raceSetupSummary,
   };
@@ -169,6 +175,10 @@ export default function MenuPreferences({ menu, styles }: { menu: SideMenu; styl
 
             {section('liveCards', <LayoutGrid />, t("prefs.liveCardsStyle", "LIVE Cards Style"), (
               <LiveCardsStylePicker classes={{ group: styles.segmented, option: styles.segment, swatch: styles.swatch }} />
+            ))}
+
+            {appearance === "modern" && section('startLayout', <Flag />, t("prefs.startLayout", "START Layout"), (
+              <StartLayoutPicker classes={{ group: styles.segmented, option: styles.segment }} />
             ))}
 
             {section('language', <Globe />, t("prefs.language", "Language"), (

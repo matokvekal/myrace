@@ -93,3 +93,5 @@ nav-simulator
 TRAINING MODE
 simulator-files.json
 The start could not be saved on this device
+start-layout-option-
+commissaire.startLayout.v1

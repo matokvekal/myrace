@@ -19,6 +19,7 @@ export const PREFERENCE_KEYS = [
   "commissaire.appearance.v1",
   "commissaire.liveCardsStyle.v1",
   "commissaire.checkinLayout.v1",
+  "commissaire.startLayout.v1",
   "commissaire.checkinSort",
   "commissaire.keypadLayout",
   "commissaire.boardHold",

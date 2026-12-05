@@ -19,6 +19,25 @@
 
 ---
 
+## Testing and memory policy (owner, 2026-12-05)
+
+This development machine is short of memory: an unlimited unit run has crashed with "out of memory".
+- **While developing:** run only what covers the change: `npx vitest related --run <files>` or the named test files,
+  and `npx playwright test <spec>`. For UI-only changes, target the screen's component and browser tests.
+- **Before each release:** the full regression once (`npm run typecheck`, `npm run lint`, `npx vitest run`,
+  `npx playwright test`), then GitHub CI as the second check. Don't repeat a passing run unless relevant code changed.
+- **One heavy run at a time.** Never two full suites, or a suite beside a type check.
+- **Workers:** Vitest 1-2 (set in `vitest.config.ts`, CI keeps its default), Playwright 1 (`playwright.config.ts`).
+  Both configs drop an editor's auto-attached debugger.
+- **Servers and browsers:** let Playwright's `webServer` start and stop them. A server started by hand is stopped as
+  soon as the run ends.
+- **Stale processes:** only this project's (command line or parent tree under this folder) whose owner is gone. List
+  them first, never touch another project's or a live session's, and ask when permission is refused.
+- **Never** delete, skip or weaken a test to get a pass. Known intermittent ones are in `docs/BACKLOG.md`
+  (TASK-018, TASK-020): rerun the file alone and say so.
+
+---
+
 ## Quick Navigation
 
 Read this file first, then drill into the specific doc as needed.
@@ -539,6 +558,15 @@ still open).
   `raceMode/CheckIn.tsx` keeps ALL logic; `raceMode/checkInModern/` only draws riders. A new Check-In action goes
   into CheckIn, then into the Classic row AND both views (grid: the tile checks in, its menu strip holds status, bib
   and name). Keep every target ≥44px. Tests: `CheckInModern.test.tsx`, `tests/checkin-appearance.spec.ts`.
+
+### START layouts (Screen 04, Modern)
+- Preferences → START Layout (`stores/startLayoutStore.ts`, `commissaire.startLayout.v1`): plates (default) | hero |
+  rail; picker `components/raceSetup/StartLayoutPicker` in the main side menu AND the race menu → Race Setup (Modern only).
+- `StartManager` keeps ALL logic (`describeGroup`, `groupProblems`, `plusMinute`, `startGroup`, `endRace`);
+  `raceMode/startModern/StartViews.tsx` only draws. A new START action goes into StartManager, then Classic AND all
+  three views. Problems are data (`raceMode/startProblems.ts`): Classic English, Modern translated (`start.*`, `sheet.*`).
+- Countdown dock, error window and wave notice are the same markup restyled through `data-part`.
+- Tests: `tests/start-layouts.spec.ts` (SHOTS=<folder> saves screenshots).
 
 ### App version
 - Single source of truth: `src/app/version.json` (`{ version, date }`), imported

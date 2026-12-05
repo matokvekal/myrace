@@ -5,6 +5,8 @@ import { riderInCategory } from "../schedule/Schedule";
 import type { WaveState } from "./WaveTimeline";
 import styles from "./raceSheet.module.css";
 import { STATUS_LABEL } from "@/utils/statusLabels";
+import { useTranslation } from "react-i18next";
+import { useAppearance } from "@/stores/appearanceStore";
 
 export type SheetSize = "half" | "full";
 export type SheetView = "summary" | "checkin";
@@ -47,6 +49,14 @@ const actualStart = (cats: CategoryProps[], riders: RiderProps[]): string | null
 const RaceSheet: React.FC<Props> = ({
   wave, state, startLabel, categories, riders, size, onSize, onClose, view, onView: setView, renderStart, renderCheckIn,
 }) => {
+  // Modern is translated (Screen 04); Classic keeps its English words.
+  const modern = useAppearance((s) => s.appearance) === "modern";
+  const { t } = useTranslation();
+  const count = (key: string, n: number, one: string, other: string) =>
+    modern ? t(key, { count: n, defaultValue: n === 1 ? one.replace("{{count}}", String(n)) : other.replace("{{count}}", String(n)) })
+      : (n === 1 ? one : other).replace("{{count}}", String(n));
+  const say = (key: string, english: string) => (modern ? t(key, english) : english);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -124,18 +134,18 @@ const RaceSheet: React.FC<Props> = ({
           )}
           <div className={styles.headMain}>
             <div className={styles.headTop} data-part="sheet-top">
-              <span className={styles.waveName} data-part="sheet-wave">Wave {wave}</span>
-              <span className={styles.waveTime}>{startLabel}</span>
+              <span className={styles.waveName} data-part="sheet-wave">{modern ? t("sheet.wave", { defaultValue: "Wave {{wave}}", wave }) : `Wave ${wave}`}</span>
+              <span className={styles.waveTime} data-part="sheet-time">{startLabel}</span>
               <span className={`${styles.state} ${styles[`state_${state}`]}`}>
                 {state === "running" ? <Radio size={13} /> : state === "finished" ? <CheckCircle2 size={13} /> : <Circle size={13} />}
-                {STATE_LABEL[state]}
+                {say(`sheet.state.${state}`, STATE_LABEL[state])}
               </span>
             </div>
-            <div className={styles.headMeta}>
-              {view === "checkin" && <b>Check-In</b>}
-              <span>{categories.length} categor{categories.length === 1 ? "y" : "ies"}</span>
-              <span>{waveRiders.length} riders</span>
-              {started && <span>Started {started}</span>}
+            <div className={styles.headMeta} data-part="sheet-meta">
+              {view === "checkin" && <b>{say("sheet.checkIn", "Check-In")}</b>}
+              <span>{count("sheet.categories", categories.length, "{{count}} category", "{{count}} categories")}</span>
+              <span>{modern ? t("start.riders", { count: waveRiders.length, defaultValue: waveRiders.length === 1 ? `${waveRiders.length} rider` : `${waveRiders.length} riders` }) : `${waveRiders.length} riders`}</span>
+              {started && <span>{modern ? t("start.startedAt", { defaultValue: "Started {{time}}", time: started }) : `Started ${started}`}</span>}
             </div>
           </div>
           <button type="button" className={styles.iconBtn} onClick={onClose} aria-label="Close" title="Close">
@@ -149,18 +159,22 @@ const RaceSheet: React.FC<Props> = ({
               <button
                 type="button"
                 className={styles.card}
+                data-part="sheet-checkin-card"
+                data-missing={notYet > 0 || undefined}
                 onClick={() => setView("checkin")}
                 data-testid="sheet-checkin"
               >
                 <span className={styles.cardIcon}><ClipboardCheck size={18} /></span>
                 <span className={styles.cardMain}>
                   <span className={styles.cardTitle}>
-                    Check-In <b>{checked} / {waveRiders.length}</b>
+                    {say("sheet.checkIn", "Check-In")} <b>{checked} / {waveRiders.length}</b>
                     {notYet === 0 && waveRiders.length > 0 && <CheckCircle2 size={14} className={styles.okIcon} />}
                   </span>
-                  <span className={styles.progress}><span style={{ width: `${checkPct}%` }} /></span>
+                  <span className={styles.progress} data-part="sheet-progress"><span style={{ width: `${checkPct}%` }} /></span>
                   <span className={styles.cardSub}>
-                    {waveRiders.length === 0 ? "No riders in this wave" : notYet === 0 ? "Everyone accounted for" : `${notYet} not checked in yet`}
+                    {waveRiders.length === 0 ? say("sheet.noRiders", "No riders in this wave")
+                      : notYet === 0 ? say("sheet.allAccounted", "Everyone accounted for")
+                      : modern ? t("sheet.notYet", { count: notYet, defaultValue: `${notYet} not checked in yet` }) : `${notYet} not checked in yet`}
                   </span>
                 </span>
                 <ChevronRight size={18} className={styles.chev} />

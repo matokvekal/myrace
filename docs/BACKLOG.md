@@ -17,7 +17,7 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-009 | Open Plugin Architecture and Input SDK (future; proposal documented, not implemented) | LOW | PENDING |
 | TASK-010 | COMMISSAIRE Training Simulator (full race + quick practice, isolated, offline) | HIGH | DONE |
 | TASK-011 | Relay races (with RFID integration) | LOW | PENDING |
-| TASK-012 | Screen 04: START; owner approved all three designs, judge chooses (Preferences → START Layout) | HIGH | IN_PROGRESS |
+| TASK-012 | Screen 04: START; owner approved all three designs, judge chooses (Preferences → START Layout) | HIGH | DONE |
 | TASK-013 | Race TV: dynamic sports priority, sidebar TOP 3 FINISHERS, category-colour BIB plates | HIGH | IN_PROGRESS |
 | TASK-014 | Remaining Modern UI redesign (Screens 04, 06-11 + full UI inventory), released incrementally | HIGH | IN_PROGRESS |
 | TASK-015 | Training Simulator: remaining limitations | LOW | PENDING |
@@ -26,6 +26,7 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-018 | Intermittent unit test `finishRacePending` ("offline" case) failed once in CI | MEDIUM | PENDING |
 | TASK-019 | Second judge's offline GO leaves a "not applied: locked" entry for the saved wave | LOW | PENDING |
 | TASK-020 | Intermittent unit test `rejectedActions` (send timer under load) | MEDIUM | PENDING |
+| TASK-021 | Button style (skin) may be lost after a reload outside My Races | LOW | PENDING |
 
 ---
 
@@ -435,3 +436,11 @@ Contact, Terms, Privacy. Plus a complete UI inventory (secondary screens, settin
 "are told apart from real refusals in the same batch": under load the 50 ms send timer fires between the test's two
 dispatches, so the second Action lands in its own batch. A test timing issue, not introduced by TASK-016; 1 failure in
 about 7 runs. Do not weaken it.
+
+## TASK-021: Skin choice (Button style) after a reload outside My Races (found 2026-12-05)
+The theme was only applied once the side menu had loaded; fixed for the theme with TASK-012. Check whether the button
+style ("Pro" skin, `useSkin`) has the same gap. Acceptance: a reload on any screen keeps the chosen preferences.
+
+Owner, 2026-12-05 (later): rc.29 approved after final regression tests; continue with BOARD and all remaining screens
+without design approval; **Race TV and Broadcast Studio stay unchanged**; keep functionality, Classic and the simulator;
+release completed screens incrementally.

@@ -116,3 +116,12 @@
 .modern [data-part="sheet-head"] button { width: 44px; height: 44px; border: 1px solid var(--m-line); border-radius: 10px; background: var(--m-silver); color: var(--m-silver-ink); }
 .modern [data-part="sheet-top"] { flex-wrap: wrap; row-gap: 2px; }
 .modern [data-part="sheet-wave"] { font: 700 22px var(--m-head); text-transform: uppercase; white-space: nowrap; }
+
+/* Screen 04: the Check-In summary above the start groups. */
+.modern [data-part="sheet-checkin-card"] { min-height: 56px; border: 1px solid var(--m-line); background: var(--m-surface); color: var(--m-ink); }
+.modern [data-part="sheet-checkin-card"][data-missing] { border: 2px solid #b45309; }
+.modern [data-part="sheet-checkin-card"] * { color: var(--m-ink); }
+.modern [data-part="sheet-checkin-card"] b { font: 700 20px var(--m-head); }
+.modern [data-part="sheet-time"] { color: var(--m-ink); font-size: 17px; }
+.modern [data-part="sheet-meta"], .modern [data-part="sheet-meta"] b { color: var(--m-ink-2); font-size: 13px; font-weight: 600; }
+.modern [data-part="sheet-progress"] { height: 7px; background: var(--m-surface-2); box-shadow: inset 0 0 0 1px var(--m-line); }

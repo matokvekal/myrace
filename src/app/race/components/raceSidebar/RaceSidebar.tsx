@@ -8,6 +8,8 @@ import { useTranslation } from "react-i18next";
 import { CalendarDays, ChevronDown, House, Flag, Radio, Timer, Trophy, X, LayoutDashboard, Users } from "lucide-react";
 import RaceSetupSettings, { useRaceSetupSummary } from "@/components/raceSetup/RaceSetupSettings";
 import LiveCardsStylePicker from "@/components/raceSetup/LiveCardsStylePicker";
+import StartLayoutPicker from "@/components/raceSetup/StartLayoutPicker";
+import { useAppearance } from "@/stores/appearanceStore";
 import { useRaceModeNav, type RaceMode } from "./useRaceModeNav";
 import { isJudgeOnly } from "@/services/live/liveBridge";
 import styles from "./raceSidebar.module.css";
@@ -45,6 +47,7 @@ const RaceSidebar: React.FC<{
   const closeRef = useRef<HTMLButtonElement>(null);
   const [setupOpen, setSetupOpen] = useState(false);
   const setupSummary = useRaceSetupSummary();
+  const modern = useAppearance((s) => s.appearance) === "modern";
 
   // Keyboard: focus moves into the drawer on open, Escape closes it.
   useEffect(() => {
@@ -143,6 +146,12 @@ const RaceSidebar: React.FC<{
                 <span>{t("prefs.liveCardsStyle", "LIVE Cards Style")}</span>
                 <LiveCardsStylePicker classes={{ group: styles.cardsStyleGroup, option: styles.cardsStyleOption }} />
               </div>
+              {modern && (
+                <div className={styles.cardsStyle}>
+                  <span>{t("prefs.startLayout", "START Layout")}</span>
+                  <StartLayoutPicker classes={{ group: styles.cardsStyleGroup, option: styles.cardsStyleOption }} />
+                </div>
+              )}
               <RaceSetupSettings />
             </div>
           )}

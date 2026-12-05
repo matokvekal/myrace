@@ -94,3 +94,15 @@
   cursor: pointer;
 }
 
+
+/* Modern appearance (Screen 04): metallic tokens, the tricolour stripe and larger buttons. */
+.card.modern { background: var(--m-surface); color: var(--m-ink); border: 1px solid var(--m-line); font-family: var(--m-body); position: relative; overflow: hidden; }
+.card.modern::before { content: ""; position: absolute; inset: 0 0 auto; height: 5px; background: linear-gradient(90deg, #ffd600 0 33%, #00aeef 33% 67%, #d81b60 67%); }
+.modern .title { font: 700 28px/1.1 var(--m-head); text-transform: uppercase; }
+.modern .text, .modern .hint, .modern .overlapLink { color: var(--m-ink-2); }
+.modern .actions { grid-template-columns: 1fr; }
+.modern .back, .modern .go { min-height: 54px; font: 700 19px var(--m-head); text-transform: uppercase; }
+.modern .back { background: var(--m-silver); color: var(--m-silver-ink); border: 1px solid var(--m-line); }
+.modern .go { background: var(--m-blue); color: var(--m-blue-ink); order: -1; }
+.modern .overlapLink { min-height: 44px; font-size: 14px; font-weight: 700; color: var(--m-accent); }
+.modern .badge { background: var(--m-gold); color: var(--m-gold-ink); }

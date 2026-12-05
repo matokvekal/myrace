@@ -16,6 +16,12 @@ import { planWaveFinish } from "@/utils/waveFinish";
 import { getCategoryBibIssues, describeBibIssues } from "@/utils/bibIssues";
 import { canOnScreen, isLiveRace, liveAllows, liveDispatch } from "@/services/live/liveBridge";
 import { statusLabel } from "@/utils/statusLabels";
+import { useTranslation } from "react-i18next";
+import { useAppearance } from "@/stores/appearanceStore";
+import { useStartLayout } from "@/stores/startLayoutStore";
+import StartViews, { type StartActions, type StartGroupView } from "./startModern/StartViews";
+import { problemText, translateProblem, type StartProblem } from "./startProblems";
+import modernStyles from "./startModern/startModern.module.css";
 
 interface Props {
   raceUuid: string;
@@ -79,9 +85,12 @@ interface CountdownProps {
   onDone: () => void;
   onStart: () => void;
   onCancel: () => void;
+  /** Modern passes translated words; Classic keeps these. */
+  labels?: { sec: string; startNow: string; resume: string; pause: string; cancel: string };
 }
+const COUNTDOWN_LABELS = { sec: "sec", startNow: "Start Now", resume: "Resume", pause: "Pause", cancel: "Cancel" };
 
-const Countdown: React.FC<CountdownProps> = ({ seconds: initial, groupLabel, onDone, onStart, onCancel }) => {
+const Countdown: React.FC<CountdownProps> = ({ seconds: initial, groupLabel, onDone, onStart, onCancel, labels = COUNTDOWN_LABELS }) => {
   const [remaining, setRemaining] = useState(initial);
   const [paused, setPaused] = useState(false);
   const onDoneRef = useRef(onDone);
@@ -101,24 +110,24 @@ const Countdown: React.FC<CountdownProps> = ({ seconds: initial, groupLabel, onD
   const color = remaining <= 10 ? "#ff6b6b" : remaining <= 30 ? "#ffc107" : "#3edda4";
 
   return (
-    <div className={`${styles.countdownBar} ${remaining <= 10 ? styles.countdownFinal : ""}`}>
+    <div className={`${styles.countdownBar} ${remaining <= 10 ? styles.countdownFinal : ""}`} data-part="countdown">
       <div className={styles.countdownProgress} style={{ width: `${pct}%`, background: color }} />
       <div className={styles.countdownInner}>
         <div className={styles.countdownTimer}>
           {/* key={remaining} remounts the digit each second so the tick-pop replays */}
-          <span key={remaining} className={styles.countdownNum} style={{ color }}>{remaining}</span>
-          <span className={styles.countdownSec}>sec</span>
+          <span key={remaining} className={styles.countdownNum} style={{ color }} data-part="countdown-num">{remaining}</span>
+          <span className={styles.countdownSec}>{labels.sec}</span>
         </div>
-        <span className={styles.countdownGroup}>{groupLabel}</span>
+        <span className={styles.countdownGroup} data-part="countdown-group">{groupLabel}</span>
         <div className={styles.countdownBtns}>
-          <button className={styles.countdownStartNow} onClick={() => { onStart(); onCancel(); }}>
-            <Play size={14} fill="currentColor" /> Start Now
+          <button className={styles.countdownStartNow} onClick={() => { onStart(); onCancel(); }} data-part="countdown-start">
+            <Play size={14} fill="currentColor" /> {labels.startNow}
           </button>
-          <button className={styles.countdownPauseBtn} onClick={() => setPaused((p) => !p)}>
-            {paused ? <><Play size={14} fill="currentColor" /> Resume</> : <><Pause size={14} fill="currentColor" /> Pause</>}
+          <button className={styles.countdownPauseBtn} onClick={() => setPaused((p) => !p)} data-part="countdown-pause">
+            {paused ? <><Play size={14} fill="currentColor" /> {labels.resume}</> : <><Pause size={14} fill="currentColor" /> {labels.pause}</>}
           </button>
-          <button className={styles.countdownCancelBtn} onClick={onCancel}>
-            <X size={14} /> Cancel
+          <button className={styles.countdownCancelBtn} onClick={onCancel} data-part="countdown-cancel">
+            <X size={14} /> {labels.cancel}
           </button>
         </div>
       </div>
@@ -322,6 +331,10 @@ const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
 
 const StartManager: React.FC<Props> = ({ raceUuid, waveNum, categories, simple = false, onFixCheckIn, onBackToRace, overlapConfirmed = false }) => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
+  // Modern (race-day sheet only) has three layouts of the SAME groups and actions; Classic is unchanged.
+  const modern = useAppearance((s) => s.appearance) === "modern" && simple;
+  const layout = useStartLayout((s) => s.layout);
   const { updateCategory, categories: allCategories } = useCategoryStore();
   const { riders, updateAllRiders } = useRiderStore();
   const { races, updateRace } = useRaceStore();
@@ -365,7 +378,7 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
   const [confirmFinishCatId, setConfirmFinishCatId] = useState<number | null>(null);
   const [confirmFinishWave, setConfirmFinishWave] = useState(false);
   const [expandedFinished, setExpandedFinished] = useState<Set<string>>(new Set());
-  const [startError, setStartError] = useState<string[] | null>(null);
+  const [startError, setStartError] = useState<StartProblem[] | null>(null);
 
   // Update current time every second
   useEffect(() => {
@@ -538,40 +551,42 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
   const getBibIssues = (cat: CategoryProps): string[] =>
     describeBibIssues(getCategoryBibIssues(cat, riders, raceUuid));
 
-  const validateGroup = (group: StartGroup): string[] => {
-    const errors: string[] = [];
+  const groupProblems = (group: StartGroup): StartProblem[] => {
+    const errors: StartProblem[] = [];
     const cats = group.categoryIds
       .map((id) => categories.find((c) => c.id === id))
       .filter(Boolean) as CategoryProps[];
 
     if (cats.length === 0) {
-      errors.push("No categories assigned to this start group");
+      errors.push({ code: "noCategories" });
       return errors;
     }
 
     for (const cat of cats) {
       if (!cat.laps || cat.laps <= 0) {
-        errors.push(`"${cat.name}": no laps configured`);
+        errors.push({ code: "noLaps", category: cat.name });
       }
-      getBibIssues(cat).forEach((i) => errors.push(`"${cat.name}": ${i}`));
+      const bibs = getCategoryBibIssues(cat, riders, raceUuid);
+      if (bibs.noBib > 0) errors.push({ code: "noBib", category: cat.name, count: bibs.noBib });
+      if (bibs.dupBib > 0) errors.push({ code: "dupBib", category: cat.name, count: bibs.dupBib });
       const catRiders = riders.filter(
         (r) => riderInCategory(r, cat) && r.raceUuid === raceUuid && r.status !== "DNS"
       );
       if (catRiders.length === 0) {
-        errors.push(`"${cat.name}": no riders assigned`);
+        errors.push({ code: "noRiders", category: cat.name });
       } else {
         const unchecked = catRiders.filter(
           (r) => !r.checked && !["DNS", "DNF", "DSQ"].includes(r.status)
         );
         if (unchecked.length > 0) {
-          errors.push(
-            `"${cat.name}": ${unchecked.length} rider${unchecked.length > 1 ? "s" : ""} not checked in`
-          );
+          errors.push({ code: "notChecked", category: cat.name, count: unchecked.length });
         }
       }
     }
     return errors;
   };
+
+  const validateGroup = (group: StartGroup): string[] => groupProblems(group).map(problemText);
 
   const getCatIssues = (cat: CategoryProps): string[] => {
     const issues: string[] = [];
@@ -600,7 +615,7 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
       setBlockedNotice(true);
       return;
     }
-    const errors = validateGroup(group);
+    const errors = groupProblems(group);
     if (errors.length > 0) {
       setStartError(errors);
       return;
@@ -623,8 +638,16 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
       });
     } catch (err) {
       console.error("Wave start was not saved:", err);
-      setStartError(["The start could not be saved on this device. Nothing was started: try again."]);
+      setStartError([{ code: "notSaved" }]);
     }
+  };
+
+  /** "+1 Minute": the same checks as Start, then a 60 s countdown that ends in Start. */
+  const plusMinute = (group: StartGroup) => {
+    if (otherWaveRunning && !overlapOk) { setPendingGroup(group); setBlockedNotice(true); return; }
+    const errors = groupProblems(group);
+    if (errors.length > 0) { setStartError(errors); return; }
+    setCountdown({ groupId: group.id, seconds: 60 });
   };
 
   /**
@@ -859,23 +882,23 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
   };
 
   if (!categories.length) {
-    return <div className={styles.empty}>No categories in this wave.</div>;
+    return <div className={styles.empty}>{modern ? t("start.noCategories", "No categories in this wave.") : "No categories in this wave."}</div>;
   }
 
   const overlays = (
     <>
       {startError && (
         <div className={styles.modalOverlay} onClick={() => setStartError(null)}>
-          <div className={styles.errorModal} onClick={(e) => e.stopPropagation()}>
+          <div className={styles.errorModal} onClick={(e) => e.stopPropagation()} data-part="error-window">
             <div className={styles.errorModalHeader}>
-              <span>Cannot Start Race</span>
+              <span>{modern ? t("start.cannotStart", "Cannot Start Race") : "Cannot Start Race"}</span>
               <button className={styles.errorClose} onClick={() => setStartError(null)}>✕</button>
             </div>
             <div className={styles.errorList}>
-              {startError.map((msg, i) => (
-                <div key={i} className={styles.errorItem}>
+              {startError.map((problem, i) => (
+                <div key={i} className={styles.errorItem} data-part="error-line" dir="auto">
                   <span className={styles.errorIcon}>⚠</span>
-                  {msg}
+                  {modern ? translateProblem(t, problem) : problemText(problem)}
                 </div>
               ))}
             </div>
@@ -886,7 +909,16 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
       {countdown && (
         <Countdown
           seconds={countdown.seconds}
-          groupLabel={`Start ${startGroups.findIndex((g) => g.id === countdown.groupId) + 1}`}
+          groupLabel={modern
+            ? t("start.startNumber", { defaultValue: "Start {{number}}", number: startGroups.findIndex((g) => g.id === countdown.groupId) + 1 })
+            : `Start ${startGroups.findIndex((g) => g.id === countdown.groupId) + 1}`}
+          labels={modern ? {
+            sec: t("start.sec", "sec"),
+            startNow: t("start.startNow", "Start Now"),
+            resume: t("start.resume", "Resume"),
+            pause: t("start.pause", "Pause"),
+            cancel: t("start.cancel", "Cancel"),
+          } : undefined}
           onDone={() => {
             const group = startGroups.find((g) => g.id === countdown.groupId);
             if (group) startGroup(group);
@@ -903,18 +935,48 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
     </>
   );
 
+  /** One start group as the race-day layouts show it (Classic and the three Modern ones). */
+  const describeGroup = (group: StartGroup) => {
+    const cats = group.categoryIds
+      .map((id) => categories.find((c) => c.id === id))
+      .filter(Boolean) as CategoryProps[];
+    if (cats.length === 0) return null;
+    const upcoming = cats.some((c) => c.status === "upcoming");
+    const allDone = cats.every((c) => c.status === "finished");
+    const groupRiders = riders.filter(
+      (r) => r.raceUuid === raceUuid && cats.some((c) => riderInCategory(r, c)) && r.status !== "DNS"
+    );
+    const unchecked = groupRiders.filter((r) => !r.checked && !["DNF", "DSQ"].includes(r.status)).length;
+    const problems = upcoming ? groupProblems(group) : [];
+    const started = groupRiders
+      .filter((r) => r.raceStatus !== "upcoming" && r.timeStartRace)
+      .map((r) => r.timeStartRace as string)
+      .sort()[0];
+    return {
+      cats, upcoming, allDone, groupRiders, unchecked, started,
+      otherProblems: problems.filter((p) => p.code !== "notChecked"),
+      blocked: problems.length > 0,
+    };
+  };
+
   // ── Simple race-day layout: the same start handlers, nothing else ──
   // "Wave N is still in progress": banner + the notice Start opens (both layouts).
   const waveBlockUi = (
     <>
       {otherWaveRunning && (
         <div className={styles.otherWaveBanner} data-testid="other-wave-banner">
-          {overlapOk
-            ? `Wave ${activeWave ?? ""} is still racing. Wave ${waveNum} will start alongside it; riders of both waves stay on their own wave.`
-            : activeWave != null ? `Wave ${activeWave} is still in progress — finish it before starting Wave ${waveNum}.` : "Another wave is still in progress — finish it before starting this wave."}
+          {modern
+            ? overlapOk
+              ? t("start.banner.alongside", { defaultValue: "Wave {{active}} is still racing. Wave {{wave}} will start alongside it; riders of both waves stay on their own wave.", active: activeWave ?? "", wave: waveNum })
+              : activeWave != null
+                ? t("start.banner.finishFirst", { defaultValue: "Wave {{active}} is still in progress — finish it before starting Wave {{wave}}.", active: activeWave, wave: waveNum })
+                : t("start.banner.another", "Another wave is still in progress — finish it before starting this wave.")
+            : overlapOk
+              ? `Wave ${activeWave ?? ""} is still racing. Wave ${waveNum} will start alongside it; riders of both waves stay on their own wave.`
+              : activeWave != null ? `Wave ${activeWave} is still in progress — finish it before starting Wave ${waveNum}.` : "Another wave is still in progress — finish it before starting this wave."}
           {activeWave != null && (
             <button type="button" className={styles.otherWaveGo} onClick={() => navigate(`/race/${raceUuid}/heat/${activeWave}`)}>
-              Go to Wave {activeWave}
+              {modern ? t("start.banner.goTo", { defaultValue: "Go to Wave {{active}}", active: activeWave }) : `Go to Wave ${activeWave}`}
             </button>
           )}
         </div>
@@ -932,29 +994,54 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
     </>
   );
 
+  if (modern) {
+    const byId = (id: string) => startGroups.find((g) => g.id === id);
+    const views: StartGroupView[] = startGroups.flatMap((group, index) => {
+      const d = describeGroup(group);
+      if (!d) return [];
+      return [{
+        id: group.id,
+        number: index + 1,
+        time: group.time,
+        categories: d.cats,
+        riders: d.groupRiders.length,
+        state: d.upcoming ? (countdown?.groupId === group.id ? "countdown" as const : "upcoming" as const) : d.allDone ? "finished" as const : "running" as const,
+        started: d.started,
+        notCheckedIn: d.unchecked,
+        problems: d.otherProblems.map((p) => translateProblem(t, p)),
+        blocked: d.blocked,
+        waitsForWave: otherWaveRunning && !overlapOk,
+        stillOut: ridersStillOnTrack(d.cats).length,
+        confirmingFinish: confirmFinishId === group.id,
+      }];
+    });
+    const actions: StartActions = {
+      start: (id) => { const g = byId(id); if (g) void startGroup(g); },
+      plusMinute: (id) => { const g = byId(id); if (g) plusMinute(g); },
+      askFinish: setConfirmFinishId,
+      confirmFinish: (id) => { const g = byId(id); if (g) void endRace(g); setConfirmFinishId(null); },
+      cancelFinish: () => setConfirmFinishId(null),
+      fixCheckIn: onFixCheckIn,
+    };
+    return (
+      <div className={modernStyles.root} data-testid="start-modern" data-start-layout={layout}>
+        {overlays}
+        {waveBlockUi}
+        <StartViews layout={layout} groups={views} actions={actions} />
+      </div>
+    );
+  }
+
   if (simple) {
     return (
       <div className={styles.simple}>
         {overlays}
         {waveBlockUi}
         {startGroups.map((group) => {
-          const cats = group.categoryIds
-            .map((id) => categories.find((c) => c.id === id))
-            .filter(Boolean) as CategoryProps[];
-          if (cats.length === 0) return null;
-          const upcoming = cats.some((c) => c.status === "upcoming");
-          const allDone = cats.every((c) => c.status === "finished");
-          const groupRiders = riders.filter(
-            (r) => r.raceUuid === raceUuid && cats.some((c) => riderInCategory(r, c)) && r.status !== "DNS"
-          );
-          const unchecked = groupRiders.filter((r) => !r.checked && !["DNF", "DSQ"].includes(r.status)).length;
-          const issues = upcoming ? validateGroup(group) : [];
-          const otherIssues = issues.filter((m) => !/not checked in/.test(m));
-          const started = groupRiders
-            .filter((r) => r.raceStatus !== "upcoming" && r.timeStartRace)
-            .map((r) => r.timeStartRace as string)
-            .sort()[0];
-          const blocked = issues.length > 0;
+          const d = describeGroup(group);
+          if (!d) return null;
+          const { cats, upcoming, allDone, groupRiders, unchecked, started, blocked } = d;
+          const otherIssues = d.otherProblems.map(problemText);
           return (
             <section
               key={group.id}
@@ -1005,12 +1092,7 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
                       className={`${styles.simpleBtn} ${blocked ? styles.btnBlocked : ""}`}
                       disabled={countdown?.groupId === group.id}
                       aria-disabled={blocked || (otherWaveRunning && !overlapOk)}
-                      onClick={() => {
-                        if (otherWaveRunning && !overlapOk) { setPendingGroup(group); setBlockedNotice(true); return; }
-                        const errors = validateGroup(group);
-                        if (errors.length > 0) { setStartError(errors); return; }
-                        setCountdown({ groupId: group.id, seconds: 60 });
-                      }}
+                      onClick={() => plusMinute(group)}
                     >
                       +1 Minute
                     </button>
@@ -1481,7 +1563,7 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
                       title={totalIssues > 0 ? "Resolve check-in / laps issues first" : undefined}
                       onClick={() => {
                         if (otherWaveRunning && !overlapOk) { setPendingGroup(group); setBlockedNotice(true); return; }
-                        const errors = validateGroup(group);
+                        const errors = groupProblems(group);
                         if (errors.length > 0) { setStartError(errors); return; }
                         setCountdown({ groupId: group.id, seconds: sec });
                       }}

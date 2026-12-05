@@ -9,6 +9,10 @@ if (process.env.COMMISSAIRE_TEST_UI_ONLY === "1") {
   }
 }
 
+// Editors can attach a debugger to every Node child process (VS Code "auto attach"): drop it for test runs.
+delete process.env.VSCODE_INSPECTOR_OPTIONS;
+if (process.env.NODE_OPTIONS?.includes("js-debug")) delete process.env.NODE_OPTIONS;
+
 /**
  * Playwright config for Commissaire E2E tests.
  * Boots the Vite dev server (port 3000) and drives the app in Chromium.
