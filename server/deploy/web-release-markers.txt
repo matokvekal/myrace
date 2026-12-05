@@ -89,3 +89,6 @@ tv-top-finishers
 tv-top-results
 tv-bib-plate
 share-bib-plate
+nav-simulator
+TRAINING MODE
+simulator-files.json

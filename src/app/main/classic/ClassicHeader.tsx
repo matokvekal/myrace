@@ -8,7 +8,7 @@ import Version from "@/components/Version/Version";
 import { accountsEnabled } from "../../live/useLiveAccount";
 import { useTranslation } from "react-i18next";
 import {
-  Bike, Download, FileSpreadsheet, House, LifeBuoy, LogIn, LogOut, Tv,
+  Bike, Download, FileSpreadsheet, GraduationCap, House, LifeBuoy, LogIn, LogOut, Tv,
   Mail, Menu, MessageCircle, Smartphone, X,
 } from "lucide-react";
 // Relative: tsconfig only aliases specific "@/…" prefixes, and config isn't one.
@@ -17,7 +17,7 @@ import MenuPreferences from "../components/headerMain/MenuPreferences";
 import { FEEDBACK_EMAIL, MENU_BUTTON_ID, type SideMenu } from "../components/headerMain/useSideMenu";
 
 export default function ClassicHeader({ menu }: { menu: SideMenu }) {
-  const { drawerOpen, setDrawerOpen, closeBtnRef, closeDrawer, navigate, pathname, user, studioEntry, handleLogout, installed, handleInstall } = menu;
+  const { drawerOpen, setDrawerOpen, closeBtnRef, closeDrawer, navigate, pathname, user, studioEntry, handleLogout, installed, handleInstall, openSimulator } = menu;
   const { t } = useTranslation();
 
   return (
@@ -141,6 +141,10 @@ export default function ClassicHeader({ menu }: { menu: SideMenu }) {
             >
               <Bike className={styles.navItemIcon} aria-hidden="true" />
               <span>{t("nav.myRaces", "My Races")}</span>
+            </button>
+            <button type="button" className={styles.navItem} onClick={openSimulator} data-testid="nav-simulator">
+              <GraduationCap className={styles.navItemIcon} aria-hidden="true" />
+              <span>{t("nav.simulator", "Open Simulator")}</span>
             </button>
             {studioEntry && (
               <button

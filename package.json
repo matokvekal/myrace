@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build && node scripts/verify-dist.mjs --prune",
+    "build": "tsc && vite build && vite build -c vite.simulator.config.ts && node scripts/verify-dist.mjs --prune",
     "build:test": "node scripts/build-test-frontend.mjs",
     "verify:dist": "node scripts/verify-dist.mjs",
     "preview": "vite preview",

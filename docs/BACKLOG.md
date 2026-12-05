@@ -15,10 +15,12 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-007 | Schedule empty state: never an empty page (Classic and Modern); built, ships with the next release | MEDIUM | IN_PROGRESS |
 | TASK-008 | LIVE rider registration screens: study, document, design (critical) | HIGH | IN_PROGRESS |
 | TASK-009 | Open Plugin Architecture and Input SDK (future; proposal documented, not implemented) | LOW | PENDING |
-| TASK-010 | COMMISSAIRE Training Simulator (full race + quick practice, isolated, offline) | MEDIUM | PENDING |
+| TASK-010 | COMMISSAIRE Training Simulator (full race + quick practice, isolated, offline) | HIGH | DONE |
 | TASK-011 | Relay races (with RFID integration) | LOW | PENDING |
 | TASK-012 | Screen 04: START (Modern design); after the production review of 1.2.1-rc.26 | HIGH | PENDING |
 | TASK-013 | Race TV: dynamic sports priority, sidebar TOP 3 FINISHERS, category-colour BIB plates | HIGH | IN_PROGRESS |
+| TASK-014 | Remaining Modern UI redesign (Screens 04, 06-11 + full UI inventory), released incrementally | HIGH | IN_PROGRESS |
+| TASK-015 | Training Simulator: remaining limitations | LOW | PENDING |
 
 ---
 
@@ -285,7 +287,7 @@ existing race engine remains the single authority for race logic; future open-so
 ## TASK-010: COMMISSAIRE Training Simulator (given 2026-12-05)
 
 Requirements (both owner messages), existing code and proposed minimum changes: `docs/training-simulator.md`.
-PENDING: not started; must not interrupt TASK-008. Priority is a proposal (the owner did not set one).
+DONE: approved by the owner 2026-12-05 and released in 1.2.1-rc.27 (production deployment by the Linux agent).
 
 ## TASK-011: Relay races (recorded 2026-12-05 as its own task)
 
@@ -312,3 +314,49 @@ Minor refinements the owner may ask for later (none requested yet):
 4. Full-screen breaks stay blocked while slower riders are still finishing.
 5. Classic has the rotation and TOP 5 screen, but no sidebar. Its footer note sits under the QR code (older).
 6. Not tried on real race data or a real TV.
+
+## TASK-014: Remaining Modern UI redesign (given 2026-12-05)
+
+IN_PROGRESS. Owner (2026-12-05, after approving the Simulator): continue immediately after the rc.27 release; release
+improvements incrementally; do not wait for the whole redesign; **do not wait for the Linux deployment before the next
+screen's design proposals** (this replaces the earlier "verify production first" condition). Each screen: professional
+design alternatives, local preview for approval before code is released.
+
+Screens, in this order:
+- Screen 04: START and rider staging.
+- Screen 06: BOARD.
+- Screen 07: RESULTS and standings.
+- Screen 08: Public Spectator.
+- Screen 09: Race Setup: rider list, categories, wave configuration, rider import, race information, schedule
+  configuration, map, and all related dialogs and editing forms.
+- Screen 10: Account, Team and Invitations.
+- Screen 11: Landing, Contact and Legal.
+
+Also: a complete UI inventory (`docs/ui-redesign/INVENTORY.md`) to find any other screen, dialog or component still in
+the old design.
+
+Design language: the approved Modern Metallic, using Stitch.
+
+For each screen:
+1. Study the existing functionality.
+2. Prepare design proposals.
+3. Provide a local preview for approval.
+4. Preserve Classic.
+5. Preserve all existing functionality and business logic.
+6. Run regression tests.
+7. Update `BACKLOG.md` and `CURRENT_STATE.md` after the screen is completed.
+
+Acceptance: no secondary screen, popup, form or setting is skipped; the Training Simulator picks up the redesigned
+screens by reusing the actual application components (no simulator copies).
+
+## TASK-015: Training Simulator, remaining limitations (recorded 2026-12-05)
+
+PENDING. Not blocking rc.27 (owner's decision).
+- Not yet tried on real phones.
+- No Race TV practice.
+- No simulated Audio, Vision, RFID or plugin input (see TASK-009).
+- Automatic arrivals run only while a LIVE screen is open (Board does not move by itself).
+- Sideways phone: the training bar leaves less room; the keypad's bottom row is already clipped there without it.
+- Offline: files are fetched a few seconds after My Races loads (about 1.9 MB); Excel export, map and QR scanner are
+  not kept.
+- Offline prefetch verified with the local preview server, not yet with the production Nginx.

@@ -1015,3 +1015,11 @@ still open).
 - Still owner-only: Finish Race / Amend, CREATE, INFO, race configuration, Team / invitations / member writes.
 - Tests: `server/test/db/{judge-checkin-sync,lifecycle,podium-approval}.test.ts`, shared `roles` / `access` /
   `approval` tests, `raceMode/__tests__/judgeGates.test.tsx`.
+
+### Training Simulator (1.2.1-rc.27) — docs/training-simulator.md
+- Separate pages `simulator.html` (controls) + `simulator-app.html` (frame with the REAL race screens), own build
+  (`vite.simulator.config.ts`, no `VITE_*`), code only in `src/app/simulator/`. `sandbox/isolate.ts` runs before app
+  code: `sim:` storage and database names, no API / socket / other host.
+- NEVER add a simulator condition to a production component. A redesigned race screen reaches the simulator by
+  itself; run `tests/simulator.spec.ts` after changing one (it uses its test ids). A new storage or network API that a
+  race screen uses must be added to the sandbox.

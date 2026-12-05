@@ -9,6 +9,8 @@ import { toast } from "react-toastify";
 import { accountsEnabled, useLiveAccount } from "../../../live/useLiveAccount";
 import { useStudioEntry } from "../../../studio/useStudioEntry";
 import { usePwaInstall, isIos } from "@/components/pwa/usePwaInstall";
+import { keepSimulatorOffline, openSimulator } from "../../../simulator/menuEntry";
+import versionInfo from "../../../version.json";
 
 export const MENU_BUTTON_ID = "main-menu-button";
 /** Where side-menu feedback lands. */
@@ -28,6 +30,12 @@ export function useSideMenu() {
   const studioEntry = useStudioEntry(accountsEnabled && user && !user.trial ? user.id : null, drawerOpen);
   const { t } = useTranslation();
   const { hasNativePrompt, installed, promptInstall } = usePwaInstall();
+
+  // The Training Simulator must also open with no signal.
+  useEffect(() => {
+    const timer = setTimeout(() => void keepSimulatorOffline(versionInfo.version), 4000);
+    return () => clearTimeout(timer);
+  }, []);
 
   const closeDrawer = () => {
     setDrawerOpen(false);
@@ -71,7 +79,7 @@ export function useSideMenu() {
     setOpenSection(cur => (cur === s ? null : s));
   return {
     drawerOpen, setDrawerOpen, openSection, toggleSection, closeBtnRef, closeDrawer,
-    navigate, pathname, user, studioEntry, handleLogout, installed, handleInstall,
+    navigate, pathname, user, studioEntry, handleLogout, installed, handleInstall, openSimulator,
   };
 }
 

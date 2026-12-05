@@ -3,6 +3,12 @@
 **Updated:** 2026-12-05 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## 1.2.1-rc.27: Training Simulator (2026-12-05)
+Owner approved the Simulator (TASK-010, `docs/training-simulator.md`); released as rc.27, web only (API stays
+`05b9ae04d685`). rc.26 is live in production (front page identical to the release archive); its two-device sync check
+has not been reported. **Next:** TASK-014, design proposals for Screen 04 (START), without waiting for the rc.27
+deployment.
+
 ## Now: 1.2.1-rc.26 published (web only); waiting for the Linux deployment and production verification
 - Release: https://github.com/matokvekal/myrace/releases/tag/v1.2.1-rc.26 (commit `e8bc9f4`, `main`). Deploy steps are in its notes.
 - **Contents:** Check-In (Bib Plates | Bib Grid), empty Schedule, LIVE redesign (TASK-008), and the never-published
