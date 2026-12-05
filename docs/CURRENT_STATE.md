@@ -3,7 +3,8 @@
 **Updated:** 2026-12-05 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
-## Now: release 1.2.1-rc.26 (web only), then verify it in production
+## Now: 1.2.1-rc.26 published (web only); waiting for the Linux deployment and production verification
+- Release: https://github.com/matokvekal/myrace/releases/tag/v1.2.1-rc.26 (commit `e8bc9f4`, `main`). Deploy steps are in its notes.
 - **Contents:** Check-In (Bib Plates | Bib Grid), empty Schedule, LIVE redesign (TASK-008), and the never-published
   rc.25 Race TV work (TASK-013: sports priority, TOP 3 FINISHERS, BIB plates). API unchanged (`05b9ae0`).
 - **Owner (2026-12-05):** no further screen redesigns until rc.26 is verified in production; then Screen 04 START
