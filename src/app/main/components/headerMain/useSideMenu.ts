@@ -14,7 +14,7 @@ export const MENU_BUTTON_ID = "main-menu-button";
 /** Where side-menu feedback lands. */
 export const FEEDBACK_EMAIL = "info@commissaire.us";
 
-export type PrefSection = 'appearance' | 'language' | 'timing';
+export type PrefSection = 'appearance' | 'liveCards' | 'language' | 'timing';
 
 export function useSideMenu() {
   const [drawerOpen, setDrawerOpen] = useState(false);

@@ -81,5 +81,16 @@
   "main.finishedBelow": "Ihre beendeten Rennen stehen unten.",
   "race.manager": "Rennleiter",
   "race.rules": "Reglement",
-  "main.open": "Öffnen"
+  "main.open": "Öffnen",
+  "prefs.checkInLayout": "Check-in-Ansicht",
+  "prefs.checkIn.plates": "Startnummern",
+  "prefs.checkIn.grid": "Raster",
+  "schedule.raceStart": "Rennstart",
+  "schedule.wavesNotSet": "Startwellen noch nicht festgelegt",
+  "schedule.raceHasNoRiders": "Dieses Rennen hat noch keine Fahrer.",
+  "prefs.liveCardsStyle": "LIVE-Kartendesign",
+  "prefs.cards.sunlight": "Sonnenlicht",
+  "prefs.cards.night": "Nacht",
+  "prefs.cards.metallic": "Metallschilder",
+  "prefs.cards.original": "Original"
 }

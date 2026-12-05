@@ -929,3 +929,34 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+
+/* No waves on the axis yet: the race's own start time, and a note that waves are to be set */
+.raceStart {
+  position: absolute;
+  inset-inline: 54px 6px;
+  border-top: 3px solid #1d4ed8;
+}
+
+.raceStartLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 0 0 8px 8px;
+  background: #1d4ed8;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.notSet {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-card, #94a3b8);
+  border-radius: 8px;
+  background: var(--surface-1, #fff);
+  color: var(--text-primary, #0b1f3f);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}

@@ -81,5 +81,16 @@
   "main.finishedBelow": "आपकी समाप्त रेस नीचे हैं।",
   "race.manager": "रेस प्रबंधक",
   "race.rules": "नियम",
-  "main.open": "खोलें"
+  "main.open": "खोलें",
+  "prefs.checkInLayout": "चेक-इन लेआउट",
+  "prefs.checkIn.plates": "बिब प्लेट",
+  "prefs.checkIn.grid": "बिब ग्रिड",
+  "schedule.raceStart": "रेस प्रारंभ",
+  "schedule.wavesNotSet": "वेव अभी तय नहीं हुई हैं",
+  "schedule.raceHasNoRiders": "इस रेस में अभी कोई राइडर नहीं है।",
+  "prefs.liveCardsStyle": "LIVE कार्ड शैली",
+  "prefs.cards.sunlight": "धूप",
+  "prefs.cards.night": "रात",
+  "prefs.cards.metallic": "धातु प्लेट",
+  "prefs.cards.original": "मूल"
 }

@@ -31,12 +31,13 @@ const FinishRider: React.FC<Props> = ({ rider, color, onDoubleClick }) => {
     <div
       data-testid={`finish-rider-${rider.bibNumber}`}
       data-status={label}
+      data-part="card-out"
       className={`${styles.rider} ${isOut ? styles.out : styles.fin}`}
       style={{ borderColor: color, borderTopColor: color }}
       onDoubleClick={(e) => { e.preventDefault(); onDoubleClick(); }}
       onTouchEnd={handleTouchEnd}
     >
-      <div className={styles.bib}>{rider.bibNumber}</div>
+      <div className={styles.bib} data-part="out-bib">{rider.bibNumber}</div>
       {!isOut && (
         <div className={styles.flag} title="Finished">
           <div className={styles.flagCloth} />
@@ -47,12 +48,12 @@ const FinishRider: React.FC<Props> = ({ rider, color, onDoubleClick }) => {
         {label}
       </div>
       {rider.totalLaps > 0 && (
-        <div className={styles.laps}>
+        <div className={styles.laps} data-part="out-text">
           {rider.lapsCounter}/{rider.totalLaps}
         </div>
       )}
-      {!isOut && <div className={styles.pos}>P{rider.position_category ?? "—"}</div>}
-      <div className={styles.time}>
+      {!isOut && <div className={styles.pos} data-part="out-text">P{rider.position_category ?? "—"}</div>}
+      <div className={styles.time} data-part="out-text">
         {riderTotalTime(rider)}
       </div>
     </div>

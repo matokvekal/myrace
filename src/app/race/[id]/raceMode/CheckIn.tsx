@@ -13,6 +13,10 @@ import { canForRace } from "@/services/cloud/permissions";
 import { logCheckInChange } from "@/stores/checkInChangesStore";
 import { canOnScreen } from "@/services/live/liveBridge";
 import { riderInCategory } from "../schedule/Schedule";
+import { useAppearance } from "@/stores/appearanceStore";
+import { useCheckInLayout } from "@/stores/checkInLayoutStore";
+import { PlateRider, TileRider, type RiderViewProps } from "./checkInModern/RiderViews";
+import modernStyles from "./checkInModern/checkInModern.module.css";
 
 interface Props {
   raceUuid: string;
@@ -42,6 +46,9 @@ const CheckIn: React.FC<Props> = ({ raceUuid, waveNum, categories, slots }) => {
   const { riders, getRiders, updateRider, patchRiders } = useRiderStore();
   const { openModal } = useUIStore();
   const [search, setSearch] = useState("");
+  // Presentation only: Classic rows, or Modern as Bib Plates / Bib Grid. Same data, rules and actions for all.
+  const modern = useAppearance((s) => s.appearance) === "modern";
+  const layout = useCheckInLayout((s) => s.layout);
   // Check-In is always grouped by category, as a list (no filter / whole-wave / card modes).
   const filterCat = "all" as string;
   const [selectedRider, setSelectedRider] = useState<RiderProps | null>(null);
@@ -436,8 +443,41 @@ const CheckIn: React.FC<Props> = ({ raceUuid, waveNum, categories, slots }) => {
     );
   };
 
+  const openStatus = (rider: RiderProps) => {
+    setSelectedRider(rider);
+    openModal("modalStatus");
+  };
+  const startEditName = (rider: RiderProps) => {
+    setNameError("");
+    setNameEdit({ id: rider.id, firstName: rider.firstName ?? "", lastName: rider.lastName ?? "" });
+  };
+
+  const renderModern = (list: RiderProps[]) => {
+    const View: React.FC<RiderViewProps> = layout === "grid" ? TileRider : PlateRider;
+    return (
+      <div className={layout === "grid" ? modernStyles.grid : modernStyles.plates} data-testid={`checkin-layout-${layout}`}>
+        {list.map((r) => (
+          <View
+            key={r.id}
+            rider={r}
+            color={catColorOfRider(r)}
+            standing={standingOf(r)}
+            locked={isRaceActive}
+            canEdit={canEditRiders}
+            bibEditor={editingBibId === r.id ? renderBib(r) : null}
+            saved={savedBibId === r.id}
+            onToggle={() => toggleCheck(r)}
+            onEditBib={() => startEditBib(r)}
+            onEditName={() => startEditName(r)}
+            onStatus={() => openStatus(r)}
+          />
+        ))}
+      </div>
+    );
+  };
+
   const renderRiders = (list: RiderProps[], showCat = false) =>
-    viewMode === "list" ? (
+    modern ? renderModern(list) : viewMode === "list" ? (
       <div className={styles.list}>{list.map((r) => renderRow(r, showCat))}</div>
     ) : (
       <div className={styles.cardGrid}>{list.map(renderCard)}</div>
@@ -449,11 +489,11 @@ const CheckIn: React.FC<Props> = ({ raceUuid, waveNum, categories, slots }) => {
     const shown = filtered.filter((r) => riderInCategory(r, cat)).sort(compare);
     const dns = all.filter((r) => r.status === "DNS").length;
     return (
-      <div key={key} className={styles.catBlock} style={{ borderColor: cat.color ?? "#d5e4fb" }}>
-        <div className={styles.catBlockHeader}>
+      <div key={key} className={styles.catBlock} style={{ borderColor: cat.color ?? "#d5e4fb" }} data-part="cat">
+        <div className={styles.catBlockHeader} data-part="cat-head">
           <span className={styles.catGroupBar} style={{ background: cat.color ?? "#63a6fc" }} />
-          <span className={styles.catGroupName} dir="auto">{cat.name}{cat.subCategory ? ` · ${cat.subCategory}` : ""}</span>
-          <span className={styles.catGroupCount}>✓ {all.filter((r) => r.checked).length}/{all.length}</span>
+          <span className={styles.catGroupName} dir="auto" data-part="cat-name">{cat.name}{cat.subCategory ? ` · ${cat.subCategory}` : ""}</span>
+          <span className={styles.catGroupCount} data-part="cat-count">✓ {all.filter((r) => r.checked).length}/{all.length}</span>
           {dns > 0 && <span className={styles.catDnsCount}>{dns} DNS</span>}
           {addBtn(cat, `Add rider to ${cat.name}`)}
         </div>
@@ -471,8 +511,8 @@ const CheckIn: React.FC<Props> = ({ raceUuid, waveNum, categories, slots }) => {
     const slotRiders = waveRiders.filter((r) => cats.some((c) => riderInCategory(r, c)));
     const slotChecked = slotRiders.filter((r) => r.checked).length;
     return (
-      <section key={time || "all"} className={styles.waveBlock} data-testid={`checkin-wave-${waveNum}-${time}`}>
-        <header className={styles.waveHeader}>
+      <section key={time || "all"} className={styles.waveBlock} data-part="slot" data-testid={`checkin-wave-${waveNum}-${time}`}>
+        <header className={styles.waveHeader} data-part="slot-head">
           <span className={styles.waveTitle}>
             Wave {waveNum}{time && time !== "TBD" ? ` · ${time}` : ""}
           </span>
@@ -480,7 +520,7 @@ const CheckIn: React.FC<Props> = ({ raceUuid, waveNum, categories, slots }) => {
           {sortScope !== "category" && addBtn(null, "Add rider")}
         </header>
         {sortScope === "category" ? (
-          <div className={styles.waveBody}>{visibleCats.map(renderCategoryBlock)}</div>
+          <div className={styles.waveBody} data-part="slot-body">{visibleCats.map(renderCategoryBlock)}</div>
         ) : (
           <div className={styles.waveBody}>
             {renderRiders(
@@ -500,16 +540,16 @@ const CheckIn: React.FC<Props> = ({ raceUuid, waveNum, categories, slots }) => {
   ];
 
   return (
-    <div className={styles.container}>
+    <div className={modern ? `${styles.container} ${modernStyles.root}` : styles.container}>
       {isRaceActive && (
-        <div className={styles.raceLockBanner}>
+        <div className={styles.raceLockBanner} data-part="lock">
           🏁 Race in progress — check-in locked. You can still change rider status.
         </div>
       )}
       {waveRiders.length > 0 && (
-        <div className={styles.stickyBar}>
+        <div className={styles.stickyBar} data-part="bar">
           <div className={styles.topLine}>
-            <div className={styles.counts}>
+            <div className={styles.counts} data-part="counts">
               <span className={styles.countItem}><b>{waveRiders.length}</b> total</span>
               <span className={`${styles.countItem} ${styles.countIn}`}><b>{waveRiders.filter((r) => r.checked).length}</b> in</span>
               <span className={styles.countItem}>
@@ -520,7 +560,7 @@ const CheckIn: React.FC<Props> = ({ raceUuid, waveNum, categories, slots }) => {
               )}
             </div>
             {!allAccountedFor && !isRaceActive && (
-              <button className={styles.checkAllBtn} onClick={checkAll} data-testid="checkin-check-all">
+              <button className={styles.checkAllBtn} onClick={checkAll} data-testid="checkin-check-all" data-part="check-all">
                 ✓ Check All
               </button>
             )}
@@ -529,6 +569,7 @@ const CheckIn: React.FC<Props> = ({ raceUuid, waveNum, categories, slots }) => {
               onClick={() => setToolsOpen((o) => !o)}
               aria-expanded={toolsOpen}
               data-testid="checkin-tools"
+              data-part="tools-btn"
             >
               <img src={Icons.search} alt="" width={14} height={14} />
               {search ? `“${search}”` : sortOptions.find((o) => o.key === sortKey)?.label}
@@ -607,6 +648,8 @@ const CheckIn: React.FC<Props> = ({ raceUuid, waveNum, categories, slots }) => {
           rider={riders.find((r) => r.id === selectedRider.id) ?? selectedRider}
           onStatusChange={handleStatusChange}
           statuses={["DSQ", "DNS", "standing"]}
+          onEditBib={modern && layout === "grid" && canEditRiders ? () => startEditBib(selectedRider) : undefined}
+          onEditName={modern && layout === "grid" && canEditRiders ? () => startEditName(selectedRider) : undefined}
         />
       )}
 

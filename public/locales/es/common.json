@@ -81,5 +81,16 @@
   "main.finishedBelow": "Sus carreras finalizadas están abajo.",
   "race.manager": "Director de carrera",
   "race.rules": "Reglamento",
-  "main.open": "Abrir"
+  "main.open": "Abrir",
+  "prefs.checkInLayout": "Diseño de registro",
+  "prefs.checkIn.plates": "Placas",
+  "prefs.checkIn.grid": "Cuadrícula",
+  "schedule.raceStart": "Salida",
+  "schedule.wavesNotSet": "Las oleadas aún no están definidas",
+  "schedule.raceHasNoRiders": "Esta carrera aún no tiene corredores.",
+  "prefs.liveCardsStyle": "Estilo de tarjetas LIVE",
+  "prefs.cards.sunlight": "Sol",
+  "prefs.cards.night": "Noche",
+  "prefs.cards.metallic": "Placas metálicas",
+  "prefs.cards.original": "Original"
 }

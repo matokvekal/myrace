@@ -80,15 +80,15 @@ const RiderLookupModal: React.FC<Props> = ({ riders, categories, onClose }) => {
   return (
     <div className={styles.overlay} onClick={onClose} onTouchStart={stop} onTouchEnd={stop} data-testid="rider-lookup">
       <div
-        className={styles.sheet}
+        data-lv="sheet" className={styles.sheet}
         role="dialog"
         aria-modal="true"
         aria-labelledby="rider-lookup-title"
         onClick={stop}
       >
         <div className={styles.header}>
-          <h2 id="rider-lookup-title" className={styles.title}>Find a rider</h2>
-          <button type="button" className={styles.close} onClick={onClose} aria-label="Close" data-testid="rider-lookup-close">
+          <h2 id="rider-lookup-title" data-lv="title" className={styles.title}>Find a rider</h2>
+          <button type="button" data-lv="btn" className={styles.close} onClick={onClose} aria-label="Close" data-testid="rider-lookup-close">
             <X size={18} aria-hidden="true" />
           </button>
         </div>
@@ -96,7 +96,7 @@ const RiderLookupModal: React.FC<Props> = ({ riders, categories, onClose }) => {
           <Search size={16} aria-hidden="true" className={styles.searchIcon} />
           <input
             type="search"
-            className={styles.input}
+            data-lv="input" className={styles.input}
             placeholder="Bib or name"
             aria-label="Search by bib or name"
             value={query}
@@ -107,19 +107,19 @@ const RiderLookupModal: React.FC<Props> = ({ riders, categories, onClose }) => {
             data-testid="rider-lookup-input"
           />
         </label>
-        <p className={styles.hint}>Look-up only: nothing here records a lap.</p>
-        <p className={styles.count} aria-live="polite">
+        <p data-lv="muted" className={styles.hint}>Look-up only: nothing here records a lap.</p>
+        <p data-lv="muted" className={styles.count} aria-live="polite">
           {rows.length} of {allRows.length} riders
         </p>
         <ul className={styles.list} data-testid="rider-lookup-list">
           {rows.map(({ rider: r, wave, category, color }) => (
-            <li key={r.id} className={styles.row} data-testid="rider-lookup-row" data-bib={r.bibNumber}>
-              <span className={styles.bib} style={color ? { borderColor: color } : undefined}>{r.bibNumber || "—"}</span>
+            <li key={r.id} data-lv="band" className={styles.row} data-testid="rider-lookup-row" data-bib={r.bibNumber}>
+              <span data-lv="plate" className={styles.bib} style={color ? { borderColor: color } : undefined}>{r.bibNumber || "—"}</span>
               <span className={styles.main}>
-                <span className={styles.name} dir="auto">
+                <span data-lv="title" className={styles.name} dir="auto">
                   {[r.firstName, r.middleName, r.lastName].filter(Boolean).join(" ") || "—"}
                 </span>
-                <span className={styles.meta} dir="auto">
+                <span data-lv="muted" className={styles.meta} dir="auto">
                   {category} · {wave != null ? `Wave ${wave}` : "No wave"}
                 </span>
               </span>
@@ -128,7 +128,7 @@ const RiderLookupModal: React.FC<Props> = ({ riders, categories, onClose }) => {
               </span>
             </li>
           ))}
-          {rows.length === 0 && <li className={styles.empty}>No rider matches “{query.trim()}”.</li>}
+          {rows.length === 0 && <li data-lv="muted" className={styles.empty}>No rider matches “{query.trim()}”.</li>}
         </ul>
       </div>
     </div>

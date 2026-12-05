@@ -98,6 +98,7 @@ const RaceSheet: React.FC<Props> = ({
         role="dialog"
         aria-label={`Wave ${wave}`}
         data-testid="wave-sheet"
+        data-part="sheet"
       >
         <div
           className={styles.handleArea}
@@ -115,15 +116,15 @@ const RaceSheet: React.FC<Props> = ({
           <span className={styles.handle} />
         </div>
 
-        <header className={styles.head}>
+        <header className={styles.head} data-part="sheet-head">
           {view !== "summary" && (
             <button type="button" className={styles.iconBtn} onClick={() => setView("summary")} aria-label="Back to wave">
               <ArrowLeft size={18} />
             </button>
           )}
           <div className={styles.headMain}>
-            <div className={styles.headTop}>
-              <span className={styles.waveName}>Wave {wave}</span>
+            <div className={styles.headTop} data-part="sheet-top">
+              <span className={styles.waveName} data-part="sheet-wave">Wave {wave}</span>
               <span className={styles.waveTime}>{startLabel}</span>
               <span className={`${styles.state} ${styles[`state_${state}`]}`}>
                 {state === "running" ? <Radio size={13} /> : state === "finished" ? <CheckCircle2 size={13} /> : <Circle size={13} />}

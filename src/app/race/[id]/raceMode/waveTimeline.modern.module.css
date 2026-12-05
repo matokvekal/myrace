@@ -164,3 +164,7 @@
 @media (max-height: 500px) {
   .root.root { zoom: 1; }
 }
+
+.root [data-part="race-start"] { inset-inline: 50px 5px; border-top-color: var(--m-blue); }
+.root [data-part="race-start-label"] { background: var(--m-blue); color: var(--m-blue-ink); font-size: 14px; }
+.root [data-part="not-set"] { border-color: var(--m-line); background: var(--m-silver); color: var(--m-silver-ink); }

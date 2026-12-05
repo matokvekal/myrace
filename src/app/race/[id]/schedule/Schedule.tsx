@@ -31,6 +31,7 @@ import { getCategoryStatusInfo, getWaveStatusInfo, statusChipStyle } from "@/uti
 import { getCategoryLocks } from "@/utils/categoryLocks";
 import { finishGroupLabel, finishGroupOptions } from "@/utils/finishGroups";
 import { emptyPrefs, learnRace, suggestFinishGroups, type FinishGroupPrefs } from "@/utils/finishGroupLearning";
+import WaveTimeline from "../raceMode/WaveTimeline";
 import { loadFinishGroupPrefs, saveFinishGroupPrefs } from "@/services/finishGroupPrefs";
 import ColorSwatchPicker from "@/components/ui/ColorSwatchPicker";
 import { withStatus } from "@/utils/riderStatus";
@@ -276,6 +277,10 @@ function getWaveLock(statuses: (string | null | undefined)[]): WaveLock {
 function sortRidersForStanding(riderList: RiderProps[]): RiderProps[] {
   return [...riderList].sort((a, b) => a.bibNumber - b.bibNumber);
 }
+
+const NO_WAVES = new Map<number, Map<string, CategoryProps[]>>();
+const NO_STATES = new Map<number, "upcoming">();
+const NO_RIDERS: RiderProps[] = [];
 
 const Schedule: React.FC<Props> = ({ raceUuid, categories }) => {
   const navigate = useNavigate();
@@ -576,6 +581,8 @@ const Schedule: React.FC<Props> = ({ raceUuid, categories }) => {
     return (
       <div className={styles.container}>
         {noRidersHint}
+        {/* Never an empty page: the day's timeline with the race start, until waves are set */}
+        <WaveTimeline schedule={NO_WAVES} states={NO_STATES} riders={NO_RIDERS} selected={-1} onSelect={() => {}} date={race?.date} raceTime={race?.time} />
         <div className={styles.wvEmpty}>
           <button type="button" className={styles.wvPrimary} onClick={() => { enterEditMode(); addWave(); }} data-testid="schedule-add-wave">
             <Plus size={14} /> Add Wave

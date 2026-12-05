@@ -240,6 +240,7 @@ const RaceMode: React.FC<Props> = ({ raceUuid, categories }) => {
           selected={sheet ? selectedWave : -1}
           onSelect={openWave}
           date={raceDate}
+          raceTime={race?.time}
           current={selectedWave}
           onAction={onWaveAction}
           changeCounts={changeCounts}

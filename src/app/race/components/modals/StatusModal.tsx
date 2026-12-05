@@ -13,6 +13,8 @@ interface StatusModalProps {
   statuses?: RiderStatus[];
   /** Adds a Change bib button. */
   onEditBib?: () => void;
+  /** Adds a Change name button. */
+  onEditName?: () => void;
 }
 
 // Out-statuses first — DNF, then DSQ, then DNS. These are what a commissaire
@@ -29,7 +31,7 @@ const LABEL: Record<RiderStatus, { label: string; hint: string; tone: string }> 
   finished: { label: "Finished", hint: "Crossed the line", tone: "toneOk" },
 };
 
-const StatusModal: React.FC<StatusModalProps> = ({ rider, onStatusChange, statuses = ALL_STATUSES, onEditBib }) => {
+const StatusModal: React.FC<StatusModalProps> = ({ rider, onStatusChange, statuses = ALL_STATUSES, onEditBib, onEditName }) => {
   const { modals, closeModal } = useUIStore();
 
   if (!modals.modalStatus) return null;
@@ -90,6 +92,18 @@ const StatusModal: React.FC<StatusModalProps> = ({ rider, onStatusChange, status
             }}
           >
             <Pencil size={15} /> Change bib number
+          </button>
+        )}
+        {onEditName && (
+          <button
+            type="button"
+            className={styles.editBib}
+            onClick={() => {
+              onEditName();
+              close();
+            }}
+          >
+            <Pencil size={15} /> Change name
           </button>
         )}
       </div>

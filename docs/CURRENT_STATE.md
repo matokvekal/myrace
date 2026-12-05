@@ -6,7 +6,41 @@
 ## Now: TASK-003, Screen 03 (Check-In) design (IN_PROGRESS)
 - Screens 01 and 02 are owner-approved and released in **1.2.1-rc.24** (web only; the API stays rc.23 `05b9ae0`).
   Production reported `05b9ae0` before the release. Deployment is the Linux agent's; this machine deploys nothing.
-- Screen 03: prepare design alternatives; no code before the owner chooses.
+- rc.24: https://github.com/matokvekal/myrace/releases/tag/v1.2.1-rc.24 (`main` = `18e6f6e`).
+- Next release (after rc.25), prepared on branch `feature/screen-03-check-in`, **not published**:
+  Screen 03 Check-In (Bib Plates default | Bib Grid) and the empty Schedule state (TASK-007). Waiting for the owner's
+  local preview approval. Release notes draft: `docs/tmp/TMP_next-release-notes.md`.
+- rc.25 (Race TV, web only): **not published** as of 2026-12-04 (no tag on origin). Another local session handles it
+  (worktree `race-pwa-studio`, `feature/tv-priority-top3`): publish it first, then merge it here.
+- Owner's order (2026-12-04): approve Check-In → release it **together with** TASK-007 → TASK-008 LIVE registration
+  screens, **before Screen 04**. Study every keyboard and button variant before the Stitch proposals; keep all
+  functionality and registration logic; **no LIVE redesign code before design approval**.
+- Check-In preview (cloud API off): `VITE_SERVER_URL= DEV_API_PROXY= npx vite --port 3010 --strictPort` (Git Bash), then
+  `/docs/tmp/TMP_checkin-preview.html?layout=plates` or `?layout=grid` (`&reset=1` resets the demo race).
+- Owner (2026-12-04, later): publish this as **rc.26** (if free) after race-pwa-09 publishes rc.25: merge it, run
+  regression tests, publish. TASK-008 started in parallel; this session stays the sole owner of this worktree.
+- TASK-008: study done (`ui-redesign/05-live/ANALYSIS.md`, screenshots in `05-live/current/`). **No proposals yet:**
+  Stitch MCP: two generations timed out, a third (Flash-Lite) answered but no screen is listed or downloadable. Waiting
+  for the owner to check the web canvas. Full brief per mode, variant and device: `05-live/STITCH-PROMPTS.md`. No LIVE
+  code changed. Owner: keep RECAP, Joker and all controls; design for one hand, two hands, tablets, sun, rapid arrivals.
+- **Resumed 2026-12-04 (new session; no other local session was reachable).** Keypad generations A (Sunlight) and B
+  (Night) did land: saved in `ui-redesign/05-live/stitch/`. Three Cards requests timed out, no screen appeared; Cards
+  directions A/B/C are LOCAL mock-ups, not Stitch: `docs/tmp/TMP_live-cards-preview.html` (side by side) and
+  `TMP_live-cards-mockup.html` (interactive), both open straight from disk. Waiting for the owner's choice. Open: Joker /
+  bib / RECAP stay hidden unless the owner says otherwise (so Joker cannot be started today); how directions map to the
+  light / dark / sun themes; keypad shapes 2-5 not drawn. rc.25 still not on origin; `race-pwa-studio` has uncommitted
+  work. Race mode unit tests rerun: 91/91 pass, type-check reports no errors.
+- **2026-12-05, LIVE Cards (TASK-008):** four styles (Sunlight default, Night, Metallic, Original), supporting windows and
+  reserved Vision / CAM-MIC places built; **uncommitted, in the same working tree as the unreleased Check-In work**.
+  Results and limits: `ui-redesign/05-live/AUDIT.md`. Preview (cloud off): `VITE_SERVER_URL= DEV_API_PROXY= npx vite
+  --port 3200 --strictPort`, then `/docs/tmp/TMP_live-preview.html`. Waiting for the owner; no release.
+- TASK-009 (plugin architecture / input SDK): proposal in `docs/input-sdk-architecture.md`, PENDING.
+- Check-In verification: type-check and lint pass (warnings only); the first full unit run crashed out of memory
+  (4 workers); the rerun with 2 workers passed (154 files, 1188 tests). Browser tests and build still to run after rc.25
+  is merged.
+- TASK-002 got an extended documentation/governance brief (in BACKLOG.md), not started.
+- TASK-006 (horizontal scrolling) cancelled by the owner: pinch-zoom.
+- Seen in one full browser run only: `wave-start-blocked.spec.ts` failed, then passed 6/6 alone (intermittent).
 - Later, minor: filter popup is still the shared Classic look; some timeline words stay English in Hebrew.
 - Order of screens: `docs/ui-redesign/INVENTORY.md`. Approved Screen 01 designs: Stitch project "COMMISSAIRE APP UI"
   (`4899327763075244991`), exports in `docs/ui-redesign/01-home/stitch/approved/`.

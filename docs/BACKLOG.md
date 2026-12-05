@@ -11,6 +11,10 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-003 | Modern design for the remaining screens, one at a time | HIGH | IN_PROGRESS |
 | TASK-004 | Broadcast Studio: non-critical follow-ups (released in 1.2.1-rc.22) | LOW | PENDING |
 | TASK-005 | My Races Modern: production feedback and design-fidelity audit | HIGH | DONE |
+| TASK-006 | Horizontal scrolling on all screens (phone): cancelled, was accidental pinch-zoom | HIGH | DONE |
+| TASK-007 | Schedule empty state: never an empty page (Classic and Modern); built, ships with the next release | MEDIUM | IN_PROGRESS |
+| TASK-008 | LIVE rider registration screens: study, document, design (critical) | HIGH | IN_PROGRESS |
+| TASK-009 | Open Plugin Architecture and Input SDK (future; proposal documented, not implemented) | LOW | PENDING |
 
 ---
 
@@ -94,6 +98,52 @@ Inventory delivered 2026-12-04: [tmp/TMP_cleanup-inventory.md](tmp/TMP_cleanup-i
 >
 > Keep required root *(message ends here; completed by the requirements above)*
 
+### Extended brief: Documentation, Governance and Project Cleanup (given 2026-12-04, PENDING)
+
+Extends the requirements above. Received while the UI redesign session was working on TASK-008; **not started**. The owner
+decides whether that session switches to it or a separate documentation agent takes it.
+
+**Role:** responsible for documentation, project organization and governance; NOT for functional application development.
+
+**Phase 1, full audit:** review the repository, existing documentation, Git history, release notes, backlog,
+specifications and available worktree status. Recover all previously discussed requirements, decisions, unfinished tasks,
+known bugs and future features. Do not silently discard any requirement.
+
+**Phase 2, organization** under `/docs`, with sections: Product and requirements; Architecture; UI/UX and approved Stitch
+designs; Race engine and UCI rules; Race TV and Broadcast Studio; Camera Vision and CAM/MIC; Relay and RFID; Server and
+database; Security; Testing and simulation; Deployment and releases; AI Factory, BMAD and governance; Backlog and known
+issues; Temporary files. One authoritative document per subject. Review duplicate AGENT.md files, obsolete documents,
+broken references and outdated specifications. Keep required root documentation files. Temporary documents and
+screenshots use the `TMP_` prefix under `/docs/tmp`. Prepare a cleanup proposal before deleting anything.
+
+**Phase 3, backlog recovery:** every requirement recorded, including: all 11 UI redesign screens; Classic and Modern
+appearances; all LIVE keyboard and button registration variants; both Check-In layouts; race-specific visual
+backgrounds; Schedule empty state; Race TV sports-priority rotation; TOP 3 FINISHERS and category-colored BIB plates;
+Broadcast Studio, advertising and rider profiles; unsaved-changes protection in Studio; camera-based rider recognition
+using multiple smartphones; autonomous single-phone race registration; offline camera event buffering and
+deduplication; CAM/MIC device monitoring and push-to-talk; finish-line photos and configurable retention; relay races
+and RFID integration; UCI compliance and result approval; spectator functionality and historical races; server
+scalability and future dedicated customer environments; database backups, recovery and future high availability;
+security and permissions; simulator and isolated testing environments; AI Software Factory and BMAD learning roadmap;
+existing failed, skipped and intermittent tests.
+
+**Phase 4, governance.** Every task has: unique ID; description and requirements; priority; status; dependencies;
+acceptance criteria; responsible agent; relevant documents; release version when applicable. Distinguish: Proposed,
+Approved, In development, Implemented, Tested, Committed, Published, Deployed, Verified in production. Never mark DONE
+from implementation or an intended release alone.
+
+**Phase 5, agent coordination:** separate worktrees and clear ownership. Windows development agents develop, test,
+commit and publish releases; the Linux agent deploys published releases only. Documentation agents do not modify
+functional code, interfere with active worktrees or publish application releases. Preserve database migration rules,
+security requirements and the offline-first architecture.
+
+**Phase 6, report:** (1) complete documentation inventory; (2) proposed directory structure; (3) consolidated backlog;
+(4) missing requirements; (5) duplicate and obsolete documents; (6) known bugs and technical debt; (7) actual release
+and deployment status; (8) recommended cleanup actions; (9) decisions requiring owner approval.
+
+**Limits:** verify current repository evidence rather than trusting earlier reports. No deleting files, implementing
+features, changing production code or deploying without explicit approval.
+
 ---
 
 ## TASK-003: Modern design for the remaining screens (given 2026-12-04)
@@ -148,3 +198,78 @@ None blocks the release. `main` at `140f10e` holds the Studio.
 **DONE:** approved by the owner, with the Download a Race alignment fix (full width on phones, centred below the grid on
 wider screens, LTR and RTL); released with Screen 02 in 1.2.1-rc.24. Minor visual refinements may follow later.
 
+---
+
+## TASK-006: Horizontal scrolling on all screens (given 2026-12-04)
+
+**CANCELLED by the owner the same day:** accidental pinch-zoom on their phone; resetting it fixed everything. No global CSS or
+layout change. (A phone-emulation audit of the screens had found no sideways movement.)
+
+Owner report: horizontal scrolling happens on ALL application screens on their phone, not just My Races.
+
+- Investigate as a global layout regression; compare against rc.22; fix the root cause.
+- The whole page must stay horizontally fixed, except components explicitly designed to scroll sideways.
+- Test all screens, both appearances, all display modes. High priority: before the next release.
+
+## TASK-007: Schedule empty state (given 2026-12-04, include in the next release)
+
+Classic and Modern, even with no riders imported and no waves configured:
+
+- Show the existing race date and scheduled start time; keep the timeline layout.
+- Show a Race Start marker at the scheduled time.
+- Show "Waves not set yet" when no waves are configured; waves with no riders display normally.
+- Never an empty Schedule page. Actual race data only, no invented placeholders. Hebrew and English.
+
+## TASK-008: LIVE rider registration screens (given 2026-12-04)
+
+**Order (owner, 2026-12-04):** next after the Check-In + Schedule release, **before Screen 04**. Study every existing
+keyboard and button variant before the Stitch proposals. No LIVE redesign code before the owner approves a design.
+
+**The most critical screens in COMMISSAIRE.** Two primary modes: **Keyboard Mode** (including all existing variants) and
+**Button Mode**. Highest level of UX attention and regression testing in the whole redesign. Starts after TASK-007 and
+the Check-In release preparation.
+
+Before designing anything:
+1. Study and document all existing registration modes, variants, controls, interactions and business rules.
+2. Capture screenshots of every existing variant.
+3. Understand how judges use these screens during real races.
+
+Design objectives: professional sports-oriented UI/UX; maximum registration speed; minimal eye and finger movement;
+large comfortable touch targets; excellent outdoor sunlight readability; clear immediate visual feedback after a rider is
+registered; prevention of accidental actions; efficient use of phone and tablet space; preserve all existing information,
+indicators and registration capabilities.
+
+Critical restrictions: do not rewrite the registration engine; do not change registration behaviour; do not modify
+timing, ranking, lap counting, validation, offline synchronization or race rules; reuse existing components, hooks and
+business logic; preserve every existing variant; Classic stays fully functional and unchanged; no animations that could
+delay registration.
+
+**Progress (2026-12-04, resumed by a new session, owner brief "Resume UI/UX Redesign"):** KEYPAD A and B Stitch screens
+exist; CARDS directions A, B, C are local mock-ups (Stitch timed out). Waiting for the owner's review.
+
+**Owner, 2026-12-05:** CARDS A Sunlight (default), B Night, C Metallic Plates plus Original approved; selectable under
+main side menu, Preferences, LIVE Cards Style; saved per judge; both card skins kept; only presentation differs. The
+design must cover the whole LIVE workflow (cards and states, rider window, LOG and undo, controls, Joker, RECAP, search,
+filters, dialogs, warnings, timer, status) with a component-by-component audit checklist and an interactive preview.
+**Zero functional regressions:** registration workflows regression tested in all four styles; no release until
+equivalence is verified. Auxiliary controls: show the existing Joker workflow and audio controls; reserve compact,
+empty places for future camera/video and CAM/MIC status in Cards and Keypad; hide unavailable features; respect flags,
+permissions and visibility rules; no new camera or audio functionality.
+
+**Progress 2026-12-05:** four Cards styles built locally (uncommitted, unreleased) with the supporting windows and the
+reserved Vision and CAM/MIC places; audit and equivalence results in `docs/ui-redesign/05-live/AUDIT.md`. Waiting for
+the owner's preview. Keypad designs not built.
+
+Deliverables before any production code: a dedicated Stitch design proposal for **each** existing mode and variant, with
+side-by-side comparisons against the current implementation.
+
+## TASK-009: Open Plugin Architecture and Input SDK (given 2026-12-05)
+
+**Status: PENDING. Do not implement without approval. Do not modify the existing registration engine.** Proposal:
+`docs/input-sdk-architecture.md`. The UI redesign (TASK-008) must stay independent of it.
+
+Requirements (owner): the race engine is independent of the rider registration input source. Future adapters: manual
+registration, voice recognition, camera recognition, RFID, chip timing systems, Garmin/GPS, third-party integrations.
+Principles: standardized, versioned rider input events; shared validation and deduplication; offline-first; device
+identification and health monitoring; plugin permissions and isolation; no direct database access by plugins; the
+existing race engine remains the single authority for race logic; future open-source SDK for external developers.

@@ -67,7 +67,7 @@ function HeaderHeat({
       ) : hasRun ? (
         <div className={styles.racePastLabel}>{t("heat.racePast", "RACE PAST")}</div>
       ) : null}
-      <div className={styles.timeDisplay} aria-label={t("heat.clock", "Clock")}>
+      <div data-lv="header-clock" className={styles.timeDisplay} aria-label={t("heat.clock", "Clock")}>
         {currentTime}
       </div>
       {/* Clear board (BUGS.md #14) appears only when it can be used; every Live

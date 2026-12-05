@@ -25,6 +25,7 @@ const JokerCard: React.FC<Props> = ({ joker, onClick }) => {
   return (
     <div
       data-testid={`joker-card-${joker.sequence}`}
+      data-part="card-joker"
       className={styles.joker}
       onClick={onClick}
       title="Unknown Rider: tap to assign the bib (the original passage time is kept)"

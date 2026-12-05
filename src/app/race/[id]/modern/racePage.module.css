@@ -108,3 +108,11 @@
   :global(body):has(.modern) { zoom: 1; }
   .modern.modern [data-part="race-mode"]:not([data-sheet]) { height: calc(100dvh - 68px); min-height: 240px; }
 }
+
+/* ── Wave panel (Check-In and Start live in it) ── */
+.modern [data-part="sheet"] { border-color: var(--m-line); background: var(--m-bg); color: var(--m-ink); }
+.modern [data-part="sheet"]::before { content: ""; height: 5px; flex: none; border-radius: 16px 16px 0 0; background: linear-gradient(90deg, #ffd600 0 33%, #00aeef 33% 67%, #d81b60 67%); }
+.modern [data-part="sheet-head"] { border-bottom: 2px solid var(--m-line); }
+.modern [data-part="sheet-head"] button { width: 44px; height: 44px; border: 1px solid var(--m-line); border-radius: 10px; background: var(--m-silver); color: var(--m-silver-ink); }
+.modern [data-part="sheet-top"] { flex-wrap: wrap; row-gap: 2px; }
+.modern [data-part="sheet-wave"] { font: 700 22px var(--m-head); text-transform: uppercase; white-space: nowrap; }

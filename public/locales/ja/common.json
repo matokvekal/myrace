@@ -81,5 +81,16 @@
   "main.finishedBelow": "終了したレースは下にあります。",
   "race.manager": "レースマネージャー",
   "race.rules": "規則",
-  "main.open": "開く"
+  "main.open": "開く",
+  "prefs.checkInLayout": "チェックイン表示",
+  "prefs.checkIn.plates": "ゼッケン一覧",
+  "prefs.checkIn.grid": "ゼッケングリッド",
+  "schedule.raceStart": "レーススタート",
+  "schedule.wavesNotSet": "ウェーブはまだ設定されていません",
+  "schedule.raceHasNoRiders": "このレースにはまだ選手がいません。",
+  "prefs.liveCardsStyle": "LIVEカードのスタイル",
+  "prefs.cards.sunlight": "日なた",
+  "prefs.cards.night": "ナイト",
+  "prefs.cards.metallic": "メタルプレート",
+  "prefs.cards.original": "オリジナル"
 }

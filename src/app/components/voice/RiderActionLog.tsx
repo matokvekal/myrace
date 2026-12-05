@@ -157,6 +157,7 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
         // Without this the ⏱️ glyph IS the accessible name — `title` is only a
         // fallback, so the button announced as "⏱️" and was unaddressable.
         aria-label="View rider action history"
+        data-part="control-btn"
         title="View rider action history"
       >
         <History size={16} aria-hidden="true" />
@@ -169,31 +170,31 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
           make `position: fixed` relative to it and clip the panel. */}
       {isOpen && createPortal(
         <div className={`${styles.overlay} ${anchorStyle ? styles.overlayAnchored : ''}`} onClick={onToggle}>
-          <div className={styles.panel} style={anchorStyle} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Rider log">
-            <div className={styles.header}>
+          <div data-lv="sheet" className={styles.panel} style={anchorStyle} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Rider log">
+            <div data-lv="head" className={styles.header}>
               <h3>Rider Log</h3>
               <div className={styles.sortControls}>
                 <button
-                  className={`${styles.sortBtn} ${sortBy === 'arrival' ? styles.active : ''}`}
+                  data-lv="btn" className={`${styles.sortBtn} ${sortBy === 'arrival' ? styles.active : ''}`}
                   onClick={() => setSortBy('arrival')}
                 >
                   Arrival
                 </button>
                 <button
-                  className={`${styles.sortBtn} ${sortBy === 'bib' ? styles.active : ''}`}
+                  data-lv="btn" className={`${styles.sortBtn} ${sortBy === 'bib' ? styles.active : ''}`}
                   onClick={() => setSortBy('bib')}
                 >
                   Bib
                 </button>
               </div>
               <button
-                className={`${styles.searchToggleBtn} ${searchOpen ? styles.active : ''}`}
+                data-lv="btn" className={`${styles.searchToggleBtn} ${searchOpen ? styles.active : ''}`}
                 onClick={() => setSearchOpen((o) => !o)}
                 title="Search by name or bib"
               >
                 <Search size={16} />
               </button>
-              <button className={styles.closeBtn} onClick={onToggle} aria-label="Close rider log">✕</button>
+              <button data-lv="btn" className={styles.closeBtn} onClick={onToggle} aria-label="Close rider log">✕</button>
             </div>
 
             {searchOpen && (
@@ -201,7 +202,7 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                 <Search size={14} className={styles.searchRowIcon} />
                 <input
                   autoFocus
-                  className={styles.searchInput}
+                  data-lv="input" className={styles.searchInput}
                   placeholder="Search name or bib…"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
@@ -213,7 +214,7 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
             )}
 
             {actions.length === 0 ? (
-              <div className={styles.empty}>No riders recorded yet</div>
+              <div data-lv="muted" className={styles.empty}>No riders recorded yet</div>
             ) : sortBy === 'arrival' ? (
               <div className={styles.list}>
                 {actions.filter((a) => matchesSearch(a.rider)).map((action, idx, arr) => {
@@ -240,29 +241,29 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                     : null;
 
                   return (
-                    <div key={`${action.id}-${idx}`} className={styles.entry}>
-                      <span className={styles.rowNumber}>{rowNumber}</span>
+                    <div key={`${action.id}-${idx}`} data-lv="band" className={styles.entry}>
+                      <span data-lv="muted" className={styles.rowNumber}>{rowNumber}</span>
                       <div
                         className={styles.colorDot}
                         style={{ backgroundColor: action.categoryColor }}
                         title={rider.category}
                       />
                       <div className={styles.info}>
-                        <div className={styles.riderName}>
+                        <div data-lv="title" className={styles.riderName}>
                           {riderName(rider)}
                         </div>
                         {rider.team && (
-                          <div className={styles.club}>{rider.team}</div>
+                          <div data-lv="muted" className={styles.club}>{rider.team}</div>
                         )}
                         <div className={styles.meta}>
-                          <span className={styles.time}>{formatTime(action.timestamp)}</span>
+                          <span data-lv="muted" className={styles.time}>{formatTime(action.timestamp)}</span>
                           <span className={`${styles.source} ${styles[action.source]}`}>
                             {action.source === 'voice' ? '🎤' : action.source === 'keypad' ? '🔢' : '👆'}
                           </span>
                         </div>
                         {!isOut && !isFinished && (lastLapTime || sinceArrive) && (
                           <div className={styles.liveTimes}>
-                            <span className={styles.liveTimesValue}>
+                            <span data-lv="ink" className={styles.liveTimesValue}>
                               {lastLapTime ?? '--:--'} <span className={styles.liveTimesDivider} /> {sinceArrive ?? '--:--'}
                             </span>
                           </div>
@@ -296,7 +297,7 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                       {/* Cancel button */}
                       {showCancel && !isConfirming && (
                         <button
-                          className={styles.cancelBtn}
+                          data-lv="danger" className={styles.cancelBtn}
                           onClick={() => handleCancel(action)}
                           title="Cancel this entry"
                         >
@@ -310,8 +311,8 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                       {/* Confirmation modal */}
                       {isConfirming && (
                         <div className={styles.confirmOverlay}>
-                          <div className={styles.confirmModal}>
-                            <div className={styles.confirmText}>
+                          <div data-lv="sheet" className={styles.confirmModal}>
+                            <div data-lv="title" className={styles.confirmText}>
                               Cancel {riderName(action.rider)}?
                             </div>
                             <div className={styles.confirmButtons}>
@@ -322,7 +323,7 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                                 Yes, Cancel
                               </button>
                               <button
-                                className={styles.confirmNo}
+                                data-lv="btn" className={styles.confirmNo}
                                 onClick={() => setConfirmingId(null)}
                               >
                                 No
@@ -361,7 +362,7 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                     : null;
 
                   return (
-                    <div key={rider.id} className={styles.riderCard}>
+                    <div key={rider.id} data-lv="band" className={styles.riderCard}>
                       <div className={styles.riderCardHeader}>
                         <div
                           className={styles.colorDot}
@@ -369,10 +370,10 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                           title={rider.category}
                         />
                         <div className={styles.info}>
-                          <div className={styles.riderName}>{riderName(rider)}</div>
+                          <div data-lv="title" className={styles.riderName}>{riderName(rider)}</div>
                           <div className={styles.meta}>
-                            {rider.team && <span className={styles.club}>{rider.team}</span>}
-                            <span className={styles.category}>
+                            {rider.team && <span data-lv="muted" className={styles.club}>{rider.team}</span>}
+                            <span data-lv="muted" className={styles.category}>
                               {rider.category}
                               {rider.subCategory && ` · ${rider.subCategory}`}
                             </span>
@@ -401,8 +402,8 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
 
                       {!isOut && !isFinished && (lastLapTime || sinceArrive) && (
                         <div className={styles.liveTimes}>
-                          <span className={styles.liveTimesLabel}>Last lap / Since arrive</span>
-                          <span className={styles.liveTimesValue}>
+                          <span data-lv="muted" className={styles.liveTimesLabel}>Last lap / Since arrive</span>
+                          <span data-lv="ink" className={styles.liveTimesValue}>
                             {lastLapTime ?? '--:--'} <span className={styles.liveTimesDivider} /> {sinceArrive ?? '--:--'}
                           </span>
                         </div>
@@ -410,7 +411,7 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
 
                       {laps.length > 0 && (
                         <div className={styles.lapsTable}>
-                          <div className={styles.lapsTableHead}>
+                          <div data-lv="muted" className={styles.lapsTableHead}>
                             <span>Lap</span>
                             <span>Lap Time</span>
                             <span>Total</span>
@@ -423,13 +424,13 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                             const isLastLap = i === laps.length - 1;
                             return (
                               <div key={i} className={styles.lapRow}>
-                                <span className={styles.lapNum}>{lap.lap}</span>
+                                <span data-lv="ink" className={styles.lapNum}>{lap.lap}</span>
                                 <span className={styles.lapTime}>{lap.lapTime}</span>
-                                <span className={styles.lapCumulative}>{formatDuration(cumulativeMs)}</span>
-                                <span className={styles.lapArrival}>{formatTime(new Date(lap.endTime).getTime())}</span>
+                                <span data-lv="ink" className={styles.lapCumulative}>{formatDuration(cumulativeMs)}</span>
+                                <span data-lv="muted" className={styles.lapArrival}>{formatTime(new Date(lap.endTime).getTime())}</span>
                                 {isLastLap && !latestAction.statusChange && showCancel && !isConfirming && (
                                   <button
-                                    className={styles.cancelBtn}
+                                    data-lv="danger" className={styles.cancelBtn}
                                     onClick={() => handleCancel(latestAction)}
                                     title="Cancel this lap"
                                   >
@@ -448,7 +449,7 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                       {/* Status-only entry (no laps recorded yet) still needs a cancel affordance */}
                       {laps.length === 0 && latestAction.statusChange && showCancel && !isConfirming && (
                         <button
-                          className={styles.cancelBtn}
+                          data-lv="danger" className={styles.cancelBtn}
                           onClick={() => handleCancel(latestAction)}
                           title="Cancel this status"
                         >
@@ -462,8 +463,8 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                       {/* Confirmation modal */}
                       {isConfirming && canCancelAction && (
                         <div className={styles.confirmOverlay}>
-                          <div className={styles.confirmModal}>
-                            <div className={styles.confirmText}>
+                          <div data-lv="sheet" className={styles.confirmModal}>
+                            <div data-lv="title" className={styles.confirmText}>
                               Cancel {riderName(rider)}?
                             </div>
                             <div className={styles.confirmButtons}>
@@ -474,7 +475,7 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                                 Yes, Cancel
                               </button>
                               <button
-                                className={styles.confirmNo}
+                                data-lv="btn" className={styles.confirmNo}
                                 onClick={() => setConfirmingId(null)}
                               >
                                 No

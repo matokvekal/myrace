@@ -39,6 +39,9 @@ import { useBoardHold } from "@/stores/boardHoldStore";
 import { sharedQueueOrder, useQueueReconcile } from "./liveQueue";
 import { useJokerQueue, type JokerEntry } from "./useJokerQueue";
 import JokerCard from "./jokerCard/JokerCard";
+import { useLiveCardsStyle } from "@/stores/liveCardsStyleStore";
+import "@fontsource/barlow-condensed/700.css";
+import "./liveCards.css";
 import JokerResolveModal from "./JokerResolveModal";
 import { jokerResolveBlock } from "./jokerResolve";
 import { activeCategories, withoutIgnoredRiders } from "@/utils/ignoredWaves";
@@ -926,6 +929,13 @@ const Heat: React.FC = () => {
 
   // ── Rapid Entry (keypad) — a second Live mode next to the cards; same recordLap.
   const [entryMode, setEntryModeRaw] = useLiveEntryMode(raceUuid);
+  const cardsStyle = useLiveCardsStyle((st) => st.style);
+  // Dialogs and sheets are portalled to <body>, so the style is also named on <html> while LIVE Cards is open.
+  useEffect(() => {
+    if (entryMode !== "cards") return;
+    document.documentElement.setAttribute("data-live-style", cardsStyle);
+    return () => document.documentElement.removeAttribute("data-live-style");
+  }, [cardsStyle, entryMode]);
   const setEntryMode = (mode: LiveEntryMode) => {
     if (mode === "keypad" && voiceActive) setVoiceActive(false); // the mic lives on the cards screen
     setEntryModeRaw(mode);
@@ -970,6 +980,7 @@ const Heat: React.FC = () => {
       className={`${styles.heat} ${recap.active ? styles.heatRecap : ""}`}
       data-recap-mode={recap.active ? "on" : undefined}
       data-entry-mode={entryMode}
+      data-cards-style={entryMode === "cards" ? cardsStyle : undefined}
       onTouchStart={modeSwipe.onTouchStart}
       onTouchEnd={modeSwipe.onTouchEnd}
     >
@@ -979,7 +990,7 @@ const Heat: React.FC = () => {
       />
       {/* Top bar: Cards | Keypad (also by swipe) + sync (cards) or wave · clock (keypad).
           Sync keeps running in the background in both modes; only the button is hidden on the keypad. */}
-      <div className={rapidStyles.modeBar}>
+      <div className={rapidStyles.modeBar} data-part="mode-bar">
         <div className={rapidStyles.modeSwitch} role="tablist" aria-label="Recording mode: Cards or Keypad">
           <button
             type="button"
@@ -1006,6 +1017,10 @@ const Heat: React.FC = () => {
             status dot + warning icon with count (opens the details / not-applied list);
             (cards) also the Sync icon. Errors show in BOTH modes. */}
         <div className={rapidStyles.modeRight}>
+          {/* Reserved for future camera/video controls and connected CAM/MIC status (Cards and every keypad layout).
+              Empty today, and an empty slot takes no room (liveCards.css). */}
+          <div data-live-slot="devices" />
+          <div data-live-slot="vision" />
           {entryMode === "keypad" && (
             <span className={rapidStyles.modeInfo}>
               {heatId != null ? `Wave ${heatId} · ` : ""}{elapsedTime}
@@ -1090,13 +1105,13 @@ const Heat: React.FC = () => {
       {/* Wave info modal */}
       {showWaveInfo && (
         <div className={styles.contextOverlay} onClick={() => setShowWaveInfo(false)}>
-          <div className={styles.waveModal} onClick={(e) => e.stopPropagation()}>
-            <div className={styles.waveModalHeader}>
+          <div data-lv="sheet" className={styles.waveModal} onClick={(e) => e.stopPropagation()}>
+            <div data-lv="head" className={styles.waveModalHeader}>
               <span>Wave {heatId}</span>
-              <button className={styles.contextClose} onClick={() => setShowWaveInfo(false)}>✕</button>
+              <button data-lv="btn" className={styles.contextClose} onClick={() => setShowWaveInfo(false)}>✕</button>
             </div>
             {waveCategories.map((cat) => (
-              <div key={cat.id} className={styles.waveModalRow}>
+              <div key={cat.id} data-lv="row" className={styles.waveModalRow}>
                 <span className={styles.catDot} style={{ background: cat.color ?? "#ccc" }} />
                 <span className={styles.waveModalName}>{cat.name}{cat.subCategory ? ` · ${cat.subCategory}` : ""}</span>
                 {cat.laps && <span className={styles.waveModalLaps}>{cat.laps} laps</span>}
@@ -1105,7 +1120,7 @@ const Heat: React.FC = () => {
             {/* RECAP (re-entering passages after the fact) lives here, off the filters:
                 an occasional tool, not a way to filter the board. */}
             <div className={styles.filterDivider} />
-            <label className={styles.filterPanelRow}>
+            <label data-lv="row" className={styles.filterPanelRow}>
               <input
                 type="checkbox"
                 data-testid="recap-btn"
@@ -1121,17 +1136,17 @@ const Heat: React.FC = () => {
       {/* Clear-board confirmation (BUGS.md #14) */}
       {confirmClear && (
         <div className={styles.contextOverlay} onClick={() => setConfirmClear(false)}>
-          <div className={styles.waveModal} onClick={(e) => e.stopPropagation()}>
-            <div className={styles.waveModalHeader}>
+          <div data-lv="sheet" className={styles.waveModal} onClick={(e) => e.stopPropagation()}>
+            <div data-lv="head" className={styles.waveModalHeader}>
               <span>Clear the board?</span>
-              <button className={styles.contextClose} onClick={() => setConfirmClear(false)}>✕</button>
+              <button data-lv="btn" className={styles.contextClose} onClick={() => setConfirmClear(false)}>✕</button>
             </div>
-            <p className={styles.clearConfirmText}>
+            <p data-lv="ink" className={styles.clearConfirmText}>
               This resets the timer to 00:00:00 and removes every rider card from the
               live view. Race results are kept in the Results tab.
             </p>
             <div className={styles.clearConfirmActions}>
-              <button className={styles.clearCancelBtn} onClick={() => setConfirmClear(false)}>
+              <button data-lv="btn" className={styles.clearCancelBtn} onClick={() => setConfirmClear(false)}>
                 Cancel
               </button>
               <button
@@ -1151,13 +1166,13 @@ const Heat: React.FC = () => {
         </div>
       )}
 
-      <div className={styles.wrapper} hidden={entryMode === "keypad"} style={entryMode === "keypad" ? { display: "none" } : undefined}>
+      <div className={styles.wrapper} data-part="board" hidden={entryMode === "keypad"} style={entryMode === "keypad" ? { display: "none" } : undefined}>
         {/* Control panel: clock, wave info, Joker and bib search, grouped
             into one elevated card so this reads as a single distinct zone
             between the header and the racing grid. */}
-        <div className={`${styles.controlPanel} ${recap.active ? styles.controlPanelRecap : ""}`}>
+        <div className={`${styles.controlPanel} ${recap.active ? styles.controlPanelRecap : ""}`} data-part="controls">
           {recap.active && (
-            <div className={styles.recapBanner} role="status" data-testid="recap-mode-banner">
+            <div data-lv="recap" className={styles.recapBanner} role="status" data-testid="recap-mode-banner">
               <span className={styles.recapBannerTitle}>RECAP ACTIVE</span>
               <span className={styles.recapBannerHint}>
                 Passages are recorded as usual, with a 6-minute duplicate check · ends after 30 s idle
@@ -1185,7 +1200,7 @@ const Heat: React.FC = () => {
                 }}
               />
             </div>
-            <p className={styles.timerText}>{elapsedTime}</p>
+            <p className={styles.timerText} data-part="timer">{elapsedTime}</p>
             {/* Right column: Redo finish · wave info (hidden) · Find a rider (read-only look-up) */}
             <div className={styles.timerTools}>
             {redoableFinishes.length > 0 && (
@@ -1216,6 +1231,7 @@ const Heat: React.FC = () => {
             <button
               type="button"
               className={styles.lookupBtn}
+              data-part="control-btn"
               onClick={() => setShowLookup(true)}
               aria-label="Find a rider (look-up only, records nothing)"
               title="Find a rider — look-up only, records nothing"
@@ -1227,10 +1243,10 @@ const Heat: React.FC = () => {
           </div>
 
           {/* Entry row: Unknown Rider · bib (prominent) · RECAP MODE */}
-          <div className={styles.entryRow} style={SHOW_CARD_INFO_INPUT ? undefined : { display: "none" }}>
+          <div className={styles.entryRow} data-part="entry-row" style={SHOW_CARD_INFO_INPUT ? undefined : { display: "none" }}>
             {jokerEnabled && (
               <button
-                className={styles.jokerBtn}
+                data-lv="btn" className={styles.jokerBtn}
                 onClick={jokerReady ? addJoker : undefined}
                 disabled={!jokerReady}
                 aria-label="Unknown Rider"
@@ -1242,7 +1258,7 @@ const Heat: React.FC = () => {
                 {jokers.length > 0 && <span className={styles.jokerBadge}>{jokers.length}</span>}
               </button>
             )}
-            <div className={`${styles.inputContainer} ${styles.bibEntry}`}>
+            <div data-lv="input" className={`${styles.inputContainer} ${styles.bibEntry}`}>
               <input
                 type="text"
                 inputMode="numeric"
@@ -1276,7 +1292,7 @@ const Heat: React.FC = () => {
                   <span className={styles.noWaves} data-testid="no-waves">No waves configured</span>
                 )}
                 {scheduleWaves.length > 0 && (
-                  <label className={styles.waveSwitcher} title="Switch wave">
+                  <label className={styles.waveSwitcher} title="Switch wave" data-part="control-btn">
                     <span className={styles.waveSwitcherLabel}>Wave</span>
                     <span
                       className={[
@@ -1286,7 +1302,7 @@ const Heat: React.FC = () => {
                       ].join(" ")}
                       aria-hidden="true"
                     />
-                    <span className={styles.waveSwitcherValue}>
+                    <span className={styles.waveSwitcherValue} data-part="wave-value">
                       {currentWave ? currentWave.waveNum : heatId}
                     </span>
                     <select
@@ -1329,12 +1345,12 @@ const Heat: React.FC = () => {
         {/* Filter panel popup */}
         {showFilterPanel && (
           <div className={styles.filterPanelOverlay} onClick={() => setShowFilterPanel(false)}>
-            <div className={styles.filterPanel} onClick={(e) => e.stopPropagation()}>
-              <div className={styles.filterPanelHeader}>
+            <div data-lv="sheet" className={styles.filterPanel} onClick={(e) => e.stopPropagation()}>
+              <div data-lv="head" className={styles.filterPanelHeader}>
                 <span>{t("heat.filterCategories", "Filter Categories")}</span>
-                <button className={styles.contextClose} onClick={() => setShowFilterPanel(false)}>✕</button>
+                <button data-lv="btn" className={styles.contextClose} onClick={() => setShowFilterPanel(false)}>✕</button>
               </div>
-              <label className={styles.filterPanelRow}>
+              <label data-lv="row" className={styles.filterPanelRow}>
                 <input
                   type="checkbox"
                   checked={filterCats.size === 0}
@@ -1351,7 +1367,7 @@ const Heat: React.FC = () => {
                 return (
                   <label
                     key={cat.id}
-                    className={`${styles.filterPanelRow} ${notStarted ? styles.filterRowNotStarted : ""} ${finished ? styles.filterRowFinished : ""}`}
+                    data-lv="row" className={`${styles.filterPanelRow} ${notStarted ? styles.filterRowNotStarted : ""} ${finished ? styles.filterRowFinished : ""}`}
                   >
                     <input
                       type="checkbox"
@@ -1363,8 +1379,8 @@ const Heat: React.FC = () => {
                     <span>{cat.name}{cat.subCategory ? ` · ${cat.subCategory}` : ""}</span>
                     {notStarted && <span className={styles.filterStatusTag}>{t("heat.notStarted", "not started")}</span>}
                     {finished && <span className={styles.filterStatusTagDone}>{t("heat.finished", "finished")}</span>}
-                    <span className={styles.filterLapTag} data-testid={`filter-count-${cat.id}`}>{catRiderCount} riders</span>
-                    {cat.laps && <span className={styles.filterLapTag}>{cat.laps}L</span>}
+                    <span data-lv="chip" className={styles.filterLapTag} data-testid={`filter-count-${cat.id}`}>{catRiderCount} riders</span>
+                    {cat.laps && <span data-lv="chip" className={styles.filterLapTag}>{cat.laps}L</span>}
                   </label>
                 );
               })}
@@ -1373,12 +1389,12 @@ const Heat: React.FC = () => {
         )}
 
         {liveEmpty && (
-          <div className={styles.liveEmpty} data-testid="live-empty">{liveEmpty}</div>
+          <div data-lv="empty-note" className={styles.liveEmpty} data-part="empty" data-testid="live-empty">{liveEmpty}</div>
         )}
 
         <div className={styles.gridWrapper} style={liveEmpty ? { display: "none" } : undefined}>
-          <div className={styles.info}>
-            <div className={styles.active}>
+          <div className={styles.info} data-part="stats">
+            <div className={styles.active} data-part="racing">
               Racing ({activeRiders.length})
               {filterCats.size > 0 && (
                 <span className={styles.filterActive}> · {filterCats.size} filtered</span>
@@ -1399,11 +1415,11 @@ const Heat: React.FC = () => {
                 cost its own row. Lap 1 excluded (see lapStats memo). */}
             {(lapStats.fastest || lapStats.average) && (
               <div className={styles.lapStatsInline}>
-                <span className={`${styles.lapStatChip} ${newFastLap ? styles.lapStatPulse : ""}`}>
+                <span className={`${styles.lapStatChip} ${newFastLap ? styles.lapStatPulse : ""}`} data-part="stat-chip">
                   <span className={styles.lapStatChipLabel}>⚡ Fastest</span>
                   <span className={styles.lapStatChipValue}>{lapStats.fastest ?? "—"}</span>
                 </span>
-                <span className={styles.lapStatChip}>
+                <span className={styles.lapStatChip} data-part="stat-chip">
                   <span className={styles.lapStatChipLabel}>Avg lap</span>
                   <span className={styles.lapStatChipValue}>{lapStats.average ?? "—"}</span>
                 </span>
@@ -1411,6 +1427,7 @@ const Heat: React.FC = () => {
             )}
             <button
               className={`${styles.filterIconBtn} ${filterCats.size > 0 ? styles.filterIconActive : ""}`}
+              data-part={filterCats.size > 0 ? undefined : "control-btn"}
               onClick={() => setShowFilterPanel(true)}
               title={t("heat.filterCategoriesTitle", "Filter categories")}
             >
@@ -1423,14 +1440,14 @@ const Heat: React.FC = () => {
           {otherRunningWaves.length > 0 && (
             <div className={styles.otherWaves} data-testid="live-other-waves">
               {otherRunningWaves.map((w) => (
-                <button key={w.waveNum} type="button" className={styles.otherWaveBtn} data-testid={`live-other-wave-${w.waveNum}`} onClick={() => handleWaveChange(w.waveNum)}>
+                <button key={w.waveNum} type="button" data-lv="primary" className={styles.otherWaveBtn} data-testid={`live-other-wave-${w.waveNum}`} onClick={() => handleWaveChange(w.waveNum)}>
                   Wave {w.waveNum} is still racing · {w.onCourse} on course →
                 </button>
               ))}
             </div>
           )}
           <div className={styles.ridersWrapper}>
-            <div className={styles.riderGrid}>
+            <div className={styles.riderGrid} data-part="grid">
               {displayedRiders.map((rider) => (
                 <RacingRider
                   key={rider.id}
@@ -1450,8 +1467,8 @@ const Heat: React.FC = () => {
 
             {jokerEnabled && jokers.length > 0 && (
               <>
-                <div className={styles.finishers}>🃏 Unresolved ({jokers.length})</div>
-                <div className={styles.riderGrid}>
+                <div data-lv="section" className={styles.finishers}>🃏 Unresolved ({jokers.length})</div>
+                <div className={styles.riderGrid} data-part="grid">
                   {jokers.map((joker) => (
                     <JokerCard
                       key={joker.id}
@@ -1465,8 +1482,8 @@ const Heat: React.FC = () => {
 
             {finishedRiders.length > 0 && (
               <>
-                <div className={styles.finishers}>Finished ({finishedRiders.length})</div>
-                <div className={styles.riderGrid}>
+                <div data-lv="section" className={styles.finishers}>Finished ({finishedRiders.length})</div>
+                <div className={styles.riderGrid} data-part="grid">
                   {finishedRiders.map((finisher) => (
                     <FinishRider
                       key={finisher.id}
@@ -1569,6 +1586,7 @@ const Heat: React.FC = () => {
             {/* Voice is experimental: no mic at all unless it is switched on in Race Setup. */}
             {voiceSettings.enabled && (
             <button
+              data-lv="audio-btn"
               className={styles.micButtonRadar}
               onClick={handleToggleVoice}
               title={
@@ -1590,6 +1608,7 @@ const Heat: React.FC = () => {
                 Only exists once voice is actually on — nothing to show before that. */}
             {voiceActive && (
               <button
+                data-lv="audio-btn"
                 className={`${styles.voiceLogBtn} ${showVoiceLog ? styles.voiceLogBtnActive : ""}`}
                 onClick={() => setShowVoiceLog((v) => !v)}
                 aria-label="Voice buffer"
@@ -1603,13 +1622,13 @@ const Heat: React.FC = () => {
         </div>
 
         {showVoiceLog && (
-          <div className={styles.voiceLogPanel}>
-            <div className={styles.voiceLogPanelTitle}>Heard ({voiceLog.length})</div>
+          <div data-lv="sheet" className={styles.voiceLogPanel}>
+            <div data-lv="title" className={styles.voiceLogPanelTitle}>Heard ({voiceLog.length})</div>
             {voiceLog.length === 0 ? (
-              <div className={styles.voiceLogEmpty}>Nothing yet</div>
+              <div data-lv="muted" className={styles.voiceLogEmpty}>Nothing yet</div>
             ) : (
               voiceLog.map((entry, i) => (
-                <div key={`${entry.time}-${i}`} className={styles.voiceLogRow}>
+                <div key={`${entry.time}-${i}`} data-lv="row" className={styles.voiceLogRow}>
                   <span className={styles.voiceLogBib}>{entry.bib}</span>
                   <span className={styles.voiceLogTime}>
                     {new Date(entry.time).toLocaleTimeString('en-GB', { hour12: false })}

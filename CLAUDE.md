@@ -313,6 +313,15 @@ still open).
   (`tapCard` / `openCard` in page.tsx delegate through `handleRiderClickRef`). Add new shown props to
   `sameCardProps`, or the card won't update.
 
+### LIVE Cards styles (TASK-008, unreleased)
+- `stores/liveCardsStyleStore.ts` (`commissaire.liveCardsStyle.v1`, per device): sunlight (default) | night | metallic |
+  original; chosen in the main side menu → Preferences → LIVE Cards Style. Presentation only, in
+  `heat/[heatId]/liveCards.css`, keyed on `data-cards-style`, `<html data-live-style>` (portalled windows) and
+  `data-part` / `data-lv` hooks. Never put logic behind a style; "original" must match no rule. A new Live element needs a
+  hook and a row in `docs/ui-redesign/05-live/AUDIT.md`.
+- `data-live-slot="vision" | "devices"` in the mode bar are empty places for future controls (one 28px item each).
+- Test: `tests/live-cards-styles.spec.ts` (same results in all four styles).
+
 ### Joker button (heat page) — unidentified-rider taps
 - Opt-in via a side-menu checkbox (`useJokerMode`, localStorage
   `commissaire.jokerEnabled`, default off — `HeaderMain.tsx`). Off means the
@@ -409,6 +418,12 @@ still open).
   fixed `--row-actions` row (34 px) — keep them within it or update `cardHeight`.
 - Diagonal stripes only on the Check-In button (red until done, then green) and on
   a finished wave's card (green).
+
+### Empty schedule (never a blank page)
+- With no waves, both Schedule screens (Race mode, CREATE → Schedule) render the SAME `WaveTimeline` around
+  `race.time` (`raceTime` prop): Race Start marker + "Waves not set yet". No `race.time` → date and note only; never
+  invent a time. Waves without riders show normally. `saveRace` stores 08:00 for every new race (the create form
+  has no time field). Test: `tests/schedule-empty.spec.ts`.
 
 ### Check-In changes report
 - Status changes and bib edits at Check-In, and riders added by hand, go through
@@ -511,6 +526,12 @@ still open).
   (`raceMode/waveTimeline.modern.module.css`); card row heights live in `METRICS.modern` AND that CSS. CREATE header is
   `race/[id]/modern/ModernRaceHeader`. The race card shows only real race fields (`raceInfo/useRaceFacts.ts`), in both
   appearances: never add placeholder text. Test: `tests/race-appearance.spec.ts`.
+
+- Check-In (Screen 03): Modern has two layouts, `stores/checkInLayoutStore.ts` (`commissaire.checkinLayout.v1`,
+  default Bib Plates | Bib Grid), chosen in Preferences → Appearance (shown with Modern only). Classic is unchanged.
+  `raceMode/CheckIn.tsx` keeps ALL logic; `raceMode/checkInModern/` only draws riders. A new Check-In action goes
+  into CheckIn, then into the Classic row AND both views (grid: the tile checks in, its menu strip holds status, bib
+  and name). Keep every target ≥44px. Tests: `CheckInModern.test.tsx`, `tests/checkin-appearance.spec.ts`.
 
 ### App version
 - Single source of truth: `src/app/version.json` (`{ version, date }`), imported

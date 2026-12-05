@@ -49,14 +49,14 @@ const JokerResolveModal: React.FC<Props> = ({ joker, riders, onSave, onDelete, o
 
   return (
     <div className={styles.overlay} onClick={onClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-        <div className={styles.header}>
-          <div className={styles.title}>Joker #{joker.sequence}</div>
-          <button className={styles.closeBtn} onClick={onClose}>✕</button>
+      <div data-lv="sheet" className={styles.modal} onClick={(e) => e.stopPropagation()}>
+        <div data-lv="head" className={styles.header}>
+          <div data-lv="title" className={styles.title}>Joker #{joker.sequence}</div>
+          <button data-lv="btn" className={styles.closeBtn} onClick={onClose}>✕</button>
         </div>
 
-        <div className={styles.capturedRow}>
-          Captured at <span className={styles.capturedTime}>{capturedLabel}</span>
+        <div data-lv="muted" className={styles.capturedRow}>
+          Captured at <span data-lv="ink" className={styles.capturedTime}>{capturedLabel}</span>
         </div>
 
         <div className={styles.inputWrap}>
@@ -66,7 +66,7 @@ const JokerResolveModal: React.FC<Props> = ({ joker, riders, onSave, onDelete, o
             pattern="[0-9]*"
             maxLength={5}
             autoFocus
-            className={styles.bibInput}
+            data-lv="input" className={styles.bibInput}
             placeholder="Enter bib"
             value={bib}
             onChange={(e) => setBib(e.target.value.replace(/\D/g, ""))}
@@ -78,10 +78,10 @@ const JokerResolveModal: React.FC<Props> = ({ joker, riders, onSave, onDelete, o
           <div className={styles.preview}>
             {match ? (
               <>
-                <span className={styles.previewName}>
+                <span data-lv="title" className={styles.previewName}>
                   {match.firstName} {match.lastName}
                 </span>
-                <span className={styles.previewCat}>
+                <span data-lv="muted" className={styles.previewCat}>
                   {match.category}
                   {OUT_STATUSES.has(match.status) && (
                     <span className={styles.previewWarn}> · {match.status}</span>
@@ -96,7 +96,7 @@ const JokerResolveModal: React.FC<Props> = ({ joker, riders, onSave, onDelete, o
 
         <div className={styles.actions}>
           <button
-            className={styles.saveBtn}
+            data-lv="primary" className={styles.saveBtn}
             onClick={handleSave}
             disabled={!trimmed}
           >

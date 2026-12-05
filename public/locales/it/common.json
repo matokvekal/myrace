@@ -81,5 +81,16 @@
   "main.finishedBelow": "Le gare concluse sono qui sotto.",
   "race.manager": "Direttore di gara",
   "race.rules": "Regolamento",
-  "main.open": "Apri"
+  "main.open": "Apri",
+  "prefs.checkInLayout": "Layout check-in",
+  "prefs.checkIn.plates": "Targhe",
+  "prefs.checkIn.grid": "Griglia",
+  "schedule.raceStart": "Partenza",
+  "schedule.wavesNotSet": "Le batterie non sono ancora impostate",
+  "schedule.raceHasNoRiders": "Questa gara non ha ancora corridori.",
+  "prefs.liveCardsStyle": "Stile schede LIVE",
+  "prefs.cards.sunlight": "Pieno sole",
+  "prefs.cards.night": "Notte",
+  "prefs.cards.metallic": "Targhe metalliche",
+  "prefs.cards.original": "Originale"
 }

@@ -84,7 +84,7 @@ export default function FinishWaveModal({ wave, raceName, startTime, categories,
   return createPortal(
     <div className={styles.overlay} onClick={() => !busy && onClose()} data-testid="finish-wave-modal">
       <div
-        className={`${styles.modal} ${done ? styles.modalDone : ""}`}
+        data-lv="sheet" className={`${styles.modal} ${done ? styles.modalDone : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="finish-wave-title"
@@ -95,46 +95,46 @@ export default function FinishWaveModal({ wave, raceName, startTime, categories,
         {done ? (
           <div className={styles.celebrate} role="status" data-testid="finish-wave-done">
             <div className={styles.celebrateFlag}><FinishFlag size={64} /></div>
-            <h3 className={styles.title}>Wave {wave} finished</h3>
-            <p className={styles.sub}>
+            <h3 data-lv="title" className={styles.title}>Wave {wave} finished</h3>
+            <p data-lv="muted" className={styles.sub}>
               {summary.total} rider{summary.total === 1 ? "" : "s"} · results are in the Results tab
             </p>
-            <p className={styles.tapHint}>Tap anywhere to continue</p>
+            <p data-lv="muted" className={styles.tapHint}>Tap anywhere to continue</p>
           </div>
         ) : (
           <>
             <div className={styles.head}>
               <FinishFlag />
               <div>
-                <h3 id="finish-wave-title" className={styles.title}>Finish This Wave?</h3>
-                <p className={styles.sub} dir="auto">
+                <h3 id="finish-wave-title" data-lv="title" className={styles.title}>Finish This Wave?</h3>
+                <p data-lv="muted" className={styles.sub} dir="auto">
                   Wave {wave}{startTime ? ` · ${startTime}` : ""}{raceName ? ` · ${raceName}` : ""}
                 </p>
               </div>
             </div>
 
             {categories.length > 0 && (
-              <p className={styles.cats} dir="auto">{categories.join(" · ")}</p>
+              <p data-lv="ink" className={styles.cats} dir="auto">{categories.join(" · ")}</p>
             )}
 
             <div className={styles.stats}>
-              <div className={styles.stat}>
-                <span className={styles.statValue} data-testid="finish-wave-finished">{summary.finished}</span>
-                <span className={styles.statLabel}>finished</span>
+              <div data-lv="band" className={styles.stat}>
+                <span data-lv="title" className={styles.statValue} data-testid="finish-wave-finished">{summary.finished}</span>
+                <span data-lv="muted" className={styles.statLabel}>finished</span>
               </div>
-              <div className={styles.stat}>
-                <span className={`${styles.statValue} ${summary.onCourse > 0 ? styles.statOnCourse : ""}`} data-testid="finish-wave-oncourse">{summary.onCourse}</span>
-                <span className={styles.statLabel}>on course</span>
+              <div data-lv="band" className={styles.stat}>
+                <span data-lv="title" className={`${styles.statValue} ${summary.onCourse > 0 ? styles.statOnCourse : ""}`} data-testid="finish-wave-oncourse">{summary.onCourse}</span>
+                <span data-lv="muted" className={styles.statLabel}>on course</span>
               </div>
-              <div className={styles.stat}>
-                <span className={styles.statValue}>{out}</span>
-                <span className={styles.statLabel}>
+              <div data-lv="band" className={styles.stat}>
+                <span data-lv="title" className={styles.statValue}>{out}</span>
+                <span data-lv="muted" className={styles.statLabel}>
                   {out > 0 ? [summary.dnf && `${summary.dnf} DNF`, summary.dsq && `${summary.dsq} DSQ`, summary.dns && `${summary.dns} DNS`].filter(Boolean).join(" · ") : "DNF · DSQ · DNS"}
                 </span>
               </div>
-              <div className={styles.stat}>
-                <span className={styles.statValue}>{summary.total}</span>
-                <span className={styles.statLabel}>riders</span>
+              <div data-lv="band" className={styles.stat}>
+                <span data-lv="title" className={styles.statValue}>{summary.total}</span>
+                <span data-lv="muted" className={styles.statLabel}>riders</span>
               </div>
             </div>
 
@@ -147,12 +147,12 @@ export default function FinishWaveModal({ wave, raceName, startTime, categories,
               <p className={styles.noteCalm}>Everyone is in. Recorded laps and times are kept; other waves are not affected.</p>
             )}
 
-            <label className={styles.confirmLabel} htmlFor="finish-wave-input">
+            <label data-lv="muted" className={styles.confirmLabel} htmlFor="finish-wave-input">
               Type <strong>{CONFIRM_WORD}</strong> to confirm
             </label>
             <input
               id="finish-wave-input"
-              className={styles.input}
+              data-lv="input" className={styles.input}
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") void confirm(); }}
@@ -164,8 +164,8 @@ export default function FinishWaveModal({ wave, raceName, startTime, categories,
             />
 
             <div className={styles.actions}>
-              <button type="button" className={styles.cancel} onClick={onClose} disabled={busy}>Cancel</button>
-              <button type="button" className={styles.confirm} onClick={() => void confirm()} disabled={!valid || busy}>
+              <button type="button" data-lv="btn" className={styles.cancel} onClick={onClose} disabled={busy}>Cancel</button>
+              <button type="button" data-lv="primary" className={styles.confirm} onClick={() => void confirm()} disabled={!valid || busy}>
                 <FinishFlag size={18} /> {busy ? "Finishing…" : "Confirm Finish"}
               </button>
             </div>

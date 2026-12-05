@@ -81,5 +81,16 @@
   "main.finishedBelow": "已结束的赛事在下方。",
   "race.manager": "赛事经理",
   "race.rules": "规则",
-  "main.open": "打开"
+  "main.open": "打开",
+  "prefs.checkInLayout": "检录布局",
+  "prefs.checkIn.plates": "号牌列表",
+  "prefs.checkIn.grid": "号牌网格",
+  "schedule.raceStart": "比赛开始",
+  "schedule.wavesNotSet": "尚未设置出发批次",
+  "schedule.raceHasNoRiders": "本场比赛还没有车手。",
+  "prefs.liveCardsStyle": "LIVE 卡片样式",
+  "prefs.cards.sunlight": "强光",
+  "prefs.cards.night": "夜间",
+  "prefs.cards.metallic": "金属号牌",
+  "prefs.cards.original": "原版"
 }

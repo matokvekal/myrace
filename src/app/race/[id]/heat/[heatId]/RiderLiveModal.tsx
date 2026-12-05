@@ -50,57 +50,57 @@ const RiderLiveModal: React.FC<Props> = ({
 
   return (
     <div className={styles.overlay} onClick={onClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+      <div data-lv="sheet" className={styles.modal} onClick={(e) => e.stopPropagation()}>
 
         {/* ── Header ── */}
-        <div className={styles.header} style={{ borderTopColor: catColor }}>
+        <div data-lv="head" className={styles.header} style={{ borderTopColor: catColor }}>
           <div className={styles.headerLeft}>
-            <span className={styles.bib}>{rider.bibNumber}</span>
+            <span data-lv="title" className={styles.bib}>{rider.bibNumber}</span>
             <div className={styles.identity}>
-              <span className={styles.name}>
+              <span data-lv="title" className={styles.name}>
                 {rider.lastName} {rider.firstName}
               </span>
-              <span className={styles.catTag}>
+              <span data-lv="muted" className={styles.catTag}>
                 <span className={styles.catDot} style={{ background: catColor }} />
                 {rider.category}
                 {rider.subCategory && <span className={styles.sub}> · {rider.subCategory}</span>}
               </span>
               {rider.team && (
-                <span className={styles.club} dir="auto">🏳️ {rider.team}</span>
+                <span data-lv="muted" className={styles.club} dir="auto">🏳️ {rider.team}</span>
               )}
             </div>
           </div>
-          <button className={styles.closeBtn} onClick={onClose}>✕</button>
+          <button data-lv="btn" className={styles.closeBtn} onClick={onClose}>✕</button>
         </div>
 
         {/* ── Race stats ── */}
         <div className={styles.statsRow}>
-          <div className={styles.stat}>
-            <span className={styles.statLabel}>Laps</span>
-            <span className={styles.statVal}>{rider.lapsCounter ?? 0} / {rider.totalLaps ?? "?"}</span>
+          <div data-lv="band" className={styles.stat}>
+            <span data-lv="muted" className={styles.statLabel}>Laps</span>
+            <span data-lv="title" className={styles.statVal}>{rider.lapsCounter ?? 0} / {rider.totalLaps ?? "?"}</span>
           </div>
-          <div className={styles.stat}>
-            <span className={styles.statLabel}>Position</span>
-            <span className={styles.statVal}>P{rider.position_category ?? "—"}</span>
+          <div data-lv="band" className={styles.stat}>
+            <span data-lv="muted" className={styles.statLabel}>Position</span>
+            <span data-lv="title" className={styles.statVal}>P{rider.position_category ?? "—"}</span>
           </div>
           {gapToLeader && (
-            <div className={styles.stat}>
-              <span className={styles.statLabel}>Gap</span>
-              <span className={styles.statVal}>{gapToLeader}</span>
+            <div data-lv="band" className={styles.stat}>
+              <span data-lv="muted" className={styles.statLabel}>Gap</span>
+              <span data-lv="title" className={styles.statVal}>{gapToLeader}</span>
             </div>
           )}
-          <div className={styles.stat}>
-            <span className={styles.statLabel}>Last lap</span>
-            <span className={styles.statVal}>{rider.elapsedLastLap || "—"}</span>
+          <div data-lv="band" className={styles.stat}>
+            <span data-lv="muted" className={styles.statLabel}>Last lap</span>
+            <span data-lv="title" className={styles.statVal}>{rider.elapsedLastLap || "—"}</span>
           </div>
-          <div className={styles.stat}>
-            <span className={styles.statLabel}>Total</span>
-            <span className={styles.statVal}>{riderTotalTime(rider)}</span>
+          <div data-lv="band" className={styles.stat}>
+            <span data-lv="muted" className={styles.statLabel}>Total</span>
+            <span data-lv="title" className={styles.statVal}>{riderTotalTime(rider)}</span>
           </div>
           {isOut && (
-            <div className={`${styles.stat} ${styles.statOut}`}>
-              <span className={styles.statLabel}>Status</span>
-              <span className={styles.statVal}>{rider.status}</span>
+            <div data-lv="band" className={`${styles.stat} ${styles.statOut}`}>
+              <span data-lv="muted" className={styles.statLabel}>Status</span>
+              <span data-lv="title" className={styles.statVal}>{rider.status}</span>
             </div>
           )}
         </div>
@@ -108,18 +108,18 @@ const RiderLiveModal: React.FC<Props> = ({
         {/* ── Lap history ── */}
         {hasLaps && (
           <div className={styles.section}>
-            <div className={styles.sectionTitle}>Lap History</div>
+            <div data-lv="muted" className={styles.sectionTitle}>Lap History</div>
             <div className={styles.lapTable}>
-              <div className={styles.lapHead}>
+              <div data-lv="band" className={styles.lapHead}>
                 <span>#</span>
                 <span>Time</span>
                 <span>Pos</span>
                 {hasSpeed && <span>km/h</span>}
               </div>
               {(rider.lapsDetails ?? []).map((l) => (
-                <div key={l.lap} className={styles.lapRow}>
+                <div key={l.lap} data-lv="row" className={styles.lapRow}>
                   <span className={styles.lapNum}>{l.lap}</span>
-                  <span className={styles.lapTime}>{l.lapTime}</span>
+                  <span data-lv="ink" className={styles.lapTime}>{l.lapTime}</span>
                   <span className={styles.lapPos}>{l.position != null ? `P${l.position}` : "—"}</span>
                   {hasSpeed && (
                     <span className={styles.lapSpeed}>
@@ -134,16 +134,16 @@ const RiderLiveModal: React.FC<Props> = ({
 
         {/* ── Comment ── */}
         <div className={styles.section}>
-          <div className={styles.sectionTitle}>Note / Comment</div>
+          <div data-lv="muted" className={styles.sectionTitle}>Note / Comment</div>
           <textarea
-            className={styles.commentBox}
+            data-lv="input" className={styles.commentBox}
             value={comment}
             onChange={(e) => { setComment(e.target.value); setCommentSaved(false); }}
             placeholder="Add a note about this rider…"
             rows={2}
           />
           <button
-            className={`${styles.saveComment} ${commentSaved ? styles.saved : ""}`}
+            data-lv="primary" className={`${styles.saveComment} ${commentSaved ? styles.saved : ""}`}
             onClick={handleSaveComment}
           >
             {commentSaved ? "✓ Saved" : "Save Note"}
@@ -153,12 +153,12 @@ const RiderLiveModal: React.FC<Props> = ({
         {/* ── Actions ── */}
         <div className={styles.actions}>
           {(rider.lapsCounter ?? 0) > 0 && (
-            <button className={styles.revertBtn} onClick={() => { onRevertLap(rider); onClose(); }}>
+            <button data-lv="action" className={styles.revertBtn} onClick={() => { onRevertLap(rider); onClose(); }}>
               ↩ Revert Last Lap
             </button>
           )}
           {onFinishRace && !isOut && rider.raceStatus === "running" && (
-            <button className={`${styles.actionBtn} ${styles.clear}`} onClick={() => { onFinishRace(rider); onClose(); }}>
+            <button data-lv="action" className={`${styles.actionBtn} ${styles.clear}`} onClick={() => { onFinishRace(rider); onClose(); }}>
               🏁 Finish Race
             </button>
           )}
@@ -166,17 +166,17 @@ const RiderLiveModal: React.FC<Props> = ({
               Their own line, so a narrow phone never wraps DNS/DNF under DSQ. */}
           <div className={styles.statusRow} data-testid="live-status-row">
           {rider.status !== "DSQ" && (
-            <button className={`${styles.actionBtn} ${styles.dsq}`} onClick={() => { onStatusChange(rider, "DSQ"); onClose(); }}>
+            <button data-lv="action" className={`${styles.actionBtn} ${styles.dsq}`} onClick={() => { onStatusChange(rider, "DSQ"); onClose(); }}>
               DSQ
             </button>
           )}
           {rider.status !== "DNS" && (
-            <button className={`${styles.actionBtn} ${styles.dns}`} onClick={() => { onStatusChange(rider, "DNS"); onClose(); }}>
+            <button data-lv="action" className={`${styles.actionBtn} ${styles.dns}`} onClick={() => { onStatusChange(rider, "DNS"); onClose(); }}>
               DNS
             </button>
           )}
           {rider.status !== "DNF" && (
-            <button className={`${styles.actionBtn} ${styles.dnf}`} onClick={() => { onStatusChange(rider, "DNF"); onClose(); }}>
+            <button data-lv="action" className={`${styles.actionBtn} ${styles.dnf}`} onClick={() => { onStatusChange(rider, "DNF"); onClose(); }}>
               DNF
             </button>
           )}
@@ -184,18 +184,18 @@ const RiderLiveModal: React.FC<Props> = ({
           {onUciRemove && !isOut && (rider.removedRule || (rider.raceStatus === "running" && (uciRules?.rule80 || uciRules?.ruleLapped))) && (
             <div className={styles.statusRow} data-testid="live-uci-row">
               {rider.removedRule ? (
-                <button type="button" className={`${styles.actionBtn} ${styles.clear}`} data-testid="uci-reinstate" onClick={() => onUciRemove(rider, null)}>
+                <button type="button" data-lv="action" className={`${styles.actionBtn} ${styles.clear}`} data-testid="uci-reinstate" onClick={() => onUciRemove(rider, null)}>
                   ↩ Reinstate ({rider.removedRule === "pct80" ? "80%" : "LAPPED"})
                 </button>
               ) : (
                 <>
                   {uciRules?.rule80 && (
-                    <button type="button" className={`${styles.actionBtn} ${styles.uci}`} data-testid="uci-remove-80" data-suggested={uciAlert === "pct80" ? "true" : undefined} title="Remove under the UCI 80% rule" onClick={() => onUciRemove(rider, "pct80")}>
+                    <button type="button" data-lv="action" className={`${styles.actionBtn} ${styles.uci}`} data-testid="uci-remove-80" data-suggested={uciAlert === "pct80" ? "true" : undefined} title="Remove under the UCI 80% rule" onClick={() => onUciRemove(rider, "pct80")}>
                       80%
                     </button>
                   )}
                   {uciRules?.ruleLapped && (
-                    <button type="button" className={`${styles.actionBtn} ${styles.uci}`} data-testid="uci-remove-lapped" data-suggested={uciAlert === "lapped" ? "true" : undefined} title="Remove a lapped rider" onClick={() => onUciRemove(rider, "lapped")}>
+                    <button type="button" data-lv="action" className={`${styles.actionBtn} ${styles.uci}`} data-testid="uci-remove-lapped" data-suggested={uciAlert === "lapped" ? "true" : undefined} title="Remove a lapped rider" onClick={() => onUciRemove(rider, "lapped")}>
                       LAPPED
                     </button>
                   )}
@@ -204,7 +204,7 @@ const RiderLiveModal: React.FC<Props> = ({
             </div>
           )}
           {isOut && (
-            <button className={`${styles.actionBtn} ${styles.clear}`} onClick={() => { onStatusChange(rider, "standing"); onClose(); }}>
+            <button data-lv="action" className={`${styles.actionBtn} ${styles.clear}`} onClick={() => { onStatusChange(rider, "standing"); onClose(); }}>
               ✓ Clear
             </button>
           )}

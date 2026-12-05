@@ -4,6 +4,7 @@ import styles from "./racingRider.module.css";
 import { RiderProps } from "@/types/types";
 import { formatTime, parseClockTimeMs } from "@/utils/timeUtils";
 import { useSkin } from "@/hooks/useSkin";
+import { useLiveCardsStyle } from "@/stores/liveCardsStyleStore";
 import { useBoardHold } from "@/stores/boardHoldStore";
 import { Bell } from "lucide-react";
 import { toPhaseRider } from "@/utils/linkedGroups";
@@ -116,6 +117,8 @@ function roundedRectPathD(w: number, h: number, r: number): string {
 // reads as the card's own border lighting up rather than a frame drawn
 // inside it. Gaming-skin card radius is 12px; match it exactly.
 const PACE_RING_CARD_RADIUS = { classic: 16, gaming: 12 };
+/** The Sunlight / Night / Metallic cards have squarer corners (liveCards.css). */
+const STYLED_CARD_RADIUS = { classic: 8, gaming: 12 };
 const PACE_RING_INSET = 0;
 
 /** The pace ring / tip move every 30 s (they used to every 10 s); laps and visibility update them at once. */
@@ -153,7 +156,9 @@ const RacingRider: React.FC<Props> = ({ rider, color, phase: groupPhase, isFlash
     return () => ro.disconnect();
   }, []);
 
-  const cardRadius = isPro ? PACE_RING_CARD_RADIUS.gaming : PACE_RING_CARD_RADIUS.classic;
+  const original = useLiveCardsStyle((s) => s.style === "original");
+  const radii = original ? PACE_RING_CARD_RADIUS : STYLED_CARD_RADIUS;
+  const cardRadius = isPro ? radii.gaming : radii.classic;
 
   const paceRingW = Math.max(cardSize.w - PACE_RING_INSET * 2, cardRadius * 2 + 1);
   const paceRingH = Math.max(cardSize.h - PACE_RING_INSET * 2, cardRadius * 2 + 1);
@@ -315,6 +320,9 @@ const RacingRider: React.FC<Props> = ({ rider, color, phase: groupPhase, isFlash
       data-cooldown={coolingDown ? "true" : undefined}
       data-covered={covered ? "true" : undefined}
       data-ink={ink}
+      data-part="card"
+      data-digits={rider.bibNumber ? String(rider.bibNumber).length : 1}
+      data-ontrack={raceEnded ? "true" : undefined}
       className={`${styles.rider} ${glowClass} ${isRecorded || covered ? styles.recorded : ""} ${raceEnded ? styles.onTrack : ""} ${uciAlert ? styles.uciAlerted : ""}`}
       data-uci-alert={uciAlert ?? undefined}
       style={{ background: bgStyle, "--glow-color": color } as React.CSSProperties}
@@ -374,28 +382,28 @@ const RacingRider: React.FC<Props> = ({ rider, color, phase: groupPhase, isFlash
         </div>
       )}
       {showBell && (
-        <div className={styles.bellBadge} data-testid="bell" title={`Give the bell at the next crossing (${rider.lapsCounter}/${rider.totalLaps})`}>
+        <div className={styles.bellBadge} data-part="bell" data-testid="bell" title={`Give the bell at the next crossing (${rider.lapsCounter}/${rider.totalLaps})`}>
           <Bell size={16} color="#ffd60a" fill="#ffd60a" />
         </div>
       )}
       {showStripes && (
-        <div className={styles.flagBadge} data-testid="finish-flag" title={phase.finishPhase ? "Category finished: this rider finishes at the next crossing" : `Final lap: finish at the next crossing (${rider.lapsCounter}/${rider.totalLaps})`}>
+        <div className={styles.flagBadge} data-part="flag" data-testid="finish-flag" title={phase.finishPhase ? "Category finished: this rider finishes at the next crossing" : `Final lap: finish at the next crossing (${rider.lapsCounter}/${rider.totalLaps})`}>
           <div className={styles.flagCloth} />
           <div className={styles.flagPole} />
         </div>
       )}
-      <div className={styles.bib}><BibBadge rider={rider} /></div>
+      <div className={styles.bib} data-part="bib"><BibBadge rider={rider} /></div>
       {/* Timing panel: one integrated dark strip — laps and position, status, then times. */}
-      <div className={styles.panel}>
+      <div className={styles.panel} data-part="panel">
         <div className={styles.panelTop}>
-          <div className={styles.laps}>
+          <div className={styles.laps} data-part="laps">
             <span className={styles.lapsLabel}>finish:</span>
             <span className={styles.lapsValue}>{rider.lapsCounter}/{rider.totalLaps}</span>
           </div>
-          <div className={`${styles.pos} ${medalClass ? styles.posMedal : ""} ${medalClass}`}>{catPos ?? "—"}</div>
+          <div className={`${styles.pos} ${medalClass ? styles.posMedal : ""} ${medalClass}`} data-part="pos" data-medal={medalClass ? catPos : undefined}>{catPos ?? "—"}</div>
         </div>
         {rider.totalLaps > 0 && (
-          <div className={styles.remaining} data-state={hasFinished ? "finished" : phase.remaining === 1 || showStripes ? "last" : undefined}>
+          <div className={styles.remaining} data-part="remaining" data-state={hasFinished ? "finished" : phase.remaining === 1 || showStripes ? "last" : undefined}>
             {/* Category-wide signals override the rider's own count: once the
                 leader is on the last lap everyone is, and once the leader has
                 finished everyone finishes on the next crossing. */}
@@ -403,12 +411,12 @@ const RacingRider: React.FC<Props> = ({ rider, color, phase: groupPhase, isFlash
           </div>
         )}
         {!hasStarted ? (
-          <div className={styles.lapTime}>
+          <div className={styles.lapTime} data-part="times">
             <span className={styles.lapTimeCell}>00:00</span>
             <span className={styles.lapTimeCell}>00:00</span>
           </div>
         ) : (lastLapTime || showsClock) && (
-          <div className={styles.lapTime}>
+          <div className={styles.lapTime} data-part="times">
             <span className={styles.lapTimeCell}>{lastLapTime ?? "--:--"}</span>
             <span className={styles.lapTimeCell}>
               {showsClock ? <SinceArrive baseline={sinceArriveBaseline!} active={onScreen} /> : "--:--"}

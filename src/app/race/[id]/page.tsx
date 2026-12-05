@@ -20,6 +20,8 @@ import Schedule from "./schedule/Schedule";
 import Categories from "./categories/Categories";
 import Info from "./info/Info";
 import RaceMode from "./raceMode/RaceMode";
+import WaveTimeline from "./raceMode/WaveTimeline";
+import { useTranslation } from "react-i18next";
 import EditRiders from "./editRiders/EditRiders";
 import { useParams, useNavigate } from "react-router-dom";
 import { useDataStore } from "@/stores/appStore";
@@ -54,6 +56,10 @@ type Tab = (typeof TABS)[number];
  */
 const FINALIZED_TABS: Tab[] = ["riders", "map", "info"];
 
+const NO_WAVES = new globalThis.Map<number, Map<string, never[]>>();
+const NO_STATES = new globalThis.Map<number, "upcoming">();
+const NO_RIDERS: never[] = [];
+
 const Race: React.FC = () => {
   const params = useParams();
   const raceUuid = params?.id as string;
@@ -72,6 +78,7 @@ const Race: React.FC = () => {
     (s) => s.createCategoriesFromRiders
   );
   const categories = useCategoryStore((s) => s.categories);
+  const { t } = useTranslation();
   const filteredCategories = categories.filter((c) => c.raceUuid === raceUuid);
 
   const isRaceMode = useUIStore((s) => s.raceModeRace === raceUuid);
@@ -204,17 +211,21 @@ const Race: React.FC = () => {
         {isRaceMode && !finalized ? (
           categoriesLoaded && filteredCategories.length === 0 ? (
             // Nothing to run yet, and Race mode has no tabs: point at where riders are added.
+            <>
+            {/* The schedule is never empty: the day's timeline with the race start, then how to add riders */}
+            <WaveTimeline schedule={NO_WAVES} states={NO_STATES} riders={NO_RIDERS} selected={-1} onSelect={() => {}} date={race.date} raceTime={race.time} />
             <div className={styles.emptyRace} data-testid="race-mode-empty" data-part="race-empty">
-              <p>This race has no riders yet.</p>
+              <p dir="auto">{t("schedule.raceHasNoRiders", "This race has no riders yet.")}</p>
               <button
                 type="button"
                 className={styles.emptyRaceBtn}
                 data-testid="race-mode-add-riders"
                 onClick={() => { setActiveTab("riders"); setRaceModeRace(null); }}
               >
-                Add riders
+                {t("schedule.addRiders", "Add riders")}
               </button>
             </div>
+            </>
           ) : (
             <RaceMode raceUuid={raceUuid} categories={filteredCategories.filter((c) => !c.ignored)} />
           )

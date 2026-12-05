@@ -560,5 +560,16 @@
   "studio.unpublish": "ביטול פרסום",
   "race.manager": "מנהל המרוץ",
   "race.rules": "תקנון",
-  "main.open": "פתיחה"
+  "main.open": "פתיחה",
+  "prefs.checkInLayout": "תצוגת צ'ק-אין",
+  "prefs.checkIn.plates": "שורות מספרים",
+  "prefs.checkIn.grid": "רשת מספרים",
+  "schedule.raceStart": "זינוק המרוץ",
+  "schedule.wavesNotSet": "המקצים עדיין לא הוגדרו",
+  "schedule.raceHasNoRiders": "עדיין אין רוכבים במרוץ הזה.",
+  "prefs.liveCardsStyle": "עיצוב כרטיסי LIVE",
+  "prefs.cards.sunlight": "אור שמש",
+  "prefs.cards.night": "לילה",
+  "prefs.cards.metallic": "לוחיות מתכת",
+  "prefs.cards.original": "מקורי"
 }

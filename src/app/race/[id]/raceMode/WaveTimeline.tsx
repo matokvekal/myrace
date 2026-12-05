@@ -9,6 +9,7 @@ import styles from "./waveTimeline.module.css";
 import modernStyles from "./waveTimeline.modern.module.css";
 import { useAppearance } from "@/stores/appearanceStore";
 import { STATUS_LABEL } from "@/utils/statusLabels";
+import { useTranslation } from "react-i18next";
 
 export type WaveState = "upcoming" | "running" | "finished";
 export type WaveAction = "checkin" | "changes" | "start" | "live" | "finish" | "results" | "board";
@@ -86,6 +87,8 @@ interface Props {
   onSelect: (wave: number) => void;
   /** Race date, shown in the header. */
   date?: string;
+  /** The race's scheduled start: marks the axis while no wave has a start time of its own. */
+  raceTime?: string;
   /** Narrow rail next to the wave panel: wave number, time and status only. */
   compact?: boolean;
   /** The app's current wave (shared selected wave), marked on its card even when no panel is open. */
@@ -103,7 +106,7 @@ interface Props {
  * time axis, a live "now" line, Now / Next / Active jumps. Presentation only —
  * selecting a wave just sets the shared selected wave.
  */
-const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onSelect, date, compact = false, current, onAction, changeCounts, approvalByWave }) => {
+const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onSelect, date, compact = false, current, onAction, changeCounts, approvalByWave, raceTime }) => {
   const modern = useAppearance((s) => s.appearance) === "modern";
   const metrics = METRICS[modern ? "modern" : "classic"];
   const [now, setNow] = useState(nowMinutes);
@@ -137,10 +140,13 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
     return { items, unscheduled };
   }, [schedule, states, now]);
 
-  const range = useMemo(
-    () => (items.length ? timelineRange(items.map((i) => i.start), items.map((i) => i.end)) : null),
-    [items]
-  );
+  const { t } = useTranslation();
+  // No wave on the axis yet: draw it around the race's own start time (nothing is made up when there is none).
+  const raceStart = items.length ? Infinity : toMinutes(raceTime);
+  const range = useMemo(() => {
+    if (items.length) return timelineRange(items.map((i) => i.start), items.map((i) => i.end));
+    return Number.isFinite(raceStart) ? timelineRange([raceStart], []) : null;
+  }, [items, raceStart]);
 
   const hasActions = !!onAction && !compact;
   const axis = useMemo(
@@ -183,9 +189,12 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
   }, [axis]);
 
 
-  if (!items.length && !unscheduled.length) {
-    return <div className={styles.empty}>No waves configured</div>;
-  }
+  const noWaves = !items.length && !unscheduled.length;
+  const notSet = noWaves ? (
+    <p className={styles.notSet} data-part="not-set" data-testid="waves-not-set" dir="auto">
+      {t("schedule.wavesNotSet", "Waves not set yet")}
+    </p>
+  ) : null;
 
   const ticks: number[] = [];
   if (range) for (let m = Math.ceil(range.from / 30) * 30; m <= range.to; m += 30) ticks.push(m);
@@ -199,6 +208,8 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
           {date && <span className={styles.date} data-part="date">{modern ? date : ` · ${date}`}</span>}
         </span>
       </div>
+
+      {!range && notSet}
 
       {range && axis && (
         <div className={styles.scroll} ref={scrollRef} data-testid="wave-timeline">
@@ -390,6 +401,15 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
                 );
               })}
             </div>
+
+            {Number.isFinite(raceStart) && (
+              <div className={styles.raceStart} data-part="race-start" data-testid="race-start-marker" style={{ top: axis.toY(raceStart) }}>
+                <span className={styles.raceStartLabel} data-part="race-start-label">
+                  <Flag size={13} aria-hidden="true" /> {t("schedule.raceStart", "Race Start")} <bdi>{normalizeTime(raceTime)}</bdi>
+                </span>
+                {notSet}
+              </div>
+            )}
 
             {showNow && (
               <div className={styles.now} data-part="now" style={{ top: axis.toY(now) }} aria-label={`Now ${hhmm(now)}`}>
