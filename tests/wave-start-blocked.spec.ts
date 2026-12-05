@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { gotoRaceMode, loadDemoRace, openRaceView } from "./helpers";
+import { gotoRaceMode, loadDemoRace, openRaceView, tapStart } from "./helpers";
 
 /**
  * Only one wave races at a time. Starting Wave 2 while Wave 1 is on course must
@@ -23,7 +23,7 @@ test.describe("Starting a wave while an earlier one is in progress", () => {
     await expect(page.getByTestId("other-wave-banner")).toContainText("Wave 1 is still in progress");
     // Measured static over 20 frames, but Playwright's stability check keeps failing inside
     // the race-day sheet: click it like a finger would.
-    await page.getByTestId("start-all").first().click({ force: true });
+    await tapStart(page);
     const notice = page.getByTestId("wave-blocked-notice");
     await expect(page.getByTestId("wave-blocked-text")).toHaveText("Wave 1 is still in progress. Please finish it before starting Wave 2.");
     await page.getByTestId("wave-blocked-back").click(); // Back to Race closes the sheet

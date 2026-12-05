@@ -10,8 +10,8 @@ import useRaceStore from "@/stores/racesStore";
 import Icons from "@/constants/Icons";
 import Button from "@/components/ui/Button";
 import { Plus, Edit2, GripVertical, X, Trash2, AlertTriangle, Play, Pause, Flag, ChevronUp, ChevronDown } from "lucide-react";
-import { freezeDerivedWaves, riderInCategory } from "../schedule/Schedule";
-import { startRiderPatch } from "./startRiders";
+import { riderInCategory } from "../schedule/Schedule";
+import { commitWaveStart } from "./commitWaveStart";
 import { planWaveFinish } from "@/utils/waveFinish";
 import { getCategoryBibIssues, describeBibIssues } from "@/utils/bibIssues";
 import { canOnScreen, isLiveRace, liveAllows, liveDispatch } from "@/services/live/liveBridge";
@@ -605,75 +605,25 @@ const [editingStartId, setEditingStartId] = useState<string | null>(null);
       setStartError(errors);
       return;
     }
-    // Save the waves the schedule derived from start times (categories without one)
-    // BEFORE starting: the server starts categories by wave, and a wave it doesn't
-    // know started nothing there. Then re-read, so the writes below keep the wave.
-    const raceCats = useCategoryStore.getState().categories.filter((c) => c.raceUuid === raceUuid);
-    for (const c of freezeDerivedWaves(raceCats)) await updateCategory(c);
-    const fresh = (id: number) =>
-      useCategoryStore.getState().categories.find((c) => c.id === id) ?? categories.find((c) => c.id === id);
-
-    // Shared race: one WaveStarted for this start group (the server stamps the start time).
-    const groupCats = group.categoryIds.map(fresh).filter(Boolean) as CategoryProps[];
-    const startPayload = {
-      heat: groupCats[0]?.heat ?? Number(waveNum),
-      categoryUuids: groupCats.filter((c) => c.status === "upcoming" && c.uuid).map((c) => c.uuid!),
-      ...(overlapStart ? { overlap: true as const } : {}),
-    };
-    if (!liveAllows(raceUuid, "WaveStarted", startPayload)) return;
-    if (isLiveRace(raceUuid) && startPayload.categoryUuids.length) void liveDispatch(raceUuid, "WaveStarted", startPayload);
-
-    const now = new Date().toLocaleTimeString("en-GB", {
+    const startClock = new Date().toLocaleTimeString("en-GB", {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit"
     });
-    const race = races.find((r) => r.uuid === raceUuid);
-    if (race) await updateRace({ ...race, status: "running" });
-
-    const cats = (group.categoryIds.map(fresh).filter(Boolean) as CategoryProps[]).filter((c) => c.status === "upcoming");
-
-    // Riders are read from the STORE, never from this screen's render-time `riders`:
-    // the waves were just saved above and the server moves those riders to the new wave
-    // (a remote change may land during any await). Writing back the stale render-time
-    // copies sent `RiderEdited {heat: 0}` for every rider of the wave after its GO — the
-    // 55 "not applied" of 2026-11-14 (fix/start-stale-riders). Only the start fields change.
-    const raceRiders = () => useRiderStore.getState().riders.filter((r) => r.raceUuid === raceUuid);
-    const startable = (cat: CategoryProps) =>
-      raceRiders().filter((r) => riderInCategory(r, cat) && r.status !== "DNS");
-
-    for (const cat of cats) {
-      await updateCategory({
-        ...cat,
-        status: "running" as const,
-        lapsCounter: 0,
-        riders: startable(cat).length,
+    // Wave, race, categories, riders and the sync queue are saved together (TASK-016): see commitWaveStart.
+    try {
+      await commitWaveStart({
+        raceUuid,
+        categoryIds: group.categoryIds,
+        fallback: categories,
+        fallbackWave: Number(waveNum),
+        overlap: overlapStart,
+        startClock,
+        closeOut: closeOutRiderOnTrack,
       });
-    }
-
-    // After the last await: one fresh read, one write, nothing stale in between.
-    const allCats = useCategoryStore.getState().categories.filter((c) => c.raceUuid === raceUuid);
-    const allUpdatedRiders: RiderProps[] = [];
-
-    // Clear the track from the previous wave: any rider whose category already
-    // finished but who is still "running" (was on the road when the race ended)
-    // is finalized now, so starting a new wave leaves no ghosts behind on Live.
-    // They are credited as finishers on the laps they completed — never DNF.
-    // Never on a confirmed overlap: starting another wave must not close unfinished riders.
-    for (const r of overlapStart ? [] : raceRiders()) {
-      if (r.raceStatus !== "running") continue;
-      const cat = allCats.find((c) => riderInCategory(r, c));
-      if (cat?.status === "finished") allUpdatedRiders.push(closeOutRiderOnTrack(r));
-    }
-
-    for (const cat of cats) {
-      startable(cat).forEach((r, i) => {
-        allUpdatedRiders.push(startRiderPatch(r, now, i));
-      });
-    }
-
-    if (allUpdatedRiders.length > 0) {
-      await updateAllRiders(allUpdatedRiders);
+    } catch (err) {
+      console.error("Wave start was not saved:", err);
+      setStartError(["The start could not be saved on this device. Nothing was started: try again."]);
     }
   };
 

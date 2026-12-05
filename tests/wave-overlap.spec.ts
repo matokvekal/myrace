@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { finishWave, gotoRaceMode, loadDemoRace, openRaceView, racingBibWithLapsLeft, racingCard } from "./helpers";
+import { finishWave, gotoRaceMode, loadDemoRace, openRaceView, racingBibWithLapsLeft, racingCard, tapStart } from "./helpers";
 
 /**
  * Overlapping waves. The default stays one wave at a time (see wave-start-blocked.spec.ts). When riders of
@@ -14,7 +14,7 @@ const racingCount = (page: Page) => page.locator('[data-testid^="racing-rider-"]
 async function waitWave2Started(page: Page) {
   const backdrop = page.getByTestId("sheet-backdrop");
   if (await backdrop.isVisible().catch(() => false)) await backdrop.click({ position: { x: 5, y: 5 } });
-  // No navigation here: the start writes its categories and riders one after the other and a reload would cut it.
+  // No navigation here: wait until the Race page shows the saved start.
   await expect(page.getByTestId("wave-act-finish-2")).toBeVisible({ timeout: 20_000 });
 }
 
@@ -32,7 +32,7 @@ async function openWave2StartScreen(page: Page) {
 test.describe("Starting a wave alongside one that is still racing", () => {
   test("the default still blocks; 'start anyway' needs a second, explicit confirmation, and 'No' changes nothing", async ({ page }) => {
     await openWave2StartScreen(page);
-    await page.getByTestId("start-all").first().click({ force: true });
+    await tapStart(page);
     await expect(page.getByTestId("wave-blocked-text")).toHaveText("Wave 1 is still in progress. Please finish it before starting Wave 2.");
     await page.getByTestId("wave-overlap-start").click();
     await expect(page.getByTestId("wave-overlap-text")).toContainText("Wave 1 still has riders on course. Wave 2 will start alongside it");
@@ -48,7 +48,7 @@ test.describe("Starting a wave alongside one that is still racing", () => {
     await openWave2StartScreen(page);
 
     await test.step("confirm and start Wave 2", async () => {
-      await page.getByTestId("start-all").first().click({ force: true });
+      await tapStart(page);
       await page.getByTestId("wave-overlap-start").click();
       await page.getByTestId("wave-overlap-confirm").click();
       await expect(page.getByTestId("wave-blocked-notice")).toHaveCount(0);
@@ -88,7 +88,7 @@ test.describe("Starting a wave alongside one that is still racing", () => {
 
   test("from the Race card: the confirmation carries into the Start sheet, then Start Now starts it", async ({ page }) => {
     await openWave2StartScreen(page);
-    await page.getByTestId("start-all").first().click({ force: true });
+    await tapStart(page);
     await page.getByTestId("wave-blocked-back").click(); // closes the sheet, back on the Race page
     await expect(page.getByTestId("wave-sheet")).toHaveCount(0);
 
@@ -99,7 +99,7 @@ test.describe("Starting a wave alongside one that is still racing", () => {
     await expect(page.getByTestId("wave-sheet")).toBeVisible();
     await expect(page.getByTestId("other-wave-banner")).toContainText("will start alongside it");
 
-    await page.getByTestId("start-all").first().click({ force: true }); // no second notice: already confirmed
+    await tapStart(page); // no second notice: already confirmed
     await expect(page.getByTestId("wave-blocked-notice")).toHaveCount(0);
     await waitWave2Started(page);
     await page.goto("/race/demo-race-99001/heat/2");

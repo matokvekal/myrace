@@ -17,10 +17,15 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-009 | Open Plugin Architecture and Input SDK (future; proposal documented, not implemented) | LOW | PENDING |
 | TASK-010 | COMMISSAIRE Training Simulator (full race + quick practice, isolated, offline) | HIGH | DONE |
 | TASK-011 | Relay races (with RFID integration) | LOW | PENDING |
-| TASK-012 | Screen 04: START (Modern design); after the production review of 1.2.1-rc.26 | HIGH | PENDING |
+| TASK-012 | Screen 04: START; owner approved all three designs, judge chooses (Preferences → START Layout) | HIGH | IN_PROGRESS |
 | TASK-013 | Race TV: dynamic sports priority, sidebar TOP 3 FINISHERS, category-colour BIB plates | HIGH | IN_PROGRESS |
 | TASK-014 | Remaining Modern UI redesign (Screens 04, 06-11 + full UI inventory), released incrementally | HIGH | IN_PROGRESS |
 | TASK-015 | Training Simulator: remaining limitations | LOW | PENDING |
+| TASK-016 | Wave start is not atomic: a reload during GO can leave categories running with no riders on course | HIGH | IN_PROGRESS |
+| TASK-017 | Finish actions (Finish start / category / wave) are saved write by write, like GO before TASK-016 | HIGH | PENDING |
+| TASK-018 | Intermittent unit test `finishRacePending` ("offline" case) failed once in CI | MEDIUM | PENDING |
+| TASK-019 | Second judge's offline GO leaves a "not applied: locked" entry for the saved wave | LOW | PENDING |
+| TASK-020 | Intermittent unit test `rejectedActions` (send timer under load) | MEDIUM | PENDING |
 
 ---
 
@@ -301,6 +306,19 @@ and continue with Screen 04 — START."
 
 ---
 
+**Progress (2026-12-05):** analysis `docs/ui-redesign/04-start/ANALYSIS.md`; three alternatives (A Metallic Plates,
+B Next Start Hero, C Start Rail) in `docs/ui-redesign/04-start/preview.html`. Stitch timed out twice, so these are
+hand-built mockups with the approved Modern tokens. No app code until the owner chooses.
+
+**Approved (owner, 2026-12-05): implement A, B and C; no further design approval needed.** After the TASK-016
+hotfix, in a separate release.
+- Preferences → START Layout; A is the default for Modern; the judge's choice is persisted.
+- Switching layouts loses no race state. All staging, rider selection and start functionality is preserved.
+- One shared business logic for the three. Classic unchanged.
+- Hebrew, English, Light, Dark and Sun. All three work in the Training Simulator.
+- Run regression tests and prepare the next release.
+
+
 ## TASK-013: Race TV sports priority and TOP 3 FINISHERS (given and approved 2026-12-04)
 
 Numbered TASK-006 in the Race TV session. Never published as rc.25; ships in **1.2.1-rc.26**. DONE once verified in production. Rules: `docs/race-tv/MODERN.md` "Sports priority". Ticker, rankings, official
@@ -360,3 +378,60 @@ PENDING. Not blocking rc.27 (owner's decision).
 - Offline: files are fetched a few seconds after My Races loads (about 1.9 MB); Excel export, map and QR scanner are
   not kept.
 - Offline prefetch verified with the local preview server, not yet with the production Nginx.
+
+## TASK-016: Wave start is not atomic (intermittent `wave-overlap` failure) (recorded 2026-12-05)
+Owner: keep it in the backlog, investigate the root cause separately, **do not weaken the test**.
+
+**Seen:** CI failures in `tests/wave-overlap.spec.ts` (`:89` on rc.27, `:47` on rc.26); local repeats mostly pass.
+The `:89` log: after the start, LIVE of Wave 2 has 0 racing riders.
+
+**Root cause (investigated 2026-12-05):** `startGroup` (`raceMode/StartManager.tsx`) saves the race, then each
+category as `running`, and writes the riders last, in separate IndexedDB transactions. The Race page takes "running"
+from the categories, so "Finish" appears before the riders are saved. A reload in between keeps the category running
+and the riders never start. Reproduced by reloading the moment `wave-act-finish-2` appears: 1 of 4 runs left one
+category running, 0 riders racing, no LIVE cards. The `:47` failure on rc.26 was not examined (no log kept).
+
+**Product effect:** the same can happen if the app is closed or reloaded during GO. The window is very short, but
+that start group can then not be started again from the Start screen. For a shared race the server may repair it on
+catch-up (`WaveStarted` is queued first); not verified.
+
+**Fix (owner approved 2026-12-05, branch `hotfix/atomic-wave-start`, web only):** `raceMode/commitWaveStart.ts` saves
+the derived waves, race, categories, riders and the sync queue in one IndexedDB transaction and updates the screen only
+after it is saved. A start that cannot be saved now says so and starts nothing. Tests: `atomicStart.test.tsx` (app dies
+at every write), `atomicStartSync.test.ts`, `tests/wave-start-atomic.spec.ts`. Release as a separate hotfix, without
+the START redesign. Devices that already hold a half-started category are not repaired by this fix.
+
+**Acceptance:** a reload at any moment of GO leaves the start group either not started or fully started; the existing
+tests pass unchanged; a test reproduces the interrupted start.
+
+## TASK-017: Finish actions are not atomic (found 2026-12-05 during TASK-016)
+`endRace`, the single-category finish (`StartManager.tsx`) and Finish Wave on Live (`heat/[heatId]/page.tsx`) save
+categories and riders in separate transactions. An interruption can leave a finished category with riders not closed
+out. Not reproduced yet. Acceptance: all or nothing, with tests that interrupt at every write.
+
+## TASK-018: Intermittent `finishRacePending` unit test (found 2026-12-05)
+CI run 47542332178 (`b9f87f7`, before TASK-016): "offline: says how many changes are waiting, sends nothing" saw one
+extra request. Passes locally. Likely a timer left over from an earlier test in the file; not verified. Do not weaken it.
+
+## TASK-019: Late second GO leaves a refused entry (found 2026-12-05)
+Judge B, offline, gives a start that judge A already gave. After reconnect B's `CategoryEdited {heat}` (saving the
+derived wave) is refused as `locked`; B's `WaveStarted` changes nothing. Server data is correct; B sees a "not applied"
+entry. Existing behaviour, only when waves come from start times.
+
+## TASK-014 scope update (owner, 2026-12-05): complete the whole Modern redesign
+Order: (1) publish TASK-016 hotfix; (2) all three START layouts (TASK-012); (3) all remaining screens without further
+approval per screen: 06 BOARD; 07 RESULTS and standings; 08 Public Spectator; 09 Race Setup (rider list, categories,
+waves, rider import, race information, schedule configuration, map); 10 Account, Team, Invitations; 11 Landing,
+Contact, Terms, Privacy. Plus a complete UI inventory (secondary screens, settings, dialogs, filters, forms, popups).
+- Design: Stitch + Modern Metallic; mobile, tablet, desktop; Hebrew RTL and English LTR; Light, Dark, Sun.
+- Preserve Classic, 100% of functionality, business logic, offline, permissions, sync; the Training Simulator uses the
+  new screens automatically. Nothing is removed because a design proposal omits it.
+- Functional and visual regression tests per screen. Publish completed screens incrementally (approved), with Linux
+  agent instructions; update BACKLOG.md and CURRENT_STATE.md after each release.
+- Not in scope: Relay, Vision, Open Plugin SDK.
+- At the end: application-wide visual and functional audit confirming every screen is covered.
+
+## TASK-020: Intermittent `rejectedActions` unit test (found 2026-12-05)
+"are told apart from real refusals in the same batch": under load the 50 ms send timer fires between the test's two
+dispatches, so the second Action lands in its own batch. A test timing issue, not introduced by TASK-016; 1 failure in
+about 7 runs. Do not weaken it.

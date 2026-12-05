@@ -135,6 +135,9 @@ interface RiderState {
  * const categoryRiders = getRidersByRaceAndCategory("race-uuid-123", "Men Elite");
  */
 
+/** For a write made outside the store (the wave start's single transaction): call the result when it is done. */
+export const trackRiderWrite = (ids: number[]): (() => void) => beginWrite(ids);
+
 const useRiderStore = create<RiderState>()(
   persist(
     (set, get) => ({

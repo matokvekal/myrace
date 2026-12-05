@@ -626,6 +626,14 @@ still open).
   (`freezeDerivedWaves`, all at once so nothing renumbers), and the engine starts a
   named wave-less category and gives it the wave.
 
+### GO is one transaction (TASK-016, 1.2.1-rc.28)
+- `raceMode/commitWaveStart.ts` saves the derived waves, race, categories, riders AND the sync queue rows
+  (`liveClient.prepareStartActions`) in ONE IndexedDB transaction, then updates the stores. Never split it, never
+  `await` between reading the stores and filling the transaction, never show a start before it is saved.
+- A start that cannot be saved starts nothing and says so. GOs of one race run one after another.
+- Tests: `raceMode/__tests__/atomicStart.test.tsx` (app dies at every write), `atomicStartSync.test.ts`,
+  `tests/wave-start-atomic.spec.ts` (real reload). Finishing is NOT atomic yet (TASK-017).
+
 ### Start never writes stale riders (fix/start-stale-riders, 2026-11-14)
 - Production 2026-11-14: 55 "not applied" = `RiderEdited {heat: 0}` sent right after a GO. `startGroup` saved the
   derived waves, then wrote back the riders it held from render time (still wave 0). Now it reads riders from the

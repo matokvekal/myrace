@@ -733,16 +733,8 @@ const markPending = (local: string, action: RaceAction) => {
 const skippedRemote = new Map<string, { uuids: Set<string>; afterSeq: number }>();
 
 let seqCounter = 0;
-/**
- * Queues one Action for a shared race: written to IndexedDB first, then sent.
- * Returns the actionId (callers keep it to undo a lap later).
- */
-export async function dispatchAction(
-  local: string,
-  type: string,
-  payload: Record<string, unknown>,
-  opts: { atMs?: number; actionId?: string } = {},
-): Promise<string> {
+/** One queue row, not yet written. */
+function outboxEntry(local: string, type: string, payload: Record<string, unknown>, opts: { atMs?: number; actionId?: string } = {}): OutboxEntry {
   const link = linkOf(local);
   if (!link) throw new Error("Not a shared race");
   const actionId = opts.actionId ?? crypto.randomUUID();
@@ -756,10 +748,50 @@ export async function dispatchAction(
     deviceId: deviceId(),
     protocolVersion: PROTOCOL_VERSION,
   } as RaceAction;
+  return { actionId, localRaceUuid: local, serverRaceUuid: link.serverRaceUuid, userId: session?.user.id ?? null, createdAt: Date.now() * 1000 + (seqCounter++ % 1000), action };
+}
+
+/**
+ * The Actions of a wave start (saved waves, then WaveStarted), as queue rows the caller writes in the SAME
+ * IndexedDB transaction as the local start (TASK-016): the queue never holds a start the device does not
+ * show, and never misses one it does. Call `queued()` once that transaction is saved.
+ */
+export function prepareStartActions(
+  local: string,
+  frozenBefore: CategoryProps[],
+  frozenAfter: CategoryProps[],
+  started: Record<string, unknown> | null,
+) {
+  const freeze = categoryDrafts(local, "upsert", frozenBefore, frozenAfter);
+  const freezeAllowed = !freeze.length || allowed(local, freeze);
+  const entries = [...(freezeAllowed ? freeze : []), ...(started ? [draft(local, "WaveStarted", started)] : [])]
+    .map((a) => outboxEntry(local, a.type, a.payload as Record<string, unknown>));
+  return {
+    entries,
+    freezeAllowed,
+    queued() {
+      if (!entries.length) return;
+      setSync(local, { pending: syncOf(local).pending + entries.length });
+      scheduleFlush(local, 0); // all rows are saved together: the GO need not wait for more
+    },
+  };
+}
+/**
+ * Queues one Action for a shared race: written to IndexedDB first, then sent.
+ * Returns the actionId (callers keep it to undo a lap later).
+ */
+export async function dispatchAction(
+  local: string,
+  type: string,
+  payload: Record<string, unknown>,
+  opts: { atMs?: number; actionId?: string } = {},
+): Promise<string> {
+  const entry = outboxEntry(local, type, payload, opts);
+  const { actionId, action } = entry;
   // Pending BEFORE the first await: a snapshot/catch-up applied meanwhile must not overwrite this tap.
   markPending(local, action);
   try {
-    await outboxPut({ actionId, localRaceUuid: local, serverRaceUuid: link.serverRaceUuid, userId: session?.user.id ?? null, createdAt: Date.now() * 1000 + (seqCounter++ % 1000), action });
+    await outboxPut(entry);
   } catch (err) {
     // Not queued: rebuild the pending set from what really is queued, so remote rows apply again.
     const left = await outboxList(local).catch(() => []);
@@ -1007,6 +1039,34 @@ export function riderWaveOwnedByCategory(
   return !!cat && Number(cat.heat) > 0;
 }
 
+/** Category writes of a shared race → Actions. Gives new records their shared uuid. */
+function categoryDrafts(local: string, kind: "upsert" | "delete", before: CategoryProps[], after: CategoryProps[]): RaceAction[] {
+  const actions: RaceAction[] = [];
+  if (kind === "delete") {
+    for (const c of before) if (c.uuid) actions.push(draft(local, "CategoryDeleted", { categoryUuid: c.uuid }));
+  } else {
+    const byId = new Map(before.map((c) => [c.id, c]));
+    for (const next of after) {
+      const prev = byId.get(next.id);
+      if (!prev || !prev.uuid) {
+        next.uuid ??= crypto.randomUUID();
+        actions.push(draft(local, "CategoryAdded", { category: toNewCategory(next) }));
+        continue;
+      }
+      next.uuid ??= prev.uuid;
+      const changes: Record<string, unknown> = {};
+      for (const f of ["name", "laps", "heat", "startTime", "color", "linkGroup", "linkedFinish", "isConnected", "bibColor", "bibTextColor"] as const) {
+        if (!sameValue(prev[f], next[f])) changes[f] = next[f] ?? null;
+      }
+      if (!!prev.ignored !== !!next.ignored) changes.ignored = !!next.ignored;
+      if (!!prev.rule80 !== !!next.rule80) changes.rule80 = !!next.rule80;
+      if (!!prev.ruleLapped !== !!next.ruleLapped) changes.ruleLapped = !!next.ruleLapped;
+      if (Object.keys(changes).length) actions.push(draft(local, "CategoryEdited", { categoryUuid: prev.uuid, changes }));
+    }
+  }
+  return actions;
+}
+
 /** Store writes on a shared race → Actions (or a refusal). Derived fields are left to the server. */
 const bridge: LiveBridge = {
   beforeRiders(kind, before, after) {
@@ -1074,29 +1134,7 @@ const bridge: LiveBridge = {
   beforeCategories(kind, before, after) {
     const local = (after[0] ?? before[0])?.raceUuid;
     if (!local || !linkOf(local)) return true;
-    const actions: RaceAction[] = [];
-    if (kind === "delete") {
-      for (const c of before) if (c.uuid) actions.push(draft(local, "CategoryDeleted", { categoryUuid: c.uuid }));
-    } else {
-      const byId = new Map(before.map((c) => [c.id, c]));
-      for (const next of after) {
-        const prev = byId.get(next.id);
-        if (!prev || !prev.uuid) {
-          next.uuid ??= crypto.randomUUID();
-          actions.push(draft(local, "CategoryAdded", { category: toNewCategory(next) }));
-          continue;
-        }
-        next.uuid ??= prev.uuid;
-        const changes: Record<string, unknown> = {};
-        for (const f of ["name", "laps", "heat", "startTime", "color", "linkGroup", "linkedFinish", "isConnected", "bibColor", "bibTextColor"] as const) {
-          if (!sameValue(prev[f], next[f])) changes[f] = next[f] ?? null;
-        }
-        if (!!prev.ignored !== !!next.ignored) changes.ignored = !!next.ignored;
-        if (!!prev.rule80 !== !!next.rule80) changes.rule80 = !!next.rule80;
-        if (!!prev.ruleLapped !== !!next.ruleLapped) changes.ruleLapped = !!next.ruleLapped;
-        if (Object.keys(changes).length) actions.push(draft(local, "CategoryEdited", { categoryUuid: prev.uuid, changes }));
-      }
-    }
+    const actions = categoryDrafts(local, kind, before, after);
     if (!actions.length) return true;
     if (!allowed(local, actions)) return false;
     for (const a of actions) void dispatchAction(local, a.type, a.payload as Record<string, unknown>);

@@ -235,3 +235,20 @@ export async function expectSignedIn(page: Page, timeout = 20_000) {
     .poll(() => page.evaluate(() => !!JSON.parse(localStorage.getItem("commissaire.live.session") ?? "null")?.accessToken), { timeout })
     .toBe(true);
 }
+
+/**
+ * Taps Start Now once the Start sheet has stopped sliding in: a forced tap during the animation lands on
+ * whatever is at that spot, and GO is never pressed. (Forced because a blocked Start is aria-disabled.)
+ */
+export async function tapStart(page: Page) {
+  const start = page.getByTestId("start-all").first();
+  await start.waitFor();
+  await page.evaluate(() =>
+    Promise.all(
+      document.getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
+  await start.click({ force: true });
+}

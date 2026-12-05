@@ -6,15 +6,18 @@
 ## 1.2.1-rc.27: Training Simulator (2026-12-05)
 Owner approved the Simulator (TASK-010, `docs/training-simulator.md`); released as rc.27, web only (API stays
 `05b9ae04d685`). rc.26 is live in production (front page identical to the release archive); its two-device sync check
-has not been reported. **Next:** TASK-014, design proposals for Screen 04 (START), without waiting for the rc.27
-deployment.
+has not been reported.
+
+## Now: 1.2.1-rc.28 hotfix, GO is atomic (TASK-016), owner-approved release
+Web only, branch `hotfix/atomic-wave-start` from `main`. No START redesign in it.
+**After it:** TASK-012, all three START designs (A, B, C) approved: Preferences → START Layout, A default for Modern,
+Classic unchanged; mockups `docs/ui-redesign/04-start/preview.html`.
 
 ## Now: 1.2.1-rc.26 published (web only); waiting for the Linux deployment and production verification
 - Release: https://github.com/matokvekal/myrace/releases/tag/v1.2.1-rc.26 (commit `e8bc9f4`, `main`). Deploy steps are in its notes.
 - **Contents:** Check-In (Bib Plates | Bib Grid), empty Schedule, LIVE redesign (TASK-008), and the never-published
   rc.25 Race TV work (TASK-013: sports priority, TOP 3 FINISHERS, BIB plates). API unchanged (`05b9ae0`).
-- **Owner (2026-12-05):** no further screen redesigns until rc.26 is verified in production; then Screen 04 START
-  (TASK-012). Simulator (TASK-010), Relay (TASK-011) and Plugin SDK (TASK-009) are separate PENDING tasks.
+- Relay (TASK-011) and Plugin SDK (TASK-009) are separate PENDING tasks.
 - Deployment is the Linux agent's; this machine deploys nothing. Release notes carry the instructions.
 - The `race-pwa-studio` worktree still holds its own copy of the rc.25 work, uncommitted. It is now in `main`; that
   worktree must take `main` before any further Race TV change (its `version.json` says rc.25: do not publish that).
