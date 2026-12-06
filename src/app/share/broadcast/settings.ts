@@ -5,6 +5,7 @@
 import { resolveTheme } from "./core/themes";
 import { withConfig } from "./core/config";
 import type { BroadcastConfig } from "./core/types";
+import { normalizeDesign, type DesignId } from "@/components/design/DesignIconPicker";
 import { DEFAULT_TOP_N, MAX_TOP_N, MIN_TOP_N } from "./model/decided";
 
 export type LayoutId = "classic" | "modern";
@@ -16,6 +17,8 @@ const ANIMATIONS: AnimationSetting[] = ["static", "smooth", "dynamic"];
 export interface TvSettings {
   layout: LayoutId;
   theme: string;
+  /** Graphic design (TASK-024): independent of layout, colour theme and AUTO. "current" = no design overlay. */
+  design: DesignId;
   animation: AnimationSetting;
   pace: Pace;
   transitions: boolean;
@@ -25,7 +28,7 @@ export interface TvSettings {
 }
 
 export const TV_SETTINGS_KEY = "commissaire.tvSettings.v1";
-export const DEFAULT_TV_SETTINGS: TvSettings = { layout: "classic", theme: "default", animation: "smooth", pace: "normal", transitions: true, spotlight: false, topN: DEFAULT_TOP_N };
+export const DEFAULT_TV_SETTINGS: TvSettings = { layout: "classic", theme: "default", design: "current", animation: "smooth", pace: "normal", transitions: true, spotlight: false, topN: DEFAULT_TOP_N };
 export const PACE_FACTOR: Record<Pace, number> = { relaxed: 1.5, normal: 1, brisk: 0.75 };
 
 export function loadStoredSettings(): Partial<TvSettings> {
@@ -48,6 +51,7 @@ export function storeSettings(patch: Partial<TvSettings>) {
 export interface TvLinkParams {
   layout?: string | null;
   theme?: string | null;
+  design?: string | null;
   animation?: string | null;
   spotlight?: string | null;
   top?: string | null;
@@ -61,6 +65,7 @@ export function resolveSettings(link: TvLinkParams, stored: Partial<TvSettings> 
   return {
     layout,
     theme: resolveTheme(link.theme ?? stored.theme).id,
+    design: normalizeDesign(link.design) ?? normalizeDesign(stored.design) ?? "current",
     animation: ANIMATIONS.find((a) => a === link.animation) ?? ANIMATIONS.find((a) => a === stored.animation) ?? "smooth",
     pace,
     transitions: stored.transitions !== false,

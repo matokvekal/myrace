@@ -352,6 +352,11 @@ still open).
   row). Fonts hosted via `liveCardsFonts.ts`. Reference: `docs/ui-redesign/06-extreme-exploration/live-simulator.html`.
   Their rules need the tripled `[data-cards-style]` to beat liveCards.css. Test: `tests/live-cards-styles.spec.ts`.
 
+### Design icons: BOARD + Race TV (1.2.1-rc.32, TASK-024)
+- `components/design/DesignIconPicker` (current | holo | vegas | galactic). Race TV: `settings.design` → `<html data-tv-design>`, CSS
+  `share/broadcast/tvDesigns.css`; icons beside AUTO, never touch AUTO/layout/theme. BOARD: `stores/boardStyleStore`,
+  `raceMode/boardDesigns.css`. CSS only; "current" matches no rule. Test: `tests/design-icons.spec.ts`.
+
 ### Joker button (heat page) — unidentified-rider taps
 - The button sits in the LIVE toolbar (`unknown-rider-btn`); `useJokerMode` is a shared store, so the LIVE menu toggle
   applies at once.

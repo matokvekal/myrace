@@ -470,3 +470,14 @@ on smartphones; compact LIVE header (at least one row less than rc.30); category
 100% of existing behaviour and race logic; the Training Simulator offers the new styles; no further design approval.
 Acceptance: targeted functional + responsive tests (390 and 430 px), then the release regression, publish a new release and
 write the Linux agent's deployment instructions.
+
+## TASK-024: Holo Blue, Las Vegas Gaming, Galactic 2200 for BOARD and Race TV (given 2026-12-06)
+
+**Priority:** High · **Status:** DONE in 1.2.1-rc.32 (designs approved 2026-12-06; Race TV icon selector + BOARD icons, no judge preference for TV)
+
+Extend the three styles approved in rc.31 (TASK-023) to the BOARD screen and Race TV. Requirements: keep every existing design and
+default; add the styles to the existing design selector; independent choice for LIVE Cards, BOARD and Race TV; reuse the rc.31
+CSS, fonts, materials, gradients and tokens; adapt for large screens and landscape TVs; keep category colours, rankings, timers,
+TOP 3, TOP 5, automatic rotation, ticker and advertising; readable from a distance; no business-logic or race-calculation change;
+no needless animation or performance cost. Deliverable now: an interactive preview with simulated race data and a dropdown to
+switch designs. Do not deploy before the owner's visual approval.

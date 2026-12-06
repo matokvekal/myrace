@@ -23,6 +23,8 @@ import { BroadcastResults } from "./BroadcastResults";
 import { useRecentActivity, useWakeLock } from "./useBroadcast";
 import { AutoBroadcast } from "./core/AutoBroadcast";
 import { themeStyle } from "./core/themes";
+import DesignIconPicker from "@/components/design/DesignIconPicker";
+import "./tvDesigns.css";
 import { configFor, loadStoredSettings, resolveSettings, storeSettings, type TvLinkParams, type TvSettings } from "./settings";
 import { TvSettingsPanel } from "./TvSettingsPanel";
 import type { SpotlightSource } from "./modern/spotlightModel";
@@ -97,7 +99,9 @@ export function BroadcastView(props: {
     props.onSelectTab(t);
   };
   const [stored, setStored] = useState(loadStoredSettings);
-  const link: TvLinkParams = { layout: props.layout, theme: props.theme, spotlight: props.spotlight, animation: props.animation, top: props.top };
+  // `design=` in the TV link (TVs that forget storage). A tap on a design icon updates the link, so it keeps winning.
+  const [linkDesign, setLinkDesign] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("design")));
+  const link: TvLinkParams = { layout: props.layout, theme: props.theme, design: linkDesign, spotlight: props.spotlight, animation: props.animation, top: props.top };
   const settings = resolveSettings(link, stored);
   const snapshotInput = useMemo(
     () => ({
@@ -120,6 +124,12 @@ export function BroadcastView(props: {
   const changeSettings = (patch: Partial<TvSettings>) => {
     storeSettings(patch);
     setStored((s) => ({ ...s, ...patch }));
+    if (patch.design && linkDesign) {
+      setLinkDesign(patch.design);
+      const url = new URL(window.location.href);
+      url.searchParams.set("design", patch.design);
+      window.history.replaceState(window.history.state, "", url);
+    }
     if (patch.layout && props.layout) props.onLinkParam?.("layout", patch.layout);
     if (patch.theme && props.theme) props.onLinkParam?.("theme", patch.theme);
     if (patch.animation && props.animation) props.onLinkParam?.("animation", patch.animation);
@@ -131,6 +141,11 @@ export function BroadcastView(props: {
     () => configFor({ theme: settings.theme, pace: settings.pace, transitions: settings.transitions }, speed),
     [settings.theme, settings.pace, settings.transitions, speed],
   );
+  // The design is named on <html> for the design stylesheet (tvDesigns.css); AUTO, layout and the colour theme are untouched.
+  useEffect(() => {
+    document.documentElement.setAttribute("data-tv-design", settings.design);
+    return () => document.documentElement.removeAttribute("data-tv-design");
+  }, [settings.design]);
   const spotlightSource = useSpotlightSource(props.spotlight);
   const active = useRecentActivity();
   useWakeLock(true);
@@ -161,6 +176,7 @@ export function BroadcastView(props: {
         <button type="button" aria-pressed={autoMode} onClick={() => setAutoMode(true)} data-testid="tv-tab-auto">
           Auto
         </button>
+        <DesignIconPicker value={settings.design} onChange={(design) => changeSettings({ design })} testIdPrefix="tv-design" groupLabel="TV design" />
         {TABS.map((t) => (
           <button key={t.key} type="button" aria-pressed={!autoMode && tab === t.key} onClick={() => onSelectTab(t.key)} data-testid={`tv-tab-${t.key}`}>
             {t.label}

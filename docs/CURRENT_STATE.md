@@ -3,6 +3,17 @@
 **Updated:** 2026-12-06 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## 1.2.1-rc.32: Holo / Vegas / Galactic on BOARD and Race TV (TASK-024), web only
+Four circular ~32 px icons (owner's artwork in `assets/designIcons`, `components/design/DesignIconPicker`): Current, Holo Blue, Las Vegas
+Gaming, Galactic 2200. **Race TV:** icons sit right after AUTO in the controls bar; `TvSettings.design` (link `design=` wins, then
+`commissaire.tvSettings.v1`, default current) sets `<html data-tv-design>`; CSS `share/broadcast/tvDesigns.css` swaps the shared `--tv-*`
+tokens (both layouts) and adds materials to Modern. Independent of AUTO, layout and colour theme; Outdoor theme keeps white/black.
+**BOARD:** `stores/boardStyleStore` (`commissaire.boardStyle.v1`, per device, default current), icons in the BOARD toolbar,
+`raceMode/boardDesigns.css` keyed on `data-board-style` / `data-part`. Presentation only; right profile column, partner strip and ticker
+untouched (no new profile/ad features). Checks: typecheck, lint, `boardStyleStore.test.ts`, `LiveBoard.test.tsx`,
+`tests/design-icons.spec.ts` (TV Classic+Modern switching, AUTO stays pressed, survives reload); TV screenshots reviewed. BOARD visuals
+not browser-tested beyond the existing unit tests.
+
 ## 1.2.1-rc.31: three new LIVE card styles (TASK-023), web only
 Owner-approved 2026-12-06 from the LIVE Design Simulator: **Holo Blue** (`holo`), **Las Vegas Gaming** (`vegas`), **Galactic 2200**
 (`galactic`) in the LIVE Cards Style picker (main menu → Preferences, LIVE menu → Race Setup) and the Training Simulator's

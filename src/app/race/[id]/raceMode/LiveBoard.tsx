@@ -9,6 +9,9 @@ import { riderInCategory, withCategoryLaps, buildSchedule, DEFAULT_WAVE_GAP_MINU
 import { buildCategoryResults } from "@/utils/boardResults";
 import { Trophy, Flag, Zap, SlidersHorizontal, RefreshCw } from "lucide-react";
 import { refreshRaceData } from "@/services/live/liveRaceRoom";
+import { useBoardStyle } from "@/stores/boardStyleStore";
+import DesignIconPicker from "@/components/design/DesignIconPicker";
+import "./boardDesigns.css";
 
 interface Props {
   raceUuid: string;
@@ -91,6 +94,8 @@ const LiveBoard: React.FC<Props> = ({ raceUuid, waveNum, categories, scrollOnOpe
   const [showFieldMenu, setShowFieldMenu] = useState(false);
   const [expandedCats, setExpandedCats] = useState<Set<number>>(new Set());
   const [refreshing, setRefreshing] = useState(false);
+  const boardStyle = useBoardStyle((st) => st.style);
+  const setBoardStyle = useBoardStyle((st) => st.setStyle);
   const refresh = async () => {
     if (refreshing) return;
     setRefreshing(true);
@@ -187,9 +192,9 @@ const LiveBoard: React.FC<Props> = ({ raceUuid, waveNum, categories, scrollOnOpe
   }
 
   return (
-    <div className={styles.container}>
+    <div className={styles.container} data-board-style={boardStyle}>
       {/* Toolbar */}
-      <div className={styles.toolbar}>
+      <div className={styles.toolbar} data-part="board-toolbar">
         <select
           className={styles.filterSelect}
           value={filterCat}
@@ -250,6 +255,7 @@ const LiveBoard: React.FC<Props> = ({ raceUuid, waveNum, categories, scrollOnOpe
         >
           <RefreshCw size={16} aria-hidden="true" className={refreshing ? styles.spin : undefined} />
         </button>
+        <div data-part="design-picker"><DesignIconPicker value={boardStyle} onChange={setBoardStyle} testIdPrefix="board-design" groupLabel="BOARD design" /></div>
       </div>
 
       {waveSections.map((section) => (
@@ -287,8 +293,8 @@ const LiveBoard: React.FC<Props> = ({ raceUuid, waveNum, categories, scrollOnOpe
         const outRiders = catOut.filter((r) => ["DNF", "DSQ"].includes(r.status));
 
         return (
-          <div key={cat.id} className={`${styles.catBlock} ${allDone ? styles.catBlockDone : ""}`}>
-            <div className={`${styles.catHeader} ${allDone ? styles.catHeaderDone : ""}`}>
+          <div key={cat.id} className={`${styles.catBlock} ${allDone ? styles.catBlockDone : ""}`} data-part="cat" style={{ "--cat": cat.color ?? "#8a94a6" } as React.CSSProperties}>
+            <div className={`${styles.catHeader} ${allDone ? styles.catHeaderDone : ""}`} data-part="cat-head">
               <span className={styles.catDot} style={{ background: cat.color ?? "#ccc" }} />
               <span className={styles.catName}>
                 {allDone && <span className={styles.flagIcon}><Flag size={13} /></span>}
@@ -327,11 +333,11 @@ const LiveBoard: React.FC<Props> = ({ raceUuid, waveNum, categories, scrollOnOpe
                 {buildCategoryResults([...catRiders, ...catOut]).map(({ rider, position, label }) => (
                   <div
                     key={rider.id}
-                    className={`${styles.row} ${position == null ? styles.outRow : rider.raceStatus === "finished" ? styles.finRow : styles.running}`}
+                    data-part="row" className={`${styles.row} ${position == null ? styles.outRow : rider.raceStatus === "finished" ? styles.finRow : styles.running}`}
                     data-testid="board-result-row"
                   >
-                    <span className={styles.pos}>{position != null ? `P${position}` : "—"}</span>
-                    <span className={styles.bib}>{rider.bibNumber}</span>
+                    <span className={styles.pos} data-part="pos">{position != null ? `P${position}` : "—"}</span>
+                    <span className={styles.bib} data-part="bib">{rider.bibNumber}</span>
                     <span className={styles.name} dir="auto">{rider.lastName} {rider.firstName}</span>
                     {label ? (
                       <span className={styles.outTag} data-status={label}>{label}</span>
@@ -352,12 +358,12 @@ const LiveBoard: React.FC<Props> = ({ raceUuid, waveNum, categories, scrollOnOpe
                 return (
                   <div
                     key={rider.id}
-                    className={`${styles.row} ${rider.raceStatus === "finished" ? styles.finRow : styles.running} ${podiumMode && i < 3 ? styles[`rowP${i + 1}`] : ""}`}
+                    data-part="row" className={`${styles.row} ${rider.raceStatus === "finished" ? styles.finRow : styles.running} ${podiumMode && i < 3 ? styles[`rowP${i + 1}`] : ""}`}
                   >
-                    <span className={styles.pos}>
+                    <span className={styles.pos} data-part="pos">
                       {showMedal ? MEDAL[i] : `P${i + 1}`}
                     </span>
-                    <span className={styles.bib}>{rider.bibNumber}</span>
+                    <span className={styles.bib} data-part="bib">{rider.bibNumber}</span>
                     <span className={styles.name}>{rider.lastName} {rider.firstName}</span>
                     <span className={styles.laps}>{rider.lapsCounter ?? 0}/{rider.totalLaps ?? "?"}</span>
                     {visibleFields.has("gap") && (
