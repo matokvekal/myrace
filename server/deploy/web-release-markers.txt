@@ -1,0 +1,98 @@
+# Strings that MUST be in the built web app (dist/assets/*.js) of a release.
+# pack-web-release.sh refuses to pack when one is missing. Add a line per new feature.
+api/v1/public
+race-share-publish
+share-page
+signin-reason-guest
+finish-race-onroad
+race_deleted
+race-upload-btn
+account-sync-retry
+stale_profile
+race-publish-status
+actFinishPrimary
+rapid-key-enter
+Recording mode: Cards or Keypad
+google-signin
+309442632847-s6vn7mliu05v8l48dhnk4s9lc1jr3jrp
+invite-judges-btn
+judge-link-create
+public-share-ask-owner
+checkin-editname-
+history?scope=checkin
+Undo is possible for 30 seconds only
+NOT STARTED
+commissaire.otherRaces.v1
+share-podium-toggle
+Show top 5
+results-approve
+approve-confirm
+share-podium-pending
+correct-name-save
+RiderNameCorrected
+trial-link-create
+trial-ended
+open-keyboard-settings
+commissaire.keypadLayout
+signing key not configured
+live-provisional
+tv-view
+share-results-pending
+commissaire.auth.refresh
+motionActive
+rider-lookup-open
+sync-alert-open
+bib-conflicts-confirm
+import-stage
+map-remember
+finish-race-progress
+pending_actions
+action-log-storage-full
+200px 0px
+live-wave-head
+live-wave-finished
+results-approve
+commissaire.myRiders.v1.
+share-star
+live-window-warning
+tv-auto
+race-filter
+min-lap-seconds
+Removes the race from your list.
+Approved categories · finishers · race in progress
+Ready to start · awaiting the start
+Back to the race
+tv-results-categories
+tv-brand-logo
+# Broadcast Studio (migration 018)
+Broadcast Studio
+nav-studio
+studio-stop
+studio-preview
+# Appearance: Classic | Modern (My Races and side menu)
+modern-header
+modern-add
+commissaire.appearance.v1
+# Modern race page and the new My Races cards (1.2.1-rc.24)
+modern-race-header
+modern-saved
+# Check-In layouts, empty Schedule, LIVE redesign (1.2.1-rc.26)
+commissaire.checkinLayout.v1
+Waves not set yet
+commissaire.liveCardsStyle.v1
+input-plugins-btn
+rider-modal-more
+unknown-rider-btn
+# Race TV sports priority (1.2.1-rc.25)
+Top 3 finishers
+tv-top-finishers
+tv-top-results
+tv-bib-plate
+share-bib-plate
+nav-simulator
+TRAINING MODE
+simulator-files.json
+The start could not be saved on this device
+start-layout-option-
+commissaire.startLayout.v1
+data-design

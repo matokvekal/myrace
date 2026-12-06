@@ -1,0 +1,38 @@
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+body { font: 15px/1.4 system-ui, sans-serif; background: #0e1525; color: #fff; }
+button, select { font: inherit; min-height: 40px; border: 2px solid #ffb300; border-radius: 6px; background: #fff; color: #0a0a0a; padding: 4px 10px; cursor: pointer; }
+.sim-row .sim-badge { padding: 4px 8px; font-size: 13px; }
+.sim-badge { display: inline-block; margin: 0; padding: 4px 10px; border-radius: 4px; background: #ffb300; color: #0a0a0a; font-weight: 800; letter-spacing: 0.06em; white-space: nowrap; }
+
+.sim-menu { max-width: 520px; margin: 0 auto; padding: 24px 16px 40px; min-height: 100%; overflow: auto; }
+.sim-menu h1 { margin: 12px 0 4px; font-size: 26px; }
+.sim-menu h2 { margin: 24px 0 8px; font-size: 17px; }
+.sim-intro { margin: 0 0 20px; color: #c9d2e6; }
+.sim-full { width: 100%; display: flex; flex-direction: column; gap: 2px; padding: 14px; background: #ffb300; }
+.sim-full strong { font-size: 18px; }
+.sim-stages { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sim-stages button { min-height: 52px; font-weight: 600; }
+.sim-exit { margin-top: 24px; width: 100%; background: transparent; color: #fff; }
+
+.sim-run { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+.sim-bar { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; border-bottom: 4px solid #ffb300; }
+.sim-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sim-row[hidden] { display: none; }
+.sim-row > * { flex: none; }
+.sim-row button, .sim-row select { min-height: 36px; padding: 2px 8px; font-size: 14px; }
+.sim-clock { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 4.6em; text-align: center; }
+.sim-crossing b { padding: 2px 10px; border-radius: 4px; background: #fff; color: #0a0a0a; font-size: 17px; }
+.sim-crossing em { color: #c9d2e6; font-style: normal; }
+.sim-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: #fff; }
+
+/* A phone held sideways: one compact line each, as much room as possible for the race screen. */
+@media (max-height: 500px) {
+  .sim-bar { flex-direction: row; flex-wrap: wrap; gap: 4px; padding: 3px 6px; }
+  .sim-row button, .sim-row select { min-height: 32px; }
+}
+
+@media (max-width: 420px) {
+  .sim-bar .sim-row { gap: 4px; }
+  .sim-row .sim-badge { padding: 3px 6px; font-size: 12px; letter-spacing: 0.02em; }
+}

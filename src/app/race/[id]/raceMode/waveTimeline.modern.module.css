@@ -1,0 +1,170 @@
+/*
+ * MODERN race-day timeline: the same component, axis, health rules and actions as Classic, in the Metallic look.
+ * Row heights must match METRICS.modern in WaveTimeline.tsx (the time axis adds them up).
+ */
+.root.root { width: 100%; max-width: 720px; margin-inline: auto; border: 1px solid var(--m-line); border-radius: 16px; background: var(--m-bg); color: var(--m-ink); font-family: var(--m-body); }
+
+.root [data-part="toolbar"] { padding: 6px 12px; background: var(--m-silver); color: var(--m-silver-ink); border-bottom: 1px solid var(--m-line); }
+.root [data-part="clock"] { width: 100%; font-size: 17px; font-weight: 800; }
+.root [data-part="date"] { margin-inline-start: auto; font-size: 14px; font-weight: 700; opacity: 1; }
+
+.root [data-part="tick"] { border-top-color: var(--m-line); }
+.root [data-part="tick"][data-half] { border-top-style: dashed; opacity: 0.45; }
+.root [data-part="tick-label"] { inset-inline-start: -50px; width: 44px; color: var(--m-ink); font-size: 13px; font-weight: 800; }
+.root [data-part="tick"][data-half] [data-part="tick-label"] { color: var(--m-ink); font-size: 11px; font-weight: 600; }
+.root [data-part="tick"] { inset-inline-start: 50px; }
+.root [data-part="lane"] { inset-inline: 53px 5px; }
+
+/* NOW: a heavy red line with its time in the hour column */
+.root [data-part="now"] { inset-inline: 50px 0; border-top: 3px solid #d5002f; }
+.root [data-part="now-label"] { inset-inline: -48px auto; top: -12px; padding: 2px 5px; background: #d5002f; font-size: 12px; }
+
+/* ── Wave card ── */
+.root [data-part="card"] {
+  --row-head: 46px;
+  --row-start: 24px;
+  --row-cat: 22px;
+  --row-actions: 44px;
+  inset-inline: 0;
+  padding: 6px 9px;
+  border: 2px solid var(--m-line);
+  border-radius: 14px;
+  background: var(--m-silver);
+  color: var(--m-silver-ink);
+  box-shadow: var(--m-shadow), var(--m-sheen);
+}
+
+.root [data-part="card"]::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #ffd600 0 33%, #00aeef 33% 67%, #d81b60 67%);
+}
+
+/* Something needs attention: a burnt-orange edge, and the badge says what */
+.root [data-part="card"][data-problem] { border-color: #a33a00; border-inline-start-width: 7px; }
+.root [data-part="card"][data-state="finished"] {
+  background-image: repeating-linear-gradient(-45deg, rgba(58, 70, 88, 0.1) 0 8px, rgba(58, 70, 88, 0) 8px 16px), var(--m-silver);
+}
+
+/* The wave being raced: solid green, impossible to miss */
+.root [data-part="card"][data-state="running"]:not([data-problem]) {
+  border: 3px solid #19e36b;
+  background: linear-gradient(135deg, #033d1c 0%, #066032 55%, #033218 100%);
+  color: #ffffff;
+}
+
+.root [data-part="card"][data-current] { outline: 2px solid var(--m-accent); outline-offset: 1px; }
+
+/* Two lines: wave, time and state; then riders and the Check-In count, which must never be cut off */
+.root [data-part="wave-name"] ~ [data-part="state"] { order: 1; margin-inline-start: auto; }
+.root [data-part="card"] > :first-child { flex-wrap: wrap; align-content: center; row-gap: 2px; }
+.root [data-part="stats"] { order: 2; flex: 0 0 100%; height: 18px; }
+.root [data-part="wave-name"] { font: 700 20px/1 var(--m-head); text-transform: uppercase; }
+.root [data-part="wave-time"] { font: 700 19px/1 var(--m-head); }
+.root [data-part="stats"],
+.root [data-part="stats"] b { color: inherit; font-size: 13px; font-weight: 700; }
+.root [data-part="state"] { padding: 2px 8px; font-size: 11px; font-weight: 800; text-transform: uppercase; background: #0a56a8; color: #ffffff; }
+.root [data-part="card"][data-state="finished"] [data-part="state"] { background: #3a4658; }
+.root [data-part="card"][data-state="running"] [data-part="state"] { background: #19e36b; color: #00210d; }
+.root [data-part="card"][data-problem] [data-part="state"] { background: #a33a00; color: #ffffff; }
+.root [data-part="ci-tag"] { background: #ffffff; color: #0b0f17; border: 1px solid #3a4658; font-size: 11px; }
+
+.root [data-part="start-row"] { border-top: 1px solid currentColor; border-top-color: color-mix(in srgb, currentColor 30%, transparent); font-size: 11px; }
+.root [data-part="start-clock"] { font-size: 13px; }
+.root [data-part="start-count"] { color: inherit; font-size: 12px; }
+.root [data-part="cat-line"] { font-size: 14px; }
+.root [data-part="cat-dot"] { border: 1.5px solid #ffffff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+.root [data-part="cat-count"] { background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; font-size: 12px; }
+.root [data-part="cat-time"] { color: inherit; font-size: 13px; font-weight: 600; }
+
+/* ── Actions ── */
+.root [data-part="actions"] { gap: 6px; }
+.root [data-part="actions"] > * {
+  height: 38px;
+  padding: 0 12px;
+  border: 2px solid #3a4658;
+  border-radius: 10px;
+  background-color: #ffffff;
+  color: #0b0f17;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.root [data-part="actions"] > [data-act="checkin"] { flex: 1 1 auto; justify-content: center; text-transform: uppercase; }
+.root [data-part="actions"] > [data-todo="true"] { border-color: #b00020; color: #8a0018; }
+.root [data-part="actions"] > [data-todo="false"] { border-color: #067a37; color: #04461f; }
+.root [data-part="actions"] > [data-act="changes"] { border-color: #a33a00; background: #a33a00; color: #ffffff; }
+.root [data-part="actions"] > [data-act="finish"] { border-color: #b00020; color: #8a0018; }
+
+/* LIVE, the way into the race: the biggest, brightest control on the card */
+.root [data-part="actions"] > [data-act="live"][data-primary] {
+  flex: 1 1 auto;
+  justify-content: center;
+  height: 44px;
+  gap: 8px;
+  border: 2px solid #ffffff;
+  background: #19e36b;
+  color: #00210d;
+  font: 700 22px var(--m-head);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+.root [data-part="actions"] > [data-act="finish"][data-primary] {
+  flex: 1 1 auto;
+  justify-content: center;
+  height: 44px;
+  border-color: #ffffff;
+  background: #c8102e;
+  color: #ffffff;
+  font: 700 19px var(--m-head);
+  text-transform: uppercase;
+}
+
+.root [data-part="unscheduled"] { border-top-color: var(--m-line); }
+.root [data-part="unscheduled"] span { color: var(--m-ink); font-weight: 700; }
+.root [data-part="unscheduled"] button { height: 44px; border: 2px solid var(--m-line); background: var(--m-silver); color: var(--m-silver-ink); font-size: 14px; }
+
+/* "Sun": flat solid colour */
+:global([data-theme="contrast"]) .root [data-part="card"][data-state="running"]:not([data-problem]) { background: #044a22; }
+
+/* Touch tablets are enlarged 1.5-1.75x by the app; the timeline needs only 1.25x, so more waves fit. */
+@media (min-width: 700px) and (max-width: 1024px) and (pointer: coarse) {
+  .root.root { zoom: calc(1.25 / 1.75); }
+}
+@media (min-width: 1025px) and (max-width: 1366px) and (pointer: coarse) {
+  .root.root { zoom: calc(1.25 / 1.5); }
+}
+
+:global(html[dir="rtl"]) .root [data-part] { letter-spacing: 0; }
+
+/* The NOW line crosses cards but never a button */
+.root [data-part="actions"] { position: relative; z-index: 4; }
+
+/* Narrow phones: tighter gutters so every action and category name stays on screen */
+.root.root { container-type: inline-size; }
+@container (max-width: 330px) {
+  .root [data-part="tick"] { inset-inline-start: 42px; }
+  .root [data-part="tick-label"] { inset-inline-start: -42px; width: 38px; font-size: 11px; }
+  .root [data-part="lane"] { inset-inline: 44px 3px; }
+  .root [data-part="now"] { inset-inline: 42px 0; }
+  .root [data-part="now-label"] { inset-inline: -41px auto; font-size: 11px; }
+  .root [data-part="card"] { padding-inline: 5px; }
+  .root [data-part="cat-line"] { gap: 5px; padding-inline-start: 2px; font-size: 13px; }
+  .root [data-part="actions"] { gap: 4px; }
+  .root [data-part="actions"] > * { padding: 0 7px; gap: 3px; font-size: 12px; }
+  .root [data-part="actions"] > [data-act="live"][data-primary] { padding: 0 6px; font-size: 19px; }
+}
+
+/* A phone held sideways: no tablet enlargement, or one card does not fit the screen */
+@media (max-height: 500px) {
+  .root.root { zoom: 1; }
+}
+
+.root [data-part="race-start"] { inset-inline: 50px 5px; border-top-color: var(--m-blue); }
+.root [data-part="race-start-label"] { background: var(--m-blue); color: var(--m-blue-ink); font-size: 14px; }
+.root [data-part="not-set"] { border-color: var(--m-line); background: var(--m-silver); color: var(--m-silver-ink); }

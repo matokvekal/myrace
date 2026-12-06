@@ -1,15 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import styles from './riderActionLog.module.css';
 import { RiderProps } from '@/types/types';
-import { Bell, Search, X } from 'lucide-react';
+import { Bell, History, Search, X } from 'lucide-react';
+import { parseClockTimeMs } from '@/utils/timeUtils';
 
 interface RiderAction {
   id: string;
   rider: RiderProps;
   timestamp: number;
-  source: 'click' | 'voice';
+  source: 'click' | 'voice' | 'keypad';
   categoryColor: string;
-  statusChange?: 'DNF' | 'DSQ' | 'DNS';
+  statusChange?: 'DNF' | 'DSQ' | 'DNS' | 'FINISH';
 }
 
 interface RiderActionLogProps {
@@ -32,27 +34,48 @@ function formatDuration(ms: number): string {
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
-function parseTimeToMs(t: string | null | undefined): number | null {
-  if (!t) return null;
-  if (t.includes('T')) return new Date(t).getTime();
-  const today = new Date();
-  const [h, m, s = 0] = t.split(':').map(Number);
-  today.setHours(h, m, s, 0);
-  return today.getTime();
-}
-
 export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderActionLogProps) {
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
-  const [timeRemaining, setTimeRemaining] = useState<Record<string, number>>({});
   const [sortBy, setSortBy] = useState<'arrival' | 'bib'>('arrival');
+  // Desktop: the panel opens next to the Log button, clamped inside the viewport.
+  // Phones (≤640px): CSS turns it into a full-width bottom sheet instead.
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const [anchorStyle, setAnchorStyle] = useState<CSSProperties | undefined>();
+  useEffect(() => {
+    if (!isOpen) return;
+    const place = () => {
+      const btn = btnRef.current;
+      if (!btn || window.matchMedia('(max-width: 640px)').matches) {
+        setAnchorStyle(undefined);
+        return;
+      }
+      const rect = btn.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const width = Math.min(420, vw - 16);
+      const rtl = document.documentElement.dir === 'rtl';
+      const left = Math.max(8, Math.min(rtl ? rect.right - width : rect.left, vw - width - 8));
+      const below = rect.bottom + 6;
+      const top = vh - below < 260 ? 8 : below;
+      setAnchorStyle({ position: 'fixed', top, left, width, maxHeight: vh - top - 8 });
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [isOpen]);
   const [now, setNow] = useState(() => Date.now());
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 
+  // The clocks and countdowns are only visible while the panel is open: tick only then.
+  // (It used to tick every second AND rebuild a per-entry countdown map every 100 ms for
+  // the whole race, re-rendering this component 11 times a second with the panel closed.)
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    if (!isOpen) return;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(t);
-  }, []);
+  }, [isOpen]);
 
   // Closing the panel always drops back to the full, unfiltered "Arrival" view
   useEffect(() => {
@@ -79,21 +102,6 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
     );
   };
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setTimeRemaining((prev) => {
-        const updated = { ...prev };
-        actions.forEach((action) => {
-          const elapsed = Date.now() - action.timestamp;
-          updated[action.id] = Math.max(0, CANCEL_ACTIVE_MS - elapsed);
-        });
-        return updated;
-      });
-    }, 100);
-
-    return () => clearInterval(interval);
-  }, [actions]);
-
   const formatTime = (timestamp: number) => {
     const date = new Date(timestamp);
     return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -115,11 +123,11 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
 
   const confirmCancel = (action: RiderAction) => {
     setConfirmingId(null);
-    onCancel?.(action.id, `#${action.rider.bibNumber} ${action.rider.firstName} ${action.rider.lastName}`);
+    onCancel?.(action.id, `${action.rider.bibNumber} ${action.rider.firstName} ${action.rider.lastName}`);
   };
 
   const riderName = (rider: RiderProps) =>
-    `#${rider.bibNumber} ${rider.firstName} ${rider.lastName}`;
+    `${rider.bibNumber} ${rider.firstName} ${rider.lastName}`;
 
   // "Bib" view: one card per rider, bib ascending. The newest action for that rider
   // already carries the full cumulative lapsDetails history, so grouping is just "keep the latest".
@@ -141,42 +149,52 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
     <>
       {/* Toggle button */}
       <button
+        ref={btnRef}
         className={`${styles.toggleBtn} ${isOpen ? styles.open : ''}`}
+        // No entries yet → nothing to open (never an empty panel).
+        disabled={actions.length === 0 && !isOpen}
         onClick={onToggle}
+        // Without this the ⏱️ glyph IS the accessible name — `title` is only a
+        // fallback, so the button announced as "⏱️" and was unaddressable.
+        aria-label="View rider action history"
+        data-part="control-btn"
         title="View rider action history"
       >
-        <span className={styles.icon}>⏱️</span>
+        <History size={16} aria-hidden="true" />
+        <span className={styles.toggleLabel}>Log</span>
         {actions.length > 0 && <span className={styles.badge}>{actions.length}</span>}
       </button>
 
       {/* Log panel */}
-      {isOpen && (
-        <div className={styles.overlay} onClick={onToggle}>
-          <div className={styles.panel} onClick={(e) => e.stopPropagation()}>
-            <div className={styles.header}>
+      {/* Portal to <body>: a transformed ancestor on the Live page would otherwise
+          make `position: fixed` relative to it and clip the panel. */}
+      {isOpen && createPortal(
+        <div className={`${styles.overlay} ${anchorStyle ? styles.overlayAnchored : ''}`} onClick={onToggle}>
+          <div data-lv="sheet" className={styles.panel} style={anchorStyle} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Rider log">
+            <div data-lv="head" className={styles.header}>
               <h3>Rider Log</h3>
               <div className={styles.sortControls}>
                 <button
-                  className={`${styles.sortBtn} ${sortBy === 'arrival' ? styles.active : ''}`}
+                  data-lv="btn" className={`${styles.sortBtn} ${sortBy === 'arrival' ? styles.active : ''}`}
                   onClick={() => setSortBy('arrival')}
                 >
                   Arrival
                 </button>
                 <button
-                  className={`${styles.sortBtn} ${sortBy === 'bib' ? styles.active : ''}`}
+                  data-lv="btn" className={`${styles.sortBtn} ${sortBy === 'bib' ? styles.active : ''}`}
                   onClick={() => setSortBy('bib')}
                 >
                   Bib
                 </button>
               </div>
               <button
-                className={`${styles.searchToggleBtn} ${searchOpen ? styles.active : ''}`}
+                data-lv="btn" className={`${styles.searchToggleBtn} ${searchOpen ? styles.active : ''}`}
                 onClick={() => setSearchOpen((o) => !o)}
                 title="Search by name or bib"
               >
                 <Search size={16} />
               </button>
-              <button className={styles.closeBtn} onClick={onToggle}>✕</button>
+              <button data-lv="btn" className={styles.closeBtn} onClick={onToggle} aria-label="Close rider log">✕</button>
             </div>
 
             {searchOpen && (
@@ -184,7 +202,7 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                 <Search size={14} className={styles.searchRowIcon} />
                 <input
                   autoFocus
-                  className={styles.searchInput}
+                  data-lv="input" className={styles.searchInput}
                   placeholder="Search name or bib…"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
@@ -196,13 +214,13 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
             )}
 
             {actions.length === 0 ? (
-              <div className={styles.empty}>No riders recorded yet</div>
+              <div data-lv="muted" className={styles.empty}>No riders recorded yet</div>
             ) : sortBy === 'arrival' ? (
               <div className={styles.list}>
                 {actions.filter((a) => matchesSearch(a.rider)).map((action, idx, arr) => {
                   const isConfirming = confirmingId === action.id;
                   const showCancel = showCancelButton(action);
-                  const remaining = timeRemaining[action.id] ?? CANCEL_ACTIVE_MS;
+                  const remaining = Math.max(0, CANCEL_ACTIVE_MS - (now - action.timestamp));
                   // Stable row number: the earliest arrival is #1, and existing rows keep
                   // their number as new arrivals get prepended above them.
                   const rowNumber = arr.length - idx;
@@ -217,35 +235,35 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                   const laps = rider.lapsDetails ?? [];
                   const lastLap = laps.length > 0 ? laps[laps.length - 1] : null;
                   const lastLapTime = lastLap?.lapTime ?? rider.elapsedLastLap ?? null;
-                  const sinceArriveBaseline = parseTimeToMs(rider.timeArrive) ?? parseTimeToMs(rider.timeStartRace);
+                  const sinceArriveBaseline = parseClockTimeMs(rider.timeArrive) ?? parseClockTimeMs(rider.timeStartRace);
                   const sinceArrive = !isOut && !isFinished && sinceArriveBaseline != null
                     ? formatDuration(now - sinceArriveBaseline)
                     : null;
 
                   return (
-                    <div key={`${action.id}-${idx}`} className={styles.entry}>
-                      <span className={styles.rowNumber}>{rowNumber}</span>
+                    <div key={`${action.id}-${idx}`} data-lv="band" className={styles.entry}>
+                      <span data-lv="muted" className={styles.rowNumber}>{rowNumber}</span>
                       <div
                         className={styles.colorDot}
                         style={{ backgroundColor: action.categoryColor }}
                         title={rider.category}
                       />
                       <div className={styles.info}>
-                        <div className={styles.riderName}>
+                        <div data-lv="title" className={styles.riderName}>
                           {riderName(rider)}
                         </div>
                         {rider.team && (
-                          <div className={styles.club}>{rider.team}</div>
+                          <div data-lv="muted" className={styles.club}>{rider.team}</div>
                         )}
                         <div className={styles.meta}>
-                          <span className={styles.time}>{formatTime(action.timestamp)}</span>
+                          <span data-lv="muted" className={styles.time}>{formatTime(action.timestamp)}</span>
                           <span className={`${styles.source} ${styles[action.source]}`}>
-                            {action.source === 'voice' ? '🎤' : '👆'}
+                            {action.source === 'voice' ? '🎤' : action.source === 'keypad' ? '🔢' : '👆'}
                           </span>
                         </div>
                         {!isOut && !isFinished && (lastLapTime || sinceArrive) && (
                           <div className={styles.liveTimes}>
-                            <span className={styles.liveTimesValue}>
+                            <span data-lv="ink" className={styles.liveTimesValue}>
                               {lastLapTime ?? '--:--'} <span className={styles.liveTimesDivider} /> {sinceArrive ?? '--:--'}
                             </span>
                           </div>
@@ -279,7 +297,7 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                       {/* Cancel button */}
                       {showCancel && !isConfirming && (
                         <button
-                          className={styles.cancelBtn}
+                          data-lv="danger" className={styles.cancelBtn}
                           onClick={() => handleCancel(action)}
                           title="Cancel this entry"
                         >
@@ -293,8 +311,8 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                       {/* Confirmation modal */}
                       {isConfirming && (
                         <div className={styles.confirmOverlay}>
-                          <div className={styles.confirmModal}>
-                            <div className={styles.confirmText}>
+                          <div data-lv="sheet" className={styles.confirmModal}>
+                            <div data-lv="title" className={styles.confirmText}>
                               Cancel {riderName(action.rider)}?
                             </div>
                             <div className={styles.confirmButtons}>
@@ -305,7 +323,7 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                                 Yes, Cancel
                               </button>
                               <button
-                                className={styles.confirmNo}
+                                data-lv="btn" className={styles.confirmNo}
                                 onClick={() => setConfirmingId(null)}
                               >
                                 No
@@ -328,7 +346,7 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                   const isConfirming = confirmingId === latestAction.id;
                   const showCancel = showCancelButton(latestAction);
                   const canCancelAction = canCancel(latestAction);
-                  const remaining = timeRemaining[latestAction.id] ?? CANCEL_ACTIVE_MS;
+                  const remaining = Math.max(0, CANCEL_ACTIVE_MS - (now - latestAction.timestamp));
 
                   const isOut = !!latestAction.statusChange;
                   const isFinished = !isOut && rider.raceStatus === 'finished';
@@ -338,13 +356,13 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
 
                   const lastLap = laps.length > 0 ? laps[laps.length - 1] : null;
                   const lastLapTime = lastLap?.lapTime ?? rider.elapsedLastLap ?? null;
-                  const sinceArriveBaseline = parseTimeToMs(rider.timeArrive) ?? parseTimeToMs(rider.timeStartRace);
+                  const sinceArriveBaseline = parseClockTimeMs(rider.timeArrive) ?? parseClockTimeMs(rider.timeStartRace);
                   const sinceArrive = !isOut && !isFinished && sinceArriveBaseline != null
                     ? formatDuration(now - sinceArriveBaseline)
                     : null;
 
                   return (
-                    <div key={rider.id} className={styles.riderCard}>
+                    <div key={rider.id} data-lv="band" className={styles.riderCard}>
                       <div className={styles.riderCardHeader}>
                         <div
                           className={styles.colorDot}
@@ -352,10 +370,10 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                           title={rider.category}
                         />
                         <div className={styles.info}>
-                          <div className={styles.riderName}>{riderName(rider)}</div>
+                          <div data-lv="title" className={styles.riderName}>{riderName(rider)}</div>
                           <div className={styles.meta}>
-                            {rider.team && <span className={styles.club}>{rider.team}</span>}
-                            <span className={styles.category}>
+                            {rider.team && <span data-lv="muted" className={styles.club}>{rider.team}</span>}
+                            <span data-lv="muted" className={styles.category}>
                               {rider.category}
                               {rider.subCategory && ` · ${rider.subCategory}`}
                             </span>
@@ -384,8 +402,8 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
 
                       {!isOut && !isFinished && (lastLapTime || sinceArrive) && (
                         <div className={styles.liveTimes}>
-                          <span className={styles.liveTimesLabel}>Last lap / Since arrive</span>
-                          <span className={styles.liveTimesValue}>
+                          <span data-lv="muted" className={styles.liveTimesLabel}>Last lap / Since arrive</span>
+                          <span data-lv="ink" className={styles.liveTimesValue}>
                             {lastLapTime ?? '--:--'} <span className={styles.liveTimesDivider} /> {sinceArrive ?? '--:--'}
                           </span>
                         </div>
@@ -393,7 +411,7 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
 
                       {laps.length > 0 && (
                         <div className={styles.lapsTable}>
-                          <div className={styles.lapsTableHead}>
+                          <div data-lv="muted" className={styles.lapsTableHead}>
                             <span>Lap</span>
                             <span>Lap Time</span>
                             <span>Total</span>
@@ -406,13 +424,13 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                             const isLastLap = i === laps.length - 1;
                             return (
                               <div key={i} className={styles.lapRow}>
-                                <span className={styles.lapNum}>{lap.lap}</span>
+                                <span data-lv="ink" className={styles.lapNum}>{lap.lap}</span>
                                 <span className={styles.lapTime}>{lap.lapTime}</span>
-                                <span className={styles.lapCumulative}>{formatDuration(cumulativeMs)}</span>
-                                <span className={styles.lapArrival}>{formatTime(new Date(lap.endTime).getTime())}</span>
+                                <span data-lv="ink" className={styles.lapCumulative}>{formatDuration(cumulativeMs)}</span>
+                                <span data-lv="muted" className={styles.lapArrival}>{formatTime(new Date(lap.endTime).getTime())}</span>
                                 {isLastLap && !latestAction.statusChange && showCancel && !isConfirming && (
                                   <button
-                                    className={styles.cancelBtn}
+                                    data-lv="danger" className={styles.cancelBtn}
                                     onClick={() => handleCancel(latestAction)}
                                     title="Cancel this lap"
                                   >
@@ -431,7 +449,7 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                       {/* Status-only entry (no laps recorded yet) still needs a cancel affordance */}
                       {laps.length === 0 && latestAction.statusChange && showCancel && !isConfirming && (
                         <button
-                          className={styles.cancelBtn}
+                          data-lv="danger" className={styles.cancelBtn}
                           onClick={() => handleCancel(latestAction)}
                           title="Cancel this status"
                         >
@@ -445,8 +463,8 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                       {/* Confirmation modal */}
                       {isConfirming && canCancelAction && (
                         <div className={styles.confirmOverlay}>
-                          <div className={styles.confirmModal}>
-                            <div className={styles.confirmText}>
+                          <div data-lv="sheet" className={styles.confirmModal}>
+                            <div data-lv="title" className={styles.confirmText}>
                               Cancel {riderName(rider)}?
                             </div>
                             <div className={styles.confirmButtons}>
@@ -457,7 +475,7 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                                 Yes, Cancel
                               </button>
                               <button
-                                className={styles.confirmNo}
+                                data-lv="btn" className={styles.confirmNo}
                                 onClick={() => setConfirmingId(null)}
                               >
                                 No
@@ -472,7 +490,8 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

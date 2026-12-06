@@ -1,0 +1,673 @@
+/* Rapid Entry — mobile portrait first, one hand, no scrolling while typing, no animations.
+ *
+ * Visual themes (0.2.3) follow the app theme on <html data-theme> (useTheme):
+ *   light / contrast → "Samsung": white & ice-blue, blue accents, blue gradient Enter
+ *   dark / night     → "Tour de France": midnight navy, gold accents, gold Enter
+ * Only colours, type and finishes live in the tokens below. Every size, gap, grid and
+ * breakpoint is the 0.2.2 layout, unchanged. */
+
+/* ── theme tokens (scoped to the Live page while it is in Keypad mode) ── */
+:global(div[data-entry-mode="keypad"]) {
+  --re-page:
+    radial-gradient(700px 380px at 90% -8%, rgba(37, 99, 235, 0.10), transparent 62%),
+    linear-gradient(180deg, #f7faff 0%, #eef4fd 100%);
+  --re-ink: #0b1b33;
+  --re-ink-soft: #5b6f8c;
+  --re-ink-faint: #9aabc3;
+  --re-accent: #2563eb;
+  --re-line: #e6eef9;
+
+  --re-surface: #ffffff;
+  --re-surface-edge: rgba(37, 99, 235, 0.10);
+  --re-surface-shadow: 0 6px 22px rgba(30, 64, 140, 0.08);
+
+  --re-display-bg: #ffffff;
+  --re-display-edge: rgba(37, 99, 235, 0.18);
+  --re-display-shadow: 0 8px 26px rgba(30, 64, 140, 0.10);
+  --re-display-ink: #0b1b33;
+
+  --re-digit: #0b1b33;
+  --re-digit-press: #2563eb;
+  --re-press-glow: radial-gradient(circle, rgba(37, 99, 235, 0.12) 0 38%, transparent 62%);
+
+  --re-enter-bg: linear-gradient(180deg, #4f8bff 0%, #2563eb 55%, #1d4ed8 100%);
+  --re-enter-press: linear-gradient(180deg, #3b7bff 0%, #1d4ed8 60%, #1e40af 100%);
+  --re-enter-ink: #ffffff;
+  --re-enter-shadow: 0 10px 24px rgba(37, 99, 235, 0.32);
+
+  --re-ok: #15803d;      --re-ok-bg: #e7f8ee;
+  --re-warn: #a16207;    --re-warn-bg: #fdf3d7;
+  --re-bad: #dc2626;     --re-bad-bg: #fde8e8;
+  --re-bad-strong: #991b1b;
+  --re-hint: #b45309;
+  --re-ambiguous: #f59e0b;
+
+  --re-switch-bg: #e6eefa;
+  --re-switch-on: #ffffff;
+  --re-switch-ink: #5b6f8c;
+  --re-switch-ink-on: #1d4ed8;
+  --re-switch-tab-on: #1d4ed8;
+  --re-switch-tab-ink: #ffffff;
+
+  /* Keypad digits: a soft, rounded, light-weight face — friendly, but a plain sans
+     for instant number recognition. System fonts only (offline at the venue). */
+  --re-digit-font: "SF Pro Rounded", ui-rounded, "Segoe UI Variable Display", "Segoe UI", Roboto,
+    "Assistant", system-ui, sans-serif;
+
+  background: var(--re-page);
+}
+
+:global([data-theme="dark"] div[data-entry-mode="keypad"]),
+:global([data-theme="night"] div[data-entry-mode="keypad"]) {
+  --re-page:
+    radial-gradient(640px 360px at 92% -10%, rgba(250, 204, 21, 0.10), transparent 60%),
+    radial-gradient(520px 320px at -10% 110%, rgba(234, 179, 8, 0.06), transparent 60%),
+    linear-gradient(180deg, #0a0f1c 0%, #05070d 100%);
+  --re-ink: #f5f3ea;
+  --re-ink-soft: #a8b0c2;
+  --re-ink-faint: #5d6780;
+  --re-accent: #facc15;
+  --re-line: rgba(250, 204, 21, 0.08);
+
+  --re-surface: #0d1424;
+  --re-surface-edge: rgba(250, 204, 21, 0.14);
+  --re-surface-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
+
+  --re-display-bg: linear-gradient(180deg, #111a2e 0%, #0a1020 100%);
+  --re-display-edge: rgba(250, 204, 21, 0.35);
+  --re-display-shadow: 0 10px 28px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --re-display-ink: #ffffff;
+
+  --re-digit: #ffffff;
+  --re-digit-press: #facc15;
+  --re-press-glow: radial-gradient(circle, rgba(250, 204, 21, 0.14) 0 38%, transparent 62%);
+
+  --re-enter-bg: linear-gradient(180deg, #fde047 0%, #facc15 45%, #d4a106 100%);
+  --re-enter-press: linear-gradient(180deg, #facc15 0%, #eab308 50%, #b8860b 100%);
+  --re-enter-ink: #0a0f1c;
+  --re-enter-shadow: 0 10px 26px rgba(234, 179, 8, 0.28);
+
+  --re-ok: #4ade80;      --re-ok-bg: rgba(74, 222, 128, 0.12);
+  --re-warn: #fcd34d;    --re-warn-bg: rgba(252, 211, 77, 0.12);
+  --re-bad: #f87171;     --re-bad-bg: rgba(248, 113, 113, 0.13);
+  --re-bad-strong: #fca5a5;
+  --re-hint: #fcd34d;
+  --re-ambiguous: #facc15;
+
+  --re-switch-bg: rgba(255, 255, 255, 0.06);
+  --re-switch-on: #facc15;
+  --re-switch-ink: #a8b0c2;
+  --re-switch-ink-on: #0a0f1c;
+}
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 6px 6px;
+  box-sizing: border-box;
+  min-height: 0;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  color: var(--re-ink);
+}
+
+/* ── history: compact rows, newest first ─────────────── */
+.history {
+  flex: 1 1 auto;
+  min-height: 60px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--re-surface);
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--re-surface-edge), var(--re-surface-shadow);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 56px 4px 3.2em minmax(0, 1fr) auto auto 40px;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  border-bottom: 1px solid var(--re-line);
+  font-size: 13px;
+}
+
+/* Up / down order arrows on the left (this list only). */
+.rowMove {
+  display: flex;
+  height: 100%;
+}
+
+.moveBtn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--re-ink-faint);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+.moveBtn:active { color: var(--re-accent); }
+.moveBtn:disabled { opacity: 0.25; cursor: default; }
+
+.rowColor {
+  align-self: stretch;
+  margin: 6px 0;
+  border-radius: 2px;
+  background: transparent;
+}
+
+.rowBib {
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--re-ink);
+}
+
+.rowName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--re-ink-soft);
+}
+
+.rowStatus {
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+.rowTime {
+  font-variant-numeric: tabular-nums;
+  color: var(--re-ink-faint);
+  font-size: 12px;
+}
+
+.rowX {
+  width: 40px;
+  height: 36px;
+  border: none;
+  background: transparent;
+  color: var(--re-ink-faint);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.rowX:disabled { opacity: 0.3; cursor: not-allowed; }
+.rowXArmed { background: #dc2626; color: #fff; }
+
+.row[data-status="recorded"] .rowStatus { background: var(--re-ok-bg); color: var(--re-ok); }
+.row[data-status="invalid"] .rowBib,
+.row[data-status="invalid"] .rowStatus { color: var(--re-bad); }
+.row[data-status="invalid"] .rowStatus { background: var(--re-bad-bg); }
+.row[data-status="tooSoon"] .rowStatus { background: var(--re-warn-bg); color: var(--re-warn); }
+.row[data-status="blocked"] .rowStatus { background: var(--re-bad-bg); color: var(--re-bad-strong); }
+.row[data-status="undone"] { opacity: 0.5; }
+.row[data-status="undone"] .rowBib,
+.row[data-status="undone"] .rowName { text-decoration: line-through; }
+.row[data-status="undone"] .rowStatus { color: var(--re-ink-soft); }
+
+/* ── entry: display + keypad ─────────────────────────── */
+.entry {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.display {
+  background: var(--re-display-bg);
+  color: var(--re-display-ink);
+  border-radius: 14px;
+  padding: 4px 14px;
+  height: 76px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 2px solid var(--re-display-edge);
+  box-shadow: var(--re-display-shadow);
+}
+
+.display[data-match="ambiguous"] { border-color: var(--re-ambiguous); }
+.display[data-match="none"] { border-color: var(--re-bad); }
+
+.digits,
+.placeholder {
+  font-size: 56px;
+  line-height: 1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.display[data-match="none"] .digits { color: var(--re-bad); }
+
+.flash {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+
+.flashBib {
+  font-size: 44px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.flashText {
+  font-size: 15px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.flash[data-status="recorded"] { color: var(--re-ok); }
+.flash[data-status="tooSoon"] { color: var(--re-warn); }
+.flash[data-status="invalid"],
+.flash[data-status="blocked"] { color: var(--re-bad); }
+
+.hint {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--re-hint);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Digits only: 1–9 in a 3×3 grid, 0 across the bottom, a tall Enter on the RIGHT. */
+.pad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1fr);
+  grid-template-rows: repeat(4, minmax(56px, 1fr));
+  gap: 8px;
+  height: clamp(260px, 48dvh, 400px);
+  /* Never taller than the keypad's own box leaves for it (--re-h, set from JS):
+     bottom padding 6 + history min 60 + 2 gaps + display 76 = 154. Unset → no cap. */
+  max-height: calc(var(--re-h) - 154px);
+  touch-action: manipulation;
+}
+
+.cell { display: flex; min-height: 0; }
+
+.zeroCell {
+  display: flex;
+  grid-column: 1 / span 3;
+  grid-row: 4;
+}
+
+.enterCell {
+  display: flex;
+  grid-column: 4;
+  grid-row: 1 / span 4;
+}
+
+/* Digit keys: the number alone — no plate, border or shadow. The whole cell stays the
+   touch target; a press only tints the digit and a faint halo behind it. */
+.key {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--re-digit);
+  font-family: var(--re-digit-font);
+  font-size: 34px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.key:active {
+  color: var(--re-digit-press);
+  background: var(--re-press-glow);
+}
+
+.key:focus-visible {
+  outline: 2px solid var(--re-accent);
+  outline-offset: -2px;
+}
+
+.enter {
+  background: var(--re-enter-bg);
+  color: var(--re-enter-ink);
+  box-shadow: var(--re-enter-shadow);
+  font-weight: 700;
+}
+
+.enter:active {
+  background: var(--re-enter-press);
+  color: var(--re-enter-ink);
+}
+
+.enterArrow {
+  font-size: 44px;
+  line-height: 1;
+}
+
+/* Desktop / landscape tablet: keypad left, wider history right. */
+@media (min-width: 900px) {
+  .root {
+    display: grid;
+    grid-template-columns: minmax(340px, 440px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 16px;
+    padding: 0 16px 16px;
+  }
+  .entry { grid-column: 1; grid-row: 1; align-self: start; }
+  .history { grid-column: 2; grid-row: 1; height: 100%; }
+  /* bottom padding 16 + display 76 + gap 6 = 98 */
+  .pad { height: 380px; max-height: calc(var(--re-h) - 98px); }
+}
+
+/* Phone landscape: side by side, keypad on the right for the thumb. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .root {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 1.1fr);
+    gap: 8px;
+  }
+  .history { grid-column: 1; grid-row: 1; height: 100%; }
+  .entry { grid-column: 2; grid-row: 1; }
+  .display { height: 56px; }
+  .digits, .placeholder { font-size: 40px; }
+  .pad { height: auto; flex: 1; max-height: none; }
+}
+
+/* ── Zoomed touch tablets (data-zoom from JS; globals.css --tablet-zoom) ──
+   @media widths and vh units see the REAL screen, not the zoomed one, so here the
+   layout follows the zoomed shape and every size comes from the keypad's own box
+   (--re-h) or the zoomed viewport (--re-vh). Phones and desktop never get data-zoom. */
+.root[data-zoom="stack"] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 6px 6px;
+}
+.root[data-zoom="stack"] .history { height: auto; }
+.root[data-zoom="stack"] .entry { align-self: auto; }
+.root[data-zoom="stack"] .pad {
+  height: clamp(232px, calc(var(--re-vh) * 0.48), 400px);
+  max-height: calc(var(--re-h) - 154px);
+}
+.root[data-zoom="stack"] .pad[data-layout="enterTop"] {
+  height: calc(clamp(232px, calc(var(--re-vh) * 0.48), 400px) + 64px);
+}
+
+.root[data-zoom="side"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+  padding: 0 12px 12px;
+}
+.root[data-zoom="side"] .entry { grid-column: 1; grid-row: 1; align-self: start; }
+.root[data-zoom="side"] .history { grid-column: 2; grid-row: 1; height: 100%; }
+/* The pad fills its column: bottom padding 12 + display 76 + gap 6 = 94. */
+.root[data-zoom="side"] .pad,
+.root[data-zoom="side"] .pad[data-layout="enterTop"] {
+  height: min(444px, calc(var(--re-h) - 94px));
+  max-height: none;
+}
+
+/* Zoomed, the key rows may go a little below the phone minimum (44 CSS px = 77 screen
+   px at 175%: still a large target) so the 0 / Enter row always fits. */
+.root[data-zoom] .pad:not([data-layout="compact"]):not([data-layout="enterLeftCompact"]):not([data-layout="enterTop"]) {
+  grid-template-rows: repeat(4, minmax(44px, 1fr));
+}
+.root[data-zoom] .pad[data-layout="enterTop"] {
+  grid-template-rows: minmax(40px, 0.8fr) repeat(4, minmax(44px, 1fr));
+}
+.root[data-zoom] .pad[data-layout="compact"],
+.root[data-zoom] .pad[data-layout="enterLeftCompact"] {
+  grid-template-rows: repeat(4, max(40px, calc((100% - 24px) / 4 * 0.8)));
+}
+
+/* ── compact top bar: Cards | Keypad + (cards) sync / (keypad) wave · clock ── */
+.modeBar {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 6px;
+  min-height: 50px;
+  border-bottom: 1px solid rgba(100, 116, 139, 0.25);
+}
+
+/* Cards | Keypad — a two-option segmented control (the two Live recording modes).
+   The selected mode is a solid filled segment; the other one is a clear, full-size
+   target on the track. 44 px tall, compact width. Colours only: same markup, tabs,
+   swipe and behaviour as before. */
+.modeSwitch {
+  display: flex;
+  flex: 0 1 260px;
+  min-width: 0;
+  align-self: center;
+  gap: 3px;
+  padding: 3px;
+  margin: 3px 0;
+  border-radius: 10px;
+  background: #e6eefa;
+  border: 1px solid rgba(29, 78, 216, 0.18);
+}
+
+.modeBtn {
+  flex: 1 1 0;
+  min-width: 96px;
+  height: 38px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #334155;
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.modeBtn:not([aria-selected="true"]):hover { background: rgba(29, 78, 216, 0.08); }
+
+.modeBtn[aria-selected="true"] {
+  color: #ffffff;
+  background: #1d4ed8;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+  cursor: default;
+}
+
+.modeBtn:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+
+.modeInfo, .modeSync { align-self: center; }
+
+.modeInfo {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: #334155;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* Keypad mode only: the same bar in the keypad theme (cards mode keeps the rules above). */
+:global(div[data-entry-mode="keypad"]) .modeSwitch {
+  background: var(--re-switch-bg);
+  border-color: transparent;
+}
+:global(div[data-entry-mode="keypad"]) .modeBtn { color: var(--re-switch-ink); }
+:global(div[data-entry-mode="keypad"]) .modeBtn[aria-selected="true"] {
+  color: var(--re-switch-tab-ink, var(--re-switch-ink-on));
+  background: var(--re-switch-tab-on, var(--re-switch-on));
+}
+:global(div[data-entry-mode="keypad"]) .modeInfo { color: var(--re-ink); }
+
+.modeSync {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Right side of the bar: (keypad) wave · clock + compact sync. One line, never wraps. */
+.modeRight {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Narrow phones: the Cards | Keypad segments give up their minimum width first,
+   so the bar never overflows or pushes the sync icons onto a second line. */
+@media (max-width: 380px) {
+  .modeBar { gap: 6px; padding: 0 4px; }
+  .modeBtn { min-width: 0; padding: 0 8px; font-size: 14px; }
+  .modeInfo { font-size: 13px; }
+}
+
+/* ── Keyboard layouts (Settings → Keyboard) ──────────────
+   Only a chosen layout other than Original sets data-layout (and dir="ltr") on .pad;
+   the Original keypad has neither, so nothing below can touch it.
+   Sizes are derived from the Original grid: one Original column = (100% - 3 gaps) / 4,
+   one Original row = (pad height - 3 gaps) / 4. "Compact" digit keys = 80% of both. */
+.pad[data-layout] { direction: ltr; }
+
+/* Enter on the left: tall Enter in column 1, digits shift right. */
+.pad[data-layout="enterLeft"] .enterCell,
+.pad[data-layout="enterLeftCompact"] .enterCell { grid-column: 1; }
+.pad[data-layout="enterLeft"] .zeroCell,
+.pad[data-layout="enterLeftCompact"] .zeroCell { grid-column: 2 / span 3; }
+
+/* Compact: digit keys at 80% (width and height), Enter keeps its Original width,
+   the block sits at the bottom next to Enter (right or left). */
+.pad[data-layout="compact"] {
+  grid-template-columns: repeat(3, calc((100% - 24px) / 4 * 0.8)) calc((100% - 24px) / 4);
+  grid-template-rows: repeat(4, max(45px, calc((100% - 24px) / 4 * 0.8)));
+  justify-content: end;
+  align-content: end;
+}
+.pad[data-layout="enterLeftCompact"] {
+  grid-template-columns: calc((100% - 24px) / 4) repeat(3, calc((100% - 24px) / 4 * 0.8));
+  grid-template-rows: repeat(4, max(45px, calc((100% - 24px) / 4 * 0.8)));
+  justify-content: start;
+  align-content: end;
+}
+
+/* Enter on top: a horizontal Enter above the digits; Original-size digit columns move
+   right into half the space the side Enter freed. One extra row: the pad grows by it
+   (the history above gives the room), so digit keys keep their Original height. */
+.pad[data-layout="enterTop"] {
+  grid-template-columns: repeat(3, calc((100% - 24px) / 4));
+  grid-template-rows: minmax(56px, 0.8fr) repeat(4, minmax(56px, 1fr));
+  justify-content: center;
+  height: calc(clamp(260px, 48dvh, 400px) + 64px);
+}
+.pad[data-layout="enterTop"] .enterCell { grid-column: 1 / span 3; grid-row: 1; }
+.pad[data-layout="enterTop"] .zeroCell { grid-row: 5; }
+
+@media (min-width: 900px) {
+  .pad[data-layout="enterTop"] { height: 444px; }
+}
+/* Phone landscape: the pad fills the side column (height auto) — keep that for every layout. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .pad[data-layout="compact"],
+  .pad[data-layout="enterLeftCompact"] { grid-template-rows: repeat(4, minmax(45px, 1fr)); align-content: stretch; }
+  .pad[data-layout="enterTop"] { height: auto; }
+}
+
+/* ── Keyboard preview (Settings → Keyboard): full screen over everything ── */
+.studio {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  color: var(--re-ink);
+}
+.studioBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 6px;
+}
+.studioClose,
+.studioNav {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--re-surface-edge);
+  background: var(--re-surface);
+  color: var(--re-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.studioNav:disabled { opacity: 0.35; cursor: default; }
+.studioTitle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.studioName { font-weight: 800; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.studioPos { font-size: 12px; color: var(--re-ink-soft); font-variant-numeric: tabular-nums; }
+.studioUse {
+  display: block;
+  margin: 0 10px 6px;
+  min-height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: var(--re-accent);
+  color: #fff;
+  font-weight: 800;
+  font-size: 15px;
+  cursor: pointer;
+}
+.studioUse:disabled { background: var(--re-surface); color: var(--re-ok); border: 1px solid var(--re-surface-edge); cursor: default; }
+.studioNote { margin: 0 10px 4px; font-size: 12px; color: var(--re-ink-soft); text-align: center; }
+
+/* Keypad bar now also holds the Input plugins button: the tabs give up room first and never overlap it. */
+:global(div[data-entry-mode="keypad"]) .modeSwitch { flex: 1 1 0; max-width: 260px; overflow: hidden; }
+:global(div[data-entry-mode="keypad"]) .modeBtn { min-width: 0; padding: 0 6px; overflow: hidden; white-space: nowrap; }
+:global(div[data-entry-mode="keypad"]) .modeRight { flex: 0 0 auto; gap: 6px; }
+@media (max-width: 429px) {
+  :global(div[data-entry-mode="keypad"]) .modeBtn svg { display: none; }
+  :global(div[data-entry-mode="keypad"]) .modeInfo { font-size: 13px; }
+}

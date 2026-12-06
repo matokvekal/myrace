@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { AlertCircle, AlertTriangle, Info } from "lucide-react";
 import type {
   CSVParseResult,
   ColumnMapping,
@@ -8,7 +9,7 @@ import type {
   ValidationIssue,
   RiderFieldKey
 } from "@/types/csv.types";
-import { splitFullName } from "@/services/csvMapper";
+import { splitFullName, resolveColumnRules } from "@/services/csvMapper";
 import styles from "./previewStep.module.css";
 
 interface PreviewStepProps {
@@ -16,7 +17,8 @@ interface PreviewStepProps {
   mappings: ColumnMapping[];
   onStartImport: (validation: ValidationResult) => void;
   onBack: () => void;
-  onClose?: () => void;
+  /** The wizard is preparing / saving: Import can not be pressed twice. */
+  busy?: boolean;
 }
 
 interface ParsedRider {
@@ -24,7 +26,7 @@ interface ParsedRider {
 }
 
 const FIELD_LABELS: Record<RiderFieldKey, string> = {
-  bibNumber: "Bib #",
+  bibNumber: "Bib",
   firstName: "First Name",
   middleName: "Middle Name",
   lastName: "Last Name",
@@ -42,15 +44,18 @@ const FIELD_LABELS: Record<RiderFieldKey, string> = {
   standing: "Standing",
   raceDay: "Race Day",
   points: "Points",
+  uciPoints: "UCI Points",
   federation: "Federation",
-  uciNumber: "UCI Number",
-  idNumber: "ID Number",
+  uciNumber: "UCI ID",
+  bibColor: "Bib Background Color",
+  bibTextColor: "Bib Text Color",
   birthDate: "Birth Date",
   federationNumber: "Fed. Number",
   federationChip: "Fed. Chip",
   roadNumber: "Road Number",
   chip: "Chip",
   notes: "Notes",
+  infoField: "Info (on card)",
 };
 
 export default function PreviewStep({
@@ -58,15 +63,30 @@ export default function PreviewStep({
   mappings,
   onStartImport,
   onBack,
-  onClose
+  busy = false
 }: PreviewStepProps) {
   const [validation, setValidation] = useState<ValidationResult | null>(null);
   const [showOnlyErrors, setShowOnlyErrors] = useState(false);
   const [activeTab, setActiveTab] = useState<"mapped" | "original">("mapped");
 
   useEffect(() => {
-    validateData();
+    // Next tick: the step paints ("Validating…") before a long file is checked.
+    setValidation(null);
+    const t = setTimeout(validateData, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parseResult, mappings]);
+
+  // Issues by file line, built once per validation (was a scan of every issue for every row on every render).
+  const issuesByLine = useMemo(() => {
+    const m = new Map<number, ValidationIssue[]>();
+    for (const i of validation?.issues ?? []) {
+      const list = m.get(i.row);
+      if (list) list.push(i);
+      else m.set(i.row, [i]);
+    }
+    return m;
+  }, [validation]);
 
   const parseRowToRider = (row: string[]): ParsedRider => {
     const rider: ParsedRider = {};
@@ -87,23 +107,40 @@ export default function PreviewStep({
 
   const validateData = () => {
     const issues: ValidationIssue[] = [];
-    const bibNumbers = new Set<string>();
+
+    // Per-column rules chosen in the mapping step (defaults if it was skipped).
+    // Violations are warnings: a rider with a blank or repeated value is still a
+    // rider and is imported — the manager fixes it before the start (StartManager).
+    const rules = mappings.map((m, i) =>
+      m.targetField && m.targetField !== "infoField"
+        ? resolveColumnRules(m, i, parseResult.rows)
+        : null
+    );
+    const seen = mappings.map(() => new Set<string>());
 
     parseResult.rows.forEach((row, rowIndex) => {
       const rider = parseRowToRider(row);
       const lineNumber = rowIndex + 1 + parseResult.detection.headerRow;
 
-      if (!rider.bibNumber) {
-        issues.push({ row: lineNumber, field: "bibNumber", message: "Bib number is required", severity: "error", value: "" });
-      } else if (bibNumbers.has(rider.bibNumber)) {
-        issues.push({ row: lineNumber, field: "bibNumber", message: "Duplicate bib number", severity: "error", value: rider.bibNumber });
-      } else {
-        bibNumbers.add(rider.bibNumber);
-      }
-
-      if (!rider.firstName && !rider.fullName) {
-        issues.push({ row: lineNumber, field: "firstName", message: "First name is required", severity: "warning", value: "" });
-      }
+      mappings.forEach((m, i) => {
+        const rule = rules[i];
+        if (!rule || !m.targetField) return;
+        const value = String(row[i] ?? "").trim();
+        const label = m.sourceColumn || m.targetField;
+        if (!value) {
+          if (rule.required) {
+            issues.push({ row: lineNumber, field: m.targetField, message: `${label} is empty (required)`, severity: "warning", value: "" });
+          }
+          return;
+        }
+        if (rule.unique) {
+          if (seen[i].has(value)) {
+            issues.push({ row: lineNumber, field: m.targetField, message: `${label} "${value}" is not unique`, severity: "warning", value });
+          } else {
+            seen[i].add(value);
+          }
+        }
+      });
 
       if (rider.heat) {
         const heatNum = parseInt(rider.heat);
@@ -144,7 +181,7 @@ export default function PreviewStep({
   };
 
   const handleStartImport = () => {
-    if (!validation) return;
+    if (!validation || busy) return;
     if (validation.summary.errors > 0) {
       const confirmImport = window.confirm(
         `There are ${validation.summary.errors} errors in the data. Rows with errors will be skipped. Continue?`
@@ -155,20 +192,17 @@ export default function PreviewStep({
   };
 
   const getVisibleRows = () => {
-    if (!showOnlyErrors || !validation) return parseResult.rows;
+    if (!showOnlyErrors || !validation) return parseResult.rows.map((row, index) => ({ row, index }));
     const errorRows = new Set(
       validation.issues
         .filter((i) => i.severity === "error")
         .map((i) => i.row - parseResult.detection.headerRow - 1)
     );
-    return parseResult.rows.filter((_, index) => errorRows.has(index));
+    return parseResult.rows.map((row, index) => ({ row, index })).filter(({ index }) => errorRows.has(index));
   };
 
-  const getRowIssues = (rowIndex: number): ValidationIssue[] => {
-    if (!validation) return [];
-    const lineNumber = rowIndex + 1 + parseResult.detection.headerRow;
-    return validation.issues.filter((i) => i.row === lineNumber);
-  };
+  const getRowIssues = (rowIndex: number): ValidationIssue[] =>
+    issuesByLine.get(rowIndex + 1 + parseResult.detection.headerRow) ?? [];
 
   const visibleRows = getVisibleRows();
   const mappedFields = mappings.filter((m) => m.targetField !== null);
@@ -177,35 +211,19 @@ export default function PreviewStep({
     <div className={styles.previewStep}>
       {/* Header */}
       <div className={styles.header}>
-        <div className={styles.headerLeft}>
-          <button onClick={onBack} className={styles.backButtonTop}>← Back</button>
-          <h3>Preview & Validate</h3>
-        </div>
-        <div className={styles.headerRight}>
-          {validation && (
-            <div className={styles.validationSummary}>
-              <div className={styles.summaryItem}>
-                <span className={styles.summaryLabel}>Total:</span>
-                <span className={styles.summaryValue}>{validation.summary.total}</span>
-              </div>
-              {validation.summary.errors > 0 && (
-                <div className={`${styles.summaryItem} ${styles.error}`}>
-                  <span className={styles.summaryLabel}>Errors:</span>
-                  <span className={styles.summaryValue}>{validation.summary.errors}</span>
-                </div>
-              )}
-              {validation.summary.warnings > 0 && (
-                <div className={`${styles.summaryItem} ${styles.warning}`}>
-                  <span className={styles.summaryLabel}>Warnings:</span>
-                  <span className={styles.summaryValue}>{validation.summary.warnings}</span>
-                </div>
-              )}
-            </div>
-          )}
-          {onClose && (
-            <button onClick={onClose} className={styles.closeButton} title="Close wizard">✕</button>
-          )}
-        </div>
+        <h3>Preview</h3>
+        {!validation && <span className={styles.stat} data-testid="preview-validating">Validating…</span>}
+        {validation && (
+          <span className={styles.stat} data-testid="preview-summary">
+            {validation.summary.total} rows
+            {validation.summary.errors > 0 && (
+              <span className={styles.statError}> · {validation.summary.errors} errors</span>
+            )}
+            {validation.summary.warnings > 0 && (
+              <span className={styles.statWarning}> · {validation.summary.warnings} warnings</span>
+            )}
+          </span>
+        )}
       </div>
 
       {/* Tabs */}
@@ -268,8 +286,7 @@ export default function PreviewStep({
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleRows.map((row, rowIndex) => {
-                    const actualRowIndex = showOnlyErrors ? parseResult.rows.indexOf(row) : rowIndex;
+                  {visibleRows.map(({ row, index: actualRowIndex }) => {
                     const issues = getRowIssues(actualRowIndex);
                     const hasError = issues.some((i) => i.severity === "error");
                     return (
@@ -294,7 +311,13 @@ export default function PreviewStep({
                                   className={`${styles.issue} ${styles[issue.severity]}`}
                                   title={issue.message}
                                 >
-                                  {issue.severity === "error" ? "❌" : issue.severity === "warning" ? "⚠️" : "ℹ️"}
+                                  {issue.severity === "error" ? (
+                                    <AlertCircle size={15} aria-label={issue.message} />
+                                  ) : issue.severity === "warning" ? (
+                                    <AlertTriangle size={15} aria-label={issue.message} />
+                                  ) : (
+                                    <Info size={15} aria-label={issue.message} />
+                                  )}
                                 </div>
                               ))}
                             </div>
@@ -361,17 +384,19 @@ export default function PreviewStep({
 
       {/* Actions */}
       <div className={styles.actions}>
-        <button onClick={onBack} className={styles.backButton}>← Back to Mapping</button>
+        <button onClick={onBack} className={styles.backButton}>Back</button>
         <button
           onClick={handleStartImport}
           className={styles.importButton}
+          data-testid="preview-import"
           disabled={
+            busy ||
             !validation ||
             mappedFields.length === 0 ||
             (validation.summary.errors > 0 && validation.summary.errors === validation.summary.total)
           }
         >
-          Import {validation && validation.summary.total - validation.summary.errors} Riders →
+          Import {validation && validation.summary.total - validation.summary.errors} Riders
         </button>
       </div>
     </div>

@@ -1,0 +1,459 @@
+# Commissaire: task backlog
+
+Rules: `CLAUDE.md` → "Task workflow". Status: PENDING · IN_PROGRESS · DONE · BLOCKED. Priority: HIGH · MEDIUM · LOW
+(assigned by Claude when the owner gives none). A PENDING task is started only with the owner's approval.
+Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: `backlog/approve-results.md`.
+
+| ID | Task | Priority | Status |
+|---|---|---|---|
+| TASK-001 | Approved UI redesign: Race Portal B (Metallic Edition) + Side Menu A | HIGH | DONE |
+| TASK-002 | Project cleanup and documentation governance | MEDIUM | PENDING |
+| TASK-003 | Modern design for the remaining screens, one at a time | HIGH | DONE |
+| TASK-004 | Broadcast Studio: non-critical follow-ups (released in 1.2.1-rc.22) | LOW | PENDING |
+| TASK-005 | My Races Modern: production feedback and design-fidelity audit | HIGH | DONE |
+| TASK-006 | Horizontal scrolling on all screens (phone): cancelled, was accidental pinch-zoom | HIGH | DONE |
+| TASK-007 | Schedule empty state: never an empty page (Classic and Modern); built, ships with the next release | MEDIUM | IN_PROGRESS |
+| TASK-008 | LIVE rider registration screens: study, document, design (critical) | HIGH | IN_PROGRESS |
+| TASK-009 | Open Plugin Architecture and Input SDK (future; proposal documented, not implemented) | LOW | PENDING |
+| TASK-010 | COMMISSAIRE Training Simulator (full race + quick practice, isolated, offline) | HIGH | DONE |
+| TASK-011 | Relay races (with RFID integration) | LOW | PENDING |
+| TASK-012 | Screen 04: START; owner approved all three designs, judge chooses (Preferences → START Layout) | HIGH | DONE |
+| TASK-013 | Race TV: dynamic sports priority, sidebar TOP 3 FINISHERS, category-colour BIB plates | HIGH | IN_PROGRESS |
+| TASK-014 | Remaining Modern UI redesign (Screens 04, 06-11 + full UI inventory), released incrementally | HIGH | DONE |
+| TASK-015 | Training Simulator: remaining limitations | LOW | PENDING |
+| TASK-016 | Wave start is not atomic: a reload during GO can leave categories running with no riders on course | HIGH | DONE |
+| TASK-017 | Finish actions (Finish start / category / wave) are saved write by write, like GO before TASK-016 | HIGH | PENDING |
+| TASK-018 | Intermittent unit test `finishRacePending` ("offline" case) failed once in CI | MEDIUM | PENDING |
+| TASK-019 | Second judge's offline GO leaves a "not applied: locked" entry for the saved wave | LOW | PENDING |
+| TASK-020 | Intermittent unit test `rejectedActions` (send timer under load) | MEDIUM | PENDING |
+| TASK-021 | Button style (skin) may be lost after a reload outside My Races | LOW | PENDING |
+
+---
+
+## TASK-001: Approved UI redesign (given 2026-12-04)
+
+1. Appearance option in the side menu: **Classic** (existing, stays the default) / **Modern** (Race Portal B Metallic
+   Edition + Side Menu A). Persisted locally; switches without reload.
+2. Both use exactly the same business logic, hooks and state, API, database records, authentication and permissions,
+   race information and statuses, favourites, downloaded races, offline data and sync, search and filtering,
+   navigation and actions. No duplicated logic or separate stores. Switching never deletes, resets or modifies data.
+3. Modern follows the Stitch design faithfully; all existing functionality kept even if Stitch omitted it; no invented
+   menu items, permissions, features or navigation; management actions only for authorized users.
+4. Premium metallic look with excellent outdoor readability and strong text contrast; responsive for mobile, tablet
+   and desktop; race cards must look excellent even without photos.
+5. Classic and Modern presentation kept separate over shared logic, so Classic can be removed later without affecting
+   functionality or data. No other screens redesigned; Race TV, backend API and database schema unchanged.
+6. Verify switching preserves all data and actions; regression tests, typecheck, lint, build; local previews and
+   screenshots of both designs.
+
+**DONE:** approved by the owner 2026-12-04; committed locally, not pushed or deployed.
+
+**Acceptance:** the owner has seen the implemented design locally. **No commit, push or deploy until approved.**
+
+---
+
+## TASK-002: Project cleanup and documentation governance (given 2026-12-04)
+
+**Status: PENDING.** The owner keeps it pending until the inventory review is finished (2026-12-04). First deliver a **KEEP / MOVE / MERGE / DELETE inventory** for
+the owner's approval; nothing is moved, merged or deleted before the owner approves execution.
+Inventory delivered 2026-12-04: [tmp/TMP_cleanup-inventory.md](tmp/TMP_cleanup-inventory.md) (awaiting approval).
+
+### Requirements (given 2026-12-04, replace the truncated end of the first message)
+
+- Consolidate all permanent project documentation under `/docs/`.
+- Keep the required root files: `README.md`, `CLAUDE.md`, `AGENTS.md`, `LICENSE`.
+- Consolidate duplicate documentation.
+- Remove obsolete documents and unnecessary temporary files.
+- Create a central documentation index.
+- Update broken references after moving files.
+- All future temporary documents use the `TMP_` prefix and are stored under `/docs/tmp/`.
+- Prefer updating existing documents over creating new ones.
+- Protect active work in other worktrees, especially Broadcast Studio.
+- Do not delete application files, tests, migrations or configurations without verification.
+
+### First message, as received (its end was cut off)
+
+> # COMMISSAIRE — Project Cleanup & Documentation Governance
+>
+> After completing the current UI redesign task, perform a project-wide cleanup.
+>
+> ## 1. Repository Audit
+>
+> Scan the entire repository and identify:
+>
+> - Duplicate Markdown documents.
+> - Outdated specifications and implementation plans.
+> - Obsolete documentation.
+> - Temporary files and screenshots.
+> - Unused design exports.
+> - Debug files and obsolete development artifacts.
+> - Abandoned scripts and unused files.
+>
+> ## 2. Documentation Organization
+>
+> Consolidate project documentation under `/docs/`.
+>
+> Recommended structure:
+>
+> - `/docs/architecture/`
+> - `/docs/features/`
+> - `/docs/development/`
+> - `/docs/deployment/`
+> - `/docs/testing/`
+> - `/docs/security/`
+> - `/docs/ui-redesign/`
+> - `/docs/race-tv/`
+> - `/docs/broadcast-studio/`
+> - `/docs/tmp/`
+>
+> Reuse existing directories where appropriate.
+>
+> Keep required root *(message ends here; completed by the requirements above)*
+
+### Extended brief: Documentation, Governance and Project Cleanup (given 2026-12-04, PENDING)
+
+Extends the requirements above. Received while the UI redesign session was working on TASK-008; **not started**. The owner
+decides whether that session switches to it or a separate documentation agent takes it.
+
+**Role:** responsible for documentation, project organization and governance; NOT for functional application development.
+
+**Phase 1, full audit:** review the repository, existing documentation, Git history, release notes, backlog,
+specifications and available worktree status. Recover all previously discussed requirements, decisions, unfinished tasks,
+known bugs and future features. Do not silently discard any requirement.
+
+**Phase 2, organization** under `/docs`, with sections: Product and requirements; Architecture; UI/UX and approved Stitch
+designs; Race engine and UCI rules; Race TV and Broadcast Studio; Camera Vision and CAM/MIC; Relay and RFID; Server and
+database; Security; Testing and simulation; Deployment and releases; AI Factory, BMAD and governance; Backlog and known
+issues; Temporary files. One authoritative document per subject. Review duplicate AGENT.md files, obsolete documents,
+broken references and outdated specifications. Keep required root documentation files. Temporary documents and
+screenshots use the `TMP_` prefix under `/docs/tmp`. Prepare a cleanup proposal before deleting anything.
+
+**Phase 3, backlog recovery:** every requirement recorded, including: all 11 UI redesign screens; Classic and Modern
+appearances; all LIVE keyboard and button registration variants; both Check-In layouts; race-specific visual
+backgrounds; Schedule empty state; Race TV sports-priority rotation; TOP 3 FINISHERS and category-colored BIB plates;
+Broadcast Studio, advertising and rider profiles; unsaved-changes protection in Studio; camera-based rider recognition
+using multiple smartphones; autonomous single-phone race registration; offline camera event buffering and
+deduplication; CAM/MIC device monitoring and push-to-talk; finish-line photos and configurable retention; relay races
+and RFID integration; UCI compliance and result approval; spectator functionality and historical races; server
+scalability and future dedicated customer environments; database backups, recovery and future high availability;
+security and permissions; simulator and isolated testing environments; AI Software Factory and BMAD learning roadmap;
+existing failed, skipped and intermittent tests.
+
+**Phase 4, governance.** Every task has: unique ID; description and requirements; priority; status; dependencies;
+acceptance criteria; responsible agent; relevant documents; release version when applicable. Distinguish: Proposed,
+Approved, In development, Implemented, Tested, Committed, Published, Deployed, Verified in production. Never mark DONE
+from implementation or an intended release alone.
+
+**Phase 5, agent coordination:** separate worktrees and clear ownership. Windows development agents develop, test,
+commit and publish releases; the Linux agent deploys published releases only. Documentation agents do not modify
+functional code, interfere with active worktrees or publish application releases. Preserve database migration rules,
+security requirements and the offline-first architecture.
+
+**Phase 6, report:** (1) complete documentation inventory; (2) proposed directory structure; (3) consolidated backlog;
+(4) missing requirements; (5) duplicate and obsolete documents; (6) known bugs and technical debt; (7) actual release
+and deployment status; (8) recommended cleanup actions; (9) decisions requiring owner approval.
+
+**Limits:** verify current repository evidence rather than trusting earlier reports. No deleting files, implementing
+features, changing production code or deploying without explicit approval.
+
+---
+
+## TASK-003: Modern design for the remaining screens (given 2026-12-04)
+
+Inventory delivered 2026-12-04: [ui-redesign/INVENTORY.md](ui-redesign/INVENTORY.md). Starts after the final Screen 01 corrections. **No Screen 02 code before the owner approves Screen 01, and wait for
+approval after every screen.**
+
+- Review all existing designs in the "COMMISSAIRE APP UI" Stitch project.
+- Inventory: map each Stitch design to the existing React screen; list the controls and functionality each design is
+  missing; present the proposed implementation order.
+- Then implement the remaining screens one at a time. For every screen: keep Classic and add a Modern presentation;
+  use the existing global Appearance setting; share business logic, state and data; keep the approved visual identity;
+  responsive, Hebrew RTL and all existing themes; keep offline behaviour and permissions; local visual preview and
+  regression tests.
+- Do not invent functionality from Stitch mockups. Do not modify Race TV. Do not interfere with the Broadcast Studio
+  worktree. Do not push or deploy without approval.
+
+---
+
+## TASK-004: Broadcast Studio follow-ups (recorded 2026-12-04, release 1.2.1-rc.22)
+
+None blocks the release. `main` at `140f10e` holds the Studio.
+
+1. Redesigned side menu (Classic and Modern) must show the Studio entry: `useStudioEntry` in
+   `src/app/studio/useStudioEntry.ts`, test id `nav-studio`, text key `nav.studio`. Check this when merging `main`.
+   **Done** in the merge into `feature/stitch-ui-redesign` (2026-12-04), covered by `main/__tests__/studioEntry.test.tsx`.
+2. Switching race or Studio screen drops unsaved choices without asking (only closing the Planner warns).
+3. Classic TV has no Rider Spotlight; spectator phones show no Studio content.
+4. Emergency stop reaches a screen in about 30 s; unpublishing one ad lets its current airing finish.
+5. Playback totals can be low or inflated by anyone with the venue link: not proof for billing.
+6. A venue screen link needs a published race.
+7. Legal review before real rider data is published.
+8. Client unit tests can time out at full parallelism; they pass with fewer workers.
+9. CI on `main` is red since before rc.22: 3 Playwright TV tests (`live-motion`, `live-tracking`, `tv-row`).
+10. Independent QA review of Broadcast Studio (AGENTS.md) was not run.
+
+---
+
+## TASK-005: My Races Modern, production feedback (given 2026-12-04)
+
+- Status filter buttons move into the filter popup; "Saved" becomes a compact heart; search and icons on one row.
+- No large empty-state panel when completed races exist; no second Create button when the header has +.
+- The premium Metallic card is the default for ALL races, with no image needed: rich metallic gradients, CSS brushed
+  texture, strong typography, branded accents, date blocks, status indicators; no plain white or grey fallback.
+  Photos are optional. Completed cards compact, several columns on wide screens.
+- Fidelity audit against the approved Stitch Race Portal B, element by element: calendar date tile, branded top strip,
+  condensed type, compact badges, elegant heart, title/details separation, optional cover images.
+- Preserve Classic, filters, permissions and functionality.
+
+**Acceptance:** side-by-side comparison and preview shown to the owner. **No release before approval.**
+
+**DONE:** approved by the owner, with the Download a Race alignment fix (full width on phones, centred below the grid on
+wider screens, LTR and RTL); released with Screen 02 in 1.2.1-rc.24. Minor visual refinements may follow later.
+
+---
+
+## TASK-006: Horizontal scrolling on all screens (given 2026-12-04)
+
+**CANCELLED by the owner the same day:** accidental pinch-zoom on their phone; resetting it fixed everything. No global CSS or
+layout change. (A phone-emulation audit of the screens had found no sideways movement.)
+
+Owner report: horizontal scrolling happens on ALL application screens on their phone, not just My Races.
+
+- Investigate as a global layout regression; compare against rc.22; fix the root cause.
+- The whole page must stay horizontally fixed, except components explicitly designed to scroll sideways.
+- Test all screens, both appearances, all display modes. High priority: before the next release.
+
+## TASK-007: Schedule empty state (given 2026-12-04, include in the next release)
+
+Classic and Modern, even with no riders imported and no waves configured:
+
+- Show the existing race date and scheduled start time; keep the timeline layout.
+- Show a Race Start marker at the scheduled time.
+- Show "Waves not set yet" when no waves are configured; waves with no riders display normally.
+- Never an empty Schedule page. Actual race data only, no invented placeholders. Hebrew and English.
+
+## TASK-008: LIVE rider registration screens (given 2026-12-04)
+
+**Final brief (owner, 2026-12-05):** `docs/ui-redesign/05-live/FINAL-REQUIREMENTS.md` (verbatim, replaces earlier partial
+requirements where they differ). Approved visual reference: `docs/ui-redesign/05-live/approved/`. IN_PROGRESS: faithful
+A/B/C, keypad, Joker, Plugins menu, rider window, known fixes, tests. No publish/deploy before review.
+
+**Order (owner, 2026-12-04):** next after the Check-In + Schedule release, **before Screen 04**. Study every existing
+keyboard and button variant before the Stitch proposals. No LIVE redesign code before the owner approves a design.
+
+**The most critical screens in COMMISSAIRE.** Two primary modes: **Keyboard Mode** (including all existing variants) and
+**Button Mode**. Highest level of UX attention and regression testing in the whole redesign. Starts after TASK-007 and
+the Check-In release preparation.
+
+Before designing anything:
+1. Study and document all existing registration modes, variants, controls, interactions and business rules.
+2. Capture screenshots of every existing variant.
+3. Understand how judges use these screens during real races.
+
+Design objectives: professional sports-oriented UI/UX; maximum registration speed; minimal eye and finger movement;
+large comfortable touch targets; excellent outdoor sunlight readability; clear immediate visual feedback after a rider is
+registered; prevention of accidental actions; efficient use of phone and tablet space; preserve all existing information,
+indicators and registration capabilities.
+
+Critical restrictions: do not rewrite the registration engine; do not change registration behaviour; do not modify
+timing, ranking, lap counting, validation, offline synchronization or race rules; reuse existing components, hooks and
+business logic; preserve every existing variant; Classic stays fully functional and unchanged; no animations that could
+delay registration.
+
+**Progress (2026-12-04, resumed by a new session, owner brief "Resume UI/UX Redesign"):** KEYPAD A and B Stitch screens
+exist; CARDS directions A, B, C are local mock-ups (Stitch timed out). Waiting for the owner's review.
+
+**Owner, 2026-12-05:** CARDS A Sunlight (default), B Night, C Metallic Plates plus Original approved; selectable under
+main side menu, Preferences, LIVE Cards Style; saved per judge; both card skins kept; only presentation differs. The
+design must cover the whole LIVE workflow (cards and states, rider window, LOG and undo, controls, Joker, RECAP, search,
+filters, dialogs, warnings, timer, status) with a component-by-component audit checklist and an interactive preview.
+**Zero functional regressions:** registration workflows regression tested in all four styles; no release until
+equivalence is verified. Auxiliary controls: show the existing Joker workflow and audio controls; reserve compact,
+empty places for future camera/video and CAM/MIC status in Cards and Keypad; hide unavailable features; respect flags,
+permissions and visibility rules; no new camera or audio functionality.
+
+**Progress 2026-12-05:** four Cards styles built locally (uncommitted, unreleased) with the supporting windows and the
+reserved Vision and CAM/MIC places; audit and equivalence results in `docs/ui-redesign/05-live/AUDIT.md`. Waiting for
+the owner's preview. Keypad designs not built.
+
+Deliverables before any production code: a dedicated Stitch design proposal for **each** existing mode and variant, with
+side-by-side comparisons against the current implementation.
+
+## TASK-009: Open Plugin Architecture and Input SDK (given 2026-12-05)
+
+**Status: PENDING. Do not implement without approval. Do not modify the existing registration engine.** Proposal:
+`docs/input-sdk-architecture.md`. The UI redesign (TASK-008) must stay independent of it.
+
+Requirements (owner): the race engine is independent of the rider registration input source. Future adapters: manual
+registration, voice recognition, camera recognition, RFID, chip timing systems, Garmin/GPS, third-party integrations.
+Principles: standardized, versioned rider input events; shared validation and deduplication; offline-first; device
+identification and health monitoring; plugin permissions and isolation; no direct database access by plugins; the
+existing race engine remains the single authority for race logic; future open-source SDK for external developers.
+
+## TASK-010: COMMISSAIRE Training Simulator (given 2026-12-05)
+
+Requirements (both owner messages), existing code and proposed minimum changes: `docs/training-simulator.md`.
+DONE: approved by the owner 2026-12-05 and released in 1.2.1-rc.27 (production deployment by the Linux agent).
+
+## TASK-011: Relay races (recorded 2026-12-05 as its own task)
+
+PENDING, not started. Earlier mention (TASK-002 phase 3): "relay races and RFID integration". Requirements not yet
+given by the owner. RFID input itself belongs to the plugin architecture (TASK-009).
+
+## TASK-012: Screen 04, START (recorded 2026-12-05)
+
+PENDING. Owner: "Do not start designing additional screens. After production deployment, we will review the application
+and continue with Screen 04 — START."
+
+---
+
+**Progress (2026-12-05):** analysis `docs/ui-redesign/04-start/ANALYSIS.md`; three alternatives (A Metallic Plates,
+B Next Start Hero, C Start Rail) in `docs/ui-redesign/04-start/preview.html`. Stitch timed out twice, so these are
+hand-built mockups with the approved Modern tokens. No app code until the owner chooses.
+
+**Approved (owner, 2026-12-05): implement A, B and C; no further design approval needed.** After the TASK-016
+hotfix, in a separate release.
+- Preferences → START Layout; A is the default for Modern; the judge's choice is persisted.
+- Switching layouts loses no race state. All staging, rider selection and start functionality is preserved.
+- One shared business logic for the three. Classic unchanged.
+- Hebrew, English, Light, Dark and Sun. All three work in the Training Simulator.
+- Run regression tests and prepare the next release.
+
+
+## TASK-013: Race TV sports priority and TOP 3 FINISHERS (given and approved 2026-12-04)
+
+Numbered TASK-006 in the Race TV session. Never published as rc.25; ships in **1.2.1-rc.26**. DONE once verified in production. Rules: `docs/race-tv/MODERN.md` "Sports priority". Ticker, rankings, official
+statuses, judging and manual views unchanged.
+
+Minor refinements the owner may ask for later (none requested yet):
+
+1. The TOP 5 screen appears at once, even while another category is on its last lap.
+2. The existing ticker says "winner on the line: … (provisional)", more definite than the sidebar.
+3. Public RESULTS still lists only approved categories before Finish Race; unapproved TOP 5 lists are on TV only.
+4. Full-screen breaks stay blocked while slower riders are still finishing.
+5. Classic has the rotation and TOP 5 screen, but no sidebar. Its footer note sits under the QR code (older).
+6. Not tried on real race data or a real TV.
+
+## TASK-014: Remaining Modern UI redesign (given 2026-12-05)
+
+IN_PROGRESS. Owner (2026-12-05, after approving the Simulator): continue immediately after the rc.27 release; release
+improvements incrementally; do not wait for the whole redesign; **do not wait for the Linux deployment before the next
+screen's design proposals** (this replaces the earlier "verify production first" condition). Each screen: professional
+design alternatives, local preview for approval before code is released.
+
+Screens, in this order:
+- Screen 04: START and rider staging.
+- Screen 06: BOARD.
+- Screen 07: RESULTS and standings.
+- Screen 08: Public Spectator.
+- Screen 09: Race Setup: rider list, categories, wave configuration, rider import, race information, schedule
+  configuration, map, and all related dialogs and editing forms.
+- Screen 10: Account, Team and Invitations.
+- Screen 11: Landing, Contact and Legal.
+
+Also: a complete UI inventory (`docs/ui-redesign/INVENTORY.md`) to find any other screen, dialog or component still in
+the old design.
+
+Design language: the approved Modern Metallic, using Stitch.
+
+For each screen:
+1. Study the existing functionality.
+2. Prepare design proposals.
+3. Provide a local preview for approval.
+4. Preserve Classic.
+5. Preserve all existing functionality and business logic.
+6. Run regression tests.
+7. Update `BACKLOG.md` and `CURRENT_STATE.md` after the screen is completed.
+
+Acceptance: no secondary screen, popup, form or setting is skipped; the Training Simulator picks up the redesigned
+screens by reusing the actual application components (no simulator copies).
+
+## TASK-015: Training Simulator, remaining limitations (recorded 2026-12-05)
+
+PENDING. Not blocking rc.27 (owner's decision).
+- Not yet tried on real phones.
+- No Race TV practice.
+- No simulated Audio, Vision, RFID or plugin input (see TASK-009).
+- Automatic arrivals run only while a LIVE screen is open (Board does not move by itself).
+- Sideways phone: the training bar leaves less room; the keypad's bottom row is already clipped there without it.
+- Offline: files are fetched a few seconds after My Races loads (about 1.9 MB); Excel export, map and QR scanner are
+  not kept.
+- Offline prefetch verified with the local preview server, not yet with the production Nginx.
+
+## TASK-016: Wave start is not atomic (intermittent `wave-overlap` failure) (recorded 2026-12-05)
+Owner: keep it in the backlog, investigate the root cause separately, **do not weaken the test**.
+
+**Seen:** CI failures in `tests/wave-overlap.spec.ts` (`:89` on rc.27, `:47` on rc.26); local repeats mostly pass.
+The `:89` log: after the start, LIVE of Wave 2 has 0 racing riders.
+
+**Root cause (investigated 2026-12-05):** `startGroup` (`raceMode/StartManager.tsx`) saves the race, then each
+category as `running`, and writes the riders last, in separate IndexedDB transactions. The Race page takes "running"
+from the categories, so "Finish" appears before the riders are saved. A reload in between keeps the category running
+and the riders never start. Reproduced by reloading the moment `wave-act-finish-2` appears: 1 of 4 runs left one
+category running, 0 riders racing, no LIVE cards. The `:47` failure on rc.26 was not examined (no log kept).
+
+**Product effect:** the same can happen if the app is closed or reloaded during GO. The window is very short, but
+that start group can then not be started again from the Start screen. For a shared race the server may repair it on
+catch-up (`WaveStarted` is queued first); not verified.
+
+**Fix (owner approved 2026-12-05, branch `hotfix/atomic-wave-start`, web only):** `raceMode/commitWaveStart.ts` saves
+the derived waves, race, categories, riders and the sync queue in one IndexedDB transaction and updates the screen only
+after it is saved. A start that cannot be saved now says so and starts nothing. Tests: `atomicStart.test.tsx` (app dies
+at every write), `atomicStartSync.test.ts`, `tests/wave-start-atomic.spec.ts`. Release as a separate hotfix, without
+the START redesign. Devices that already hold a half-started category are not repaired by this fix.
+
+**Acceptance:** a reload at any moment of GO leaves the start group either not started or fully started; the existing
+tests pass unchanged; a test reproduces the interrupted start.
+
+## TASK-017: Finish actions are not atomic (found 2026-12-05 during TASK-016)
+`endRace`, the single-category finish (`StartManager.tsx`) and Finish Wave on Live (`heat/[heatId]/page.tsx`) save
+categories and riders in separate transactions. An interruption can leave a finished category with riders not closed
+out. Not reproduced yet. Acceptance: all or nothing, with tests that interrupt at every write.
+
+## TASK-018: Intermittent `finishRacePending` unit test (found 2026-12-05)
+CI run 47542332178 (`b9f87f7`, before TASK-016): "offline: says how many changes are waiting, sends nothing" saw one
+extra request. Passes locally. Likely a timer left over from an earlier test in the file; not verified. Do not weaken it.
+
+## TASK-019: Late second GO leaves a refused entry (found 2026-12-05)
+Judge B, offline, gives a start that judge A already gave. After reconnect B's `CategoryEdited {heat}` (saving the
+derived wave) is refused as `locked`; B's `WaveStarted` changes nothing. Server data is correct; B sees a "not applied"
+entry. Existing behaviour, only when waves come from start times.
+
+## TASK-014 scope update (owner, 2026-12-05): complete the whole Modern redesign
+Order: (1) publish TASK-016 hotfix; (2) all three START layouts (TASK-012); (3) all remaining screens without further
+approval per screen: 06 BOARD; 07 RESULTS and standings; 08 Public Spectator; 09 Race Setup (rider list, categories,
+waves, rider import, race information, schedule configuration, map); 10 Account, Team, Invitations; 11 Landing,
+Contact, Terms, Privacy. Plus a complete UI inventory (secondary screens, settings, dialogs, filters, forms, popups).
+- Design: Stitch + Modern Metallic; mobile, tablet, desktop; Hebrew RTL and English LTR; Light, Dark, Sun.
+- Preserve Classic, 100% of functionality, business logic, offline, permissions, sync; the Training Simulator uses the
+  new screens automatically. Nothing is removed because a design proposal omits it.
+- Functional and visual regression tests per screen. Publish completed screens incrementally (approved), with Linux
+  agent instructions; update BACKLOG.md and CURRENT_STATE.md after each release.
+- Not in scope: Relay, Vision, Open Plugin SDK.
+- At the end: application-wide visual and functional audit confirming every screen is covered.
+
+## TASK-020: Intermittent `rejectedActions` unit test (found 2026-12-05)
+"are told apart from real refusals in the same batch": under load the 50 ms send timer fires between the test's two
+dispatches, so the second Action lands in its own batch. A test timing issue, not introduced by TASK-016; 1 failure in
+about 7 runs. Do not weaken it.
+
+## TASK-021: Skin choice (Button style) after a reload outside My Races (found 2026-12-05)
+The theme was only applied once the side menu had loaded; fixed for the theme with TASK-012. Check whether the button
+style ("Pro" skin, `useSkin`) has the same gap. Acceptance: a reload on any screen keeps the chosen preferences.
+
+Owner, 2026-12-05 (later): rc.29 approved after final regression tests; continue with BOARD and all remaining screens
+without design approval; **Race TV and Broadcast Studio stay unchanged**; keep functionality, Classic and the simulator;
+release completed screens incrementally.
+
+**TASK-014 closed (2026-12-05, 1.2.1-rc.30):** screens 06-11 done through the shared Modern design layer. The owner's
+consolidated review feedback becomes new tasks.
+
+## TASK-022: Spectator tests fail in CI between 22:00 and 24:00 UTC (found 2026-12-05)
+
+**Priority:** Low · **Status:** PENDING
+
+22 tests in `share/__tests__/{liveMotion,publicRace2,spectatorPage}.test.tsx` build the race date from the machine's local
+day with time 00:00, while the polling window reads it as Asia/Jerusalem. On a UTC machine, once it is the next day in
+Israel, the race looks more than 24 h old and polling is closed. Reproduced locally with the clock set to 22:03 UTC
+(22 failed); the same commit passed CI after midnight UTC. Test-only: the window rule is as intended.
+Acceptance: the tests pass at any hour and time zone, without weakening an assertion.

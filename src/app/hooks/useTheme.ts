@@ -1,8 +1,18 @@
 import { useState, useEffect } from 'react';
 
-export type Theme = 'light' | 'dark' | 'contrast' | 'warm' | 'night';
+export type Theme = 'light' | 'dark' | 'contrast';
 const KEY = 'app-theme';
-const VALID: Theme[] = ['light', 'dark', 'contrast', 'warm', 'night'];
+const VALID: Theme[] = ['light', 'dark', 'contrast'];
+
+/** At start-up: a reload on any screen keeps the chosen theme (not only once the side menu has opened). */
+export function applyStoredTheme() {
+  try {
+    const stored = localStorage.getItem(KEY) as Theme;
+    if (VALID.includes(stored)) document.documentElement.setAttribute('data-theme', stored);
+  } catch {
+    /* storage unavailable: the default theme */
+  }
+}
 
 export function useTheme() {
   const [theme, setThemeState] = useState<Theme>(() => {

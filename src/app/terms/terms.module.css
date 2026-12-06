@@ -1,0 +1,65 @@
+.page {
+  min-height: 100vh;
+  background: #0f1420;
+  color: #e6ecf5;
+  padding: 24px 16px 60px;
+}
+
+.content {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.back {
+  background: transparent;
+  border: none;
+  color: #7ea6ff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 8px 0;
+  margin-bottom: 8px;
+}
+
+.title {
+  font-size: 28px;
+  font-weight: 900;
+  margin: 0 0 4px;
+}
+
+.meta {
+  font-size: 13px;
+  color: #8fa0bd;
+  margin: 0 0 4px;
+}
+
+.draftNote {
+  font-size: 12px;
+  color: #e0a92c;
+  margin: 0 0 24px;
+}
+
+.section {
+  margin-bottom: 22px;
+}
+
+.heading {
+  font-size: 17px;
+  font-weight: 800;
+  margin: 0 0 8px;
+}
+
+.para {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #c2cddf;
+  margin: 0 0 8px;
+}
+
+/* ── Modern (hand made): a readable document page in the Modern surfaces ── */
+:global(html[data-design="modern"]) .page { background: var(--m-bg); color: var(--m-ink); }
+:global(html[data-design="modern"]) .content { background: var(--m-surface); border: 1px solid var(--m-line-soft); border-top: 6px solid var(--m-accent); border-radius: 14px; box-shadow: var(--m-shadow); box-sizing: border-box; padding: 12px 18px 18px; }
+:global(html[data-design="modern"]) .back { color: var(--m-accent); min-height: 44px; }
+:global(html[data-design="modern"]) .title, :global(html[data-design="modern"]) .heading { font-family: var(--m-head); }
+:global(html[data-design="modern"]) .meta, :global(html[data-design="modern"]) .para { color: var(--m-ink-2); }
+:global(html[data-design="modern"]) .draftNote { color: var(--m-ink); font-weight: 700; }

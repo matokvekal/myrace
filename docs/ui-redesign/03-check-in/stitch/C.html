@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Check-In C - Bib Grid</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&amp;family=Inter:wght@500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-variant": "#e5e2e1",
+            "on-surface-variant": "#3e4850",
+            "on-tertiary": "#ffffff",
+            "surface-container-highest": "#e5e2e1",
+            "primary-container": "#00aeef",
+            "on-error": "#ffffff",
+            "on-primary-fixed": "#001e2d",
+            "secondary-container": "#fdd400",
+            "on-primary-container": "#003e58",
+            "surface": "#fcf8f8",
+            "on-secondary-container": "#6f5c00",
+            "on-secondary": "#ffffff",
+            "on-primary-fixed-variant": "#004c6b",
+            "surface-container-lowest": "#ffffff",
+            "inverse-primary": "#82cfff",
+            "on-error-container": "#93000a",
+            "outline-variant": "#bdc8d1",
+            "inverse-surface": "#313030",
+            "tertiary-fixed": "#ffd9de",
+            "on-tertiary-fixed-variant": "#90003b",
+            "error": "#ba1a1a",
+            "on-secondary-fixed-variant": "#544600",
+            "surface-tint": "#00658d",
+            "surface-dim": "#dcd9d9",
+            "tertiary-fixed-dim": "#ffb2bf",
+            "on-primary": "#ffffff",
+            "surface-bright": "#fcf8f8",
+            "inverse-on-surface": "#f3f0ef",
+            "background": "#fcf8f8",
+            "on-tertiary-fixed": "#3f0016",
+            "primary-fixed-dim": "#82cfff",
+            "tertiary-container": "#ff7696",
+            "primary": "#00658d",
+            "surface-container-low": "#f6f3f2",
+            "error-container": "#ffdad6",
+            "secondary-fixed-dim": "#e9c400",
+            "secondary": "#705d00",
+            "surface-container": "#f0edec",
+            "surface-container-high": "#ebe7e7",
+            "on-background": "#1c1b1b",
+            "on-surface": "#1c1b1b",
+            "tertiary": "#bc004f",
+            "on-secondary-fixed": "#221b00",
+            "outline": "#6e7881",
+            "primary-fixed": "#c6e7ff",
+            "secondary-fixed": "#ffe170",
+            "on-tertiary-container": "#76002f"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-xs": "0.25rem",
+            "space-md": "1rem",
+            "space-xl": "2rem",
+            "gutter": "1rem",
+            "space-sm": "0.5rem",
+            "margin": "1.5rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Barlow Condensed"],
+            "display-lg": ["Barlow Condensed"],
+            "display-lg-mobile": ["Barlow Condensed"],
+            "race-name": ["Inter"],
+            "label-md": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-md": ["Barlow Condensed"],
+            "headline-lg-mobile": ["Barlow Condensed"],
+            "label-lg": ["Inter"],
+            "label-sm": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-sm": ["Barlow Condensed"]
+          },
+          "fontSize": {
+            "headline-lg": ["36px", { "lineHeight": "38px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "display-lg": ["56px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "display-lg-mobile": ["40px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "race-name": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "label-md": ["13px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "700" }],
+            "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "headline-md": ["26px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "30px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "label-lg": ["14px", { "lineHeight": "18px", "letterSpacing": "0.04em", "fontWeight": "700" }],
+            "label-sm": ["12px", { "lineHeight": "14px", "letterSpacing": "0.06em", "fontWeight": "700" }],
+            "body-lg": ["18px", { "lineHeight": "26px", "fontWeight": "500" }],
+            "headline-sm": ["20px", { "lineHeight": "24px", "letterSpacing": "0em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      background-color: #f2f4f7;
+      color: #0f172a;
+      font-family: 'Inter', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .podium-stripe {
+      height: 5px;
+      background: linear-gradient(90deg, #fdd400 0%, #fdd400 33.33%, #00aeef 33.33%, #00aeef 66.66%, #bc004f 66.66%, #bc004f 100%);
+    }
+    .metallic-panel {
+      background: linear-gradient(180deg, #fdfeff 0%, #eef2f7 100%);
+      border-top-left-radius: 16px;
+      border-top-right-radius: 16px;
+      box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      border: 1.5px solid #0f172a;
+      border-bottom: none;
+    }
+    .metallic-tile {
+      background: linear-gradient(165deg, #fdfeff 0%, #dce3ec 100%);
+      border: 1.5px solid #0f172a;
+      border-radius: 14px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 4px rgba(15, 23, 42, 0.08);
+    }
+    .checked-tile {
+      background: #19e36b;
+      border: 1.5px solid #0f172a;
+      border-radius: 14px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 2px 4px rgba(15, 23, 42, 0.1);
+    }
+    .dns-tile {
+      background: repeating-linear-gradient(
+        -45deg,
+        #e2e8f0,
+        #e2e8f0 6px,
+        #cbd5e1 6px,
+        #cbd5e1 12px
+      );
+      border: 1.5px solid #0f172a;
+      border-radius: 14px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    }
+    .status-pill-not-started {
+      background-color: #0a56a8;
+      color: #ffffff;
+    }
+    .btn-check-all {
+      background-color: #19e36b;
+      color: #0f172a;
+      border: 1.5px solid #0f172a;
+    }
+    .btn-dns {
+      background-color: #c2410c;
+      color: #ffffff;
+      border: 1px solid #0f172a;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="min-h-screen flex justify-center items-end">
+<div class="w-full max-w-[390px] min-h-screen flex flex-col justify-end pt-3">
+<!-- Bottom Panel -->
+<main class="metallic-panel w-full flex-1 flex flex-col overflow-hidden">
+<!-- Podium Stripe -->
+<div class="podium-stripe w-full shrink-0"></div>
+<!-- 1. Panel Header -->
+<header class="px-3 pt-2.5 pb-2.5 border-b-2 border-on-surface flex items-start justify-between gap-2 bg-surface-container-lowest">
+<button aria-label="Back" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border-2 border-on-surface bg-surface-container-lowest text-on-surface active:bg-surface-container" type="button">
+<span class="material-symbols-outlined text-[22px]">arrow_back</span>
+</button>
+<div class="flex-1 flex flex-col items-center text-center">
+<div class="flex items-center gap-2 flex-wrap justify-center">
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile uppercase text-on-surface tracking-tight">WAVE 2</h1>
+<span class="font-headline-md text-headline-md text-on-surface">11:00</span>
+<span class="status-pill-not-started font-label-sm text-label-sm uppercase px-2.5 py-1 rounded-full">NOT STARTED</span>
+</div>
+<p class="font-label-md text-label-md text-on-surface mt-0.5">Check-In · 2 categories · 12 riders</p>
+</div>
+<button aria-label="Close" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border-2 border-on-surface bg-surface-container-lowest text-on-surface active:bg-surface-container" type="button">
+<span class="material-symbols-outlined text-[22px]">close</span>
+</button>
+</header>
+<!-- 2. Tool Row -->
+<section class="px-3 py-2 border-b-2 border-on-surface bg-surface-container-low flex items-center justify-between gap-2">
+<div class="font-label-md text-label-md text-on-surface leading-tight" id="counts-summary">
+          12 total · 3 in · 8 left · 1 DNS
+        </div>
+<div class="flex items-center gap-1.5 shrink-0">
+<button class="btn-check-all min-h-[44px] px-3 rounded-lg font-label-md text-label-md uppercase flex items-center gap-1 active:opacity-80" id="check-all-btn" type="button">
+<span class="material-symbols-outlined text-[18px]">done_all</span>
+<span>Check All</span>
+</button>
+<button class="min-h-[44px] px-2.5 rounded-lg border-2 border-on-surface bg-surface-container-lowest text-on-surface font-label-md text-label-md flex items-center gap-1 active:bg-surface-container" type="button">
+<span class="material-symbols-outlined text-[18px]">search</span>
+<span>Standing</span>
+</button>
+</div>
+</section>
+<!-- Scrollable Bib Grid Content -->
+<div class="flex-1 overflow-y-auto px-3 py-3 space-y-4">
+<!-- 3. Group 1: MASTERS MEN 40-49 -->
+<section>
+<div class="flex items-center justify-between mb-2">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-5 rounded bg-primary-container border border-on-surface shrink-0"></span>
+<h2 class="font-headline-sm text-headline-sm uppercase text-on-surface">MASTERS MEN 40-49</h2>
+<span class="font-label-md text-label-md text-on-surface bg-surface-container-lowest border border-on-surface px-1.5 py-0.5 rounded">3/7</span>
+</div>
+<button aria-label="Add rider to Masters Men 40-49" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border-2 border-on-surface bg-surface-container-lowest text-on-surface active:bg-surface-container" type="button">
+<span class="material-symbols-outlined text-[20px]">person_add</span>
+</button>
+</div>
+<div class="grid grid-cols-3 gap-2">
+<!-- Tile 1: Bib 21, Daniel Levi, S1, Checked-in -->
+<article class="checked-tile p-2 flex flex-col justify-between min-h-[126px]" data-rider="21" data-state="in">
+<div class="flex items-start justify-between">
+<span class="font-label-sm text-label-sm bg-surface-container-lowest text-on-surface border border-on-surface px-1.5 py-0.5 rounded">S1</span>
+<div class="flex items-center gap-0.5">
+<button aria-label="Edit bib" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/80 text-on-surface border border-on-surface/40 text-[11px] font-bold" type="button">#</button>
+<button aria-label="Edit name" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/80 text-on-surface border border-on-surface/40" type="button">
+<span class="material-symbols-outlined text-[13px]">edit</span>
+</button>
+<button aria-label="Tile menu" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/80 text-on-surface border border-on-surface/40" type="button">
+<span class="material-symbols-outlined text-[14px]">more_vert</span>
+</button>
+</div>
+</div>
+<div class="my-1">
+<div class="font-headline-lg-mobile text-headline-lg-mobile text-on-surface leading-none">21</div>
+<div class="font-label-md text-label-md text-on-surface leading-tight mt-0.5 line-clamp-2">Daniel Levi</div>
+</div>
+<div class="flex items-center justify-between gap-1 pt-1">
+<button class="status-btn px-2 py-1 rounded border border-on-surface bg-surface-container-lowest text-on-surface font-label-sm text-label-sm" type="button">Status</button>
+<button aria-label="Toggle check-in" class="checkin-toggle min-w-[34px] min-h-[34px] rounded-full bg-on-surface text-surface-container-lowest flex items-center justify-center border border-on-surface" type="button">
+<span class="material-symbols-outlined text-[20px]">check</span>
+</button>
+</div>
+</article>
+<!-- Tile 2: Bib 22, Yoav Cohen, S2, Checked-in -->
+<article class="checked-tile p-2 flex flex-col justify-between min-h-[126px]" data-rider="22" data-state="in">
+<div class="flex items-start justify-between">
+<span class="font-label-sm text-label-sm bg-surface-container-lowest text-on-surface border border-on-surface px-1.5 py-0.5 rounded">S2</span>
+<div class="flex items-center gap-0.5">
+<button aria-label="Edit bib" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/80 text-on-surface border border-on-surface/40 text-[11px] font-bold" type="button">#</button>
+<button aria-label="Edit name" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/80 text-on-surface border border-on-surface/40" type="button">
+<span class="material-symbols-outlined text-[13px]">edit</span>
+</button>
+<button aria-label="Tile menu" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/80 text-on-surface border border-on-surface/40" type="button">
+<span class="material-symbols-outlined text-[14px]">more_vert</span>
+</button>
+</div>
+</div>
+<div class="my-1">
+<div class="font-headline-lg-mobile text-headline-lg-mobile text-on-surface leading-none">22</div>
+<div class="font-label-md text-label-md text-on-surface leading-tight mt-0.5 line-clamp-2">Yoav Cohen</div>
+</div>
+<div class="flex items-center justify-between gap-1 pt-1">
+<button class="status-btn px-2 py-1 rounded border border-on-surface bg-surface-container-lowest text-on-surface font-label-sm text-label-sm" type="button">Status</button>
+<button aria-label="Toggle check-in" class="checkin-toggle min-w-[34px] min-h-[34px] rounded-full bg-on-surface text-surface-container-lowest flex items-center justify-center border border-on-surface" type="button">
+<span class="material-symbols-outlined text-[20px]">check</span>
+</button>
+</div>
+</article>
+<!-- Tile 3: Bib 23, Alessandro Fontana, S3, Not checked in -->
+<article class="metallic-tile p-2 flex flex-col justify-between min-h-[126px]" data-rider="23" data-state="out">
+<div class="flex items-start justify-between">
+<span class="font-label-sm text-label-sm bg-surface-container-lowest text-on-surface border border-on-surface px-1.5 py-0.5 rounded">S3</span>
+<div class="flex items-center gap-0.5">
+<button aria-label="Edit bib" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/90 text-on-surface border border-on-surface/40 text-[11px] font-bold" type="button">#</button>
+<button aria-label="Edit name" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/90 text-on-surface border border-on-surface/40" type="button">
+<span class="material-symbols-outlined text-[13px]">edit</span>
+</button>
+<button aria-label="Tile menu" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/90 text-on-surface border border-on-surface/40" type="button">
+<span class="material-symbols-outlined text-[14px]">more_vert</span>
+</button>
+</div>
+</div>
+<div class="my-1">
+<div class="font-headline-lg-mobile text-headline-lg-mobile text-on-surface leading-none">23</div>
+<div class="font-label-md text-label-md text-on-surface leading-tight mt-0.5 line-clamp-2">Alessandro Fontana</div>
+</div>
+<div class="flex items-center justify-between gap-1 pt-1">
+<button class="status-btn px-2 py-1 rounded border border-on-surface bg-surface-container-lowest text-on-surface font-label-sm text-label-sm" type="button">Status</button>
+<button aria-label="Toggle check-in" class="checkin-toggle min-w-[34px] min-h-[34px] rounded-full bg-surface-container-lowest text-on-surface flex items-center justify-center border-2 border-on-surface" type="button"></button>
+</div>
+</article>
+<!-- Tile 4: Bib 24, Omer Ben-David, S4, Not checked in -->
+<article class="metallic-tile p-2 flex flex-col justify-between min-h-[126px]" data-rider="24" data-state="out">
+<div class="flex items-start justify-between">
+<span class="font-label-sm text-label-sm bg-surface-container-lowest text-on-surface border border-on-surface px-1.5 py-0.5 rounded">S4</span>
+<div class="flex items-center gap-0.5">
+<button aria-label="Edit bib" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/90 text-on-surface border border-on-surface/40 text-[11px] font-bold" type="button">#</button>
+<button aria-label="Edit name" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/90 text-on-surface border border-on-surface/40" type="button">
+<span class="material-symbols-outlined text-[13px]">edit</span>
+</button>
+<button aria-label="Tile menu" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/90 text-on-surface border border-on-surface/40" type="button">
+<span class="material-symbols-outlined text-[14px]">more_vert</span>
+</button>
+</div>
+</div>
+<div class="my-1">
+<div class="font-headline-lg-mobile text-headline-lg-mobile text-on-surface leading-none">24</div>
+<div class="font-label-md text-label-md text-on-surface leading-tight mt-0.5 line-clamp-2">Omer Ben-David</div>
+</div>
+<div class="flex items-center justify-between gap-1 pt-1">
+<button class="status-btn px-2 py-1 rounded border border-on-surface bg-surface-container-lowest text-on-surface font-label-sm text-label-sm" type="button">Status</button>
+<button aria-label="Toggle check-in" class="checkin-toggle min-w-[34px] min-h-[34px] rounded-full bg-surface-container-lowest text-on-surface flex items-center justify-center border-2 border-on-surface" type="button"></button>
+</div>
+</article>
+<!-- Tile 5: Bib 25, Malcolm Cheshire, S5, DNS -->
+<article class="dns-tile p-2 flex flex-col justify-between min-h-[126px]" data-rider="25" data-state="dns">
+<div class="flex items-start justify-between">
+<span class="font-label-sm text-label-sm bg-surface-container-lowest text-on-surface border border-on-surface px-1.5 py-0.5 rounded">S5</span>
+<div class="flex items-center gap-0.5">
+<button aria-label="Edit bib" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/90 text-on-surface border border-on-surface/40 text-[11px] font-bold" type="button">#</button>
+<button aria-label="Edit name" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/90 text-on-surface border border-on-surface/40" type="button">
+<span class="material-symbols-outlined text-[13px]">edit</span>
+</button>
+<button aria-label="Tile menu" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/90 text-on-surface border border-on-surface/40" type="button">
+<span class="material-symbols-outlined text-[14px]">more_vert</span>
+</button>
+</div>
+</div>
+<div class="my-1">
+<div class="font-headline-lg-mobile text-headline-lg-mobile text-on-surface leading-none">25</div>
+<div class="font-label-md text-label-md text-on-surface leading-tight mt-0.5 line-clamp-2">Malcolm Cheshire</div>
+</div>
+<div class="flex items-center justify-between gap-1 pt-1">
+<button class="status-btn btn-dns px-2 py-1 rounded font-label-sm text-label-sm uppercase" type="button">DNS</button>
+<button aria-label="Toggle check-in" class="checkin-toggle min-w-[34px] min-h-[34px] rounded-full bg-surface-container-lowest text-on-surface flex items-center justify-center border-2 border-on-surface" type="button"></button>
+</div>
+</article>
+</div>
+</section>
+<!-- 4. Group 2: MASTERS WOMEN 40-49 -->
+<section class="pb-4">
+<div class="flex items-center justify-between mb-2">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-5 rounded bg-tertiary border border-on-surface shrink-0"></span>
+<h2 class="font-headline-sm text-headline-sm uppercase text-on-surface">MASTERS WOMEN 40-49</h2>
+<span class="font-label-md text-label-md text-on-surface bg-surface-container-lowest border border-on-surface px-1.5 py-0.5 rounded">0/5</span>
+</div>
+<button aria-label="Add rider to Masters Women 40-49" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border-2 border-on-surface bg-surface-container-lowest text-on-surface active:bg-surface-container" type="button">
+<span class="material-symbols-outlined text-[20px]">person_add</span>
+</button>
+</div>
+<div class="grid grid-cols-3 gap-2">
+<!-- Tile 1: Bib 31, Noa Friedman, S1, Not checked in -->
+<article class="metallic-tile p-2 flex flex-col justify-between min-h-[126px]" data-rider="31" data-state="out">
+<div class="flex items-start justify-between">
+<span class="font-label-sm text-label-sm bg-surface-container-lowest text-on-surface border border-on-surface px-1.5 py-0.5 rounded">S1</span>
+<div class="flex items-center gap-0.5">
+<button aria-label="Edit bib" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/90 text-on-surface border border-on-surface/40 text-[11px] font-bold" type="button">#</button>
+<button aria-label="Edit name" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/90 text-on-surface border border-on-surface/40" type="button">
+<span class="material-symbols-outlined text-[13px]">edit</span>
+</button>
+<button aria-label="Tile menu" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/90 text-on-surface border border-on-surface/40" type="button">
+<span class="material-symbols-outlined text-[14px]">more_vert</span>
+</button>
+</div>
+</div>
+<div class="my-1">
+<div class="font-headline-lg-mobile text-headline-lg-mobile text-on-surface leading-none">31</div>
+<div class="font-label-md text-label-md text-on-surface leading-tight mt-0.5 line-clamp-2">Noa Friedman</div>
+</div>
+<div class="flex items-center justify-between gap-1 pt-1">
+<button class="status-btn px-2 py-1 rounded border border-on-surface bg-surface-container-lowest text-on-surface font-label-sm text-label-sm" type="button">Status</button>
+<button aria-label="Toggle check-in" class="checkin-toggle min-w-[34px] min-h-[34px] rounded-full bg-surface-container-lowest text-on-surface flex items-center justify-center border-2 border-on-surface" type="button"></button>
+</div>
+</article>
+<!-- Tile 2: Bib 32, Tamar Azulay, S2, Not checked in -->
+<article class="metallic-tile p-2 flex flex-col justify-between min-h-[126px]" data-rider="32" data-state="out">
+<div class="flex items-start justify-between">
+<span class="font-label-sm text-label-sm bg-surface-container-lowest text-on-surface border border-on-surface px-1.5 py-0.5 rounded">S2</span>
+<div class="flex items-center gap-0.5">
+<button aria-label="Edit bib" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/90 text-on-surface border border-on-surface/40 text-[11px] font-bold" type="button">#</button>
+<button aria-label="Edit name" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/90 text-on-surface border border-on-surface/40" type="button">
+<span class="material-symbols-outlined text-[13px]">edit</span>
+</button>
+<button aria-label="Tile menu" class="w-6 h-6 flex items-center justify-center rounded bg-surface-container-lowest/90 text-on-surface border border-on-surface/40" type="button">
+<span class="material-symbols-outlined text-[14px]">more_vert</span>
+</button>
+</div>
+</div>
+<div class="my-1">
+<div class="font-headline-lg-mobile text-headline-lg-mobile text-on-surface leading-none">32</div>
+<div class="font-label-md text-label-md text-on-surface leading-tight mt-0.5 line-clamp-2">Tamar Azulay</div>
+</div>
+<div class="flex items-center justify-between gap-1 pt-1">
+<button class="status-btn px-2 py-1 rounded border border-on-surface bg-surface-container-lowest text-on-surface font-label-sm text-label-sm" type="button">Status</button>
+<button aria-label="Toggle check-in" class="checkin-toggle min-w-[34px] min-h-[34px] rounded-full bg-surface-container-lowest text-on-surface flex items-center justify-center border-2 border-on-surface" type="button"></button>
+</div>
+</article>
+</div>
+</section>
+</div>
+</main>
+</div>
+<script>
+    document.querySelectorAll('.checkin-toggle').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tile = btn.closest('article');
+        const state = tile.getAttribute('data-state');
+        if (state === 'dns') return;
+        if (state === 'in') {
+          tile.setAttribute('data-state', 'out');
+          tile.classList.remove('checked-tile');
+          tile.classList.add('metallic-tile');
+          btn.className = 'checkin-toggle min-w-[34px] min-h-[34px] rounded-full bg-surface-container-lowest text-on-surface flex items-center justify-center border-2 border-on-surface';
+          btn.innerHTML = '';
+        } else {
+          tile.setAttribute('data-state', 'in');
+          tile.classList.remove('metallic-tile');
+          tile.classList.add('checked-tile');
+          btn.className = 'checkin-toggle min-w-[34px] min-h-[34px] rounded-full bg-on-surface text-surface-container-lowest flex items-center justify-center border border-on-surface';
+          btn.innerHTML = '<span class="material-symbols-outlined text-[20px]">check</span>';
+        }
+      });
+    });
+
+    document.getElementById('check-all-btn').addEventListener('click', () => {
+      document.querySelectorAll('article[data-state="out"]').forEach((tile) => {
+        tile.setAttribute('data-state', 'in');
+        tile.classList.remove('metallic-tile');
+        tile.classList.add('checked-tile');
+        const btn = tile.querySelector('.checkin-toggle');
+        btn.className = 'checkin-toggle min-w-[34px] min-h-[34px] rounded-full bg-on-surface text-surface-container-lowest flex items-center justify-center border border-on-surface';
+        btn.innerHTML = '<span class="material-symbols-outlined text-[20px]">check</span>';
+      });
+    });
+  </script>
+</body></html>
