@@ -457,3 +457,16 @@ day with time 00:00, while the polling window reads it as Asia/Jerusalem. On a U
 Israel, the race looks more than 24 h old and polling is closed. Reproduced locally with the clock set to 22:03 UTC
 (22 failed); the same commit passed CI after midnight UTC. Test-only: the window rule is as intended.
 Acceptance: the tests pass at any hour and time zone, without weakening an assertion.
+
+## TASK-023: Three new LIVE card styles (given and approved by the owner 2026-12-06)
+
+**Priority:** High · **Status:** DONE (published as 1.2.1-rc.31; deployment by the Linux agent pending) · **Release:** 1.2.1-rc.31
+
+Approved from the interactive simulator (`docs/ui-redesign/06-extreme-exploration/live-simulator.html`): **GPT 1 Holo Blue
+(`holo`)**, **Stitch Las Vegas Gaming (`vegas`)**, **Stitch Galactic 2200 (`galactic`)**. GPT 2 is NOT included.
+Requirements: keep every existing style (Sunlight, Night, Metallic, Original); add the three to the LIVE Cards Style picker;
+switch during a race without losing state; persist per judge's device; keep the current default; at least four cards per row
+on smartphones; compact LIVE header (at least one row less than rc.30); category colours and every judging indicator kept;
+100% of existing behaviour and race logic; the Training Simulator offers the new styles; no further design approval.
+Acceptance: targeted functional + responsive tests (390 and 430 px), then the release regression, publish a new release and
+write the Linux agent's deployment instructions.

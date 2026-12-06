@@ -14,6 +14,9 @@ const CARD_STYLES = [
   ["night", "Night"],
   ["metallic", "Metallic Plates"],
   ["original", "Original"],
+  ["holo", "Holo Blue"],
+  ["vegas", "Las Vegas Gaming"],
+  ["galactic", "Galactic 2200"],
 ] as const;
 const STYLE_KEY = `${SIM_PREFIX}commissaire.liveCardsStyle.v1`;
 const SKIN_KEY = `${SIM_PREFIX}app-skin`;

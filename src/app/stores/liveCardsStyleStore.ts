@@ -7,7 +7,7 @@ import { useAppearance } from "./appearanceStore";
  * registration, ordering or visibility rule. Until the judge picks one, Modern uses Sunlight and Classic keeps the
  * Original design. An unknown stored value counts as "not picked".
  */
-export const LIVE_CARDS_STYLES = ["sunlight", "night", "metallic", "original"] as const;
+export const LIVE_CARDS_STYLES = ["sunlight", "night", "metallic", "original", "holo", "vegas", "galactic"] as const;
 export type LiveCardsStyle = (typeof LIVE_CARDS_STYLES)[number];
 export const LIVE_CARDS_STYLE_KEY = "commissaire.liveCardsStyle.v1";
 

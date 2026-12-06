@@ -3,6 +3,15 @@
 **Updated:** 2026-12-06 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## 1.2.1-rc.31: three new LIVE card styles (TASK-023), web only
+Owner-approved 2026-12-06 from the LIVE Design Simulator: **Holo Blue** (`holo`), **Las Vegas Gaming** (`vegas`), **Galactic 2200**
+(`galactic`) in the LIVE Cards Style picker (main menu → Preferences, LIVE menu → Race Setup) and the Training Simulator's
+style list. Presentation only (`heat/[heatId]/liveCardsNew.css`, fonts `liveCardsFonts.ts`); same DOM, same race logic; the four
+old styles and the default are unchanged. Light / Dark / Sun = the app's light / dark / contrast theme. Compact header (rows
+tightened, about 50 px less than Sunlight), 4 cards per row on phones (3 below 330 px). Checks: type check, lint (0 errors),
+store unit test, `tests/live-cards-styles.spec.ts` (all 7 styles give the Original's results; 4 per row, no overflow, header
+shorter, at 390 and 430 px, three themes) and `tests/simulator.spec.ts`. Full regression = GitHub CI. See TASK-023.
+
 ## 1.2.1-rc.30: Modern design for screens 06-11, UI redesign closed (TASK-014)
 Published 2026-12-05, waiting for the Linux deploy (rc.29 can be skipped):
 https://github.com/matokvekal/myrace/releases/tag/v1.2.1-rc.30 (commit `7e9b66d`, `main`).

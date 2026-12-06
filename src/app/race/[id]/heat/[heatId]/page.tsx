@@ -42,6 +42,8 @@ import { useLiveCardsStyle } from "@/stores/liveCardsStyleStore";
 import "@fontsource/barlow-condensed/700.css";
 import "@fontsource/barlow-condensed/800.css";
 import "./liveCards.css";
+import "./liveCardsNew.css";
+import "./liveCardsFonts";
 import JokerResolveModal from "./JokerResolveModal";
 import { jokerResolveBlock } from "./jokerResolve";
 import { activeCategories, withoutIgnoredRiders } from "@/utils/ignoredWaves";

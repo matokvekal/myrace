@@ -32,6 +32,14 @@ describe("LIVE Cards style preference", () => {
     expect(await effective()).toBe("metallic");
   });
 
+  it("accepts the three styles added with TASK-023 and keeps them on this device", async () => {
+    for (const style of ["holo", "vegas", "galactic"] as const) {
+      (await load()).useLiveCardsStyleChoice.getState().setStyle(style);
+      expect(localStorage.getItem(LIVE_CARDS_STYLE_KEY)).toContain(style);
+      expect(await effective()).toBe(style);
+    }
+  });
+
   it("treats an unknown stored value as not chosen", async () => {
     localStorage.setItem(LIVE_CARDS_STYLE_KEY, JSON.stringify({ state: { style: "neon" }, version: 0 }));
     expect(await effective()).toBe("original");

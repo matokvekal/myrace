@@ -346,6 +346,12 @@ still open).
   before the wave starts; race over = details at once. Tests wait for `rider-modal`, not for the note.
 - Tests: `tests/live-cards-styles.spec.ts` (same results in all four styles), `heat/[heatId]/__tests__/liveRedesign.test.tsx`.
 
+### LIVE styles Holo Blue / Las Vegas Gaming / Galactic 2200 (1.2.1-rc.31, TASK-023)
+- Ids `holo` | `vegas` | `galactic` in `liveCardsStyleStore`; picker + Training Simulator list them. CSS only:
+  `heat/[heatId]/liveCardsNew.css` (reuses liveCards.css `--lc-*` tokens; themes light/dark/contrast; compact header; 4 per
+  row). Fonts hosted via `liveCardsFonts.ts`. Reference: `docs/ui-redesign/06-extreme-exploration/live-simulator.html`.
+  Their rules need the tripled `[data-cards-style]` to beat liveCards.css. Test: `tests/live-cards-styles.spec.ts`.
+
 ### Joker button (heat page) — unidentified-rider taps
 - The button sits in the LIVE toolbar (`unknown-rider-btn`); `useJokerMode` is a shared store, so the LIVE menu toggle
   applies at once.

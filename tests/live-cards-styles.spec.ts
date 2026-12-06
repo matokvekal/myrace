@@ -6,7 +6,7 @@ import { openLiveDemo, racingCard as card, finishedCard, tapWithSettle as tap, a
  * outcome (lap counts, board order, log, undo, statuses, wave summary) must equal the Original's.
  */
 
-const STYLES = ["original", "sunlight", "night", "metallic"] as const;
+const STYLES = ["original", "sunlight", "night", "metallic", "holo", "vegas", "galactic"] as const;
 type Style = (typeof STYLES)[number];
 const KEY = "commissaire.liveCardsStyle.v1";
 
@@ -158,7 +158,7 @@ test.describe("LIVE Cards styles", () => {
     const liveUrl = page.url();
 
     // From the LIVE menu, without leaving the race.
-    for (const style of ["night", "metallic", "sunlight"]) {
+    for (const style of ["night", "holo", "vegas", "galactic", "metallic", "sunlight"]) {
       await page.getByTestId("race-menu-btn").click();
       const option = page.getByTestId(`cards-style-${style}`);
       if (!(await option.isVisible())) await page.getByTestId("race-nav-setup-settings").click();
@@ -182,4 +182,43 @@ test.describe("LIVE Cards styles", () => {
     await expect(html).toHaveAttribute("data-live-style", "original");
     await expect.poll(() => done(page, bib)).toBe(before + 1);
   });
+
+  // Holo Blue, Las Vegas Gaming, Galactic 2200 (TASK-023): at least four cards per row on a phone, no sideways scroll,
+  // a header shorter than the Sunlight one, in the light, dark and contrast themes.
+  for (const [width, height] of [[390, 844], [430, 932]] as const) {
+    test(`new styles: four cards per row, compact header, no overflow at ${width} px`, async ({ browser }) => {
+      test.setTimeout(180_000);
+      const measure = async (style: Style, theme: string) => {
+        const context = await browser.newContext({ viewport: { width, height }, hasTouch: true });
+        await context.addInitScript(
+          ([key, value, theme]) => { localStorage.setItem(key, value); localStorage.setItem("app-theme", theme); },
+          [KEY, JSON.stringify({ state: { style }, version: 0 }), theme],
+        );
+        const page = await context.newPage();
+        await openLiveDemo(page);
+        const m = await page.evaluate(() => {
+          const cards = [...document.querySelectorAll<HTMLElement>('[data-part="card"]')];
+          const first = cards[0].getBoundingClientRect();
+          const grid = document.querySelector<HTMLElement>('[data-part="grid"]')!.getBoundingClientRect();
+          return {
+            perRow: cards.filter((c) => Math.abs(c.getBoundingClientRect().top - first.top) < 3).length,
+            width: first.width, height: first.height, gridTop: grid.top,
+            overflow: document.documentElement.scrollWidth > innerWidth,
+          };
+        });
+        await context.close();
+        return m;
+      };
+      const sunlight = await measure("sunlight", "light");
+      for (const style of ["holo", "vegas", "galactic"] as const) {
+        for (const theme of ["light", "dark", "contrast"]) {
+          const m = await measure(style, theme);
+          expect(m.perRow, `${style} ${theme}`).toBeGreaterThanOrEqual(4);
+          expect(m.overflow, `${style} ${theme}`).toBe(false);
+          expect(m.width, `${style} ${theme}`).toBeLessThan(m.height * 1.25);
+          expect(m.gridTop, `${style} ${theme} header`).toBeLessThanOrEqual(sunlight.gridTop - 40);
+        }
+      }
+    });
+  }
 });

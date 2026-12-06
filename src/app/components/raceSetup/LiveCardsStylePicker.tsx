@@ -7,6 +7,9 @@ export const CARDS_STYLE_OPTIONS: Record<LiveCardsStyle, { label: string; bg: st
   night: { label: "Night", bg: "#111111", accent: "#ffd600" },
   metallic: { label: "Metallic Plates", bg: "#d5dbe3", accent: "#12294a" },
   original: { label: "Original", bg: "#4a8ee7", accent: "#10151f" },
+  holo: { label: "Holo Blue", bg: "#0b1d3d", accent: "#1fb6ff" },
+  vegas: { label: "Las Vegas Gaming", bg: "#14121c", accent: "#d4af37" },
+  galactic: { label: "Galactic 2200", bg: "#03050A", accent: "#00f0ff" },
 };
 
 export function useCardsStyleLabel() {
