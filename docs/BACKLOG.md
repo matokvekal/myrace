@@ -447,3 +447,13 @@ release completed screens incrementally.
 
 **TASK-014 closed (2026-12-05, 1.2.1-rc.30):** screens 06-11 done through the shared Modern design layer. The owner's
 consolidated review feedback becomes new tasks.
+
+## TASK-022: Spectator tests fail in CI between 22:00 and 24:00 UTC (found 2026-12-05)
+
+**Priority:** Low · **Status:** PENDING
+
+22 tests in `share/__tests__/{liveMotion,publicRace2,spectatorPage}.test.tsx` build the race date from the machine's local
+day with time 00:00, while the polling window reads it as Asia/Jerusalem. On a UTC machine, once it is the next day in
+Israel, the race looks more than 24 h old and polling is closed. Reproduced locally with the clock set to 22:03 UTC
+(22 failed); the same commit passed CI after midnight UTC. Test-only: the window rule is as intended.
+Acceptance: the tests pass at any hour and time zone, without weakening an assertion.

@@ -1,16 +1,19 @@
 # Commissaire — Current State (resume here)
 
-**Updated:** 2026-12-05 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
+**Updated:** 2026-12-06 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
 ## 1.2.1-rc.30: Modern design for screens 06-11, UI redesign closed (TASK-014)
+Published 2026-12-05, waiting for the Linux deploy (rc.29 can be skipped):
+https://github.com/matokvekal/myrace/releases/tag/v1.2.1-rc.30 (commit `7e9b66d`, `main`).
+CI passed on a rerun; the first unit-test job failed on the clock, not the release (TASK-022).
 Web only; API unchanged (`05b9ae04d685`). One Modern design layer (CLAUDE.md, "Modern design layer"): BOARD, RESULTS
 and standings, public spectator, race setup, account and invitations, landing and legal, app-wide windows. Classic,
 LIVE, Race TV and Broadcast Studio unchanged. Includes the Training Simulator.
 **Owner reviews all screens after deployment and gives one consolidated list of feedback.**
 Not checked by screenshot: Team page, trial pages, import wizard steps, photo import, finish-race and merge windows,
 audit log, update/install prompts. They carry the same generated rules. Not tried on real phones.
-Open, separate from the redesign: TASK-017 (finish is not atomic), TASK-018 / TASK-020 (intermittent tests).
+Open, separate from the redesign: TASK-017 (finish is not atomic), TASK-018 / TASK-020 (intermittent tests), TASK-022.
 
 ## 1.2.1-rc.29: START layouts (TASK-012), web only
 Three Modern START layouts, theme kept after reload, Training Simulator unchanged in scope and included.
