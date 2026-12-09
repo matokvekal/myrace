@@ -506,6 +506,10 @@ still open).
   `src/app/assets/icons/logo.png`, favicon.ico, pwa-192/512, pwa-maskable-512, apple-touch-icon
   (square = padded with the logo's own black, never cropped/stretched). Old files: `public/logo-backup/`.
   Shown as a rounded tile in light and dark. SW `CACHE_VERSION` bumped to v4 so installed PWAs update.
+- Logo since 2026-12-09: the Race TV **Shields (04)** podium, `src/app/assets/tv/logo-shields.svg` on `#0b0f14`,
+  rendered into the same files: in-app `logo.png` (both copies) and favicon.ico 16/32/48 are TRANSPARENT; the
+  install icons (pwa-192/512, maskable at 60% for the safe zone, apple-touch) stay on `#0b0f14` (iOS/Android need
+  an opaque icon). Previous (0.3) files: `public/logo-backup/0.3/`. SW `CACHE_VERSION` v6.
 - My Races: `AccountSync` syncs silently (renders only on error, with Retry); `SharedRacesSection`
   is no longer shown (sync downloads every account race anyway).
 - Live Cards | Keypad switch = real tabs (`role="tab"`, underline on the active one).

@@ -1,7 +1,15 @@
 # Commissaire — Current State (resume here)
 
-**Updated:** 2026-12-06 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
+**Updated:** 2026-12-09 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
+
+## 1.2.1-rc.33: "No Bib" (was Joker) + podium logo everywhere, web only
+**No Bib:** every visible "Joker" text is now "No Bib" (Live toolbar button NO BIB, strip "No Bib (n)", card "? No Bib", resolve window
+"No Bib #n", toast, Race Setup checkbox; Hebrew ״ללא מספר״). Code names and storage keys (`commissaire.joker*`) unchanged, so saved taps
+survive. **Logo:** the Race TV Shields (04) podium replaces the 0.3 logo in every app icon (in-app logo + favicon transparent; install icons
+on `#0b0f14`); old files in `public/logo-backup/0.3/`; SW `CACHE_VERSION` v6. Also fixed: `tsconfig.test.json` lacked `@/share/*`
+(rc.32 typecheck failed on `boardStyleStore.test.ts`). Checks: typecheck, `tests/joker.spec.ts`, `unknownRider.test.tsx`,
+`serviceWorker.test.ts`, landing page screenshot.
 
 ## 1.2.1-rc.32: Holo / Vegas / Galactic on BOARD and Race TV (TASK-024), web only
 Four circular ~32 px icons (owner's artwork in `assets/designIcons`, `components/design/DesignIconPicker`): Current, Holo Blue, Las Vegas

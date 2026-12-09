@@ -51,7 +51,7 @@ const JokerResolveModal: React.FC<Props> = ({ joker, riders, onSave, onDelete, o
     <div className={styles.overlay} onClick={onClose}>
       <div data-lv="sheet" className={styles.modal} onClick={(e) => e.stopPropagation()}>
         <div data-lv="head" className={styles.header}>
-          <div data-lv="title" className={styles.title}>Joker #{joker.sequence}</div>
+          <div data-lv="title" className={styles.title}>No Bib #{joker.sequence}</div>
           <button data-lv="btn" className={styles.closeBtn} onClick={onClose}>✕</button>
         </div>
 

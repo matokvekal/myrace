@@ -14,7 +14,8 @@
       "@/helpers/*": ["src/app/stores/indexDb/*"],
       "@/hooks/*": ["src/app/hooks/*"],
       "@/test/*": ["src/app/test/*"],
-      "@/race/*": ["src/app/race/*"]
+      "@/race/*": ["src/app/race/*"],
+      "@/share/*": ["src/app/share/*"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "vitest.config.ts", "src/vite-env.d.ts"],

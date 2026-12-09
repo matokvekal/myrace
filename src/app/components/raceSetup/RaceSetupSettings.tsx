@@ -70,10 +70,10 @@ export default function RaceSetupSettings() {
           can't identify fast enough, resolved to a bib later */}
       <div className={styles.settingRow}>
         <label className={styles.settingLabel} htmlFor={`${id}-joker`}>
-          {t("prefs.joker", "Joker button")}
+          {t("prefs.joker", "No Bib button")}
         </label>
-        <InfoTip label={t("prefs.aboutJoker", "About the Joker button")}>
-          {t("prefs.jokerInfo", "Shows a Joker button on the live wave screen. Tap it to stamp a rider's arrival time instantly when you can't read their bib in time — assign the bib afterward.")}
+        <InfoTip label={t("prefs.aboutJoker", "About the No Bib button")}>
+          {t("prefs.jokerInfo", "Shows a No Bib button on the live wave screen. Tap it to stamp a rider's arrival time instantly when you can't read their bib in time — assign the bib afterward.")}
         </InfoTip>
         <input
           id={`${id}-joker`}
@@ -81,7 +81,7 @@ export default function RaceSetupSettings() {
           className={styles.switch}
           checked={jokerEnabled}
           onChange={toggleJokerEnabled}
-          aria-label={t("prefs.jokerAria", "Show Joker button on the live wave screen")}
+          aria-label={t("prefs.jokerAria", "Show No Bib button on the live wave screen")}
         />
       </div>
       {/* Board hold — stops the live board reshuffling under the

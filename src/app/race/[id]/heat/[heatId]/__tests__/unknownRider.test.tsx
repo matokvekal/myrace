@@ -11,9 +11,9 @@ const rider = (over: Record<string, unknown> = {}) =>
   ({ bibNumber: 42, timeArrive: null, raceStatus: "running", totalLaps: 5, lapsCounter: 1, ...over }) as Parameters<typeof jokerResolveBlock>[0];
 
 describe("Unknown Rider passage card", () => {
-  it("reads '? Unknown Rider' with the original passage time (HH:mm), keeping the full timestamp", () => {
+  it("reads '? No Bib' with the original passage time (HH:mm), keeping the full timestamp", () => {
     render(<JokerCard joker={{ id: "j1", sequence: 3, capturedAt: at }} onClick={() => {}} />);
-    expect(screen.getByText("? Unknown Rider")).toBeInTheDocument();
+    expect(screen.getByText("? No Bib")).toBeInTheDocument();
     const time = screen.getByText(/^\d{2}:\d{2}$/);
     expect(time.tagName).toBe("TIME");
     expect(time).toHaveAttribute("dateTime", at);

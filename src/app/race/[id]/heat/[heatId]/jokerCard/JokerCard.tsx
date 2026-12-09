@@ -28,10 +28,10 @@ const JokerCard: React.FC<Props> = ({ joker, onClick }) => {
       data-part="card-joker"
       className={styles.joker}
       onClick={onClick}
-      title="Unknown Rider: tap to assign the bib (the original passage time is kept)"
+      title="No Bib: tap to assign the bib (the original passage time is kept)"
     >
       <Bike className={styles.bikeIcon} aria-hidden="true" />
-      <div className={styles.unknown}>? Unknown Rider</div>
+      <div className={styles.unknown}>? No Bib</div>
       <div className={styles.sequence}>
         #{joker.sequence} · <time dateTime={joker.capturedAt}>{passedAt}</time>
       </div>

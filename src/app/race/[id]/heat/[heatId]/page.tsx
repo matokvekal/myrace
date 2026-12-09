@@ -679,7 +679,7 @@ const Heat: React.FC = () => {
     }
     recordLap(candidate, "click", new Date(joker.capturedAt));
     removeJoker(joker.id);
-    toast.success(`Joker #${joker.sequence} → Bib ${bibNumber}`);
+    toast.success(`No Bib #${joker.sequence} → Bib ${bibNumber}`);
     return true;
   };
 
@@ -1323,12 +1323,12 @@ const Heat: React.FC = () => {
                     className={styles.toolJoker}
                     onClick={jokerReady ? addJoker : undefined}
                     disabled={!jokerReady}
-                    aria-label="Unknown Rider"
-                    title={jokerReady ? "Joker: unknown rider crossing now" : "Joker: available once riders are racing in this wave"}
+                    aria-label="No Bib"
+                    title={jokerReady ? "No Bib: a rider is crossing now, bib not read" : "No Bib: available once riders are racing in this wave"}
                     data-testid="unknown-rider-btn"
                   >
                     <Bike size={18} aria-hidden="true" />
-                    JOKER
+                    NO BIB
                     {jokers.length > 0 && <span className={styles.jokerBadge}>{jokers.length}</span>}
                   </button>
                 )}
@@ -1488,7 +1488,7 @@ const Heat: React.FC = () => {
 
             {jokerEnabled && jokers.length > 0 && (
               <>
-                <div data-lv="section" className={styles.finishers}>🃏 Unresolved ({jokers.length})</div>
+                <div data-lv="section" className={styles.finishers}>No Bib ({jokers.length})</div>
                 <div className={styles.riderGrid} data-part="grid">
                   {jokers.map((joker) => (
                     <JokerCard
