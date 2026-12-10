@@ -27,6 +27,9 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-019 | Second judge's offline GO leaves a "not applied: locked" entry for the saved wave | LOW | PENDING |
 | TASK-020 | Intermittent unit test `rejectedActions` (send timer under load) | MEDIUM | PENDING |
 | TASK-021 | Button style (skin) may be lost after a reload outside My Races | LOW | PENDING |
+| TASK-025 | Phone in landscape gets the touch-tablet zoom: LIVE overflows and scrolls | MEDIUM | PENDING |
+| TASK-026 | "Install Commissaire" banner covers the bottom keypad row on LIVE (browser tab) | MEDIUM | PENDING |
+| TASK-027 | Results Management: Chief Commissaire corrections audit (laps, lap times, penalties, re-ranking) | HIGH | PENDING |
 
 ---
 
@@ -481,3 +484,41 @@ CSS, fonts, materials, gradients and tokens; adapt for large screens and landsca
 TOP 3, TOP 5, automatic rotation, ticker and advertising; readable from a distance; no business-logic or race-calculation change;
 no needless animation or performance cost. Deliverable now: an interactive preview with simulated race data and a dropdown to
 switch designs. Do not deploy before the owner's visual approval.
+
+## TASK-025: Phone in landscape gets the touch-tablet zoom on LIVE (found 2026-12-10, rc.34 check)
+
+**Priority:** Medium · **Status:** PENDING (existing behaviour, not caused by rc.34)
+
+`globals.css` zooms `body` by `--tablet-zoom` (1.75) for `(min-width: 700px) and (pointer: coarse)`. A phone turned to
+landscape (e.g. 915×360 CSS px) matches, so LIVE (`100dvh`, which ignores zoom) becomes 630 px tall in a 360 px window: the page
+scrolls and the bottom controls go below the screen. Reproduced identically with the pre-rc.34 `100vh` CSS.
+Acceptance: on a phone in landscape LIVE fits the window with no page scroll; real tablets keep their zoom; add the landscape case
+to `tests/live-viewport.spec.ts`.
+
+## TASK-026: "Install Commissaire" banner covers the keypad's bottom row (found 2026-12-10, rc.34 check)
+
+**Priority:** Medium · **Status:** PENDING (existing behaviour)
+
+In a mobile browser tab (not the installed app) the PWA install banner floats over the bottom of LIVE and hides the keypad's last
+row (and the last card row) until it is dismissed. Acceptance: the banner never covers LIVE recording controls (e.g. not shown on
+LIVE, or LIVE leaves room for it); dismissing still works; no change in the installed app.
+
+## TASK-027: Results Management — Chief Commissaire corrections audit (given 2026-12-10)
+
+**Priority:** High · **Status:** PENDING
+
+Review the existing implementation and verify that the Chief Commissaire can correct race results before final approval.
+Required capabilities:
+- Remove an incorrectly registered lap.
+- Correct the timestamp of a lap.
+- Apply a penalty, including relegation in ranking.
+- Automatically recalculate lap counts, times, category rankings and overall rankings where applicable.
+- Ensure all affected riders' positions are recalculated correctly.
+- Ensure corrections are reflected in RESULTS, LIVE and TV where applicable.
+- Verify permissions and correction history.
+- Verify that corrections comply with the existing race rules and approval workflow.
+
+Constraints: first review what is already implemented; reuse the existing rules engine and correction mechanisms; do not break
+existing functionality, calculations or UI; no screen redesign or unnecessary changes; verify backward compatibility with
+existing races; add regression tests for any missing or incorrect behaviour. Report missing functionality, architectural
+problems, unclear penalty rules or potential regressions to the owner BEFORE making changes. No publish or deploy without approval.

@@ -9,7 +9,10 @@
     radial-gradient(700px 420px at -10% 35%, rgba(124, 232, 60, 0.16), transparent 60%),
     radial-gradient(800px 500px at 50% 110%, rgba(255, 166, 61, 0.13), transparent 60%),
     linear-gradient(180deg, #eef5fd 0%, #dfeaf7 100%);
+  /* 100vh = the viewport with the browser bar HIDDEN, so in a mobile browser tab the
+     bottom of Live sat behind the bar. dvh = the visible area; 100vh stays as fallback. */
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 

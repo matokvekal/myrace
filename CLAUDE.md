@@ -260,6 +260,10 @@ still open).
   titled "Live Settings") and the heat page must pick up the change without a
   remount.
 
+### LIVE height (1.2.1-rc.34)
+- The LIVE container is `height: 100vh; height: 100dvh` (`heat.module.css`): dvh = the visible area, so a mobile
+  browser tab's address bar never covers LIVE. Keep the fallback pair. Test: `tests/live-viewport.spec.ts`.
+
 ### Live screen readability, filter, Recap (2026-11-04)
 - Rider cards pick their ink from the category colour (`data-ink` dark/light in
   `RacingRider`, WCAG crossover 0.179, not 0.5). Contrast is typography only —

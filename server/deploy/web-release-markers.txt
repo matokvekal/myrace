@@ -97,3 +97,5 @@ start-layout-option-
 commissaire.startLayout.v1
 data-design
 No Bib #
+# LIVE fits the visible mobile viewport (1.2.1-rc.34)
+dfeaf7);height:100vh;height:100dvh;overflow:hidden}

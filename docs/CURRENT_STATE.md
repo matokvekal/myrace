@@ -1,7 +1,16 @@
 # Commissaire — Current State (resume here)
 
-**Updated:** 2026-12-09 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
+**Updated:** 2026-12-10 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
+
+## 1.2.1-rc.34: LIVE fits the visible mobile viewport, web-only hotfix
+Owner report: on a phone, the browser's bottom address bar covered part of LIVE. Root cause: no app regression (manifest,
+service worker, navigation and LIVE layout unchanged); LIVE was open in a browser TAB, where the container's `100vh` (= the
+viewport with the bar hidden) put the bottom of LIVE behind the bar. Fix: `height: 100dvh` with `100vh` fallback on the LIVE
+container (`heat/[heatId]/heat.module.css`), nothing else. The installed app shows no address bar at all. Regression test
+`tests/live-viewport.spec.ts` (browser-tab and installed-app heights, Cards + Keypad, requires the dvh rule). Existing issues
+found, not fixed: TASK-025 (landscape phone gets the tablet zoom), TASK-026 (install banner covers the keypad's bottom row).
+Next on owner request: TASK-027 Results Management audit (review first, report before changes).
 
 ## 1.2.1-rc.33: "No Bib" (was Joker) + podium logo everywhere, web only
 **No Bib:** every visible "Joker" text is now "No Bib" (Live toolbar button NO BIB, strip "No Bib (n)", card "? No Bib", resolve window
