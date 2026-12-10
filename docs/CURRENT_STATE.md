@@ -1,0 +1,176 @@
+# Commissaire — Current State (resume here)
+
+**Updated:** 2026-12-10 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
+`docs/BACKLOG.md` (tasks)
+
+## 1.2.1-rc.34: LIVE fits the visible mobile viewport, web-only hotfix
+Owner report: on a phone, the browser's bottom address bar covered part of LIVE. Root cause: no app regression (manifest,
+service worker, navigation and LIVE layout unchanged); LIVE was open in a browser TAB, where the container's `100vh` (= the
+viewport with the bar hidden) put the bottom of LIVE behind the bar. Fix: `height: 100dvh` with `100vh` fallback on the LIVE
+container (`heat/[heatId]/heat.module.css`), nothing else. The installed app shows no address bar at all. Regression test
+`tests/live-viewport.spec.ts` (browser-tab and installed-app heights, Cards + Keypad, requires the dvh rule). Existing issues
+found, not fixed: TASK-025 (landscape phone gets the tablet zoom), TASK-026 (install banner covers the keypad's bottom row).
+Next on owner request: TASK-027 Results Management audit (review first, report before changes).
+
+## 1.2.1-rc.33: "No Bib" (was Joker) + podium logo everywhere, web only
+**No Bib:** every visible "Joker" text is now "No Bib" (Live toolbar button NO BIB, strip "No Bib (n)", card "? No Bib", resolve window
+"No Bib #n", toast, Race Setup checkbox; Hebrew ״ללא מספר״). Code names and storage keys (`commissaire.joker*`) unchanged, so saved taps
+survive. **Logo:** the Race TV Shields (04) podium replaces the 0.3 logo in every app icon (in-app logo + favicon transparent; install icons
+on `#0b0f14`); old files in `public/logo-backup/0.3/`; SW `CACHE_VERSION` v6. Also fixed: `tsconfig.test.json` lacked `@/share/*`
+(rc.32 typecheck failed on `boardStyleStore.test.ts`). Checks: typecheck, `tests/joker.spec.ts`, `unknownRider.test.tsx`,
+`serviceWorker.test.ts`, landing page screenshot.
+
+## 1.2.1-rc.32: Holo / Vegas / Galactic on BOARD and Race TV (TASK-024), web only
+Four circular ~32 px icons (owner's artwork in `assets/designIcons`, `components/design/DesignIconPicker`): Current, Holo Blue, Las Vegas
+Gaming, Galactic 2200. **Race TV:** icons sit right after AUTO in the controls bar; `TvSettings.design` (link `design=` wins, then
+`commissaire.tvSettings.v1`, default current) sets `<html data-tv-design>`; CSS `share/broadcast/tvDesigns.css` swaps the shared `--tv-*`
+tokens (both layouts) and adds materials to Modern. Independent of AUTO, layout and colour theme; Outdoor theme keeps white/black.
+**BOARD:** `stores/boardStyleStore` (`commissaire.boardStyle.v1`, per device, default current), icons in the BOARD toolbar,
+`raceMode/boardDesigns.css` keyed on `data-board-style` / `data-part`. Presentation only; right profile column, partner strip and ticker
+untouched (no new profile/ad features). Checks: typecheck, lint, `boardStyleStore.test.ts`, `LiveBoard.test.tsx`,
+`tests/design-icons.spec.ts` (TV Classic+Modern switching, AUTO stays pressed, survives reload); TV screenshots reviewed. BOARD visuals
+not browser-tested beyond the existing unit tests.
+
+## 1.2.1-rc.31: three new LIVE card styles (TASK-023), web only
+Owner-approved 2026-12-06 from the LIVE Design Simulator: **Holo Blue** (`holo`), **Las Vegas Gaming** (`vegas`), **Galactic 2200**
+(`galactic`) in the LIVE Cards Style picker (main menu → Preferences, LIVE menu → Race Setup) and the Training Simulator's
+style list. Presentation only (`heat/[heatId]/liveCardsNew.css`, fonts `liveCardsFonts.ts`); same DOM, same race logic; the four
+old styles and the default are unchanged. Light / Dark / Sun = the app's light / dark / contrast theme. Compact header (rows
+tightened, about 50 px less than Sunlight), 4 cards per row on phones (3 below 330 px). Checks: type check, lint (0 errors),
+store unit test, `tests/live-cards-styles.spec.ts` (all 7 styles give the Original's results; 4 per row, no overflow, header
+shorter, at 390 and 430 px, three themes) and `tests/simulator.spec.ts`. Full regression = GitHub CI. See TASK-023.
+
+## 1.2.1-rc.30: Modern design for screens 06-11, UI redesign closed (TASK-014)
+Published 2026-12-05, waiting for the Linux deploy (rc.29 can be skipped):
+https://github.com/matokvekal/myrace/releases/tag/v1.2.1-rc.30 (commit `7e9b66d`, `main`).
+CI passed on a rerun; the first unit-test job failed on the clock, not the release (TASK-022).
+Web only; API unchanged (`05b9ae04d685`). One Modern design layer (CLAUDE.md, "Modern design layer"): BOARD, RESULTS
+and standings, public spectator, race setup, account and invitations, landing and legal, app-wide windows. Classic,
+LIVE, Race TV and Broadcast Studio unchanged. Includes the Training Simulator.
+**Owner reviews all screens after deployment and gives one consolidated list of feedback.**
+Not checked by screenshot: Team page, trial pages, import wizard steps, photo import, finish-race and merge windows,
+audit log, update/install prompts. They carry the same generated rules. Not tried on real phones.
+Open, separate from the redesign: TASK-017 (finish is not atomic), TASK-018 / TASK-020 (intermittent tests), TASK-022.
+
+## 1.2.1-rc.29: START layouts (TASK-012), web only
+Three Modern START layouts, theme kept after reload, Training Simulator unchanged in scope and included.
+Checks: type check, lint (0 errors), unit 1227/1228 (TASK-020 flaky, passes alone), browser 136 + 25 guest, 14 skipped
+(need a real server). Under full CPU load several browser tests timed out and passed on one rerun.
+**Next:** TASK-014, screens 06-11 with one shared Modern design layer; the owner reviews all screens afterwards.
+
+## 1.2.1-rc.27: Training Simulator (2026-12-05)
+Owner approved the Simulator (TASK-010, `docs/training-simulator.md`); released as rc.27, web only (API stays
+`05b9ae04d685`). rc.26 is live in production (front page identical to the release archive); its two-device sync check
+has not been reported.
+
+## Now: 1.2.1-rc.28 published (GO is saved in one step, TASK-016), waiting for the Linux deploy
+https://github.com/matokvekal/myrace/releases/tag/v1.2.1-rc.28, commit `5f420ad`, web only; deploy and check steps are
+in the release notes. Before release: type check, lint, 1228 unit tests, 137 browser tests (14 need a real server).
+**Next (owner approved, no per-screen approval):** TASK-012 (START layouts A, B, C; A default for Modern; Classic
+unchanged; mockups `docs/ui-redesign/04-start/preview.html`), then TASK-014 screens 06-11 and the full UI inventory.
+
+## Now: 1.2.1-rc.26 published (web only); waiting for the Linux deployment and production verification
+- Release: https://github.com/matokvekal/myrace/releases/tag/v1.2.1-rc.26 (commit `e8bc9f4`, `main`). Deploy steps are in its notes.
+- **Contents:** Check-In (Bib Plates | Bib Grid), empty Schedule, LIVE redesign (TASK-008), and the never-published
+  rc.25 Race TV work (TASK-013: sports priority, TOP 3 FINISHERS, BIB plates). API unchanged (`05b9ae0`).
+- Relay (TASK-011) and Plugin SDK (TASK-009) are separate PENDING tasks.
+- Deployment is the Linux agent's; this machine deploys nothing. Release notes carry the instructions.
+- The `race-pwa-studio` worktree still holds its own copy of the rc.25 work, uncommitted. It is now in `main`; that
+  worktree must take `main` before any further Race TV change (its `version.json` says rc.25: do not publish that).
+
+### Not verified for rc.26
+- **End-to-end synchronization against a real API** (multi-device specs): Docker Desktop did not start on this machine.
+  Sync, shared-rules and server code are unchanged since rc.24; covered by unit tests only.
+- Real phones, sunlight, one-handed use, microphone on a device, a real TV.
+- Known, pre-existing: keypad bottom row is cut off on a phone held sideways (844×390), same in rc.24; race screens
+  never opened online are not available offline.
+- Careful: `.env.development.local` points `npm run dev` at the **real cloud** API. Preview and test with
+  `VITE_SERVER_URL=` and `DEV_API_PROXY=` empty.
+- TASK-002: PENDING until the inventory review ends: `docs/tmp/TMP_cleanup-inventory.md`.
+
+The sections below describe earlier releases (the latest released build is newer than they say; see
+`src/app/version.json`).
+
+## Broadcast Studio MVP — release 1.2.1-rc.22 (web + API, migration 018), 2026-12-04
+Approved by the owner and released; **deployment is the Linux agent's**. Off by default and permission-based.
+Progress and open issues: `docs/broadcast-studio/PROGRESS.md`; setup, backup and rollback: `docs/server/deployment.md`.
+
+**Updated:** 2026-11-09 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes)
+
+## V1.0 — FINAL RELEASE (feature freeze, 2026-11-09)
+| Item | Value |
+|---|---|
+| App version | **1.0.0** (`src/app/version.json`) |
+| Branch / tag | `feature/trial-access` (based on 0.3.6 `ba62014`), tag **`v1.0`** — not merged into `main` |
+| Scope | everything in 0.3.6 + **Keyboard Layouts** (10 layouts, Settings → KEYBOARD preview, per-device choice, Original A1 unchanged) + **Quick Trial Access** (migration **014**) + Cards / Keypad segmented control (CSS only) |
+| Migrations | 013 `category-approvals` (0.3.5) and **014 `trial-access`** — additive, apply in order |
+| Production env | `TRIAL_ACCESS_ENABLED=true`; `TRIAL_LINK_ISSUERS` defaults to `mictavim@gmail.com` (must be a VERIFIED email on that account) |
+| Deployment | Linux production agent only (AGENTS.md §6). Never from Windows. |
+
+**After V1.0:** Version 1 is frozen — bug fixes and user-feedback improvements only; enhancements go to the V1.1 backlog
+(`docs/v2/DEVLOG.md`). Known V1.1 candidates from the release QA: owner can PATCH a trial judge to admin
+(members route doesn't refuse it); client issuer check is a constant (`TrialLinks.tsx`) — keep it in step with
+`TRIAL_LINK_ISSUERS`; KeyboardStudio texts not translated to Hebrew; a device already in a trial ignores a link to
+another race; a person can get a new trial from the same link while uses remain (bounded by maxUses / link expiry).
+
+---
+
+## 1. Version, branch, commit, release
+| Item | Value |
+|---|---|
+| App version | **0.2.0** (`src/app/version.json`) |
+| Branch | `feature/v0.2-phase1` (pushed to `origin`; **not merged into `main`**) |
+| Release commit | `047e47a5a5aa` ("Release 0.2.0 …"); later commits on the branch are docs only |
+| GitHub release | `release-047e47a` — server + web archives + `SHA256SUMS` + install notes (incl. DB backup + migrations 011/012) |
+| Production | **NOT deployed.** On 2026-11-07 `https://commissaire.us/api/v1/health` reported release `eeebf7e` (0.1.15 API; client 0.1.17). Deployment must be done by the Linux production agent from the release (this machine has no production access, and the project rule forbids deploying from it). |
+
+## 2. Implemented in 0.2 (all on the branch)
+- **Judges on one race (Phase 1):** per-race switch "Judges can record in this race" (`races.memberWrites`, owner only, default OFF); roles admin / start / counter / check-in / **results** / viewer with wave/category scope; invitations by link/QR (and email for verified emails); accept/decline/revoke; only the CURRENT owner can grant admin or Team-write overrides (incl. via invitation accept).
+- **Original creator** (`races.createdByUserId`, immutable): only the creator soft-deletes a race, even after ownership transfer; others only hide it.
+- **Audit:** all race changes in `race_events`; owner/admin operations as server-written `RaceAdmin` entries (publish, transfer, delete/hide, join code, invitations, member-writes) in the same transaction; org events in `audit_logs`.
+- **Laps:** first write wins per rider + lap (a later report within the race's minimum lap time → not applied, reason `duplicate`, kept in the log); Results-judge corrections (lap count, DNF/DSQ/DNS, clear) with **Undo** as a new audited event (stale undo refused, reason `stale`); ranking after an upward correction = corrected count + last ACTUAL crossing (no invented times).
+- **Sync/offline:** outbox in IndexedDB; refused actions KEPT for review ("N not applied" sheet, Dismiss only by the user); `duplicate` treated as resolved; LIVE **Sync** button (flush → authoritative snapshot, queue kept); one writer per race on the device (change sets and reloads never interleave); older snapshots never applied; concurrent-tap fix (positions from the live store).
+- **Organizations backend** (no UI): accounts (personal + organization), members, judge-pool invitations, org races, `audit_logs`. Org creation = pending; admin rights granted in the DB only.
+- **UI:** Team panel (judging switch, roles, link/QR with per-link roles, picker resets, email-verification hint), Results correction panel, Sync button, Info sharing behind an icon (modal).
+- **Test infra:** isolated Docker PostgreSQL for DB tests (`cd server && npm run test:db`); full local stack for multi-browser E2E (`npm --prefix server run e2e:stack`, `--stop`).
+
+## 3. Architecture and important files
+| Area | Files |
+|---|---|
+| Shared rules (server + app) | `src/shared/race/{roles,access,actions,engine,state}.ts` |
+| Server authorization | `server/src/races/access.ts` (`loadMembership`, `phaseAccess`, `isCreatorOf`) |
+| Server actions (only write path) | `server/src/races/actions.ts` (`processActions`, `isDuplicateLap`, `checkUndoTarget`) |
+| Server audit | `server/src/races/audit.ts` (`logServerEvent`), `server/src/accounts/accounts.ts` (`logAudit`) |
+| Members / invitations | `server/src/members/routes.ts` |
+| Organizations | `server/src/accounts/{routes,invitations,orgAccess,accounts}.ts` |
+| Realtime | `server/src/realtime/socket.ts` (`refreshMemberSockets`, `refreshRaceSockets`) |
+| App sync client | `src/app/services/live/liveClient.ts` (outbox, flush, applyChanges, loadSnapshot, syncRaceNow) |
+| Live screen | `src/app/race/[id]/heat/[heatId]/{page.tsx,useLapRecording.ts}` |
+| Team / sharing UI | `src/app/live/{TeamPanel,InvitePage,SyncNowButton,RejectedActions,RaceServerButton}.tsx` |
+| Results corrections | `src/app/race/[id]/results/ResultCorrection.tsx` |
+
+## 4. Database migrations and API changes
+- **011-team-phase1.sql:** `races.createdByUserId` (backfill from snapshot seq 0), `races.memberWrites`, `invitations.declinedAt`, role `results` in both role CHECKs, `RaceAdmin` event type, reasons `stale` + `duplicate`.
+- **012-organizations.sql:** `accounts`, `account_members`, `account_invitations`, `audit_logs`, `races.accountId` (+ backfill of personal accounts and race accounts).
+- Both additive, no FKs/triggers (policy). Apply in order, each with `psql -1 -v ON_ERROR_STOP=1`, BEFORE the new API. 0.1.17 still runs on the migrated schema (rollback needs no DB restore).
+- **New/changed API:** `PUT /races/:id/member-writes`; `GET /races/:id/history` rider projection adds `actionId`, `undone`, `laps`; `GET /races/:id/changes` reads one REPEATABLE READ snapshot; `POST /races`, `/races/publish` accept optional `accountId`; decline sets `declinedAt`; `/accounts`, `/organizations/*`, `/account-invitations/*`, `/me/account-invitations/*`. Release markers in `server/deploy/release-markers.txt`.
+
+## 5. Tests and known issues
+- Server unit + DB: **178/178**. Client unit: **617/617**. Typecheck: only 2 pre-existing errors (test files). Web + server builds OK.
+- Multi-browser E2E (`tests/event-judges.spec.ts`, local stack): every step passes; the final Board comparison differs only in the elapsed time of riders still on course (two live clocks read a moment apart) — test artifact.
+- Baseline (pre-0.2) failures: `docs/v2/baseline-issues.md` (guest-share ×8, create-race:36, i18n:44, ui-smoke:14; flaky full-race-e2e and CheckIn under load).
+- Known limitations: email invitations need a verified email (password sign-ups → use link/QR; verifying via email-code would delete the password — needs a backend decision); Start/Finish controls not hidden by role (refused on use); Live doesn't leave on revocation (taps refused + listed); a lap shorter than the race minimum is refused permanently (use a correction); two judges entering the same RECAP lap both count; Team page doesn't refresh live.
+- Deferred org QA findings (medium/low): accept/revoke lock order, concurrent accepts 500, `raceAccountFor` re-check after lock, invitation preview shows `forEmail`, invite volume limits — see `docs/v2/DEVLOG.md`.
+
+## 6. Pending tasks and priorities
+1. **Deploy 0.2.0** (Linux production agent, from `release-047e47a`), then confirm `/api/v1/health` reports `047e47a5a5aa`.
+2. **Next feature: Rapid Lap Entry** — spec + OPEN questions: `docs/v2/rapid-lap-entry.md`. Not started.
+3. Merge `feature/v0.2-phase1` into `main` — only with the user's approval.
+4. Deferred 0.2 scope: Management UI (organizations), plans/limits/billing, Super Admin, org QA findings, multi-race client isolation audit, invitation list in the app.
+5. Baseline e2e failures and the 2 type errors.
+
+## 7. Resuming work — exact steps
+1. `git checkout feature/v0.2-phase1 && git pull`; read `AGENTS.md`, this file, then `docs/v2/DEVLOG.md` (decisions) and the task doc.
+2. Start Docker Desktop. Server tests: `cd server && npm run test:db`. Client: `npx vitest run`, `npm run typecheck`.
+3. Multi-user E2E: `npm --prefix server run e2e:stack`, then `MULTIUSER_E2E=1 E2E_API_URL=http://localhost:4100 MULTIUSER_API=http://localhost:4100 E2E_BASE_URL=http://localhost:3100 npx playwright test tests/event-judges.spec.ts --workers=1`; stop with `npm --prefix server run e2e:stack -- --stop`.
+4. Never touch production or `server/.env`; never deploy from this machine; never merge to `main` without approval.

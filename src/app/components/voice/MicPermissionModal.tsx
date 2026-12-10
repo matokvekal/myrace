@@ -34,35 +34,35 @@ export function MicPermissionModal({ onGranted, onClose }: MicPermissionModalPro
 
   return (
     <div className={styles.overlay} onClick={onClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+      <div data-lv="sheet" className={styles.modal} onClick={(e) => e.stopPropagation()}>
         <div className={styles.iconWrap}>
           {stage === 'denied' ? <MicOff size={30} /> : <Mic size={30} />}
         </div>
 
         {stage === 'denied' ? (
           <>
-            <h2 className={styles.title}>Microphone blocked</h2>
-            <p className={styles.body}>
+            <h2 data-lv="title" className={styles.title}>Microphone blocked</h2>
+            <p data-lv="muted" className={styles.body}>
               Voice input needs microphone access. It looks like it was blocked. To turn it
               on, tap the <strong>🔒 lock / site settings</strong> icon in your browser's
               address bar, allow the microphone, then try again.
             </p>
             <div className={styles.actions}>
-              <button className={styles.secondaryBtn} onClick={onClose}>Close</button>
+              <button data-lv="btn" className={styles.secondaryBtn} onClick={onClose}>Close</button>
             </div>
           </>
         ) : (
           <>
-            <h2 className={styles.title}>Enable voice input</h2>
-            <p className={styles.body}>
+            <h2 data-lv="title" className={styles.title}>Enable voice input</h2>
+            <p data-lv="muted" className={styles.body}>
               Call out bib numbers and Commissire records laps hands-free. We'll ask your
               browser for microphone access — audio is processed on your device only.
             </p>
             <div className={styles.actions}>
-              <button className={styles.secondaryBtn} onClick={onClose} disabled={stage === 'requesting'}>
+              <button data-lv="btn" className={styles.secondaryBtn} onClick={onClose} disabled={stage === 'requesting'}>
                 Not now
               </button>
-              <button className={styles.primaryBtn} onClick={requestMic} disabled={stage === 'requesting'}>
+              <button data-lv="primary" className={styles.primaryBtn} onClick={requestMic} disabled={stage === 'requesting'}>
                 {stage === 'requesting' ? 'Waiting…' : 'Enable microphone'}
               </button>
             </div>

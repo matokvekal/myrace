@@ -1,0 +1,62 @@
+# Strings that MUST be in the compiled server bundle (dist/server.js) of a release.
+# pack-release.sh rebuilds dist from source and refuses to pack when one is missing,
+# so a stale build can never ship again. Add a line for every new route or rule.
+/api/v1/public
+/:raceUuid/share-link
+/:raceUuid/publication
+commissaire:share-link:v1
+polling_closed
+race_deleted
+race_hidden
+WRITES_OWNER_ONLY
+/:raceUuid/member-writes
+owner_only_admin
+RaceAdmin
+projectPublicState
+guestPollingEndsAt
+planFinalization
+already_official
+Cache-Control", "no-store
+organization_inactive
+organization.requested
+organization.member_role_changed
+/:accountId/members/:userId
+ensurePersonalAccount
+/org-invite/
+organization.invitation_created
+organization.invitation_accepted
+organization.invitation_declined
+organization.invitation_revoked
+member_suspended
+/:accountId/invitations
+/:accountId/races
+/api/v1/account-invitations
+/api/v1/me/account-invitations
+not_org_staff
+organization.race_created
+Check-In changes need access to Check-In
+ARRAY['bibNumber', 'firstName', 'lastName']
+category_approvals
+Results changed after approval
+does not allow approving results
+RiderNameCorrected
+/api/v1/trial
+/trial-links
+trial_link_unavailable
+trial_issuer_only
+resultsSigning
+RESULTS_SIGNING_KEY is not a valid Ed25519 private key
+refresh answer replayed after a lost response
+bibsCorrectedAtImport
+identity_header
+results-approval
+races/:token/seq
+liveWindowEndsAt
+RiderRemoved
+correction_refused
+# 018 Broadcast Studio
+/api/v1/studio
+/api/v1/media
+/api/v1/screen
+/races/:token/broadcast
+broadcast_plays

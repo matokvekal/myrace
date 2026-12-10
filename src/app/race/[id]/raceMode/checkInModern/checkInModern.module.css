@@ -1,0 +1,210 @@
+/*
+ * MODERN Check-In: Bib Plates (default) and Bib Grid. Used outdoors at a start line: solid ink, every control at least
+ * 44px, logical properties so Hebrew mirrors. Tokens come from main/modern/tokens.module.css through the race page.
+ */
+
+/* ── Shared frame (the same markup as Classic, restyled) ── */
+/* The toolbar's check and search buttons share the counts' line, so more riders show */
+.root { font-family: var(--m-body); color: var(--m-ink); }
+.root button { font-family: var(--m-body); }
+
+.root [data-part="bar"] { background: var(--m-surface); border: 1px solid var(--m-line); border-radius: 12px; padding: 6px 8px; }
+.root [data-part="counts"] { color: var(--m-ink); font-size: 14px; font-weight: 600; }
+.root [data-part="counts"] b { color: var(--m-ink); font-size: 16px; }
+.root [data-part="check-all"] { min-height: 44px; border: 0; border-radius: 10px; background: #19e36b; color: #00210d; font-size: 14px; font-weight: 800; text-transform: uppercase; }
+.root [data-part="tools-btn"] { min-height: 44px; border: 1px solid var(--m-line); border-radius: 10px; background: var(--m-silver); color: var(--m-silver-ink); font-size: 14px; font-weight: 700; }
+/* .body of the wave panel has 10px of top padding: stick to its very top so rows don't show above the bar */
+.root [data-part="bar"] { top: -10px; }
+.root [data-part="bar"] > div:first-child { gap: 6px; }
+.root [data-part="counts"] { flex: 1 1 92px; flex-wrap: wrap; column-gap: 10px; row-gap: 0; }
+.root [data-part="bar"] [data-part="check-all"] { height: 44px; margin: 0; padding: 0 12px; }
+.root [data-part="bar"] [data-part="tools-btn"] { height: 44px; margin: 0; }
+.root [data-part="lock"] { background: var(--m-gold); color: var(--m-gold-ink); border: 1px solid #7a5a00; border-radius: 12px; font-weight: 700; }
+
+.root [data-part="slot"] { border: 0; background: transparent; box-shadow: none; padding: 0; margin: 0; overflow: visible; }
+.root [data-part="slot-head"] { min-height: 32px; padding: 4px 12px; border-radius: 10px; background: var(--m-blue); color: var(--m-blue-ink); font: 700 18px var(--m-head); text-transform: uppercase; }
+.root [data-part="slot-head"] * { color: inherit; }
+.root [data-part="slot-head"] > span:last-of-type { background: rgba(255, 255, 255, 0.18); border-radius: 999px; padding: 1px 9px; font: 800 13px var(--m-body); }
+.root [data-part="slot-body"] { padding: 6px 0 0; gap: 10px; background: transparent; }
+
+.root [data-part="cat"] { border: 0; border-radius: 0; background: transparent; box-shadow: none; padding: 0; overflow: visible; }
+.root [data-part="cat-head"] { min-height: 44px; padding: 0 2px; gap: 8px; background: transparent; border: 0; }
+.root [data-part="cat-name"] { font: 700 19px var(--m-head); text-transform: uppercase; color: var(--m-ink); }
+.root [data-part="cat-count"] { padding: 2px 9px; border: 1px solid var(--m-line); border-radius: 999px; background: var(--m-surface); color: var(--m-ink); font-size: 13px; font-weight: 800; }
+.root [data-part="cat-head"] button { width: 44px; height: 44px; margin-inline-start: auto; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--m-line); border-radius: 10px; background: var(--m-silver); color: var(--m-silver-ink); }
+
+.plates { display: flex; flex-direction: column; gap: 8px; container-type: inline-size; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+
+/* ── Bib Plates ── */
+.plate {
+  position: relative;
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) 62px;
+  grid-template-areas: "number name check" "number tools check";
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 4px;
+  padding: 8px 0 8px 12px;
+  overflow: hidden;
+  border: 1px solid var(--m-line);
+  border-radius: 14px;
+  background: var(--m-silver);
+  color: var(--m-silver-ink);
+  box-shadow: var(--m-sheen);
+}
+
+:global(html[dir="rtl"]) .plate { padding: 8px 12px 8px 0; }
+.colorBar { position: absolute; inset-block: 0; inset-inline-start: 0; width: 6px; }
+
+.number {
+  grid-area: number;
+  min-height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #0b0f17;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0b0f17;
+  font: 700 32px/1 var(--m-head);
+  font-variant-numeric: tabular-nums;
+}
+
+.name { grid-area: name; min-width: 0; font-size: 18px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; text-align: start; }
+.tools { grid-area: tools; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.standing { padding: 3px 5px; border-radius: 6px; background: #0b0f17; color: #ffffff; font-size: 12px; font-weight: 800; }
+
+.tool {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 9px;
+  border: 1px solid var(--m-line);
+  border-radius: 10px;
+  background: var(--m-surface);
+  color: var(--m-ink);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tool svg { width: 16px; height: 16px; flex: none; }
+.tool[data-status-out] { background: #a33a00; border-color: #a33a00; color: #ffffff; font-weight: 800; }
+.saved { color: #067a37; font-size: 13px; font-weight: 800; }
+.tile[data-in] .saved { color: inherit; }
+
+.check {
+  grid-area: check;
+  align-self: stretch;
+  margin-block: -8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-inline-start: 1px solid var(--m-line);
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.check[data-locked] { cursor: default; }
+.circle { width: 34px; height: 34px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: 2.5px solid currentColor; border-radius: 50%; }
+.circle svg { width: 22px; height: 22px; stroke-width: 3.5; }
+
+.plate[data-in] .check { background: #19e36b; color: #00210d; border-inline-start-color: #067a37; }
+.plate[data-in] { border-color: #067a37; border-width: 2px; }
+.plate[data-out] { background: repeating-linear-gradient(-45deg, rgba(120, 130, 150, 0.18) 0 8px, transparent 8px 16px), var(--m-silver); }
+
+/* ── Bib Grid ── */
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--m-line);
+  border-radius: 14px;
+  background: var(--m-silver);
+  color: var(--m-silver-ink);
+  box-shadow: var(--m-sheen);
+}
+
+.tileBar { height: 6px; flex: none; }
+
+.tileMain {
+  flex: 1;
+  min-height: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 5px 7px 7px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: center;
+}
+
+button.tileMain { cursor: pointer; }
+.tileTop { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
+.tileTop .circle { width: 24px; height: 24px; border-width: 2px; }
+.tileTop .circle svg { width: 16px; height: 16px; }
+.tileStanding { font-size: 12px; font-weight: 800; }
+.tileNumber { font: 700 34px/1 var(--m-head); font-variant-numeric: tabular-nums; }
+.tileName { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.tileOut { align-self: center; padding: 2px 10px; border-radius: 999px; background: #a33a00; color: #ffffff; font-size: 12px; font-weight: 800; }
+
+/* The menu is its own strip, set apart by a heavy line so it isn't hit for a check */
+.tileMenu {
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-top: 2px solid var(--m-line);
+  background: var(--m-surface);
+  color: var(--m-ink);
+  cursor: pointer;
+}
+
+.tileMenu svg { width: 24px; height: 24px; }
+.tile[data-in] { background: #19e36b; border: 2px solid #067a37; color: #00210d; }
+.tile[data-in] .tileTop .circle { background: #00210d; border-color: #00210d; color: #19e36b; }
+.tile[data-out] { background: repeating-linear-gradient(-45deg, rgba(120, 130, 150, 0.28) 0 8px, transparent 8px 16px), var(--m-silver); }
+.tile[data-editing] { grid-column: 1 / -1; }
+.tileEditor { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+
+/* The bib editor (shared markup) with full-size controls */
+.tools input,
+.tileEditor input { min-height: 44px; width: 96px; font-size: 18px; font-weight: 700; }
+.tools button[title],
+.tileEditor button[title] { min-width: 44px; min-height: 44px; }
+
+.plates button:focus-visible,
+.grid button:focus-visible { outline: 3px solid var(--m-accent); outline-offset: -3px; }
+
+/* "Sun": flat white, black lines */
+:global([data-theme="contrast"]) .plate,
+:global([data-theme="contrast"]) .tile { box-shadow: none; border-color: #000000; }
+:global([data-theme="contrast"]) .plate[data-in] .check,
+:global([data-theme="contrast"]) .tile[data-in] { background: #19e36b; color: #000000; }
+
+:global(html[dir="rtl"]) .root * { letter-spacing: 0; }
+
+/* Narrow phones */
+@container (max-width: 330px) {
+  .plate { grid-template-columns: 52px minmax(0, 1fr) 52px; column-gap: 6px; padding-inline-start: 10px; }
+  .number { font-size: 27px; }
+}
+
+/* A phone on its side has little height: let the toolbar scroll away with the list */
+@media (max-height: 500px) {
+  .root [data-part="bar"] { position: static; }
+}

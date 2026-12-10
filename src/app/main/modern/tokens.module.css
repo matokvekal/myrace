@@ -1,0 +1,71 @@
+/*
+ * Modern appearance tokens. Read outdoors: every text colour is solid, and the metallic gradients stay inside the
+ * range where their ink keeps at least 7:1. "Sun" (contrast) drops the metal for flat solid colour.
+ */
+.theme {
+  --m-bg: #f2f4f7;
+  --m-surface: #ffffff;
+  --m-surface-2: #e8ecf1;
+  --m-ink: #0b0f17;
+  --m-ink-2: #28313f;
+  --m-line: #8b97a8;
+  --m-accent: #004f7a;
+  --m-on-accent: #ffffff;
+  --m-blue: linear-gradient(135deg, #00347a 0%, #005796 50%, #00296b 100%);
+  --m-blue-ink: #ffffff;
+  --m-gold: linear-gradient(135deg, #e8bc45 0%, #ffe79c 50%, #d9a82a 100%);
+  --m-gold-ink: #171200;
+  --m-silver: linear-gradient(135deg, #dce3ec 0%, #fdfeff 48%, #c8d1de 100%);
+  --m-silver-ink: #0b0f17;
+  --m-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  --m-shadow: 0 6px 16px -6px rgba(15, 30, 60, 0.35);
+  --m-head: "Barlow Condensed", "Heebo Variable", "Arial Narrow", sans-serif;
+  --m-body: "Inter Variable", "Heebo Variable", system-ui, sans-serif;
+  background: var(--m-bg);
+}
+
+:global([data-theme="dark"]) .theme,
+:global([data-theme="night"]) .theme {
+  --m-bg: #080b10;
+  --m-surface: #121821;
+  --m-surface-2: #1c2430;
+  --m-ink: #ffffff;
+  --m-ink-2: #d5dde8;
+  --m-line: #6d7b8f;
+  --m-accent: #7ccfff;
+  --m-on-accent: #00131f;
+  --m-silver: linear-gradient(135deg, #1b2330 0%, #2a3443 48%, #161d28 100%);
+  --m-silver-ink: #ffffff;
+  --m-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --m-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.7);
+}
+
+:global([data-theme="contrast"]) .theme {
+  --m-bg: #ffffff;
+  --m-surface: #ffffff;
+  --m-surface-2: #ffffff;
+  --m-ink: #000000;
+  --m-ink-2: #000000;
+  --m-line: #000000;
+  --m-accent: #00375c;
+  --m-blue: #00296b;
+  --m-gold: #ffd633;
+  --m-gold-ink: #000000;
+  --m-silver: #ffffff;
+  --m-silver-ink: #000000;
+  --m-sheen: 0 0 0 transparent;
+  --m-shadow: 0 0 0 transparent;
+}
+
+/* A screen that must keep the app's own tablet zoom (the race page). */
+.keepAppZoom { }
+
+/* globals.css enlarges touch tablets 1.5-1.75x, which leaves room for one huge card. Modern keeps its text large
+   already, so 1.25x is enough and cards sit side by side. A phone held sideways (short screen) is not enlarged. */
+@media (min-width: 700px) and (pointer: coarse) {
+  :global(body):has(.theme:not(.keepAppZoom)) { zoom: 1.25; }
+}
+
+@media (max-height: 500px) {
+  :global(body):has(.theme:not(.keepAppZoom)) { zoom: 1; }
+}
