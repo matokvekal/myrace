@@ -670,5 +670,14 @@
   "sheet.notYet": "{{count}} רוכבים עדיין לא עשו צ׳ק-אין",
   "sheet.notYet_one": "רוכב אחד עדיין לא עשה צ׳ק-אין",
   "sheet.notYet_two": "שני רוכבים עדיין לא עשו צ׳ק-אין",
-  "sheet.notYet_other": "{{count}} רוכבים עדיין לא עשו צ׳ק-אין"
+  "sheet.notYet_other": "{{count}} רוכבים עדיין לא עשו צ׳ק-אין",
+  "riderList.share": "שיתוף",
+  "riderList.shareList": "שיתוף רשימת רוכבים",
+  "riderList.print": "הדפסה / PDF",
+  "riderList.title": "רשימת רוכבים",
+  "riderList.bib": "מספר",
+  "riderList.name": "שם",
+  "riderList.category": "קטגוריה",
+  "riderList.wave": "גל",
+  "riderList.start": "שעת זינוק"
 }

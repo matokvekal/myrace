@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import BibBadge from "@/components/ui/BibBadge";
 import { useTranslation } from "react-i18next";
-import { LayoutList, LayoutGrid, Layers, Play, Flag, Trash2, Pencil, Upload, Plus, Search, X, ChevronDown, ChevronRight, ChevronsDown, ChevronsUp, Settings, UserRoundPlus } from "lucide-react";
+import { LayoutList, LayoutGrid, Layers, Play, Flag, Trash2, Pencil, Upload, Plus, Search, X, ChevronDown, ChevronRight, ChevronsDown, ChevronsUp, Settings, UserRoundPlus, Share2, Printer } from "lucide-react";
 import styles from "./riders.module.css";
 import useRiderStore from "@/stores/ridersStore";
 import useRaceStore from "@/stores/racesStore";
@@ -18,6 +18,8 @@ import { buildSchedule, DEFAULT_WAVE_GAP_MINUTES, catWaveKey } from "../schedule
 import QuickAddRider, { canAddRider } from "../raceMode/QuickAddRider";
 import { matchesRiderSearch, groupRidersByWaveAndCategory } from "@/utils/riderList";
 import { riderIssues, RIDER_ISSUE_LABEL } from "@/utils/bibIssues";
+import { riderListDoc } from "@/utils/startListDoc";
+import { printDoc, shareDoc } from "@/utils/shareTable";
 
 interface ManageHeatProps {
   raceUuid: string;
@@ -53,6 +55,7 @@ function formatElapsed(now: Date, startTimeStr: string | null | undefined): stri
 
 const Riders: React.FC<ManageHeatProps> = ({ raceUuid, categories, onEditMode, readOnly = false }) => {
   const waveColors = useRaceStore((s) => s.races.find((r) => r.uuid === raceUuid)?.waveColors);
+  const raceName = useRaceStore((s) => s.races.find((r) => r.uuid === raceUuid)?.name) ?? "";
   const { t } = useTranslation();
   const previousRaceUuid = useRef<string | null>(null);
   const [isVisible, setIsVisible] = useState(false);
@@ -206,6 +209,8 @@ const Riders: React.FC<ManageHeatProps> = ({ raceUuid, categories, onEditMode, r
   const collapseAll = () => setCollapsedGroups(new Set(groupKeys));
   const expandAll = () => setCollapsedGroups(new Set());
   const allCollapsed = groupKeys.length > 0 && groupKeys.every((k) => collapsedGroups.has(k));
+  /** The whole race's start list (not what the search shows): bib, name, category, wave, start time. */
+  const listDoc = () => riderListDoc(raceName, riders.filter((r) => r.raceUuid === raceUuid), categories, (key, fallback) => t(key, fallback));
   /** Close the gear menu and run the action it offered. */
   const fromManage = (action: () => void) => () => { setManageOpen(false); action(); };
 
@@ -493,6 +498,20 @@ const Riders: React.FC<ManageHeatProps> = ({ raceUuid, categories, onEditMode, r
                   <Trash2 size={16} aria-hidden="true" /> Delete All
                 </button>
               </div>
+            )}
+
+            {hasRiders && (
+              <>
+                <div className={styles.manageLabel}>{t("riderList.share", "Share")}</div>
+                <div className={styles.manageList}>
+                  <button type="button" className={styles.manageItem} data-testid="rider-list-share" onClick={fromManage(() => void shareDoc(listDoc()))}>
+                    <Share2 size={16} aria-hidden="true" /> {t("riderList.shareList", "Share rider list")}
+                  </button>
+                  <button type="button" className={styles.manageItem} data-testid="rider-list-print" onClick={fromManage(() => printDoc(listDoc()))}>
+                    <Printer size={16} aria-hidden="true" /> {t("riderList.print", "Print / PDF")}
+                  </button>
+                </div>
+              </>
             )}
 
             <div className={styles.manageLabel}>View</div>
