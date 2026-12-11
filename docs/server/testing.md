@@ -57,3 +57,26 @@ MULTIUSER_E2E=1 E2E_API_URL=http://localhost:4100 MULTIUSER_API=http://localhost
 `tests/event-judges.spec.ts`: owner + Start judge + wave-scoped Counter + Results judge in four browser
 contexts — invitations, judging switch, concurrent laps, offline once-only delivery, corrections + undo,
 revocation mid-race (refused taps listed as "not applied"), judging off, identical results.
+
+## Pending for final QA: database and migration tests (TASK-028, never run)
+
+Written on 2026-12-11 without a database (Docker Desktop is broken on the development machine). Run before any release:
+
+```bash
+cd server && npm run test:db
+```
+
+| Test | Covers |
+|---|---|
+| `test/db/schema.test.ts` | migrations 019 and 020 apply; verify.sql still passes |
+| `test/db/team-roles.test.ts` | link joiners start as viewer; admin publishes / finishes; 019 backfill runs once |
+| `test/db/race-reports.test.ts` | who adds, reads and prepares the race report (020) |
+| `test/db/podium-approval.test.ts`, `results-approval.test.ts` | approval under the APPROVE role |
+| `test/db/judge-checkin-sync.test.ts` | organizer history (removed riders, category moves); invited judge |
+| `test/db/helpers.ts` (all suites) | `addMember` now joins by link, then assigns the roles |
+| `no-foreign-keys`, `trial-access`, `lifecycle`, `auth-isolation`, `team-phase1`, `access-rules` | unchanged tests over changed rules |
+
+Also to check on a database with real-shaped data: 019 on existing `race_members`, `invitations` and `trial_links` rows,
+and the API starting only after 019 and 020 are applied. `tests/multiuser.spec.ts` and `tests/event-judges.spec.ts`
+(`npm run e2e:stack`) still drive the removed invitation form and must be updated first.
+

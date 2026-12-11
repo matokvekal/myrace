@@ -43,7 +43,7 @@ export function toHtml(doc: TableDoc, rtl = false): string {
   return `<!DOCTYPE html><html dir="${rtl ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>${esc(doc.title)}</title><style>
 body{font-family:Arial,sans-serif;color:#000;margin:12mm;font-size:12px}
 h1{font-size:18px;margin:0 0 8px}h2{font-size:14px;margin:14px 0 4px}
-table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:3px 6px;text-align:start}
+table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:3px 6px;text-align:start;white-space:pre-wrap}
 thead{display:table-header-group}tr{break-inside:avoid}
 </style></head><body><h1 dir="auto">${esc(doc.title)}</h1>${sections}</body></html>`;
 }

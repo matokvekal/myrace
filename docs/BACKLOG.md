@@ -630,3 +630,11 @@ Built already (no storage needed): report figures, `race/[id]/report/raceReport.
 - Decisions: (1) "Chief commissaire" = creator or admin (no new role)? Recommended yes. (2) Entries can't be edited or
   deleted after saving (a correction is a new entry)? Recommended yes. (3) Viewers can't add entries? Recommended yes.
 
+### TASK-028 Phase 3: built (2026-12-11)
+
+- Owner: continue without Docker; database tests and full regression wait for final QA (list: `docs/server/testing.md`).
+  Built to the Phase 3 proposal with its three recommended defaults (the owner said to continue; not answered one by one).
+- REPORT in the race menu; migration `020-race-reports.sql` (apply with 019, before the app); `server/src/races/reports.ts`.
+- Local races keep the report on the phone (not carried to the server on upload). The share file is CSV; PDF = Print.
+- Remaining: Phase 4 (Schedule navigation, UI consistency, full regression).
+

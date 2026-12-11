@@ -9,7 +9,7 @@ import useCategoryStore from "@/stores/categoryStore";
 import { getDefaultLiveWave } from "../../[id]/schedule/Schedule";
 import { useRaceFinalized } from "@/utils/raceLock";
 
-export type RaceMode = "setup" | "race" | "live" | "results" | "board" | "team";
+export type RaceMode = "setup" | "race" | "live" | "results" | "board" | "team" | "report";
 
 export function useRaceModeNav() {
   const navigate = useNavigate();
@@ -21,7 +21,8 @@ export function useRaceModeNav() {
   const onResultsRoute = path.endsWith("/results");
   const onBoardRoute = path.endsWith("/board");
   const onTeamRoute = path.endsWith("/team");
-  const offRacePage = onLiveRoute || onResultsRoute || onBoardRoute || onTeamRoute;
+  const onReportRoute = path.endsWith("/report");
+  const offRacePage = onLiveRoute || onResultsRoute || onBoardRoute || onTeamRoute || onReportRoute;
 
   const isRaceMode = useUIStore((s) => s.raceModeRace === raceUuid);
   const setRaceModeRace = useUIStore((s) => s.setRaceModeRace);
@@ -30,7 +31,7 @@ export function useRaceModeNav() {
   // A finished race has no Race or Live mode left (see utils/raceLock.ts).
   const finalized = useRaceFinalized(raceUuid);
 
-  const mode: RaceMode = onResultsRoute ? "results" : onBoardRoute ? "board" : onTeamRoute ? "team" : onLiveRoute ? "live" : isRaceMode ? "race" : "setup";
+  const mode: RaceMode = onResultsRoute ? "results" : onBoardRoute ? "board" : onTeamRoute ? "team" : onReportRoute ? "report" : onLiveRoute ? "live" : isRaceMode ? "race" : "setup";
 
   const goSetup = () => {
     if (offRacePage) navigate(`/race/${raceUuid}`);
@@ -61,6 +62,9 @@ export function useRaceModeNav() {
   const goTeam = () => {
     if (!onTeamRoute) navigate(`/race/${raceUuid}/team`);
   };
+  const goReport = () => {
+    if (!onReportRoute) navigate(`/race/${raceUuid}/report`);
+  };
   const goAllRaces = () => navigate("/main");
 
   const go: Record<RaceMode, () => void> = {
@@ -70,6 +74,7 @@ export function useRaceModeNav() {
     results: goResults,
     board: goBoard,
     team: goTeam,
+    report: goReport,
   };
 
   return { raceUuid, mode, finalized, go, goAllRaces };

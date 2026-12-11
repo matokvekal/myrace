@@ -64,3 +64,5 @@ broadcast_plays
 previousCategory
 # TASK-028 TEAM roles (019)
 approveCategories
+# TASK-028 race report (020)
+report-final

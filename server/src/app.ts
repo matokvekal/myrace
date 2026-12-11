@@ -15,6 +15,7 @@ import { preferencesRouter } from "./preferences/routes.js";
 import { publicRouter } from "./public/routes.js";
 import { racesRouter } from "./races/routes.js";
 import { resultsRouter, signingKeyStatus } from "./results/routes.js";
+import { reportsRouter } from "./races/reports.js";
 import { trialLinksRouter, trialRouter } from "./races/trialAccess.js";
 import { mediaRouter, screenRouter, studioRouter } from "./studio/routes.js";
 
@@ -71,6 +72,7 @@ export function createApp() {
   app.use("/api/v1/races/:raceUuid", trialLinksRouter);
   app.use("/api/v1/races/:raceUuid", membersRouter);
   app.use("/api/v1/races/:raceUuid", resultsRouter);
+  app.use("/api/v1/races/:raceUuid", reportsRouter);
   app.use("/api/v1/races", racesRouter);
 
   app.use((_req, res) => res.status(404).json({ error: { code: "not_found", message: "Not found" } }));

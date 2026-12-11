@@ -5,17 +5,22 @@
  */
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CalendarDays, ChevronDown, House, Flag, Radio, Timer, Trophy, X, LayoutDashboard, Users } from "lucide-react";
+import { CalendarDays, ChevronDown, House, Flag, Radio, Timer, Trophy, X, LayoutDashboard, Users, FileText } from "lucide-react";
 import RaceSetupSettings, { useRaceSetupSummary } from "@/components/raceSetup/RaceSetupSettings";
 import LiveCardsStylePicker from "@/components/raceSetup/LiveCardsStylePicker";
 import StartLayoutPicker from "@/components/raceSetup/StartLayoutPicker";
 import { useAppearance } from "@/stores/appearanceStore";
 import { useRaceModeNav, type RaceMode } from "./useRaceModeNav";
-import { isJudgeOnly } from "@/services/live/liveBridge";
+import { isJudgeOnly, readLiveAccess } from "@/services/live/liveBridge";
 import styles from "./raceSidebar.module.css";
 
 // Team (share the race, members, invitations) needs the Commissaire server.
 const serverConfigured = !!import.meta.env.VITE_SERVER_URL;
+
+const isViewerOnly = (raceUuid: string): boolean => {
+  const a = readLiveAccess(raceUuid) as { isOwner: boolean; roles?: string[] } | null;
+  return !!a && !a.isOwner && !!a.roles && a.roles.every((r) => r === "viewer");
+};
 
 export function useModeItems() {
   const { t } = useTranslation();
@@ -27,11 +32,13 @@ export function useModeItems() {
     { key: "results", label: t("phase.results", "Results"), icon: <Trophy aria-hidden="true" /> },
     { key: "board", label: t("phase.board", "Board"), icon: <LayoutDashboard aria-hidden="true" /> },
     ...(serverConfigured ? [{ key: "team" as const, label: t("live.teamTitle", "Team"), icon: <Users aria-hidden="true" /> }] : []),
+    // Officials' reports; a viewer of a shared race has nothing to write there.
+    ...(isViewerOnly(raceUuid) ? [] : [{ key: "report" as const, label: t("raceReport.menu", "Report"), icon: <FileText aria-hidden="true" /> }]),
   ];
   // A judge (member without Team access) works in Race / Live and sees Results / Board.
   // Judges keep Team: it shows their own role there, nothing to manage.
   if (isJudgeOnly(raceUuid)) return all.filter((i) => i.key !== "setup");
-  if (finalized) return all.filter((i) => i.key === "setup" || i.key === "results" || i.key === "board" || i.key === "team");
+  if (finalized) return all.filter((i) => i.key === "setup" || i.key === "results" || i.key === "board" || i.key === "team" || i.key === "report");
   // Create has no results to show yet; Results stays reachable from Race / Live.
   return mode === "setup" ? all.filter((i) => i.key !== "results") : all;
 }

@@ -1100,3 +1100,9 @@ still open).
 - An open invitation link ALWAYS joins as viewer (server); re-opening it changes nothing. Invite lives in Team only
   (`live/JudgeInvite.tsx`, `live/TeamTable.tsx`). Judges see Team (their own role).
 
+### REPORT (TASK-028 phase 3, migration 020)
+- `race/[id]/report/`: `ReportPanel.tsx` (form, entries, final report), `raceReport.ts` (figures counted from the
+  stores, document for `utils/shareTable`). Storage: `services/live/raceReports.ts` (local race = this phone; shared =
+  server + per-account offline queue). Server `races/reports.ts`: write = `access.report` (any working role, judging
+  on), manage = `canManageRace`; entries are never edited. Name the component and the helper differently (Windows case).
+

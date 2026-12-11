@@ -109,6 +109,8 @@ export function TeamTable({ raceUuid, isOwner, canManage, memberWrites }: { race
       // The first working role the creator hands out turns judging on; later the switch is theirs.
       const works = (x: { roles: Member["roles"] }) => x.roles.some((r) => r !== "viewer");
       const first = !(members ?? []).some((x) => !x.isOwner && works(x));
+      // The tick shows at once; run() reloads what was really saved.
+      setMembers((list) => list && list.map((x) => (x.userId === m.userId ? { ...x, ...next } : x)));
       await team.updateMember(raceUuid, m.userId, next);
       if (isOwner && !memberWrites && first && works(next)) await team.setMemberWrites(raceUuid, true);
     });

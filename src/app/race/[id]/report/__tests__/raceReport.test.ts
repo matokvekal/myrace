@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { CategoryProps, RiderProps } from "@/types/types";
-import { raceFigures } from "../raceReport";
+import { finalReportDoc, raceFigures } from "../raceReport";
 
 const cat = (name: string, heat: number, extra: Partial<CategoryProps> = {}) =>
   ({ id: heat, name, subCategory: null, heat, startTime: `1${heat}:00`, status: "finished", ...extra }) as unknown as CategoryProps;
@@ -25,5 +25,27 @@ describe("raceFigures", () => {
 
   it("an empty race gives zeros", () => {
     expect(raceFigures([], []).total).toEqual({ registered: 0, starters: 0, finishers: 0, dns: 0, dnf: 0, dsq: 0 });
+  });
+});
+
+describe("finalReportDoc", () => {
+  const t = (_: string, fallback: string) => fallback;
+  const figures = raceFigures([cat("Elite", 1)], [rider("Elite", "finished")]);
+  const race = { name: "Cup", location: "Carmel", date: "2027-01-01" };
+
+  it("carries the race facts, the figures, the chosen reports and both texts", () => {
+    const entries = [{ id: "e", authorName: "Dana", rider: "12", location: "Bridge", body: "Shortcut", recordedAt: "2027-01-01T10:00:00.000Z", included: true }];
+    const doc = finalReportDoc(race, figures, entries, { comments: "Dry", summary: "Fine" }, t);
+    expect(doc.sections[0].rows).toEqual([["Cup", "Carmel", "2027-01-01"]]);
+    expect(doc.sections[1].rows).toEqual([[1, 1, 1, 0, 0, 0]]);
+    expect(doc.sections.map((s) => s.title).filter(Boolean)).toEqual([
+      "Participation", "By wave", "By category", "Start times", "General comments and observations", "Officials' reports", "Final summary",
+    ]);
+  });
+
+  it("leaves out empty parts", () => {
+    const titles = finalReportDoc(race, figures, [], { comments: " ", summary: "" }, t).sections.map((s) => s.title);
+    expect(titles).not.toContain("Officials' reports");
+    expect(titles).not.toContain("Final summary");
   });
 });

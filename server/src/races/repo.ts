@@ -162,6 +162,7 @@ export const RACE_TABLES = [
   "category_approvals", // 013
   "trial_links", "temporary_users", // 014
   "race_broadcast", "broadcast_plays", // 018
+  "race_reports", "race_report_final", // 020
 ] as const;
 
 /**

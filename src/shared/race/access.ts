@@ -77,6 +77,8 @@ export interface EffectiveAccess {
   approveCategories?: boolean;
   /** 019: may give the race-wide APPROVE RESULTS (a full wave/category scope is also needed). */
   approveResults?: boolean;
+  /** 020: may write race report entries: any working role, never a viewer. */
+  report?: boolean;
 }
 
 const NONE: ScreenAccess = { view: false, create: false, update: false, delete: false };
@@ -131,7 +133,7 @@ export interface MemberAccessInput {
 /** A member's effective access: role defaults, then overrides, then scope. */
 export function effectiveAccess({ isOwner, roles, permissions }: MemberAccessInput): EffectiveAccess {
   if (isOwner) {
-    return { isOwner: true, screens: Object.fromEntries(SCREENS.map((s) => [s, { ...FULL }])) as Record<Screen, ScreenAccess>, waves: null, categories: null, manage: true, approveCategories: true, approveResults: true };
+    return { isOwner: true, screens: Object.fromEntries(SCREENS.map((s) => [s, { ...FULL }])) as Record<Screen, ScreenAccess>, waves: null, categories: null, manage: true, approveCategories: true, approveResults: true, report: true };
   }
   const screens = Object.fromEntries(SCREENS.map((s) => [s, { ...NONE }])) as Record<Screen, ScreenAccess>;
   for (const role of roles) {
@@ -156,6 +158,7 @@ export function effectiveAccess({ isOwner, roles, permissions }: MemberAccessInp
     manage: admin && screens.info.update,
     approveCategories: approver || ((admin || !!permissions?.approveCategories) && corrects),
     approveResults: approver || (admin && screens.results.update),
+    report: roles.some((r) => r !== "viewer"),
   };
 }
 

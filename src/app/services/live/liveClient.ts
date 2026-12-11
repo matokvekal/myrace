@@ -2106,6 +2106,13 @@ export const team = {
     api<{ official: Record<string, unknown> }>("POST", `/races/${linkOf(local)!.serverRaceUuid}/amend`, { reason, includeActionIds, corrections }),
   official: (local: string) => api<{ versions: Record<string, unknown>[]; publicKey: string | null }>("GET", `/races/${linkOf(local)!.serverRaceUuid}/official`),
   deleteRace: (local: string) => api("DELETE", `/races/${linkOf(local)!.serverRaceUuid}`),
+  /** 020: the race report (services/live/raceReports.ts adds the offline queue). */
+  reports: (local: string) =>
+    api<{ entries: ReportEntry[]; final: ReportFinal | null; canAdd: boolean; canManage: boolean }>("GET", `/races/${linkOf(local)!.serverRaceUuid}/reports`),
+  addReport: (local: string, entry: Pick<ReportEntry, "id" | "rider" | "location" | "body" | "recordedAt">) =>
+    api<{ entry: ReportEntry }>("POST", `/races/${linkOf(local)!.serverRaceUuid}/reports`, entry),
+  includeReport: (local: string, id: string, included: boolean) => api("PATCH", `/races/${linkOf(local)!.serverRaceUuid}/reports/${id}`, { included }),
+  saveReportFinal: (local: string, final: ReportFinal) => api("PUT", `/races/${linkOf(local)!.serverRaceUuid}/report-final`, final),
   /** 0.2: owner switches judges' writes on/off for this race; access arrives over the socket. */
   setMemberWrites: async (local: string, enabled: boolean) => {
     const r = await api<{ memberWrites: boolean }>("PUT", `/races/${linkOf(local)!.serverRaceUuid}/member-writes`, { enabled });
@@ -2114,6 +2121,18 @@ export const team = {
     return r;
   },
 };
+
+export interface ReportEntry {
+  id: string;
+  authorName: string;
+  /** Rider name or bib, as typed; may be empty. */
+  rider: string;
+  location: string;
+  body: string;
+  recordedAt: string;
+  included: boolean;
+}
+export interface ReportFinal { comments: string; summary: string }
 
 export interface SharedCheckInEvent {
   seq: number;

@@ -28,6 +28,7 @@ const StandingPage = lazy(() => import("./app/race/[id]/standing/[heatId]/page")
 const ResultsPage = lazy(() => import("./app/race/[id]/results/ResultsPage"));
 const BoardPage = lazy(() => import("./app/race/[id]/board/BoardPage"));
 const TeamPage = lazy(() => import("./app/race/[id]/team/TeamPage"));
+const ReportPage = lazy(() => import("./app/race/[id]/report/ReportPage"));
 // Loaded on demand like the routes, so the IndexedDB helper stays out of the
 // eager bundle. It reads the shared DB-health flag set by initIndexedDB().
 const DbUpdateNotice = lazy(() =>
@@ -104,6 +105,7 @@ export default function App() {
           <Route path="/race/:id/results" element={<AccountOnly><ResultsPage /></AccountOnly>} />
           <Route path="/race/:id/board" element={<AccountOnly><BoardPage /></AccountOnly>} />
           {serverConfigured && <Route path="/race/:id/team" element={<AccountOnly><TeamPage /></AccountOnly>} />}
+          <Route path="/race/:id/report" element={<AccountOnly><ReportPage /></AccountOnly>} />
           {serverConfigured && <Route path="/account" element={<LiveAccountPage />} />}
           {serverConfigured && <Route path="/invite/:token" element={<LiveInvitePage />} />}
           {/* Quick Trial Access: a new judge opens the race with no account (no AccountOnly on purpose). */}

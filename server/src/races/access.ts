@@ -92,7 +92,7 @@ function phaseAccess(a: EffectiveAccess, isOwner: boolean, memberWrites: boolean
   const screens = Object.fromEntries(
     SCREENS.map((s) => [s, { view: a.screens[s].view, create: false, update: false, delete: false }]),
   ) as EffectiveAccess["screens"];
-  return { ...a, screens, manage: false, approveCategories: false, approveResults: false };
+  return { ...a, screens, manage: false, approveCategories: false, approveResults: false, report: false };
 }
 
 export const noAccess = (): EffectiveAccess => ({

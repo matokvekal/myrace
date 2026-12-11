@@ -1,12 +1,13 @@
 /**
- * The figures of the final race report (TASK-028 phase 3), counted from the race data as it is:
- * no stored statistics. Ignored categories are left out, as on the rider list. The entries, the
- * summary and the screen are added once their storage is approved.
+ * The final race report (TASK-028 phase 3): figures counted from the race data as it is (no stored
+ * statistics; ignored categories left out, as on the rider list), and the document that is shared.
  */
 import type { CategoryProps, RiderProps } from "@/types/types";
 import { buildSchedule, DEFAULT_WAVE_GAP_MINUTES } from "../schedule/Schedule";
-import { startRows, type StartRow } from "../raceMode/organizerReport";
+import { clockOf, startRows, type StartRow } from "../raceMode/organizerReport";
 import { categoryLabel } from "@/utils/startListDoc";
+import type { DocSection, TableDoc } from "@/utils/shareTable";
+import type { ReportEntry, ReportFinal } from "@/services/live/liveClient";
 
 export interface Counts { registered: number; starters: number; finishers: number; dns: number; dnf: number; dsq: number }
 export interface GroupCounts extends Counts { wave: number; category: string }
@@ -55,4 +56,50 @@ export function raceFigures(categories: CategoryProps[], riders: RiderProps[]): 
     waves.push(waveCounts);
   });
   return { total, waves, categories: groups, starts: startRows(schedule, riders) };
+}
+
+export function finalReportDoc(
+  race: { name: string; location?: string | null; date?: string | null },
+  figures: RaceFigures,
+  /** Only the entries chosen for the report. */
+  entries: ReportEntry[],
+  final: ReportFinal,
+  t: (key: string, fallback: string) => string,
+): TableDoc {
+  const title = `${race.name} · ${t("raceReport.title", "Race report")}`;
+  const counts = [
+    t("raceReport.registered", "Registered"), t("raceReport.starters", "Starters"), t("raceReport.finishers", "Finishers"), "DNS", "DNF", "DSQ",
+  ];
+  const values = (c: Counts) => [c.registered, c.starters, c.finishers, c.dns, c.dnf, c.dsq];
+  const wave = t("riderList.wave", "Wave");
+  const category = t("riderList.category", "Category");
+  const text = (heading: string, body: string): DocSection[] => (body.trim() ? [{ title: heading, columns: [heading], rows: [[body.trim()]] }] : []);
+
+  return {
+    fileName: title,
+    title,
+    sections: [
+      {
+        columns: [t("raceReport.race", "Race"), t("raceReport.location", "Location"), t("raceReport.date", "Date")],
+        rows: [[race.name, race.location ?? "", race.date ?? ""]],
+      },
+      { title: t("raceReport.participation", "Participation"), columns: counts, rows: [values(figures.total)] },
+      { title: t("raceReport.byWave", "By wave"), columns: [wave, ...counts], rows: figures.waves.map((w) => [w.wave, ...values(w)]) },
+      { title: t("raceReport.byCategory", "By category"), columns: [category, wave, ...counts], rows: figures.categories.map((c) => [c.category, c.wave, ...values(c)]) },
+      {
+        title: t("organizer.starts", "Start times"),
+        columns: [wave, category, t("organizer.scheduled", "Scheduled"), t("organizer.actual", "Actual")],
+        rows: figures.starts.map((x) => [x.wave, x.category, x.scheduled, x.actual]),
+      },
+      ...text(t("raceReport.comments", "General comments and observations"), final.comments),
+      ...(entries.length
+        ? [{
+            title: t("raceReport.officials", "Officials' reports"),
+            columns: [t("organizer.time", "Time"), t("organizer.by", "By"), t("raceReport.rider", "Rider"), t("raceReport.place", "Location"), t("raceReport.observation", "Observation")],
+            rows: entries.map((e) => [clockOf(e.recordedAt), e.authorName, e.rider, e.location, e.body]),
+          }]
+        : []),
+      ...text(t("raceReport.summary", "Final summary"), final.summary),
+    ],
+  };
 }
