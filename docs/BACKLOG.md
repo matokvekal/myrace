@@ -617,3 +617,16 @@ or on GitHub. Do not recreate it; wait for the owner to locate it.
 5. Migration number 019 is taken; TASK-027 must use a later one. Likely merge points: `shared/race/access.ts`,
    `roles.ts`, `roles.test.ts`, `approval.test.ts`, `server/src/results/routes.ts`.
 
+### TASK-028 Phase 3 proposal: REPORT storage (2026-12-11, WAITING for the owner's review)
+
+Built already (no storage needed): report figures, `race/[id]/report/raceReport.ts` + test.
+- Migration 020, additive, no foreign keys: `race_reports` (id from the device, raceUuid, author id and name, time,
+  optional rider and bib, location, text, `included`) and `race_report_final` (one per race: comments, summary, who, when).
+- API: add an entry (owner, admin, any judge with a working role); read (own entries; creator and admins all);
+  choose entries and save the summary (creator and admins). Server enforced; judging paused = no member writes.
+- Offline: entries wait on the phone and are sent later; the device id makes resending safe.
+- Screen: REPORT in the race menu (entry form + my entries; creator/admin also the final report with Preview, Share
+  CSV and Print through `utils/shareTable.ts`).
+- Decisions: (1) "Chief commissaire" = creator or admin (no new role)? Recommended yes. (2) Entries can't be edited or
+  deleted after saving (a correction is a new entry)? Recommended yes. (3) Viewers can't add entries? Recommended yes.
+
