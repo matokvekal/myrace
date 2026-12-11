@@ -99,3 +99,6 @@ data-design
 No Bib #
 # LIVE fits the visible mobile viewport (1.2.1-rc.34)
 dfeaf7);height:100vh;height:100dvh;overflow:hidden}
+# TASK-028 race management
+rider-list-share
+organizer-share

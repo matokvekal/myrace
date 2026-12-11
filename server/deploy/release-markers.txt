@@ -60,3 +60,5 @@ correction_refused
 /api/v1/screen
 /races/:token/broadcast
 broadcast_plays
+# TASK-028 organizer report (history scope=organizer)
+previousCategory

@@ -76,6 +76,14 @@ test.describe("Check-In on a narrow phone", () => {
     await expect(report).toContainText(`standing → DNS`);
     await expect(report).toContainText(`Bib ${bib + 1} → 777`);
     await expect(report).toContainText(`Added to ${category}`);
+    // The organizer's report: DNS riders, start times, and it can be shared as a file
+    await expect(report.getByTestId("organizer-dns")).toHaveCount(1);
+    await expect(report.getByTestId("organizer-dns")).toContainText(String(bib));
+    await expect(report.getByTestId("organizer-start").first()).toContainText("Scheduled");
     await page.screenshot({ path: test.info().outputPath("report.png") });
+    await page.evaluate(() => { Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); });
+    const download = page.waitForEvent("download");
+    await report.getByTestId("organizer-share").click();
+    expect((await download).suggestedFilename()).toMatch(/Organizer report\.csv$/);
   });
 });

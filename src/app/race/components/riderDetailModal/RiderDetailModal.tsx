@@ -9,6 +9,7 @@ import useCategoryStore from "@/stores/categoryStore";
 import { LOCKED_AFTER_GO_TEXT, riderLockedAfterGo } from "@/utils/riderLock";
 import { canOnScreen } from "@/services/live/liveBridge";
 import { recordRaceEvent } from "@/services/cloud/raceEvents";
+import { logRiderCardEdit } from "@/stores/checkInChangesStore";
 import styles from "./riderDetailModal.module.css";
 import ImportBibNote from "./ImportBibNote";
 import { X, Edit2, Save, XCircle, User, Lock, Trash2 } from "lucide-react";
@@ -142,6 +143,7 @@ export default function RiderDetailModal({ rider, onClose, wave, startInEdit = f
       comment: form.comment || null,
       chipNumber: form.chipNumber || undefined
     });
+    logRiderCardEdit("EDIT_RIDER", rider, { firstName: form.firstName, lastName: form.lastName, bibNumber: bib, category: form.category, team: form.team || null });
     void recordRaceEvent({
       raceUuid: rider.raceUuid,
       riderId: rider.id,
@@ -174,6 +176,7 @@ export default function RiderDetailModal({ rider, onClose, wave, startInEdit = f
       setError("This rider can't be deleted here (your role in this race doesn't allow it).");
       return;
     }
+    logRiderCardEdit("DELETE_RIDER", rider);
     onClose();
   };
 

@@ -2082,8 +2082,16 @@ export const team = {
   history: (local: string, riderUuid?: string) =>
     api<{ events: Record<string, unknown>[] }>("GET", `/races/${linkOf(local)!.serverRaceUuid}/history${riderUuid ? `?riderUuid=${riderUuid}` : ""}`),
   /** 0.3.3: the race's Check-In changes (status, bib, added) — any judge with Check-In, read-only. */
-  checkInHistory: (local: string) =>
-    api<{ events: SharedCheckInEvent[] }>("GET", `/races/${linkOf(local)!.serverRaceUuid}/history?scope=checkin&limit=1000`),
+  checkInHistory: async (local: string) => {
+    const read = (scope: "organizer" | "checkin") =>
+      api<{ events: SharedCheckInEvent[] }>("GET", `/races/${linkOf(local)!.serverRaceUuid}/history?scope=${scope}&limit=1000`);
+    try {
+      return await read("organizer"); // + removed riders and category moves
+    } catch (e) {
+      if (e instanceof LiveApiError && e.status === 400) return read("checkin"); // an older server
+      throw e;
+    }
+  },
   /** 0.3.5: official podium approval per category (re-checked by the server against the current result). */
   approvals: (local: string) =>
     api<{ approvals: CategoryApprovalView[]; canApprove: string[]; resultsApproval?: ResultsApprovalView | null; finalized?: boolean; canApproveResults?: boolean }>("GET", `/races/${linkOf(local)!.serverRaceUuid}/approvals`),
@@ -2109,8 +2117,11 @@ export const team = {
 
 export interface SharedCheckInEvent {
   seq: number;
-  type: "StatusCorrection" | "RiderEdited" | "RiderAdded" | "RidersImported";
+  type: "StatusCorrection" | "RiderEdited" | "RiderAdded" | "RidersImported" | "RiderDeleted";
   heat: number | null;
+  /** Organizer scope: the category of a removed or moved rider. */
+  category?: string | null;
+  previousCategory?: string | null;
   eventAt: string;
   userName: string | null;
   riderUuid: string;

@@ -250,7 +250,7 @@ const EditRiders: React.FC<Props> = ({ raceUuid, categories, onBack }) => {
           screen: "EditRiders",
           entityType: "rider",
           entityId: newRider.bibNumber,
-          after: { firstName: newRider.firstName, lastName: newRider.lastName, category: newRider.category },
+          after: { bibNumber: newRider.bibNumber, firstName: newRider.firstName, lastName: newRider.lastName, category: newRider.category },
         });
       }
     } else if (editingId != null) {
@@ -280,8 +280,8 @@ const EditRiders: React.FC<Props> = ({ raceUuid, categories, onBack }) => {
           screen: "EditRiders",
           entityType: "rider",
           entityId: existing.bibNumber,
-          before: { firstName: existing.firstName, lastName: existing.lastName, category: existing.category },
-          after: { firstName: updatedRider.firstName, lastName: updatedRider.lastName, category: updatedRider.category },
+          before: { bibNumber: existing.bibNumber, firstName: existing.firstName, lastName: existing.lastName, category: existing.category, team: existing.team },
+          after: { bibNumber: updatedRider.bibNumber, firstName: updatedRider.firstName, lastName: updatedRider.lastName, category: updatedRider.category, team: updatedRider.team },
         });
       }
     }
@@ -433,7 +433,7 @@ const EditRiders: React.FC<Props> = ({ raceUuid, categories, onBack }) => {
         screen: "EditRiders",
         entityType: "rider",
         entityId: existing.bibNumber,
-        before: { firstName: existing.firstName, lastName: existing.lastName, category: existing.category },
+        before: { bibNumber: existing.bibNumber, firstName: existing.firstName, lastName: existing.lastName, category: existing.category },
       });
     }
     setDeleteConfirm(null);

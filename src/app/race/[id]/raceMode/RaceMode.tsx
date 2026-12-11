@@ -20,6 +20,7 @@ import { canViewScreen, isLiveRace, readLiveAccess } from "@/services/live/liveB
 import { canForRace } from "@/services/cloud/permissions";
 import { useCheckInChanges, type CheckInChange } from "@/stores/checkInChangesStore";
 import CheckInChanges from "./CheckInChanges";
+import { dnsRows, reportCounts, withWaves } from "./organizerReport";
 import WaveBlockedNotice from "./WaveBlockedNotice";
 import LiveWindowWarning from "./LiveWindowWarning";
 import { runningWaveOtherThan } from "@/utils/activeWave";
@@ -165,7 +166,7 @@ const RaceMode: React.FC<Props> = ({ raceUuid, categories }) => {
       isLiveRace(raceUuid)
         ? raceRiders
             .filter((r) => r.raceStatus !== "running" && r.raceStatus !== "finished")
-            .map((r) => `${r.id}:${r.bibNumber}:${r.status}:${r.firstName}:${r.lastName}`)
+            .map((r) => `${r.id}:${r.bibNumber}:${r.status}:${r.firstName}:${r.lastName}:${r.category}`)
             .join("|")
         : "",
     [raceRiders, raceUuid]
@@ -201,13 +202,11 @@ const RaceMode: React.FC<Props> = ({ raceUuid, categories }) => {
   }, [schedule, approvals.byCategory, approvals.canApprove, raceUuid]);
 
   const changeCounts = useMemo(() => {
-    const counts = new Map<number, number>();
     // Shared race: every judge with Check-In sees the race's changes (read-only); local: as before.
     const mayView = isLiveRace(raceUuid) ? !!readLiveAccess(raceUuid)?.screens.checkin?.view : canForRace(raceUuid, "EDIT_RACE");
-    if (!mayView) return counts;
-    allChanges.forEach((c) => counts.set(c.wave, (counts.get(c.wave) ?? 0) + 1));
-    return counts;
-  }, [allChanges, raceUuid]);
+    if (!mayView) return new Map<number, number>();
+    return reportCounts(withWaves(allChanges, schedule), dnsRows(schedule, raceRiders));
+  }, [allChanges, raceUuid, schedule, raceRiders]);
   const startLabel = (() => {
     const k = [...(schedule.get(selectedWave)?.keys() ?? [])].find((x) => x !== "TBD");
     return k ? normalizeTime(k) ?? k : "TBD";
@@ -260,7 +259,10 @@ const RaceMode: React.FC<Props> = ({ raceUuid, categories }) => {
       {changesWave != null && (
         <CheckInChanges
           wave={changesWave}
-          changes={allChanges.filter((c) => c.wave === changesWave)}
+          raceName={race?.name ?? ""}
+          changes={allChanges}
+          schedule={schedule}
+          riders={raceRiders}
           onClose={() => setChangesWave(null)}
         />
       )}

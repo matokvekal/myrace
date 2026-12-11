@@ -6,15 +6,56 @@ import useRiderStore from "./ridersStore";
 import { isLiveRace } from "@/services/live/liveBridge";
 import type { SharedCheckInEvent } from "@/services/live/liveClient";
 
-export type CheckInChangeKind = "status" | "bib" | "added" | "name";
+export type CheckInChangeKind = "status" | "bib" | "added" | "name" | "removed" | "category" | "details";
 
 const ACTION: Record<CheckInChangeKind, string> = {
   status: "CHECKIN_STATUS",
   bib: "CHECKIN_BIB",
   added: "CHECKIN_RIDER_ADDED",
   name: "CHECKIN_NAME",
+  removed: "CHECKIN_REMOVED",
+  category: "CHECKIN_CATEGORY",
+  details: "CHECKIN_DETAILS",
 };
 const KIND_OF_ACTION = Object.fromEntries(Object.entries(ACTION).map(([k, a]) => [a, k])) as Record<string, CheckInChangeKind>;
+/** Rider edits made in CREATE → Riders and on the rider card (the same race audit log). */
+const RIDER_EDITS = new Set(["ADD_RIDER", "EDIT_RIDER", "DELETE_RIDER"]);
+
+interface RiderSnapshot {
+  bibNumber?: number;
+  firstName?: string;
+  lastName?: string;
+  category?: string;
+  team?: string | null;
+}
+const fullNameOf = (r: RiderSnapshot) => `${r.lastName ?? ""} ${r.firstName ?? ""}`.trim();
+
+/** One CREATE / rider-card audit entry -> what the organizer should hear about it. */
+export function riderEditChanges(e: {
+  action: string; timestamp: string; entityId?: string | number | null; before?: unknown; after?: unknown; by: string;
+}): CheckInChange[] {
+  const read = (v: unknown): RiderSnapshot => {
+    if (typeof v !== "string") return (v ?? {}) as RiderSnapshot;
+    try { return JSON.parse(v) as RiderSnapshot; } catch { return {}; }
+  };
+  const before = read(e.before);
+  const after = read(e.after);
+  const now = e.action === "DELETE_RIDER" ? before : after;
+  const base = {
+    timestamp: e.timestamp, wave: 0, by: e.by, bib: Number(now.bibNumber ?? e.entityId ?? 0),
+    riderName: fullNameOf(now), category: now.category,
+  };
+  if (e.action === "ADD_RIDER") return [{ ...base, kind: "added", text: `Added to ${after.category ?? "the race"}` }];
+  if (e.action === "DELETE_RIDER") return [{ ...base, kind: "removed", text: `Removed from ${before.category ?? "the race"}` }];
+  const out: CheckInChange[] = [];
+  if (before.bibNumber != null && after.bibNumber != null && before.bibNumber !== after.bibNumber)
+    out.push({ ...base, kind: "bib", text: `Bib ${before.bibNumber} → ${after.bibNumber}` });
+  if (fullNameOf(before) !== fullNameOf(after)) out.push({ ...base, kind: "name", text: `${fullNameOf(before)} → ${fullNameOf(after)}` });
+  if (before.category !== after.category) out.push({ ...base, kind: "category", text: `${before.category ?? "—"} → ${after.category ?? "—"}` });
+  if ("team" in before && "team" in after && (before.team ?? "") !== (after.team ?? ""))
+    out.push({ ...base, kind: "details", text: `Club: ${before.team || "—"} → ${after.team || "—"}` });
+  return out;
+}
 
 export interface CheckInChange {
   timestamp: string;
@@ -29,6 +70,8 @@ export interface CheckInChange {
   /** Which rider (local id for a local race, uuid for a shared one) — Rider Details finds its note by it. */
   riderId?: number;
   riderUuid?: string;
+  /** The rider's category: finds the wave of an entry logged without one (wave 0). */
+  category?: string;
 }
 
 interface State {
@@ -60,18 +103,22 @@ export const useCheckInChanges = create<State>((set) => ({
     }
     const entries = await AuditLogService.readEntries(race).catch(() => []);
     const changes = entries
-      .filter((e) => KIND_OF_ACTION[e.action])
-      .map((e): CheckInChange => ({
-        timestamp: e.timestamp,
-        kind: KIND_OF_ACTION[e.action],
-        wave: Number(e.details.wave),
-        bib: Number(e.details.bib),
-        riderName: String(e.details.riderName ?? ""),
-        text: String(e.details.text ?? ""),
-        by: e.performedBy.userName,
-        riderId: e.entityId != null && e.entityId !== "" ? Number(e.entityId) : undefined,
-        ...(e.details.importFix ? { importFix: e.details.importFix as CheckInChange["importFix"] } : {}),
-      }))
+      .flatMap((e): CheckInChange[] => {
+        if (RIDER_EDITS.has(e.action))
+          return riderEditChanges({ action: e.action, timestamp: e.timestamp, entityId: e.entityId, before: e.before, after: e.after, by: e.performedBy.userName });
+        if (!KIND_OF_ACTION[e.action]) return [];
+        return [{
+          timestamp: e.timestamp,
+          kind: KIND_OF_ACTION[e.action],
+          wave: Number(e.details.wave),
+          bib: Number(e.details.bib),
+          riderName: String(e.details.riderName ?? ""),
+          text: String(e.details.text ?? ""),
+          by: e.performedBy.userName,
+          riderId: e.entityId != null && e.entityId !== "" ? Number(e.entityId) : undefined,
+          ...(e.details.importFix ? { importFix: e.details.importFix as CheckInChange["importFix"] } : {}),
+        }];
+      })
       .reverse();
     set({ raceUuid: race.uuid, changes });
   },
@@ -127,21 +174,29 @@ export function sharedCheckInChanges(events: SharedCheckInEvent[], race: Pick<Ra
     if (e.type === "StatusCorrection" && e.status) status.set(e.riderUuid, e.status === "running" ? "standing" : e.status);
     if (typeof e.bibNumber === "number") bib.set(e.riderUuid, e.bibNumber);
     if (fullName) name.set(e.riderUuid, fullName);
-    // Race day only (the server already left out what happened after the wave's GO).
-    if (day && localDay(e.eventAt) < day) continue;
+    // Who is on the start list (added, removed, moved) matters whenever it happened; status, bib
+    // and name count from race day only (the server already left out what happened after GO).
+    const early = !!day && localDay(e.eventAt) < day;
+    const moved = e.type === "RiderEdited" && e.previousCategory !== undefined;
+    if (early && e.type !== "RiderAdded" && e.type !== "RiderDeleted" && !moved) continue;
     const base = {
       timestamp: e.eventAt,
       wave: Number(wave),
       bib: typeof e.bibNumber === "number" ? e.bibNumber : r?.bibNumber ?? 0,
       riderName: fullName ?? (r ? `${r.lastName} ${r.firstName}` : ""),
       by: e.userName ?? "UNKNOWN",
+      category: r?.category ?? e.category ?? undefined,
     };
     if (e.type === "RiderAdded") {
-      out.push({ ...base, kind: "added", text: `Added to ${r?.category ?? "the race"}` });
+      out.push({ ...base, kind: "added", text: `Added to ${base.category ?? "the race"}` });
+    } else if (e.type === "RiderDeleted") {
+      out.push({ ...base, kind: "removed", text: `Removed from ${e.category ?? "the race"}` });
     } else if (e.type === "StatusCorrection") {
       const next = e.status === "running" ? "standing" : e.status ?? "";
       if (next !== prevStatus) out.push({ ...base, kind: "status", text: `${prevStatus} → ${next}` });
     } else {
+      if (moved) out.push({ ...base, kind: "category", text: `${e.previousCategory ?? "—"} → ${e.category ?? "—"}` });
+      if (early) continue;
       if (typeof e.bibNumber === "number" && e.bibNumber !== prevBib)
         out.push({ ...base, kind: "bib", text: prevBib != null ? `Bib ${prevBib} → ${e.bibNumber}` : `Bib → ${e.bibNumber}` });
       if (fullName && fullName !== prevName)
@@ -195,6 +250,22 @@ export async function logImportBibCorrections(
     });
   }));
   await useCheckInChanges.getState().load(race);
+}
+
+/** A rider edited or removed on the rider card: into the race's audit log, like CREATE → Riders. */
+export function logRiderCardEdit(action: "EDIT_RIDER" | "DELETE_RIDER", before: RiderProps, after?: Partial<RiderProps>): void {
+  const race = useRaceStore.getState().races.find((r) => r.uuid === before.raceUuid);
+  if (!race) return;
+  const snapshot = (r: Partial<RiderProps>) => ({ bibNumber: r.bibNumber, firstName: r.firstName, lastName: r.lastName, category: r.category, team: r.team ?? null });
+  void AuditLogService.log({
+    race,
+    action,
+    screen: "RiderCard",
+    entityType: "rider",
+    entityId: before.bibNumber,
+    before: snapshot(before),
+    ...(after ? { after: snapshot({ ...before, ...after }) } : {}),
+  }).then(() => useCheckInChanges.getState().load(race));
 }
 
 export function logCheckInChange(

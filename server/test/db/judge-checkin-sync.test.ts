@@ -114,6 +114,13 @@ describe("judge check-in sync and shared change history", () => {
       }
       // The organizer reads the same list; the DNF after GO is not a Check-In change.
       expect((await history(owner, r)).body.events).toEqual(events);
+      // TASK-028: the organizer scope also has the removed rider (added, then removed).
+      const org = await api().get(`/api/v1/races/${r}/history?scope=organizer`).set(auth(owner.token));
+      expect(org.status).toBe(200);
+      const removed = (org.body.events as Record<string, unknown>[]).filter((e) => e.riderUuid === wrong);
+      expect(removed.map((e) => e.type)).toEqual(["RiderAdded", "RiderDeleted"]);
+      expect(removed[1]).toMatchObject({ bibNumber: 778, firstName: "Wrong", lastName: "Entry", category: race.cats[0].name, heat: 1 });
+      expect((await api().get(`/api/v1/races/${r}/history?scope=organizer`).set(auth(viewer.token))).status).toBe(403);
       // No Check-In screen (viewer) → no history; outsiders never.
       expect((await history(viewer, r)).status).toBe(403);
 

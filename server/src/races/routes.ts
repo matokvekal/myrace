@@ -21,6 +21,7 @@ import { shareTokenFor } from "../public/shareToken.js";
 import { isOfficial, processActions } from "./actions.js";
 import { announceSeq, logServerEvent } from "./audit.js";
 import { insertRace, loadState } from "./repo.js";
+import { identitiesBefore, type IdentityEvent } from "./riderIdentities.js";
 import { logAudit, raceAccountFor } from "../accounts/accounts.js";
 import { bibCorrections, newCategory, newRider } from "./schemas.js";
 
@@ -267,12 +268,12 @@ racesRouter.post("/:raceUuid/actions", route(async (req, res) => {
  * that rider. Hidden waves are never included.
  */
 racesRouter.get("/:raceUuid/history", route(async (req, res) => {
-  const qs = z.object({ afterSeq: z.coerce.number().int().min(0).default(0), riderUuid: z.string().uuid().optional(), limit: z.coerce.number().int().min(1).max(1000).default(500), scope: z.enum(["checkin"]).optional() }).parse(req.query);
+  const qs = z.object({ afterSeq: z.coerce.number().int().min(0).default(0), riderUuid: z.string().uuid().optional(), limit: z.coerce.number().int().min(1).max(1000).default(500), scope: z.enum(["checkin", "organizer"]).optional() }).parse(req.query);
   const m = await requireMember(db, raceUuidOf(req), authed(req).userId);
   const state = await loadState(db, m.raceUuid);
   if (!state) throw raceNotFound();
-  if (qs.scope === "checkin") {
-    res.json({ events: await checkInHistory(m, state, qs.limit) });
+  if (qs.scope) {
+    res.json({ events: await checkInHistory(m, state, qs.limit, qs.scope === "organizer") });
     return;
   }
   const audit = m.access.screens.team.view;
@@ -310,8 +311,11 @@ racesRouter.get("/:raceUuid/history", route(async (req, res) => {
  * name, added rider) of riders this member may see, with the author's display name. No device,
  * user id, phone or other rider fields. Only before the rider's wave started (GO).
  * Newest `limit`, returned oldest first.
+ *
+ * `scope=organizer` (TASK-028, the organizer's report) adds removed riders and category moves
+ * under the same rules. A separate scope, so apps that only know `checkin` never receive them.
  */
-async function checkInHistory(m: Awaited<ReturnType<typeof requireMember>>, state: RaceState, limit: number) {
+async function checkInHistory(m: Awaited<ReturnType<typeof requireMember>>, state: RaceState, limit: number, organizer = false) {
   if (!m.access.screens.checkin.view) throw new ApiError(403, "forbidden", "Check-In changes need access to Check-In");
   const rows = await db.query<{ seq: number; type: string; payload: Record<string, unknown>; heat: number | null; eventAt: string; userName: string | null }>(
     `SELECT e.seq, e.type, e.payload, e.heat, e."eventAt", u.name AS "userName"
@@ -319,11 +323,13 @@ async function checkInHistory(m: Awaited<ReturnType<typeof requireMember>>, stat
      WHERE e."raceUuid" = $1 AND e.applied
        AND (e.type IN ('StatusCorrection', 'RiderAdded') OR (e.type = 'RiderEdited' AND e.payload->'changes' ?| ARRAY['bibNumber', 'firstName', 'lastName'])
             OR (e.type = 'RidersImported' AND e.payload ? 'bibCorrections')
-            OR (e.type = 'RaceAdmin' AND e.payload->>'op' = 'bibsCorrectedAtImport'))
+            OR (e.type = 'RaceAdmin' AND e.payload->>'op' = 'bibsCorrectedAtImport')
+            OR ($4 AND (e.type = 'RiderDeleted' OR (e.type = 'RiderEdited' AND e.payload->'changes' ?| ARRAY['category', 'subCategory']))))
        AND ($2::int[] IS NULL OR e.heat IS NULL OR e.heat = ANY($2::int[]))
      ORDER BY e.seq DESC LIMIT $3`,
-    [m.raceUuid, m.access.waves, limit],
+    [m.raceUuid, m.access.waves, limit, organizer],
   );
+  const was = organizer ? await riderHistory(m.raceUuid) : null;
   const events = [];
   for (const e of rows.reverse()) {
     // Phase 2: one entry per bib the organizer renumbered at import (original → corrected, reason).
@@ -339,21 +345,42 @@ async function checkInHistory(m: Awaited<ReturnType<typeof requireMember>>, stat
     }
     const p = e.payload as { riderUuid?: string; status?: string; changes?: { bibNumber?: unknown; firstName?: unknown; lastName?: unknown }; rider?: { uuid?: string; bibNumber?: unknown; firstName?: unknown; lastName?: unknown } };
     const riderUuid = e.type === "RiderAdded" ? p.rider?.uuid : p.riderUuid;
-    const r = riderUuid ? state.riders[riderUuid] : undefined;
+    const previous = was?.get(e.seq);
+    // A removed rider (organizer scope): no row any more, so the identity from the log.
+    const r = riderUuid ? state.riders[riderUuid] ?? (organizer ? removedRider(riderUuid, previous ?? p.rider) : undefined) : undefined;
     if (!riderUuid || !r || !projectRider(m.access, state, r)) continue;
     // Check-In changes only: what happened before the rider's wave went (not DNF/DSQ in the race).
     const startedAt = categoryOfRider(state, r)?.startedAt;
     if (startedAt != null && new Date(e.eventAt).getTime() >= startedAt) continue;
     const base = { seq: e.seq, type: e.type, heat: e.heat, eventAt: e.eventAt, userName: e.userName, riderUuid };
     if (e.type === "StatusCorrection") events.push({ ...base, status: p.status });
+    else if (e.type === "RiderDeleted") {
+      events.push({ ...base, heat: r.heat ?? e.heat, bibNumber: r.bibNumber ?? null, firstName: r.firstName ?? null, lastName: r.lastName ?? null, category: r.category ?? null });
+    }
     else if (e.type === "RiderEdited") {
-      const c = p.changes ?? {};
-      events.push({ ...base, bibNumber: c.bibNumber ?? null, ...("firstName" in c ? { firstName: c.firstName ?? null } : {}), ...("lastName" in c ? { lastName: c.lastName ?? null } : {}) });
+      const c = (p.changes ?? {}) as Record<string, unknown>;
+      const moved = organizer && ("category" in c || "subCategory" in c);
+      events.push({ ...base, ...(moved ? { category: c.category ?? previous?.category ?? null, previousCategory: previous?.category ?? null } : {}), bibNumber: c.bibNumber ?? null, ...("firstName" in c ? { firstName: c.firstName ?? null } : {}), ...("lastName" in c ? { lastName: c.lastName ?? null } : {}) });
     }
     else events.push({ ...base, bibNumber: p.rider?.bibNumber ?? null, firstName: p.rider?.firstName ?? null, lastName: p.rider?.lastName ?? null });
   }
   return events;
 }
+
+/** Riders as they were before each change, from the publish snapshot and the start-list events. */
+async function riderHistory(raceUuid: string) {
+  const seed = await db.one<{ data: RaceState }>(`SELECT data FROM race_snapshots WHERE "raceUuid" = $1 AND seq = 0`, [raceUuid]);
+  const events = await db.query<IdentityEvent>(
+    `SELECT seq, type, payload FROM race_events
+     WHERE "raceUuid" = $1 AND applied AND type IN ('RiderAdded', 'RidersImported', 'RiderEdited', 'RiderNameCorrected', 'RiderDeleted')
+     ORDER BY seq`,
+    [raceUuid],
+  );
+  return identitiesBefore((seed?.data.riders ?? {}) as unknown as Record<string, Record<string, unknown>>, events);
+}
+
+const removedRider = (uuid: string, was: object | undefined): SharedRider | undefined =>
+  was ? ({ uuid, ...was } as unknown as SharedRider) : undefined;
 
 /** POST /races/:raceUuid/sync — a Device reports its cursor and queue (team sync view). */
 racesRouter.post("/:raceUuid/sync", route(async (req, res) => {
