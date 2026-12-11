@@ -30,6 +30,7 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-025 | Phone in landscape gets the touch-tablet zoom: LIVE overflows and scrolls | MEDIUM | PENDING |
 | TASK-026 | "Install Commissaire" banner covers the bottom keypad row on LIVE (browser tab) | MEDIUM | PENDING |
 | TASK-027 | Results Management: Chief Commissaire corrections audit (laps, lap times, penalties, re-ranking) | HIGH | PENDING |
+| TASK-028 | Race management improvements (rider list share, standings view, organizer report, TEAM, REPORT, Schedule hub) | HIGH | IN_PROGRESS |
 
 ---
 
@@ -522,3 +523,45 @@ Constraints: first review what is already implemented; reuse the existing rules 
 existing functionality, calculations or UI; no screen redesign or unnecessary changes; verify backward compatibility with
 existing races; add regression tests for any missing or incorrect behaviour. Report missing functionality, architectural
 problems, unclear penalty rules or potential regressions to the owner BEFORE making changes. No publish or deploy without approval.
+
+## TASK-028: Race management improvements (given 2026-12-11)
+
+**Priority:** High · **Status:** IN_PROGRESS · branch `feature/race-management` (from rc.34)
+
+**Rules:** keep it simple and consistent; SCHEDULE is the central race management screen; no overload of buttons, settings or
+forms; reuse components, permissions, services and calculations; all languages, RTL, themes, responsive; no new architecture or
+dependencies; no full-app audit. Targeted tests per change, full regression once at the end. Separate commits per task.
+**Before significant changes to shared permissions, database structure or race logic: short technical proposal for review.**
+No merge to `main`, release or deploy without explicit approval.
+
+### Phase 1: existing issues (approved to start)
+- RIDERS → export/share a clean rider list (bib, name, category, wave, scheduled start time; no other race information),
+  preferably under SHARE; reuse export/sharing.
+- STANDINGS: restore the previous display option, keep the card display; no screen redesign.
+- Organizer changes report (the warning triangle): added riders, removed riders, DNS riders, changes to rider details and
+  categories, scheduled start times, actual start times when available; export + share; clear and compact; extend the existing
+  report, no duplicate.
+- TEAM: the race creator could not interact with the cards; creator must have full race management access.
+
+### Phase 2: TEAM
+- Top: current user's role(s) and a short description of what they may do; creator/admins see management.
+- Keep the invitation mechanism (publish, share link e.g. WhatsApp, judge signs in and joins, appears in TEAM). Move or
+  consolidate Invite Judges into TEAM. No central judge directory or registration system.
+- One simple table: name with email under it; checkbox columns ADMIN (ALL) | VIEWER | START | FINISH | STANDINGS | APPROVE;
+  several operational roles per judge; no long permission dialog; compact representation on mobile.
+- Meaning: Creator = everything incl. delete; ADMIN = everything but delete; VIEWER alone = read-only; START = attendance,
+  start operations, adding riders, relevant rider statuses; FINISH = crossings, laps, finish; STANDINGS = results management and
+  corrections; APPROVE = results approval. User-facing groups mapped to the existing technical permissions; ADMIN includes all.
+- Creator can make another user ADMIN; admins manage the team and remove officials; creator's ownership protected; no
+  privilege escalation; no replacement of the authorization architecture.
+
+### Phase 3: REPORT (new race menu entry)
+- Judge entry: date/time and judge automatic; rider name or bib optional; location optional; description. Several entries each.
+- Final report (creator / chief commissaire / admin): sees all entries; automatic race data (name, location, date, scheduled and
+  actual starts, registered, starters, finishers, participation per wave and category, DNS, DNF, DSQ) from existing results (no
+  second statistics engine); general comments, pick which entries to include, final summary; preview, export, share.
+  No document editor, disciplinary or incident system.
+
+### Phase 4: integration
+- SCHEDULE gives access to Riders, Team, Manage Results, Approve Results, Organizer Changes Report, Race Report, permission
+  aware; review existing navigation first, no six new big buttons or duplicate screens. UI consistency; final regression.
