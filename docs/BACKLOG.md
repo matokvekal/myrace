@@ -565,3 +565,27 @@ No merge to `main`, release or deploy without explicit approval.
 ### Phase 4: integration
 - SCHEDULE gives access to Riders, Team, Manage Results, Approve Results, Organizer Changes Report, Race Report, permission
   aware; review existing navigation first, no six new big buttons or duplicate screens. UI consistency; final regression.
+
+### TASK-028 Phase 2 proposal: TEAM permissions (2026-12-11, WAITING for the owner's review)
+
+| Column | Stored role | Change needed |
+|---|---|---|
+| ADMIN (ALL) | `admin` | Publish and Finish Race are owner-only today (decision 1) |
+| VIEWER | `viewer` | none |
+| START | `start` + `checkin` (one box, two stored roles) | none |
+| FINISH | `counter` | loses `results.update` (becomes STANDINGS); gains Finish Wave / category (`start.update` only today) |
+| STANDINGS | `results` | none |
+| APPROVE | new `approve` | category and race-wide approval need `approve` or admin (today: counter/results; race-wide owner/admin) |
+
+- Migration 019 (additive): role CHECKs accept `approve`; existing `counter` members and open invitations also get `results` and
+  `approve`, so nobody loses a right they have today. Deploy order: migration, API, app.
+- Unchanged: authorization architecture, delegation (only the creator appoints, changes or removes an admin), delete and transfer.
+- UI: "Your role" card; one table (name, email under it, six checkboxes; wrapping toggles on phones); the existing judge link
+  moves into TEAM. Removed from TEAM (server support stays): per-screen override grid, email invitations, contacts/groups.
+  Members with custom overrides or wave limits keep them, marked "custom". "Judges can record" turns on with the first role
+  assigned by the creator and stays as a small pause switch.
+- Decisions: (1) ADMIN may publish and Finish Race? Recommended yes. (2) A judge joining by link starts as VIEWER until
+  assigned (as written in 6.3), instead of today's start + counter + checkin? Recommended VIEWER. (3) Drop per-judge wave limits
+  from the TEAM screen? Recommended yes.
+- Needs Docker Desktop running: permission changes must pass the server DB tests.
+
