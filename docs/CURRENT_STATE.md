@@ -3,6 +3,13 @@
 **Updated:** 2026-12-10 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## TASK-028 race management: Phase 1 done (2026-12-11), not released
+Branch `feature/race-management` (from rc.34, local only). Done: TEAM loads access on open (creator was shown as "viewer");
+Riders menu → Share rider list / Print; Results cards ⇄ list view; organizer report (DNS, removed, category changes, start
+times, share/print). **API change:** `history?scope=organizer` + `races/riderIdentities.ts`, no migration; the app falls back
+to `scope=checkin` on an older server. **Not run:** server DB tests (Docker down), full regression (end of TASK-028).
+**Next:** owner reviews the Phase 2 TEAM proposal. TASK-027 is still PENDING.
+
 ## 1.2.1-rc.34: LIVE fits the visible mobile viewport, web-only hotfix
 Owner report: on a phone, the browser's bottom address bar covered part of LIVE. Root cause: no app regression (manifest,
 service worker, navigation and LIVE layout unchanged); LIVE was open in a browser TAB, where the container's `100vh` (= the

@@ -466,7 +466,10 @@ still open).
   invent a time. Waves without riders show normally. `saveRace` stores 08:00 for every new race (the create form
   has no time field). Test: `tests/schedule-empty.spec.ts`.
 
-### Check-In changes report
+### Check-In changes report (now the Organizer report, TASK-028)
+- `raceMode/organizerReport.ts`: start times, DNS (from rider state, not the log) and changes; share/print through
+  `utils/shareTable.ts` (CSV + BOM / browser print; also the Riders menu's rider list, `utils/startListDoc.ts`).
+  Removed riders and category moves: local = the audit log (ADD/EDIT/DELETE_RIDER), shared = `history?scope=organizer`.
 - Status changes and bib edits at Check-In, and riders added by hand, go through
   `logCheckInChange` (`stores/checkInChangesStore.ts`) into the race's audit log.
 - Late entries: each Check-In category has the same add-rider icon and form as
