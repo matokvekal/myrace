@@ -165,6 +165,8 @@
   "live.syncRevoked": "אין גישה",
   "live.syncSending": "שולח {{n}}",
   "live.syncSignedOut": "התחברו כדי לסנכרן",
+  "live.teamAccessPending": "בודק את ההרשאות שלך במרוץ… נדרש חיבור לשרת.",
+  "live.teamRetry": "נסה שוב",
   "live.teamSignIn": "התחברו כדי לשתף את המרוץ עם קומיסרים אחרים.",
   "live.teamTitle": "צוות",
   "live.wave": "גל",

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { isLiveRace } from "@/services/live/liveBridge";
+import { refreshRaceData, useLiveRaceRoom } from "@/services/live/liveRaceRoom";
 import {
   accessFor,
   detachRace,
@@ -28,6 +29,8 @@ export default function TeamPanel({ raceUuid }: { raceUuid: string }) {
   const [linked, setLinked] = useState(isLiveRace(raceUuid));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // TEAM may be the first race screen opened: join the race so the server says what this user may do.
+  useLiveRaceRoom(raceUuid);
 
   if (!user) {
     return (
@@ -70,7 +73,17 @@ export default function TeamPanel({ raceUuid }: { raceUuid: string }) {
     );
   }
 
-  const canManage = !!access?.screens.team.update;
+  // Not answered yet (or no connection): say so. Never show the creator as a viewer meanwhile.
+  if (!access) {
+    return (
+      <div className={styles.card} data-testid="team-access-pending">
+        <h2 className={styles.subtitle}>{t("live.teamTitle", "Team")}</h2>
+        <p className={styles.muted}>{t("live.teamAccessPending", "Checking your access to this race… A connection to the server is needed.")}</p>
+        <button className={styles.button} onClick={() => void refreshRaceData(raceUuid)}>{t("live.teamRetry", "Try again")}</button>
+      </div>
+    );
+  }
+  const canManage = !!access.screens.team.update;
   return (
     <div className={styles.inner} style={{ maxWidth: "none" }}>
       {access?.isOwner && <MemberWritesSwitch raceUuid={raceUuid} enabled={!!access.memberWrites} />}
