@@ -15,11 +15,9 @@ rapid-key-enter
 Recording mode: Cards or Keypad
 google-signin
 309442632847-s6vn7mliu05v8l48dhnk4s9lc1jr3jrp
-invite-judges-btn
 judge-link-create
 public-share-ask-owner
 checkin-editname-
-history?scope=checkin
 Undo is possible for 30 seconds only
 NOT STARTED
 commissaire.otherRaces.v1
@@ -106,3 +104,4 @@ team-table
 report-final-save
 schedule-manage
 report-edit-save
+judge-link-create
