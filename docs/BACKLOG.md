@@ -589,3 +589,8 @@ No merge to `main`, release or deploy without explicit approval.
   from the TEAM screen? Recommended yes.
 - Needs Docker Desktop running: permission changes must pass the server DB tests.
 
+**Owner, 2026-12-11:** Phase 1 approved. Phase 2 approved: ADMIN can publish and finish a race; only the creator deletes the
+race or appoints/removes admins; judges joining by invitation link start as VIEWER. Decision 3 (wave limits) not answered.
+Owner asked to clarify TASK-027 first: they report it implemented and tested on `feature/task-027-results-management`.
+That branch was NOT found on this machine (branches, worktrees, stashes, reflog, orphaned commits, old clone, session logs)
+or on GitHub. Do not recreate it; wait for the owner to locate it.
