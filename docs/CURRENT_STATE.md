@@ -3,6 +3,9 @@
 **Updated:** 2026-12-11 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## Release candidate 1.2.1-rc.35 (2026-12-11) — NOT fully tested
+Branch feature/race-management: TASK-028 phases 1-4 + TASK-029 SERVER side only (migration 021). No full regression, no database tests (019, 020, 021), multiuser/event-judges not run. TASK-029 client UI not built. See `docs/BACKLOG.md` and `docs/server/testing.md`.
+
 ## TASK-028 phase 4 (2026-12-11, branch feature/race-management, not pushed)
 SCHEDULE → Manage, report corrections with history, local report follows its race on upload. Targeted unit and browser
 tests and type checks pass. NOT run: full regression, database tests, `multiuser` / `event-judges` (updated only).

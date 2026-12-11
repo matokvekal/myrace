@@ -11,6 +11,7 @@ import { db } from "./db/pool.js";
 import { directoryRouter } from "./directory/routes.js";
 import { ApiError, logger } from "./lib/core.js";
 import { invitationsRouter, membersRouter, myInvitationsRouter } from "./members/routes.js";
+import { judgeDirectoryRouter, judgesRouter } from "./members/judges.js";
 import { preferencesRouter } from "./preferences/routes.js";
 import { publicRouter } from "./public/routes.js";
 import { racesRouter } from "./races/routes.js";
@@ -58,6 +59,7 @@ export function createApp() {
   // Guests: read-only, one race per share link, no account (public/routes.ts).
   app.use("/api/v1/public", publicRouter);
   app.use("/api/v1/me/invitations", myInvitationsRouter);
+  app.use("/api/v1/me/judges", judgeDirectoryRouter);
   app.use("/api/v1/me/account-invitations", myAccountInvitationsRouter);
   app.use("/api/v1/me", directoryRouter);
   app.use("/api/v1/me", preferencesRouter);
@@ -71,6 +73,7 @@ export function createApp() {
   app.use("/api/v1/trial", trialRouter);
   app.use("/api/v1/races/:raceUuid", trialLinksRouter);
   app.use("/api/v1/races/:raceUuid", membersRouter);
+  app.use("/api/v1/races/:raceUuid", judgesRouter);
   app.use("/api/v1/races/:raceUuid", resultsRouter);
   app.use("/api/v1/races/:raceUuid", reportsRouter);
   app.use("/api/v1/races", racesRouter);

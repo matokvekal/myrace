@@ -23,6 +23,7 @@ import { MEMBER_ROLES } from "../../../src/shared/race/roles.js";
 import type { MemberRole } from "../../../src/shared/race/roles.js";
 import { raceNotFound, requireMember } from "../races/access.js";
 import { announceSeq, logServerEvent } from "../races/audit.js";
+import { cancelAssignmentsFor, claimableBy, openAssignments, verifiedEmails } from "./judges.js";
 
 const rolesSchema = z.array(z.string()).max(MEMBER_ROLES.length).superRefine((v, c) => {
   const e = validateRoles(v);
@@ -45,14 +46,28 @@ const raceUuidOf = (req: { params: Record<string, unknown> }) => String(req.para
 membersRouter.get("/members", route(async (req, res) => {
   const m = await requireMember(db, raceUuidOf(req), authed(req).userId, ["team", "view"]);
   const members = await db.query(
-    `SELECT m."userId", u.name, u.email, m.roles, m.permissions, m."createdAt", m."updatedAt", m."revokedAt",
-            (r."ownerUserId" = m."userId") AS "isOwner", t."expiresAt" AS "trialUntil", t."revokedAt" AS "trialRevokedAt"
+    `SELECT m."userId", u.name, u.email, m.roles, m.permissions, m."createdAt", m."updatedAt", m."revokedAt", m."activatedAt",
+            (r."ownerUserId" = m."userId") AS "isOwner", t."expiresAt" AS "trialUntil", t."revokedAt" AS "trialRevokedAt",
+            -- Synced: a device of this user reported (POST /sync, after applying the data) since access started.
+            EXISTS (SELECT 1 FROM sync_cursors c WHERE c."raceUuid" = m."raceUuid" AND c."userId" = m."userId"
+                    AND c."lastSeenAt" >= COALESCE(m."activatedAt", m."createdAt")) AS synced
      FROM race_members m JOIN users u ON u.id = m."userId" JOIN races r ON r.uuid = m."raceUuid"
      LEFT JOIN temporary_users t ON t."userId" = m."userId"
      WHERE m."raceUuid" = $1 ORDER BY "isOwner" DESC, m."createdAt"`,
     [m.raceUuid],
   );
-  res.json({ members });
+  // Judges assigned but not joined yet (an invitation addressed to an email / a user).
+  const pending = await db.query(
+    `SELECT i.id, COALESCE(i."displayName", u.name, i.email) AS name, COALESCE(i.email, u.email) AS email, i."userId",
+            i.roles, i.permissions, i."createdAt", i."expiresAt"
+     FROM invitations i LEFT JOIN users u ON u.id = i."userId"
+     WHERE i."raceUuid" = $1 AND (i.email IS NOT NULL OR i."userId" IS NOT NULL)
+       AND i."revokedAt" IS NULL AND i."declinedAt" IS NULL AND i."expiresAt" > now() AND i."useCount" < i."maxUses"
+       AND NOT EXISTS (SELECT 1 FROM race_members x WHERE x."raceUuid" = i."raceUuid" AND x."userId" = i."userId" AND x."revokedAt" IS NULL)
+     ORDER BY i."createdAt"`,
+    [m.raceUuid],
+  );
+  res.json({ members, pending });
 }));
 
 membersRouter.patch("/members/:userId", route(async (req, res) => {
@@ -99,6 +114,8 @@ membersRouter.delete("/members/:userId", route(async (req, res) => {
       [m.raceUuid, target],
     );
     if (n.length === 0) throw new ApiError(404, "not_found", "No such member");
+    // What was still waiting for this person must not bring them back (a later assignment can).
+    await cancelAssignmentsFor(d, m.raceUuid, target);
     return logMemberChange(d, m.raceUuid, m.userId, { userId: target, roles: null, permissions: {} });
   });
   await refreshMemberSockets(m.raceUuid, target);
@@ -234,6 +251,7 @@ interface InvitationRow {
   revokedAt: Date | null;
   declinedAt: Date | null;
   createdBy: string;
+  createdAt: Date;
   ownerUserId: string;
   raceName: string;
   raceDate: string;
@@ -244,7 +262,7 @@ const invitationStatus = (i: InvitationRow) =>
   i.declinedAt ? "declined" : i.revokedAt ? "revoked" : i.expiresAt < new Date() ? "expired" : i.useCount >= i.maxUses ? "used" : "valid";
 
 const SELECT_INVITATION = `SELECT i.id, i."raceUuid", i.email, i."userId", i.roles, i.permissions, i."maxUses", i."useCount",
-         i."expiresAt", i."revokedAt", i."declinedAt", i."createdBy", r."ownerUserId", r.name AS "raceName", r.date AS "raceDate", u.name AS "invitedBy"
+         i."expiresAt", i."revokedAt", i."declinedAt", i."createdBy", i."createdAt", r."ownerUserId", r.name AS "raceName", r.date AS "raceDate", u.name AS "invitedBy"
   FROM invitations i JOIN races r ON r.uuid = i."raceUuid" AND r."deletedAt" IS NULL JOIN users u ON u.id = i."createdBy"`;
 
 /** May this user accept this invitation? Email invitations need that email verified on the account. */
@@ -273,23 +291,43 @@ async function accept(i: InvitationRow, userId: string) {
     // Accepting replaces the invitee's access. Only an invitation from the CURRENT owner may
     // replace an admin's access or grant admin (0.2: admin delegation is owner-only) — so a
     // delegated admin can't demote an admin, or hand out admin, through an invitation.
-    const cur = await d.one<{ roles: MemberRole[]; permissions: MemberPermissions }>(
-      `SELECT roles, permissions FROM race_members WHERE "raceUuid" = $1 AND "userId" = $2 AND "revokedAt" IS NULL`,
+    const row = await d.one<{ roles: MemberRole[]; permissions: MemberPermissions; revokedAt: Date | null }>(
+      `SELECT roles, permissions, "revokedAt" FROM race_members WHERE "raceUuid" = $1 AND "userId" = $2`,
       [locked.raceUuid, userId],
     );
+    const cur = row && !row.revokedAt ? row : null;
     const open = isOpenLink(locked);
-    // Opening the link again never changes the roles a member already has.
-    if (open && cur) return null;
-    const roles: MemberRole[] = open ? ["viewer"] : locked.roles;
-    const permissions = open ? scopeOnly(locked.permissions) : locked.permissions;
-    const denied = delegationError(locked.createdBy === owner.ownerUserId, cur, { roles, permissions });
+    // An open link: the assignment a manager prepared for this account (its user id, or an email the
+    // account VERIFIED), else viewer. An unverified email never matches anything.
+    const prepared = open ? claimableBy(await openAssignments(d, locked.raceUuid), userId, await verifiedEmails(d, userId)) : null;
+    // Opening the link again never changes the roles a member already has (only a prepared assignment can,
+    // e.g. a judge who joined as viewer before verifying their email).
+    if (open && cur && !prepared) return null;
+    // A removed judge comes back only through an assignment made AFTER the removal: never through a link
+    // (old or new) and never through an older invitation.
+    if (row?.revokedAt) {
+      const after = (when: Date) => when.getTime() > row.revokedAt!.getTime();
+      if (!(prepared ? after(prepared.createdAt) : !open && after(locked.createdAt))) {
+        throw new ApiError(403, "removed_from_race", "You were removed from this race. Ask the organizer to add you again.");
+      }
+    }
+    let roles: MemberRole[] = open ? ["viewer"] : locked.roles;
+    let permissions = open ? scopeOnly(locked.permissions) : locked.permissions;
+    let assignedBy: string | null = null;
+    if (prepared && !delegationError(prepared.createdBy === owner.ownerUserId, cur, { roles: prepared.roles, permissions: prepared.permissions })) {
+      roles = prepared.roles;
+      permissions = { ...permissions, ...prepared.permissions };
+      assignedBy = prepared.createdBy;
+      await d.query(`UPDATE invitations SET "useCount" = "useCount" + 1 WHERE id = $1`, [prepared.id]);
+    }
+    const denied = delegationError((assignedBy ?? locked.createdBy) === owner.ownerUserId, cur, { roles, permissions });
     if (denied) throw new ApiError(403, "owner_only_admin", denied);
     await d.query(
-      `INSERT INTO race_members ("raceUuid", "userId", roles, permissions, "invitationId", "addedBy")
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO race_members ("raceUuid", "userId", roles, permissions, "invitationId", "addedBy", "activatedAt")
+       VALUES ($1, $2, $3, $4, $5, $6, now())
        ON CONFLICT ("raceUuid", "userId") DO UPDATE SET roles = EXCLUDED.roles, permissions = EXCLUDED.permissions,
-         "invitationId" = EXCLUDED."invitationId", "revokedAt" = NULL, "updatedAt" = now()`,
-      [locked.raceUuid, userId, roles, JSON.stringify(permissions), locked.id, null],
+         "invitationId" = EXCLUDED."invitationId", "addedBy" = EXCLUDED."addedBy", "revokedAt" = NULL, "activatedAt" = now(), "updatedAt" = now()`,
+      [locked.raceUuid, userId, roles, JSON.stringify(permissions), prepared?.id ?? locked.id, assignedBy ?? (open ? null : locked.createdBy)],
     );
     await d.query(`UPDATE invitations SET "useCount" = "useCount" + 1 WHERE id = $1`, [locked.id]);
     return logMemberChange(d, locked.raceUuid, userId, { userId, roles, permissions });
@@ -333,7 +371,8 @@ myInvitationsRouter.get("/", route(async (req, res) => {
     `${SELECT_INVITATION}
      WHERE i."revokedAt" IS NULL AND i."declinedAt" IS NULL AND i."expiresAt" > now() AND i."useCount" < i."maxUses"
        AND (i."userId" = $1 OR i.email IN (SELECT email FROM user_identities WHERE "userId" = $1 AND "emailVerified" AND email IS NOT NULL))
-       AND NOT EXISTS (SELECT 1 FROM race_members m WHERE m."raceUuid" = i."raceUuid" AND m."userId" = $1 AND m."revokedAt" IS NULL)`,
+       AND NOT EXISTS (SELECT 1 FROM race_members m WHERE m."raceUuid" = i."raceUuid" AND m."userId" = $1 AND m."revokedAt" IS NULL)
+       AND NOT EXISTS (SELECT 1 FROM race_members m WHERE m."raceUuid" = i."raceUuid" AND m."userId" = $1 AND m."revokedAt" > i."createdAt")`,
     [userId],
   );
   res.json({ invitations: rows.map((i) => ({ id: i.id, raceUuid: i.raceUuid, raceName: i.raceName, raceDate: i.raceDate, invitedBy: i.invitedBy, roles: i.roles, waves: i.permissions.waves ?? null, expiresAt: i.expiresAt })) });

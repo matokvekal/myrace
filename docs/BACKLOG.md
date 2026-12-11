@@ -31,6 +31,7 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-026 | "Install Commissaire" banner covers the bottom keypad row on LIVE (browser tab) | MEDIUM | PENDING |
 | TASK-027 | Results Management: Chief Commissaire corrections audit (laps, lap times, penalties, re-ranking) | HIGH | PENDING |
 | TASK-028 | Race management improvements (rider list share, standings view, organizer report, TEAM, REPORT, Schedule hub) | HIGH | IN_PROGRESS |
+| TASK-029 | TEAM: Add Judges, pending assignments, judge status, removal/restore, judge history (org-ready) | HIGH | IN_PROGRESS (approved A-D; server side built, TEAM screen NOT built) |
 
 ---
 
@@ -662,3 +663,106 @@ Built as designed:
 
 Open for the owner: a race with a started wave cannot be uploaded (existing rule), so a report written on such a local
 race stays on that phone (Share / Print only). `multiuser` and `event-judges` are updated, not run.
+
+## TASK-029: TEAM judge assignment, invitations and history (given 2026-12-11)
+
+Status: proposal written, WAITING for the owner's approval (needs database + authorization changes). Branch feature/race-management,
+its own commit. TASK-027 stays separate. No merge, release or deploy without approval.
+
+**Requirements (owner's brief, condensed without dropping any):**
+- Keep the approved TEAM table (name + email under it; ADMIN, VIEWER, START, FINISH, STANDINGS, APPROVE). Add only: Add Judges,
+  Share Invitation, status indicator, Remove, Judge History (click the name). No permission dialogs, no separate screen.
+- Add Judges: (A) existing judges from races the user may manage (search name/email, multi-select, roles before they join; no global
+  user directory); (B) manual name + email (no account needed; existing VERIFIED account is associated securely; otherwise pending
+  until the judge registers and verifies that email; no duplicate assignments or identities); (C) the existing invitation link,
+  unchanged: joiners without an assignment are VIEWER until roles are set.
+- Status: RED Pending (assigned, not joined); GREEN Joined (authenticated, joined, initial sync done); GRAY Removed. Text/tooltip too.
+  Never "Joined" because an invitation exists or a link was opened. If initial sync can't be confirmed, separate Joined from Synced.
+- Activation by link: authenticate/register, verify identity and email, find the pending assignment, activate its roles, sync, update
+  status. An unverified email NEVER activates privileges. Reuse existing auth/invitation/sync. No email delivery service.
+- Remove/restore: revoke all operational permissions on the server; old links must not restore revoked access; keep actions, reports,
+  audit, historical roles; public viewing unaffected; explicit reassignment by a manager restores; keep owner/admin-management rules;
+  review offline devices and queued actions (server enforces current permissions).
+- Judge history (click name): race name, date, location, roles, invitation date, join date, status; history of role assignments,
+  changes, joins, removal/restoration, actual judging activity (from audit), and the admin responsible. Distinguish Invited / Joined /
+  Participated / Removed (an invitation is not participation). Survives removal. Only what the requester may see.
+- Future-ready: one canonical user identity (immutable user id; verified email only matches pending invitations); no per-organizer
+  copies; pending invitations separate from identities until claimed; review the schema before adding tables; discovery service
+  scope extendable from individually managed races to organization-managed races; document integration points (architecture docs + backlog).
+- Out of scope: organization management/UI, global judge directory, cross-organization sharing, certification, billing, email delivery,
+  separate judge admin app.
+- Security: preserve existing members/permissions, client AND server enforcement, no escalation, no duplicate memberships, no leak of
+  judge emails/history, offline-first kept; TEAM, REPORT, SCHEDULE, LIVE, RESULTS keep working.
+- Tests: targeted only; cover existing-judge add, unregistered manual add, verified-email matching, duplicates, preassigned role
+  activation, joined/synced status, removal/restoration, history preserved, unauthorized access / escalation, old links. Browser
+  files one at a time. Document DB tests that can't run (Docker). Isolated local review environment at the end; report decisions,
+  limitations, pending tests.
+
+### TASK-029 status (2026-12-11, stopped at the usage limit; shipped in release candidate rc.35, NOT fully tested)
+Owner approved A, B, C, D. Synced = the member's own device reported its cursor (`POST /sync` -> `sync_cursors`) after access started.
+**Built (server, migration 021):** `members/judges.ts` (POST /races/:id/assignments, PATCH /assignments/:id, POST /members/:uid/restore,
+GET /members/:uid/history, GET /me/judges), `members/claim.ts`, GET /members adds `pending` + `synced` + `activatedAt`,
+accept(): prepared roles on the open link (verified email or user id only), removed judges cannot return through links or older invitations,
+removal cancels waiting assignments. Tests written: `server/test/judge-claim.test.ts` (passes), `server/test/db/judge-assignments.test.ts` (NOT run).
+**NOT built (client):** Add Judges sheet (Existing / Manual / Link), status chips (Pending red, Joined amber, Synced green, Removed gray), Restore button,
+pending rows in the table, judge history sheet, Share Invitation per pending judge, Hebrew strings, `liveClient.team` methods, browser tests, review environment,
+architecture doc update. Nothing in the app calls the new endpoints yet.
+
+### TASK-029 technical proposal (2026-12-11)
+
+**Findings in the existing code (focused review):**
+- Identity: `users.id` is the canonical id; `user_identities` holds emails with `emailVerified` (Google = verified; password sign-up =
+  NOT verified until the existing emailed-code / password-reset flow). Nothing to add for identity.
+- Membership: `race_members` (one row per race+user, UNIQUE, `revokedAt`). Pending people already exist as `invitations` rows with
+  `email` / `userId`, roles, permissions, expiry, creator; email invitations are accepted only by a verified matching account.
+  The TEAM screen stopped offering them (links only), the server still supports them.
+- Audit: `race_events` already stores every membership change (`MemberChanged`: who, roles, `null` = removed; actor in `userId`),
+  plus `RaceAdmin` invitation events. This is the role/removal history. Actual judging = applied actions per `userId` in `race_events`.
+- Offline/removal: `processActions` checks the CURRENT membership when queued actions arrive: revoked → refused `not_member`, listed
+  as "not applied" on the device (already covered by event-judges). No change needed.
+- Organizations (012): `accounts`, `account_members` (role `judge` = pool, grants no race access), `races.accountId` already exist.
+- **Gap that needs a decision:** in `accept()` a removed member who opens ANY link is re-inserted (`ON CONFLICT … "revokedAt" = NULL`),
+  i.e. old links restore revoked access today. The brief forbids it.
+
+**Proposed design (small, reuse first):**
+1. *Pending assignment = an existing `invitations` row* (email set, optional `userId` when the email matches a verified account,
+   roles/permissions preset). Migration 021, additive only: `invitations."displayName"` (text, the name typed by the manager); partial
+   unique index (race, email) for open email assignments (no duplicates); `race_members."firstSnapshotAt"` (when the server first served
+   this member the race snapshot). No new identity table, no copy of a judge per organizer.
+2. *Add Judges* (server): `POST /races/:uuid/assignments` {people:[{userId} | {name,email}], roles, permissions?}. Needs team.update and the
+   existing `delegationError` (only the owner assigns admin). Same answer whether or not an account exists for the email (no account
+   enumeration). A person already a member → no duplicate (roles updated through the normal PATCH); a REMOVED member → explicit restore
+   with the given roles (audited `MemberChanged`).
+3. *Existing judges*: `GET /me/judges?q=` = members (name, email, last roles) of races the requester manages, found through ONE function
+   `managedRaceUuids(requester)` (today: owner or admin with team.update; later it also unions races of organizations the requester
+   manages via `races.accountId` + `account_members`). Never a global directory; emails only of people from those races.
+4. *Activation*: `POST /invitations/:token/accept` (the existing link). After the normal open-link rules, look for an open assignment of this
+   race whose email is one of the user's VERIFIED identities (or whose `userId` is the user) → activate those roles instead of viewer,
+   mark the assignment used, audit it. Unverified email → viewer only + the existing "verify your email" message. Judges who register by
+   password must verify through the existing code flow or use Google; no email service is added.
+5. *Removed stays removed*: `accept()` refuses to re-activate a revoked member through a link (they stay removed until a manager restores
+   them); pending assignments for a removed person are cancelled. Server-side, covers old links.
+6. *Status* (TEAM table, text + colour + tooltip): **Pending** (red: assignment, no membership) · **Joined** (amber: member, snapshot not yet
+   served) · **Synced** (green: `firstSnapshotAt` set = the server delivered the initial data; it cannot know the phone stored it) ·
+   **Removed** (gray). I propose Joined/Synced as two states because the server can't confirm what the phone applied; you said to
+   separate them if so. Opening a link alone never changes a status.
+7. *History* (click the name): `GET /races/:uuid/members/:userId/history` returning, only for races the requester manages: race, date,
+   location, roles now, invited (invitation created), joined (`race_members.createdAt`), status, count of applied actions
+   (Participated = ≥1), and the timeline from `MemberChanged` / `RaceAdmin` events with the acting administrator. No new history table.
+8. *UI*: only in TEAM — Add Judges (one sheet, three tabs: Existing · Manual · Link, where Link is today's JudgeInvite unchanged),
+   Share Invitation on each pending row (shares the same race link), status chip, remove (existing, plus Restore on removed rows),
+   history sheet. The role table keeps its design.
+9. *Future organization hooks (documented, not built)*: `managedRaceUuids` is the single access-scope seam; assignments key on user id /
+   verified email, never on an organizer; `account_members` role `judge` becomes the shared pool source for "Existing judges";
+   history is already per user id and filtered by the same scope function.
+
+**Decisions I need from you:**
+- A. OK to change `accept()` so a removed member can't come back through a link (changes existing behaviour; required by the brief)?
+- B. OK with four states (Pending · Joined · Synced · Removed) instead of three, for the reason in item 6?
+- C. OK that a pending judge who registers with a password must first verify the email (existing code flow) or sign in with Google;
+  otherwise they stay viewers? (The alternative, trusting unverified emails, would let anyone claim a role by typing the address.)
+- D. Migration 021 is additive (1 column on invitations, 1 on race_members, 1 index); database tests can't run here (Docker) and go in
+  `docs/server/testing.md` like 019/020.
+
+Implementation touches: `server/sql/021-…sql`, `server/src/members/routes.ts`, a new `server/src/members/judges.ts`,
+`races/routes.ts` (snapshot stamp), client `live/TeamTable.tsx`, new `live/AddJudges.tsx`, `live/JudgeHistory.tsx`, `liveClient.ts` team API.

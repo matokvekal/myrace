@@ -63,7 +63,7 @@ export default defineConfig({
       url: serverApp.origin,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
-      env: { VITE_SERVER_URL: process.env.E2E_SERVER_URL ?? "http://localhost:4999" },
+      env: { VITE_SERVER_URL: process.env.E2E_SERVER_URL ?? "http://localhost:4999", DEV_API_PROXY: "" }, // never a cloud proxy
     },
   ],
 });

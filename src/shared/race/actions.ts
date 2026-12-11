@@ -143,7 +143,9 @@ export interface ActionPayloads {
 export type RaceAdminPayload =
   | { op: "ownerTransferred"; from: UserId; to: UserId }
   | { op: "published" | "unpublished" | "deleted" | "hidden" | "joinCodeRotated" }
-  | { op: "invitationCreated"; invitationId: string; email: string | null; userId: UserId | null; link: boolean; roles: MemberRole[]; waves: number[] | null }
+  | { op: "invitationCreated"; invitationId: string; email: string | null; userId: UserId | null; link: boolean; roles: MemberRole[]; waves: number[] | null; assignment?: boolean }
+  /** TASK-029: roles of a judge who has not joined yet were changed. */
+  | { op: "assignmentChanged"; invitationId: string; roles: MemberRole[] }
   | { op: "invitationRevoked" | "invitationDeclined"; invitationId: string }
   | { op: "memberWritesChanged"; enabled: boolean }
   /** 0.3.5 official podium approval per category (typed APPROVED), and its automatic invalidation. */

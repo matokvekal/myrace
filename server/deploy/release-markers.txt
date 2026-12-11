@@ -66,5 +66,7 @@ previousCategory
 approveCategories
 # TASK-028 race report (020)
 report-final
+# TASK-029 judge assignment (021)
+assignmentChanged
 # TASK-028 report corrections (020)
 race_report_versions
