@@ -1104,5 +1104,13 @@ still open).
 - `race/[id]/report/`: `ReportPanel.tsx` (form, entries, final report), `raceReport.ts` (figures counted from the
   stores, document for `utils/shareTable`). Storage: `services/live/raceReports.ts` (local race = this phone; shared =
   server + per-account offline queue). Server `races/reports.ts`: write = `access.report` (any working role, judging
-  on), manage = `canManageRace`; entries are never edited. Name the component and the helper differently (Windows case).
+  on), manage = `canManageRace`. Only the author corrects an entry; the replaced text goes to `race_report_versions`
+  (never to `race_events`: report text is private). Name the component and the helper differently (Windows case).
+- Uploading a local race moves its report into the uploading account's queue (`syncReport`, also run by
+  `syncMyRaces`). A race with a started wave can't be uploaded, so its report stays on that phone.
+
+### SCHEDULE → Manage (TASK-028 phase 4)
+- `raceMode/ScheduleManage.tsx` in the `HeaderRace` slot: Riders, Team, Results, Organizer report, Report — only what
+  the user may open, taken from the race menu's own list. A new management screen goes there too.
+- `tests/mockCloud.ts` is the browser-only server for these screens (`schedule-manage.spec.ts`, manual review).
 

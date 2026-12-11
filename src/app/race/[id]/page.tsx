@@ -6,6 +6,7 @@ import modernStyles from "./modern/racePage.module.css";
 import ModernRaceHeader from "./modern/ModernRaceHeader";
 import { useAppearance } from "@/stores/appearanceStore";
 import HeaderRace from "../components/headerRace/HeaderRace";
+import ScheduleManage from "./raceMode/ScheduleManage";
 import Loader from "@/components/Loader";
 import { resolveRaceImage } from "@/utils/resolveRaceImage";
 import RaceInfo from "../components/raceInfo/RaceInfo";
@@ -176,7 +177,9 @@ const Race: React.FC = () => {
       className={modern ? `${styles.race} ${tokens.theme} ${tokens.keepAppZoom} ${modernStyles.modern}` : styles.race}
       data-appearance={modern ? "modern" : "classic"}
     >
-      <HeaderRace />
+      <HeaderRace>
+        {isRaceMode && !finalized && <ScheduleManage raceUuid={race.uuid} categories={filteredCategories} />}
+      </HeaderRace>
       {/* Hero (image + race card) belongs to Create only; Race mode goes straight to work. */}
       {!isRaceMode && (modern ? <ModernRaceHeader race={race} /> : (
       <div className={styles.top}>

@@ -43,5 +43,16 @@ describe("race report", () => {
     expect((await api().put(`/api/v1/races/${r}/report-final`).set(auth(owner.token)).send({ comments: "Dry", summary: "Fine" })).status).toBe(200);
     expect((await list(owner)).final).toEqual({ comments: "Dry", summary: "Fine" });
     expect((await list(judge)).final).toBeNull();
+
+    // Corrections: the author only; the replaced wording is kept; a resent correction applies once.
+    const fix = { editId: randomUUID(), rider: "12", location: "Bridge", body: "Judge note, corrected", editedAt: new Date().toISOString() };
+    const correct = (u: TestUser) => api().put(`${url}/${mine.id}`).set(auth(u.token)).send(fix);
+    expect((await correct(owner)).status).toBe(404);
+    expect((await correct(viewer)).status).toBe(403);
+    expect((await correct(judge)).status).toBe(200);
+    expect((await correct(judge)).status).toBe(200);
+    const after = (await list(owner)).entries.find((e: { id: string }) => e.id === mine.id);
+    expect(after).toMatchObject({ body: "Judge note, corrected", included: true, mine: false });
+    expect(after.history.map((v: { body: string }) => v.body)).toEqual(["Judge note"]);
   });
 });

@@ -64,6 +64,14 @@ describe("race delete keeps every row (no cascades, no hard delete)", () => {
     await db.query(`INSERT INTO race_broadcast ("raceUuid", "accountId") VALUES ($1, $2)`, [a.raceUuid, randomUUID()]);
     await db.query(`INSERT INTO broadcast_plays ("raceUuid", "accountId", "itemId", day, placement, plays, seconds) VALUES ($1, $2, $3, CURRENT_DATE, 'break', 1, 10)`, [a.raceUuid, randomUUID(), randomUUID()]);
 
+    // Race report (020): an entry, a correction (its history row) and the final text.
+    const reportId = randomUUID();
+    const reports = `/api/v1/races/${a.raceUuid}/reports`;
+    const at = new Date().toISOString();
+    expect((await api().post(reports).set(auth(owner.token)).send({ id: reportId, body: "Fall", recordedAt: at })).status).toBe(201);
+    expect((await api().put(`${reports}/${reportId}`).set(auth(owner.token)).send({ editId: randomUUID(), rider: "", location: "", body: "Fall, bridge", editedAt: at })).status).toBe(200);
+    expect((await api().put(`/api/v1/races/${a.raceUuid}/report-final`).set(auth(owner.token)).send({ comments: "", summary: "ok" })).status).toBe(200);
+
     const before = await rowsOf(a.raceUuid);
     for (const t of RACE_TABLES) expect(before[t], t).toBeGreaterThan(0); // every table really had rows
     const bBefore = await rowsOf(b.raceUuid);

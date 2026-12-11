@@ -1,13 +1,14 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { TERMS_VERSION } from "../src/app/legal/terms";
 import { racingCard, gotoRaceMode, openRaceView, selectWave, expectSignedIn } from "./helpers";
+import { grantRole, inviteByApi, judgeLink } from "./teamHelpers";
 
 /**
  * Multi-user race, end to end through the real app UI, with two independently
  * signed-in users in separate browsers against a running Commissaire server:
  *
  *   Owner (A) signs up, shares a local race from the Team tab and creates a
- *   counter invitation for wave 1 (link + QR). Counter (B) signs up, accepts.
+ *   link limited to wave 1. Counter (B) signs up, joins as viewer; A ticks Finish.
  *   A starts wave 1 on the Grid; both see it. B taps laps on Live — A sees
  *   them; A taps — B sees them. Joker on B lands on A. Undo on B is undone on A.
  *   B never sees wave 2. Offline taps on B arrive after reconnect.
@@ -74,25 +75,22 @@ async function enableJudging(page: Page) {
 
 const lapsOn = async (page: Page, bib: number) => Number(((await racingCard(page, bib).getAttribute("data-laps")) ?? "0/0").split("/")[0]);
 
-/** Shares the open local race from the Team tab and returns an admin invitation link (path only). */
-async function shareWithAdminLink(page: Page, localUuid: string): Promise<string> {
-  await page.goto(`/race/${localUuid}/team`);
-  await page.getByTestId("publish-race").click();
-  await enableJudging(page);
-  const linkEditor = page.locator("text=Roles (any combination)").locator("..").nth(1);
-  await linkEditor.getByRole("button", { name: "Viewer (read-only)" }).click(); // off
-  await linkEditor.getByRole("button", { name: "Admin", exact: true }).click(); // on
-  await linkEditor.getByRole("button", { name: "Create link + QR" }).click();
-  const urlBox = page.locator('input[readonly][dir="ltr"]');
-  await expect(urlBox).toHaveValue(/\/invite\//);
-  return new URL(await urlBox.inputValue()).pathname;
-}
-
 async function acceptInvite(page: Page, path: string): Promise<string> {
   await page.goto(path);
   await page.getByRole("button", { name: "Accept" }).click();
   await page.waitForURL(/\/race\/[0-9a-f-]{36}$/);
   return page.url().split("/race/")[1];
+}
+
+/** Shares a local race, brings the second user in by link and makes them admin; returns their race uuid. */
+async function shareWithAdmin(owner: Page, judge: Page, localUuid: string, judgeName: string): Promise<string> {
+  await owner.goto(`/race/${localUuid}/team`);
+  await owner.getByTestId("publish-race").click();
+  await enableJudging(owner);
+  const joined = await acceptInvite(judge, await judgeLink(owner));
+  await grantRole(owner, localUuid, judgeName, "admin");
+  await expect.poll(() => judge.evaluate(async (u) => ((await import("/src/app/services/live/liveBridge.ts")).readLiveAccess(u) as { roles?: string[] } | null)?.roles, joined), { timeout: 15_000 }).toContain("admin");
+  return joined;
 }
 
 /** One rider of a race, read from this page's stores. */
@@ -128,29 +126,20 @@ test("two commissaires run one shared race live, both ways, within their waves",
     localUuid = await seedLocalRace(A.page);
     await A.page.goto(`/race/${localUuid}/team`);
     await A.page.getByTestId("publish-race").click();
-    await expect(A.page.getByText("Invite commissaires")).toBeVisible();
+    await expect(A.page.getByTestId("team-table")).toBeVisible();
     await enableJudging(A.page);
   });
 
   let inviteUrl = "";
-  await test.step("owner makes a counter invitation for wave 1 (link + QR)", async () => {
-    const editors = A.page.locator("text=Roles (any combination)").locator("..");
-    const linkEditor = editors.nth(1);
-    await linkEditor.getByRole("button", { name: "Viewer (read-only)" }).click(); // off
-    await linkEditor.getByRole("button", { name: "Laps (counter)" }).click(); // on
-    await linkEditor.getByRole("button", { name: "Wave 1" }).click();
-    await linkEditor.getByRole("button", { name: "Create link + QR" }).click();
-    const urlBox = A.page.locator('input[readonly][dir="ltr"]');
-    await expect(urlBox).toHaveValue(/\/invite\//);
-    await expect(A.page.locator("svg").first()).toBeVisible();
-    inviteUrl = new URL(await urlBox.inputValue()).pathname;
+  await test.step("owner makes a link limited to wave 1", async () => {
+    inviteUrl = await inviteByApi(A.page, localUuid, { link: true, roles: ["viewer"], permissions: { waves: [1] }, sendEmail: false });
   });
 
   let sharedUuid = "";
-  await test.step("counter accepts and gets only wave 1", async () => {
+  await test.step("counter joins as viewer with only wave 1; the owner gives the Finish role", async () => {
     await B.page.goto(inviteUrl);
     await expect(B.page.getByText("Shared E2E Race")).toBeVisible();
-    await expect(B.page.getByText(/counter/)).toBeVisible();
+    await expect(B.page.getByText(/viewer · waves 1/)).toBeVisible();
     await B.page.getByRole("button", { name: "Accept" }).click();
     await B.page.waitForURL(/\/race\/[0-9a-f-]{36}$/);
     sharedUuid = B.page.url().split("/race/")[1];
@@ -159,6 +148,8 @@ test("two commissaires run one shared race live, both ways, within their waves",
       return (await riders.getState().getRiders(u)).map((r) => r.bibNumber).sort();
     }, sharedUuid);
     expect(bibs).toEqual(WAVE1);
+    await grantRole(A.page, localUuid, "Counter", "finish");
+    await expect.poll(() => B.page.evaluate(async (u) => ((await import("/src/app/services/live/liveBridge.ts")).readLiveAccess(u) as { roles?: string[] } | null)?.roles, sharedUuid), { timeout: 15_000 }).toEqual(["counter"]);
   });
 
   await test.step("owner starts wave 1 on the Grid; the counter's app sees it", async () => {
@@ -243,9 +234,9 @@ test("setup edits propagate both ways; each shared race keeps its own offline ou
 
   // Two shared races, B is admin in both. a* = A's local uuids, b* = B's.
   const a1 = await seedLocalRace(A.page, "Setup Race One");
-  const b1 = await acceptInvite(B.page, await shareWithAdminLink(A.page, a1));
+  const b1 = await shareWithAdmin(A.page, B.page, a1, "Deputy");
   const a2 = await seedLocalRace(A.page, "Setup Race Two");
-  const b2 = await acceptInvite(B.page, await shareWithAdminLink(A.page, a2));
+  const b2 = await shareWithAdmin(A.page, B.page, a2, "Deputy");
 
   await test.step("a rider edit on A reaches B", async () => {
     await A.page.goto(`/race/${a1}`);

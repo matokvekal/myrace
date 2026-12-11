@@ -183,3 +183,38 @@
   text-align: start;
   white-space: pre-wrap;
 }
+
+.edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin-inline-end: 16px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.history summary {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.version {
+  padding-inline-start: 10px;
+  margin-top: 4px;
+  border-inline-start: 2px solid var(--border-card);
+  color: var(--text-muted);
+}

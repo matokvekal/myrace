@@ -4,6 +4,7 @@ import os from "os";
 import path from "path";
 import { TERMS_VERSION } from "../src/app/legal/terms";
 import { gotoRaceMode, openRaceView, racingCard, selectWave } from "./helpers";
+import { grantRole, inviteByApi, judgeLink, memberRow } from "./teamHelpers";
 
 /**
  * Event day: several judges on ONE race at the same time, end to end in real browsers
@@ -11,10 +12,11 @@ import { gotoRaceMode, openRaceView, racingCard, selectWave } from "./helpers";
  *
  *   Owner + Start judge + Counter (wave 1 only) + Results judge, 4 browser contexts.
  *   - invitations: an email invitation to a NEWLY registered user (documents the
- *     verified-email limitation), then links/QR — each judge registers from the link;
+ *     verified-email limitation), then links/QR — each judge registers from the link, joins as
+ *     viewer and gets a role in the TEAM table;
  *   - judging switched on; roles enforced (UI + server);
- *   - a Viewer (link) is read-only everywhere; the Counter can't start/finish waves, can't
- *     see wave 2 and a forced lap on a wave-2 rider is refused (out of scope);
+ *   - a Viewer (link) is read-only everywhere; the Counter can't start waves, finishes only
+ *     its own wave, can't see wave 2 and a forced lap on a wave-2 rider is refused (out of scope);
  *   - the Start judge starts wave 1; Owner and Counter record laps on DIFFERENT riders at
  *     the same time → every device converges to the same Board / Results;
  *   - Owner and Counter tap the SAME rider at the same time → exactly one lap (first
@@ -218,36 +220,6 @@ async function tap(page: Page, bib: number) {
   await page.waitForTimeout(450); // single-tap window (a double tap opens the rider modal)
 }
 
-const ROLE_CHIPS = ["Admin", "Start", "Laps (counter)", "Check-in", "Results (corrections)", "Viewer (read-only)"];
-
-/**
- * Owner's Team panel: the second AccessEditor makes a link + QR with exactly these roles.
- * Every chip is set explicitly from its on/off class; after each link the editor must be
- * back to its default (Viewer only, no wave) so the next link can't over-grant by mistake.
- */
-async function makeLink(owner: Page, roleChips: string[], wave?: number): Promise<string> {
-  const editor = () => owner.locator("text=Roles (any combination)").locator("..").nth(1);
-  const isOn = async (name: string) => /chipOn/.test((await editor().getByRole("button", { name, exact: true }).getAttribute("class")) ?? "");
-  const setChip = async (name: string, on: boolean) => {
-    const chip = editor().getByRole("button", { name, exact: true });
-    if (!(await chip.count())) return;
-    if ((await isOn(name)) !== on) await chip.click();
-  };
-  for (const r of ROLE_CHIPS) await setChip(r, roleChips.includes(r));
-  for (const w of [1, 2]) await setChip(`Wave ${w}`, w === wave);
-  const links = owner.getByTestId("invite-link");
-  const before = await links.count();
-  await editor().getByRole("button", { name: "Create link + QR" }).click();
-  await expect(links).toHaveCount(before + 1); // newest first
-  const url = await links.first().locator('input[readonly][dir="ltr"]').inputValue();
-  expect(url).toMatch(/\/invite\//);
-  // The role picker resets after each link.
-  await expect.poll(() => isOn("Viewer (read-only)")).toBe(true);
-  for (const r of ROLE_CHIPS.filter((r) => r !== "Viewer (read-only)" && r !== "Admin")) expect(await isOn(r), `${r} reset`).toBe(false);
-  for (const w of [1, 2]) expect(await isOn(`Wave ${w}`), `Wave ${w} reset`).toBe(false);
-  return new URL(url).pathname;
-}
-
 test("event day: owner + three judges run one race at the same time", async ({ browser }) => {
   const A = await device(browser, "Owner");
   const S = await device(browser, "Starter", true);
@@ -268,7 +240,7 @@ test("event day: owner + three judges run one race at the same time", async ({ b
       A.race = await seedLocalRace(A.page);
       await A.page.goto(`/race/${A.race}/team`);
       await A.page.getByTestId("publish-race").click();
-      await expect(A.page.getByText("Invite commissaires")).toBeVisible({ timeout: 20_000 });
+      await expect(A.page.getByTestId("team-table")).toBeVisible({ timeout: 20_000 });
       const toggle = A.page.getByTestId("member-writes-toggle");
       await expect(toggle).not.toBeChecked();
       await toggle.click(); // async switch: the box flips once the server agreed
@@ -276,41 +248,42 @@ test("event day: owner + three judges run one race at the same time", async ({ b
     });
 
     await test.step("email invitation to a NEW user: password sign-up can't accept it (verified email needed)", async () => {
-      const editor = A.page.locator("text=Roles (any combination)").locator("..").nth(0);
-      await A.page.getByPlaceholder("Email addresses (comma or new line)").fill(email("Results"));
-      await editor.getByRole("button", { name: "Laps (counter)" }).click(); // default counter off
-      await editor.getByRole("button", { name: "Results (corrections)" }).click();
-      await editor.getByRole("button", { name: "Send invitations" }).click();
-      await expect(A.page.getByText("1 invitation(s) sent")).toBeVisible();
+      // TEAM no longer sends email invitations (links only); the server rule still applies to one.
+      const path = await inviteByApi(A.page, A.race, { emails: [email("Results")], roles: ["results"] });
       const url = /https?:\/\/\S+\/invite\/\S+/.exec(lastMailTo(email("Results")))![0];
-      await registerFromInvite(R, new URL(url).pathname);
+      expect(new URL(url).pathname).toBe(path);
+      await registerFromInvite(R, path);
       await expect(R.page.getByText(/your account hasn't verified it yet\. Ask the organizer for an invitation link or QR code/)).toBeVisible();
       await expect(R.page.getByRole("button", { name: "Accept" })).toHaveCount(0);
       await shot(R.page, "01-email-invite-new-account-guidance");
-      await expect(A.page.getByTestId("invite-email-hint")).toContainText("Create link + QR"); // the owner is told to use a link
     });
 
-    await test.step("judges join by link / QR: Results judge (existing account), Start judge and Counter (new accounts)", async () => {
-      const resultsLink = await makeLink(A.page, ["Results (corrections)"]);
-      await R.page.goto(resultsLink);
+    await test.step("judges join by link as viewers, then get roles: Results judge (existing account), Start judge and Counter (new accounts)", async () => {
+      await A.page.goto(`/race/${A.race}/team`);
+      const link = await judgeLink(A.page);
+      await R.page.goto(link);
       await acceptHere(R);
-      const startLink = await makeLink(A.page, ["Start"]);
-      await registerFromInvite(S, startLink);
+      await registerFromInvite(S, link);
       await acceptHere(S);
-      const counterLink = await makeLink(A.page, ["Laps (counter)"], 1);
-      await registerFromInvite(C, counterLink);
+      const waveOne = await inviteByApi(A.page, A.race, { link: true, roles: ["viewer"], permissions: { waves: [1] }, sendEmail: false });
+      await registerFromInvite(C, waveOne);
       await expect(C.page.getByText(/waves 1/)).toBeVisible();
       await acceptHere(C);
-      await A.page.reload();
-      for (const who of ["Starter", "Counter", "Results"]) await expect(A.page.locator("li").filter({ hasText: email(who) })).toBeVisible();
+      await grantRole(A.page, A.race, email("Results"), "standings");
+      await grantRole(A.page, A.race, email("Starter"), "start");
+      await grantRole(A.page, A.race, email("Counter"), "finish");
       await shot(A.page, "02-owner-team-panel-judges");
     });
 
     await test.step("roles: Counter = wave 1 laps only; Results = corrections only; Start = waves", async () => {
       await expect.poll(async () => Object.keys(await ridersOn(C)).map(Number).sort(), { timeout: 15_000 }).toEqual(WAVE1);
-      // Each device learns its access from the server right after accepting.
+      // Each device learns its new role from the server right after the owner ticks it: wait for it first.
+      await expect.poll(async () => allows(C, "AddLap", { riderUuid: await riderUuid(C, 301) }), { timeout: 15_000 }).toBe(true);
+      await expect.poll(async () => allows(R, "LapCountCorrection", { riderUuid: await riderUuid(R, 301), laps: 1 }), { timeout: 15_000 }).toBe(true);
+      await expect.poll(() => allows(S, "WaveStarted", { heat: 1 }), { timeout: 15_000 }).toBe(true);
       await expect.poll(() => allows(C, "WaveStarted", { heat: 1 }), { timeout: 15_000 }).toBe(false);
-      expect(await allows(C, "WaveFinished", { heat: 1 })).toBe(false);
+      expect(await allows(C, "WaveFinished", { heat: 1 })).toBe(true); // the Finish role closes its own wave
+      expect(await allows(C, "WaveFinished", { heat: 2 })).toBe(false);
       expect(await allows(C, "AddLap", { riderUuid: await riderUuid(C, 301) })).toBe(true);
       await expect.poll(async () => allows(R, "AddLap", { riderUuid: await riderUuid(R, 301) }), { timeout: 15_000 }).toBe(false);
       expect(await allows(R, "LapCountCorrection", { riderUuid: await riderUuid(R, 301), laps: 1 })).toBe(true);
@@ -342,7 +315,8 @@ test("event day: owner + three judges run one race at the same time", async ({ b
     await test.step("a Viewer (link) is read-only: no laps, no corrections, no start", async () => {
       const V = await device(browser, "Viewer");
       try {
-        const viewerLink = await makeLink(A.page, ["Viewer (read-only)"]);
+        await A.page.goto(`/race/${A.race}/team`);
+        const viewerLink = await judgeLink(A.page);
         await registerFromInvite(V, viewerLink);
         await acceptHere(V);
         await expect.poll(async () => Object.keys(await ridersOn(V)).length, { timeout: 15_000 }).toBeGreaterThan(0);
@@ -404,11 +378,12 @@ test("event day: owner + three judges run one race at the same time", async ({ b
       expect((await serverRiders())[307]).toBe("1|standing");
     });
 
-    await test.step("a Counter that forces a wave finish is refused by the server and told so", async () => {
-      await C.page.evaluate(async (u) => (await import("/src/app/services/live/liveClient.ts")).dispatchAction(u, "WaveFinished", { heat: 1 }), C.race);
+    await test.step("a Counter that forces a finish of another wave is refused by the server and told so", async () => {
+      await C.page.evaluate(async (u) => (await import("/src/app/services/live/liveClient.ts")).dispatchAction(u, "WaveFinished", { heat: 2 }), C.race);
       counterNotApplied++;
       await expect.poll(() => notApplied(C), { timeout: 20_000 }).toBe(counterNotApplied);
       await expect(C.page.getByTestId("not-applied-open")).toContainText(`${counterNotApplied} not applied`);
+      expect(await C.page.evaluate(async (u) => (await import("/src/app/services/live/liveClient.ts")).useLiveStore.getState().sync[u]?.notApplied.at(-1)?.reason, C.race)).toBe("out_of_scope");
       expect(await eliteStatus(A)).toBe("running");
     });
 
@@ -488,9 +463,8 @@ test("event day: owner + three judges run one race at the same time", async ({ b
       expect(await pending(C)).toBe(2);
 
       await A.page.goto(`/race/${A.race}/team`);
-      const row = A.page.locator("li").filter({ hasText: email("Counter") });
-      await row.getByRole("button", { name: "Remove" }).click();
-      await expect(A.page.locator("li").filter({ hasText: email("Counter") })).toHaveCount(0);
+      await memberRow(A.page, email("Counter")).getByTestId("judge-remove").click();
+      await expect(memberRow(A.page, email("Counter"))).toHaveCount(0);
 
       await goOnline(C);
       counterNotApplied += 2;

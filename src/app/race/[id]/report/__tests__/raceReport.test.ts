@@ -34,7 +34,7 @@ describe("finalReportDoc", () => {
   const race = { name: "Cup", location: "Carmel", date: "2027-01-01" };
 
   it("carries the race facts, the figures, the chosen reports and both texts", () => {
-    const entries = [{ id: "e", authorName: "Dana", rider: "12", location: "Bridge", body: "Shortcut", recordedAt: "2027-01-01T10:00:00.000Z", included: true }];
+    const entries = [{ id: "e", authorName: "Dana", rider: "12", location: "Bridge", body: "Shortcut", recordedAt: "2027-01-01T10:00:00.000Z", included: true, mine: true, history: [] }];
     const doc = finalReportDoc(race, figures, entries, { comments: "Dry", summary: "Fine" }, t);
     expect(doc.sections[0].rows).toEqual([["Cup", "Carmel", "2027-01-01"]]);
     expect(doc.sections[1].rows).toEqual([[1, 1, 1, 0, 0, 0]]);

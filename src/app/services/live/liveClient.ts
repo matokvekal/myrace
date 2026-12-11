@@ -1725,6 +1725,8 @@ async function publishRaceOnce(local: string, { allowEmpty = false }: { allowEmp
   });
   pendingImportBibFixes.delete(local);
   setLink(local, { serverRaceUuid: res.race.uuid, lastSeq: 0, linkedAt: new Date().toISOString() });
+  // The report written while the race was only on this phone follows it, under the uploading account.
+  void import("./raceReports").then((m) => m.syncReport(local)).catch(() => {});
   await openLiveRace(null);
   await openLiveRace(local);
   return res.race.uuid;
@@ -2111,6 +2113,7 @@ export const team = {
     api<{ entries: ReportEntry[]; final: ReportFinal | null; canAdd: boolean; canManage: boolean }>("GET", `/races/${linkOf(local)!.serverRaceUuid}/reports`),
   addReport: (local: string, entry: Pick<ReportEntry, "id" | "rider" | "location" | "body" | "recordedAt">) =>
     api<{ entry: ReportEntry }>("POST", `/races/${linkOf(local)!.serverRaceUuid}/reports`, entry),
+  correctReport: (local: string, id: string, correction: ReportCorrection) => api("PUT", `/races/${linkOf(local)!.serverRaceUuid}/reports/${id}`, correction),
   includeReport: (local: string, id: string, included: boolean) => api("PATCH", `/races/${linkOf(local)!.serverRaceUuid}/reports/${id}`, { included }),
   saveReportFinal: (local: string, final: ReportFinal) => api("PUT", `/races/${linkOf(local)!.serverRaceUuid}/report-final`, final),
   /** 0.2: owner switches judges' writes on/off for this race; access arrives over the socket. */
@@ -2131,7 +2134,14 @@ export interface ReportEntry {
   body: string;
   recordedAt: string;
   included: boolean;
+  /** Written by this account (only the author may correct it). */
+  mine: boolean;
+  editedAt?: string | null;
+  /** What it said before each correction, oldest first. `editId` is kept only on the device. */
+  history: ReportVersion[];
 }
+export interface ReportVersion { rider: string; location: string; body: string; replacedAt: string; editId?: string }
+export interface ReportCorrection { editId: string; rider: string; location: string; body: string; editedAt: string }
 export interface ReportFinal { comments: string; summary: string }
 
 export interface SharedCheckInEvent {
@@ -2271,6 +2281,7 @@ async function syncMyRacesOnce(): Promise<SyncResult> {
       if (local) {
         // Matched by server uuid: no duplicate; queued local changes are kept and sent.
         await catchUp(local);
+        void import("./raceReports").then((m) => m.syncReport(local)).catch(() => {}); // anything still waiting
         result.updated++;
       } else {
         await openSharedRace(serverRaceUuid);

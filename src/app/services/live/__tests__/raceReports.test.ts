@@ -5,6 +5,7 @@ const s = vi.hoisted(() => ({
   shared: true,
   user: "u1",
   server: [] as { id: string; body: string }[],
+  calls: [] as string[],
   fail: null as null | { status: number; message: string },
   access: null as unknown,
 }));
@@ -26,25 +27,31 @@ vi.mock("../liveClient", () => {
     team: {
       addReport: async (_race: string, entry: { id: string; body: string }) => {
         check();
-        s.server.push(entry);
+        s.calls.push(`add:${entry.body}`);
+        if (!s.server.some((e) => e.id === entry.id)) s.server.push({ ...entry });
       },
       reports: async () => {
         check();
-        return { entries: s.server.map((e) => ({ ...e, authorName: "Dana", rider: "", location: "", recordedAt: "2027-01-01T10:00:00.000Z", included: false })), final: null, canAdd: true, canManage: false };
+        return { entries: s.server.map((e) => ({ ...e, authorName: "Dana", rider: "", location: "", recordedAt: "2027-01-01T10:00:00.000Z", included: false, mine: true, history: [] })), final: null, canAdd: true, canManage: false };
       },
-      includeReport: vi.fn(),
-      saveReportFinal: vi.fn(),
+      correctReport: async (_race: string, id: string, c: { body: string }) => {
+        check();
+        s.calls.push(`correct:${c.body}`);
+        s.server.find((e) => e.id === id)!.body = c.body;
+      },
+      includeReport: async (_race: string, _id: string, on: boolean) => { check(); s.calls.push(`include:${on}`); },
+      saveReportFinal: async (_race: string, f: { summary: string }) => { check(); s.calls.push(`final:${f.summary}`); },
     },
   };
 });
 
-import { addReport, loadReport, saveFinal, setIncluded } from "../raceReports";
+import { addReport, correctReport, loadReport, saveFinal, setIncluded, syncReport } from "../raceReports";
 
 const entry = (body: string) => ({ rider: " 12 ", location: "", body });
 
 beforeEach(() => {
   localStorage.clear();
-  Object.assign(s, { shared: true, user: "u1", server: [], fail: null, access: null });
+  Object.assign(s, { shared: true, user: "u1", server: [], calls: [], fail: null, access: null });
 });
 
 describe("race report storage", () => {
@@ -96,5 +103,48 @@ describe("race report storage", () => {
     s.fail = { status: 0, message: "offline" };
     s.access = { isOwner: false, roles: ["viewer"], screens: {}, waves: null, categories: null };
     expect(await loadReport("r1")).toMatchObject({ canAdd: false, canManage: false });
+  });
+
+  it("a local correction keeps what it replaced", async () => {
+    s.shared = false;
+    await addReport("r1", entry("First"));
+    const id = (await loadReport("r1")).entries[0].id;
+    await correctReport("r1", id, entry("Second"));
+    await correctReport("r1", id, entry("Second")); // unchanged: no new version
+    const [e] = (await loadReport("r1")).entries;
+    expect(e.body).toBe("Second");
+    expect(e.history.map((v) => v.body)).toEqual(["First"]);
+  });
+
+  it("an uploaded race sends its report: first wording, corrections, choice and final text, once", async () => {
+    s.shared = false;
+    await addReport("r1", entry("First"));
+    const id = (await loadReport("r1")).entries[0].id;
+    await correctReport("r1", id, entry("Second"));
+    await setIncluded("r1", id, true);
+    await saveFinal("r1", { comments: "", summary: "Fine" });
+
+    s.shared = true; // uploaded, but the connection drops at once
+    s.fail = { status: 0, message: "offline" };
+    await syncReport("r1");
+    const waiting = await loadReport("r1");
+    expect(waiting.entries).toEqual([expect.objectContaining({ id, body: "Second", included: true, waiting: true })]);
+
+    s.fail = null;
+    await syncReport("r1");
+    await syncReport("r1");
+    expect(s.calls).toEqual(["add:First", "correct:Second", "include:true", "final:Fine"]);
+    expect(localStorage.getItem("commissaire.report.r1")).toBeNull();
+  });
+
+  it("a correction made offline shows at once and is sent later", async () => {
+    await addReport("r1", entry("First"));
+    const id = (await loadReport("r1")).entries[0].id;
+    s.fail = { status: 0, message: "offline" };
+    await correctReport("r1", id, entry("Second"));
+    expect((await loadReport("r1")).entries[0]).toMatchObject({ body: "Second", waiting: true });
+    s.fail = null;
+    expect((await loadReport("r1")).entries[0].body).toBe("Second");
+    expect(s.calls).toEqual(["add:First", "correct:Second"]);
   });
 });

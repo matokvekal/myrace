@@ -760,5 +760,11 @@
   "raceReport.byCategory": "לפי קטגוריה",
   "raceReport.race": "מרוץ",
   "raceReport.location": "מקום",
-  "raceReport.date": "תאריך"
+  "raceReport.date": "תאריך",
+  "raceReport.correct": "תיקון",
+  "raceReport.cancel": "ביטול",
+  "raceReport.corrected": "תוקן · גרסאות קודמות",
+  "scheduleManage.button": "ניהול",
+  "scheduleManage.riders": "רוכבים",
+  "scheduleManage.organizer": "דוח מארגן"
 }

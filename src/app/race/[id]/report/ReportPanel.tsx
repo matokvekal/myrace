@@ -1,5 +1,5 @@
 /**
- * REPORT: officials write observations; the creator or an admin chooses which go into the final
+ * REPORT: officials write observations and correct their own; the creator or an admin chooses which go into the final
  * report, adds comments and a summary, previews it and shares or prints it.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -9,7 +9,7 @@ import useRaceStore from "@/stores/racesStore";
 import useCategoryStore from "@/stores/categoryStore";
 import useRiderStore from "@/stores/ridersStore";
 import { printDoc, shareDoc } from "@/utils/shareTable";
-import { addReport, loadReport, saveFinal, setIncluded, type ReportState } from "@/services/live/raceReports";
+import { addReport, correctReport, loadReport, saveFinal, setIncluded, type ReportState, type ReportText } from "@/services/live/raceReports";
 import { finalReportDoc, raceFigures } from "./raceReport";
 import styles from "./raceReport.module.css";
 
@@ -27,6 +27,7 @@ export default function ReportPanel({ raceUuid }: { raceUuid: string }) {
   const [entry, setEntry] = useState({ rider: "", location: "", body: "" });
   const [final, setFinal] = useState({ comments: "", summary: "" });
   const [preview, setPreview] = useState(false);
+  const [editing, setEditing] = useState<(ReportText & { id: string }) | null>(null);
   // Typed and not saved yet: a reload must not overwrite it.
   const dirty = useRef(false);
 
@@ -138,8 +139,38 @@ export default function ReportPanel({ raceUuid }: { raceUuid: string }) {
             {state.entries.map((e) => (
               <li key={e.id} className={styles.entry} data-testid="report-entry">
                 <div className={styles.meta} dir="auto">{[when(e.recordedAt), e.authorName, e.rider, e.location].filter(Boolean).join(" · ")}</div>
-                <div className={styles.body} dir="auto">{e.body}</div>
+                {editing?.id === e.id ? (
+                  <div className={styles.edit}>
+                    <div className={styles.pair}>
+                      <input className={styles.input} dir="auto" maxLength={120} aria-label={t("raceReport.rider", "Rider")} placeholder={t("raceReport.riderOptional", "Rider or bib (optional)")} value={editing.rider} onChange={(ev) => setEditing({ ...editing, rider: ev.target.value })} data-testid="report-edit-rider" />
+                      <input className={styles.input} dir="auto" maxLength={120} aria-label={t("raceReport.place", "Location")} placeholder={t("raceReport.placeOptional", "Location (optional)")} value={editing.location} onChange={(ev) => setEditing({ ...editing, location: ev.target.value })} data-testid="report-edit-place" />
+                    </div>
+                    <textarea className={styles.input} dir="auto" rows={3} maxLength={2000} aria-label={t("raceReport.observation", "Observation")} value={editing.body} onChange={(ev) => setEditing({ ...editing, body: ev.target.value })} data-testid="report-edit-body" />
+                    <div className={styles.buttons}>
+                      <button type="button" className={styles.primary} disabled={busy || !editing.body.trim()} onClick={() => void run(async () => { await correctReport(raceUuid, e.id, editing); setEditing(null); })} data-testid="report-edit-save">{t("raceReport.saveFinal", "Save")}</button>
+                      <button type="button" className={styles.secondary} onClick={() => setEditing(null)}>{t("raceReport.cancel", "Cancel")}</button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className={styles.body} dir="auto">{e.body}</div>
+                )}
+                {e.history.length > 0 && (
+                  <details className={styles.history} data-testid="report-history">
+                    <summary>{t("raceReport.corrected", "Corrected · earlier versions")} ({e.history.length})</summary>
+                    {e.history.map((v) => (
+                      <div key={v.replacedAt} className={styles.version}>
+                        <div className={styles.meta} dir="auto">{[when(v.replacedAt), v.rider, v.location].filter(Boolean).join(" · ")}</div>
+                        <div className={styles.body} dir="auto">{v.body}</div>
+                      </div>
+                    ))}
+                  </details>
+                )}
                 {e.waiting && <div className={e.error ? styles.error : styles.muted} dir="auto">{e.error ?? t("raceReport.waiting", "Waiting to be sent")}</div>}
+                {state.canAdd && e.mine && editing?.id !== e.id && (
+                  <button type="button" className={styles.link} onClick={() => setEditing({ id: e.id, rider: e.rider, location: e.location, body: e.body })} data-testid="report-edit">
+                    {t("raceReport.correct", "Correct")}
+                  </button>
+                )}
                 {state.canManage && !e.waiting && (
                   <label className={styles.include}>
                     <input type="checkbox" checked={e.included} disabled={busy} onChange={(ev) => include(e.id, ev.target.checked)} data-testid="report-include" />

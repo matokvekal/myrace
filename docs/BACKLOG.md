@@ -440,6 +440,8 @@ Contact, Terms, Privacy. Plus a complete UI inventory (secondary screens, settin
 "are told apart from real refusals in the same batch": under load the 50 ms send timer fires between the test's two
 dispatches, so the second Action lands in its own batch. A test timing issue, not introduced by TASK-016; 1 failure in
 about 7 runs. Do not weaken it.
+Same file, 2026-12-11: "leave the outbox, are not listed as not applied…" sometimes sees 2 snapshot reads instead of 1,
+alone too, with and without the Phase 4 client change.
 
 ## TASK-021: Skin choice (Button style) after a reload outside My Races (found 2026-12-05)
 The theme was only applied once the side menu had loaded; fixed for the theme with TASK-012. Check whether the button
@@ -638,3 +640,25 @@ Built already (no storage needed): report figures, `race/[id]/report/raceReport.
 - Local races keep the report on the phone (not carried to the server on upload). The share file is CSV; PDF = Print.
 - Remaining: Phase 4 (Schedule navigation, UI consistency, full regression).
 
+
+### TASK-028 Phase 4: built (2026-12-11); full regression and database tests NOT RUN
+
+Requirements: put TEAM, REPORT and management actions into SCHEDULE, compact, reusing navigation and components;
+officials correct their own report entries with audit history; local race reports synchronize when the race is uploaded;
+update `tests/multiuser.spec.ts` and `tests/event-judges.spec.ts`; targeted tests only, browser files one at a time;
+commit; give local manual-review instructions. No Docker work, full regression, merge, release or deploy; TASK-027 separate.
+Approved: creator/admin manage the report; viewers can't add entries.
+
+Built as designed:
+- One "Manage" menu in the `HeaderRace` slot on SCHEDULE: Riders (not judge-only), Team, Results, Organizer report
+  (`CheckInChanges`, opening on all waves), Report (not viewers). Approve Results stays on Results: a finished race has
+  no Schedule screen.
+- Corrections: edit unreleased migration 020 (`race_report_versions` holds previous text; `race_reports."editedAt"`),
+  idempotent `PUT /reports/:id` with a device `editId`, author only; add the table to `RACE_TABLES` and `REQUIRED_TABLES`.
+  Not `race_events`: report text is private to its author and the managers.
+- Upload sync: when `publishRaceOnce` links the race, move `commissaire.report.<race>` into the account's queue (adds,
+  corrections in order, include ticks, final text), retry from `syncMyRaces` and the Report screen.
+- Manual review: `docs/server/testing.md` → "Manual review of TASK-028" (mocked server in the browser).
+
+Open for the owner: a race with a started wave cannot be uploaded (existing rule), so a report written on such a local
+race stays on that phone (Share / Print only). `multiuser` and `event-judges` are updated, not run.

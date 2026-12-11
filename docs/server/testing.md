@@ -77,6 +77,20 @@ cd server && npm run test:db
 | `no-foreign-keys`, `trial-access`, `lifecycle`, `auth-isolation`, `team-phase1`, `access-rules` | unchanged tests over changed rules |
 
 Also to check on a database with real-shaped data: 019 on existing `race_members`, `invitations` and `trial_links` rows,
-and the API starting only after 019 and 020 are applied. `tests/multiuser.spec.ts` and `tests/event-judges.spec.ts`
-(`npm run e2e:stack`) still drive the removed invitation form and must be updated first.
+and the API starting only after 019 and 020 are applied. `race-reports` and `no-foreign-keys` also cover report
+corrections and `race_report_versions`. `tests/multiuser.spec.ts` and `tests/event-judges.spec.ts`
+(`npm run e2e:stack`) are updated for the TEAM table but have NOT been run.
 
+## Manual review of TASK-028 (no server, no database)
+
+Opens a browser on a mocked server (`tests/mockCloud.ts`). Nothing leaves the machine and everything resets when it
+closes. Do not use plain `npm run dev` for this: `.env.development.local` points it at the real server.
+
+```powershell
+$env:REVIEW = "1"          # or "phone" for a phone-sized window
+$env:E2E_SERVER_APP = "http://localhost:3211"
+npx playwright test tests/review-manual.spec.ts --headed
+```
+
+Close the browser (or press Resume in the Playwright window) to finish, then `Remove-Item Env:REVIEW`.
+What the mock can't show: server permission checks, a second signed-in judge, Approve Results, real invitations.

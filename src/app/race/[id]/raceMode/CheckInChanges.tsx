@@ -20,12 +20,14 @@ interface Props {
   schedule: ReportSchedule;
   riders: RiderProps[];
   onClose: () => void;
+  /** Opened from the Schedule menu rather than a wave card. */
+  startAllWaves?: boolean;
 }
 
 /** The organizer's report: start times, DNS and what changed on the start list; share or print it. */
-const CheckInChanges: React.FC<Props> = ({ wave, raceName, changes, schedule, riders, onClose }) => {
+const CheckInChanges: React.FC<Props> = ({ wave, raceName, changes, schedule, riders, onClose, startAllWaves = false }) => {
   const { t } = useTranslation();
-  const [allWaves, setAllWaves] = useState(false);
+  const [allWaves, setAllWaves] = useState(startAllWaves);
   const kindLabel = (k: CheckInChangeKind) => t(`organizer.kind.${k}`, KIND_LABEL[k]);
   const all = useMemo(
     () => ({ starts: startRows(schedule, riders), dns: dnsRows(schedule, riders), changes: withWaves(changes, schedule) }),

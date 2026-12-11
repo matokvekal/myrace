@@ -104,3 +104,5 @@ rider-list-share
 organizer-share
 team-table
 report-final-save
+schedule-manage
+report-edit-save
