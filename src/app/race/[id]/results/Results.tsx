@@ -14,7 +14,7 @@ import { useCategoryApprovals } from "./useCategoryApprovals";
 import { ResultsStatusBadge } from "../../../share/results/ResultsStatusBadge";
 import useRaceStore from "@/stores/racesStore";
 import { buildSchedule, DEFAULT_WAVE_GAP_MINUTES, catWaveKey, withCategoryLaps } from "../schedule/Schedule";
-import { Trophy, SlidersHorizontal, ListFilter, Check, RefreshCw, BadgeCheck } from "lucide-react";
+import { Trophy, SlidersHorizontal, ListFilter, Check, RefreshCw, BadgeCheck, LayoutGrid, List } from "lucide-react";
 import { refreshRaceData } from "@/services/live/liveRaceRoom";
 import { getRiderStatusInfo, getCategoryStatusInfo, statusChipStyle } from "@/utils/statusChip";
 import { parseClockTime, riderElapsedMs } from "@/utils/timeUtils";
@@ -51,6 +51,16 @@ const RESULT_FIELDS: { key: ResultField; label: string }[] = [
   { key: "speed", label: "Speed" },
 ];
 const FIELDS_STORAGE_KEY = "resultsVisibleFields";
+// Cards (default) or the one-line-per-rider list; per device.
+type ResultView = "cards" | "list";
+const VIEW_STORAGE_KEY = "resultsView";
+const loadView = (): ResultView => {
+  try {
+    return localStorage.getItem(VIEW_STORAGE_KEY) === "list" ? "list" : "cards";
+  } catch {
+    return "cards";
+  }
+};
 
 function loadVisibleFields(): Set<ResultField> {
   try {
@@ -123,6 +133,12 @@ const Results: React.FC<Props> = ({ raceUuid, defaultGroupBy = "category", defau
   const [selectedRider, setSelectedRider] = useState<RiderProps | null>(null);
   const [visibleFields, setVisibleFields] = useState<Set<ResultField>>(loadVisibleFields);
   const [showFieldMenu, setShowFieldMenu] = useState(false);
+  const [view, setView] = useState<ResultView>(loadView);
+  const toggleView = () => {
+    const next: ResultView = view === "list" ? "cards" : "list";
+    setView(next);
+    try { localStorage.setItem(VIEW_STORAGE_KEY, next); } catch { /* storage full / private mode */ }
+  };
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
@@ -419,7 +435,7 @@ const Results: React.FC<Props> = ({ raceUuid, defaultGroupBy = "category", defau
   );
 
   return (
-    <div className={styles.container}>
+    <div className={styles.container} data-view={view}>
       <div className={styles.toolbar}>
         <div className={styles.toolRow}>
           {/* Sort + category (+ wave) in one place, closed by default */}
@@ -483,6 +499,16 @@ const Results: React.FC<Props> = ({ raceUuid, defaultGroupBy = "category", defau
             >Wave</button>
           </div>
           <div className={styles.rightTools}>
+            <button
+              type="button"
+              className={styles.iconBtn}
+              onClick={toggleView}
+              aria-label={view === "list" ? "Show cards" : "Show list"}
+              title={view === "list" ? "Show cards" : "Show list"}
+              data-testid="results-view"
+            >
+              {view === "list" ? <LayoutGrid size={16} aria-hidden="true" /> : <List size={16} aria-hidden="true" />}
+            </button>
             {/* Column picker — persisted so it's the default next time (BUGS.md #8) */}
             <div className={styles.fieldMenuWrap}>
               <button

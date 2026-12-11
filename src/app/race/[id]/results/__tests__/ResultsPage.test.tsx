@@ -106,6 +106,21 @@ describe("Results screen", () => {
     for (const label of ["Laps", "Time", "Gap", "Speed"]) expect(row).toHaveTextContent(label);
   });
 
+  it("switches between cards (default) and the one-line list, and remembers the choice", async () => {
+    localStorage.removeItem("resultsView");
+    const user = userEvent.setup();
+    const first = renderPage();
+    const container = () => document.querySelector("[data-view]")!;
+    expect(container()).toHaveAttribute("data-view", "cards");
+    await user.click(screen.getByTestId("results-view"));
+    expect(container()).toHaveAttribute("data-view", "list");
+    expect(screen.getByText("First Ann")).toBeInTheDocument(); // same riders, same data
+    first.unmount();
+    renderPage();
+    expect(container()).toHaveAttribute("data-view", "list");
+    localStorage.removeItem("resultsView");
+  });
+
   it("updates when race data changes", async () => {
     renderPage();
     expect(screen.queryByText("Late Zed")).not.toBeInTheDocument();
