@@ -35,7 +35,6 @@ import { useLiveRaceRoom } from "@/services/live/liveRaceRoom";
 // Multi-user (only with a configured server): sharing, members, sync state.
 const SyncBadge = lazy(() => import("../../live/SyncBadge"));
 const ShareRace = lazy(() => import("../../live/ShareRace"));
-const InviteJudges = lazy(() => import("../../live/InviteJudges"));
 const LocalOnlyBadge = lazy(() => import("../../live/LocalOnlyBadge"));
 const serverConfigured = !!import.meta.env.VITE_SERVER_URL;
 
@@ -177,14 +176,7 @@ const Race: React.FC = () => {
       className={modern ? `${styles.race} ${tokens.theme} ${tokens.keepAppZoom} ${modernStyles.modern}` : styles.race}
       data-appearance={modern ? "modern" : "classic"}
     >
-      <HeaderRace>
-        {/* RACE screen: the owner's Invite Judges (working access; public results are shared from Board / Results). */}
-        {serverConfigured && isRaceMode && race && (
-          <Suspense fallback={null}>
-            <InviteJudges raceUuid={raceUuid} raceName={race.name} />
-          </Suspense>
-        )}
-      </HeaderRace>
+      <HeaderRace />
       {/* Hero (image + race card) belongs to Create only; Race mode goes straight to work. */}
       {!isRaceMode && (modern ? <ModernRaceHeader race={race} /> : (
       <div className={styles.top}>

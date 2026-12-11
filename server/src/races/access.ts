@@ -7,6 +7,7 @@ import type { Db } from "../db/pool.js";
 import { ApiError } from "../lib/core.js";
 import {
   SCREENS,
+  canManageRace,
   effectiveAccess,
   type EffectiveAccess,
   type MemberPermissions,
@@ -91,7 +92,7 @@ function phaseAccess(a: EffectiveAccess, isOwner: boolean, memberWrites: boolean
   const screens = Object.fromEntries(
     SCREENS.map((s) => [s, { view: a.screens[s].view, create: false, update: false, delete: false }]),
   ) as EffectiveAccess["screens"];
-  return { ...a, screens };
+  return { ...a, screens, manage: false, approveCategories: false, approveResults: false };
 }
 
 export const noAccess = (): EffectiveAccess => ({
@@ -128,6 +129,11 @@ export async function requireWriter(d: Db, raceUuid: string, userId: string): Pr
 
 export function requireOwner(m: Membership): void {
   if (!m.isOwner) throw new ApiError(403, "forbidden", "Only the race owner can do this");
+}
+
+/** Publish, Finish Race: the owner, or a full-scope admin (never a trial user). */
+export function requireManager(m: Membership): void {
+  if (!canManageRace({ ...m, trial: m.trialUntil !== null })) throw new ApiError(403, "forbidden", "Only the race owner or an admin can do this");
 }
 
 /** A summary the app uses to show and hide screens. */

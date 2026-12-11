@@ -2,7 +2,7 @@
  * Results and official versions (FR-32–34, AD-13).
  *
  *  - GET  /races/:raceUuid/results  — live classification per category (filtered per member).
- *  - POST /races/:raceUuid/finalize — owner: closes every open wave (riders on track finish on
+ *  - POST /races/:raceUuid/finalize — owner or a full-scope admin: closes every open wave (riders on track finish on
  *    their completed laps, never DNF), computes the result and issues official version 1.
  *  - POST /races/:raceUuid/amend    — owner or a full-scope admin: accepts listed late Actions and/or applies direct
  *    corrections (lap count, status, UCI removal) after an appeal, and issues version n+1 (feature 3). Only the
@@ -21,12 +21,12 @@ import { authed, loadUser, requireAuth } from "../auth/auth.js";
 import { db, type Db, tx } from "../db/pool.js";
 import { ApiError, logger, route, sha256 } from "../lib/core.js";
 import { publishChanges, type CommittedChanges } from "../realtime/socket.js";
-import { canApproveRaceResults, projectRider } from "../../../src/shared/race/access.js";
+import { canManageRace, projectRider } from "../../../src/shared/race/access.js";
 import { PROTOCOL_VERSION, type RaceAction } from "../../../src/shared/race/actions.js";
 import { actionHeat, actionTime, applyAction, categoryKey } from "../../../src/shared/race/engine.js";
 import { planFinalization } from "../../../src/shared/race/finalPlan.js";
 import type { RaceState, SharedRider } from "../../../src/shared/race/state.js";
-import { raceNotFound, requireMember, requireOwner } from "../races/access.js";
+import { raceNotFound, requireManager, requireMember } from "../races/access.js";
 import { applyCorrection } from "./corrections.js";
 import { checkUndoTarget, rederive } from "../races/actions.js";
 import { loadState, saveChanges } from "../races/repo.js";
@@ -146,7 +146,7 @@ resultsRouter.get("/results", route(async (req, res) => {
 
 resultsRouter.post("/finalize", route(async (req, res) => {
   const m = await requireMember(db, raceUuidOf(req), authed(req).userId);
-  requireOwner(m);
+  requireManager(m);
   const me = await loadUser(db, m.userId);
   const commit = emptyCommit(m.raceUuid);
   let finalState: RaceState | null = null;
@@ -234,8 +234,8 @@ resultsRouter.post("/amend", route(async (req, res) => {
     corrections: z.array(z.object({ type: z.enum(["LapCountCorrection", "StatusCorrection", "RiderRemoved"]), payload: z.record(z.string(), z.unknown()) })).max(50).default([]),
   }).parse(req.body);
   const m = await requireMember(db, raceUuidOf(req), authed(req).userId);
-  // The owner, or an admin with the whole race in scope (the same people who may approve the results).
-  if (!m.isOwner && !canApproveRaceResults({ ...m, trial: m.trialUntil !== null })) {
+  // The owner, or an admin with the whole race in scope who may correct results.
+  if (!canManageRace({ ...m, trial: m.trialUntil !== null }) || !m.access.screens.results.update) {
     throw new ApiError(403, "forbidden", "Only the race owner or an admin can amend the official results");
   }
   const me = await loadUser(db, m.userId);

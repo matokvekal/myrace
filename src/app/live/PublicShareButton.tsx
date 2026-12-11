@@ -13,12 +13,13 @@ import React, { useEffect, useState } from "react";
 import { Share2, X } from "lucide-react";
 import { useLiveStore } from "@/services/live/liveClient";
 import { isLiveRace, LIVE_ACCESS_EVENT } from "@/services/live/liveBridge";
+import { canManageSummary } from "../../shared/race/access";
 import { UploadPrompt } from "./RaceServerAction";
 import { PublicLink } from "./PublicLink";
 import styles from "./shareRace.module.css";
 
 export default function PublicShareButton({ raceUuid, raceName, screen }: { raceUuid: string; raceName: string; screen: "board" | "results" }) {
-  const isOwner = useLiveStore((s) => !!s.access[raceUuid]?.isOwner);
+  const canManage = useLiveStore((s) => canManageSummary(s.access[raceUuid]));
   const [open, setOpen] = useState(false);
   const [, tick] = useState(0);
   useEffect(() => {
@@ -58,7 +59,7 @@ export default function PublicShareButton({ raceUuid, raceName, screen }: { race
                 message="To share results publicly, first upload the race to the server."
                 onUploaded={() => tick((n) => n + 1)}
               />
-            ) : isOwner ? (
+            ) : canManage ? (
               <PublicLink raceUuid={raceUuid} raceName={raceName} screen={screen} embedded />
             ) : (
               <p style={{ margin: 0 }} data-testid="public-share-ask-owner" dir="auto">

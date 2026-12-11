@@ -1091,3 +1091,12 @@ still open).
 - NEVER add a simulator condition to a production component. A redesigned race screen reaches the simulator by
   itself; run `tests/simulator.spec.ts` after changing one (it uses its test ids). A new storage or network API that a
   race screen uses must be added to the sandbox.
+
+### TEAM roles (TASK-028 phase 2, migration 019) — supersedes the judge / invite notes above
+- TEAM table columns map to stored roles in `shared/race/teamRoles.ts`: ADMIN=admin, VIEWER=viewer, START=start+checkin,
+  FINISH=counter, STANDINGS=results, APPROVE=approve. FINISH finishes waves; it no longer corrects results or approves.
+- `permissions.approveCategories` = judges from before 019 keep category approval (never race-wide).
+- Admin (whole race, writes on) publishes, Finishes, Amends (`canManageRace`); delete = creator; admins = owner only.
+- An open invitation link ALWAYS joins as viewer (server); re-opening it changes nothing. Invite lives in Team only
+  (`live/JudgeInvite.tsx`, `live/TeamTable.tsx`). Judges see Team (their own role).
+

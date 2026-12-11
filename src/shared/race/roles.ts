@@ -9,9 +9,10 @@
 
 /**
  * Roles a race membership can hold. "viewer" is read-only. "results" (0.2): Results judge —
- * lap-count and status corrections only; finalize/amend stay owner-only.
+ * lap-count and status corrections only. "approve" (019): approves results, changes nothing else.
+ * The TEAM table's columns map onto these (shared/race/teamRoles.ts).
  */
-export const MEMBER_ROLES = ["admin", "start", "counter", "checkin", "results", "viewer"] as const;
+export const MEMBER_ROLES = ["admin", "start", "counter", "checkin", "results", "approve", "viewer"] as const;
 export type MemberRole = (typeof MEMBER_ROLES)[number];
 
 /** Every role, including the owner (the race's `ownerUserId`). */
@@ -37,10 +38,12 @@ export const PERMISSIONS = [
   "editRiders",
   "checkIn",
   "runWaves",
+  "finishWaves",
   "recordLaps",
   "correctLapCount",
   "setRaceStatus",
   "raceSettings",
+  "approveResults",
   "manageMembers",
   "finalize",
   "deleteRace",
@@ -50,15 +53,17 @@ export type Permission = (typeof PERMISSIONS)[number];
 /** FR-10. A role missing from a row has no access to it. */
 export const PERMISSION_MATRIX: Readonly<Record<Permission, Readonly<Partial<Record<Role, Grant>>>>> = {
   // See the live race, boards, results
-  viewRace: { owner: "all", admin: "all", start: "all", counter: "all", checkin: "all", results: "all", viewer: "all" },
+  viewRace: { owner: "all", admin: "all", start: "all", counter: "all", checkin: "all", results: "all", approve: "all", viewer: "all" },
   // Edit race setup (categories, laps, start times)
   editSetup: { owner: "all", admin: "all" }, // 0.3.6: start times are setup too (Start only freezes a derived wave)
   // Add/edit riders, bibs, late entries
   editRiders: { owner: "all", admin: "all", checkin: "all" },
   // Check riders in, set DNS before start
   checkIn: { owner: "all", admin: "all", checkin: "all" },
-  // Start / finish waves and categories, countdown
+  // Start waves, countdown
   runWaves: { owner: "all", admin: "all", start: "all" },
+  // Finish waves and categories (019: the finish judge too)
+  finishWaves: { owner: "all", admin: "all", start: "all", counter: "all" },
   // Add Lap, Undo, resolve Jokers
   recordLaps: { owner: "all", admin: "all", counter: "inScope" },
   // Correct a rider's lap count
@@ -67,10 +72,12 @@ export const PERMISSION_MATRIX: Readonly<Record<Permission, Readonly<Partial<Rec
   setRaceStatus: { owner: "all", admin: "all", counter: "inScope", results: "inScope" },
   // Race settings (first-finish-all-finish etc.)
   raceSettings: { owner: "all", admin: "all" }, // 0.3.6: no longer the start role
+  // Approve results (category podium and race-wide)
+  approveResults: { owner: "all", admin: "all", approve: "all" },
   // Manage members, view the Audit history
   manageMembers: { owner: "all", admin: "all" },
-  // Finalize, Amend
-  finalize: { owner: "all" },
+  // Publish, Finish Race, Amend (019: admins too)
+  finalize: { owner: "all", admin: "all" },
   // Delete race, transfer ownership
   deleteRace: { owner: "all" },
 };

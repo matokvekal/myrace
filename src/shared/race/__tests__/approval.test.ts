@@ -58,15 +58,15 @@ describe("RiderNameCorrected (audited name fix after GO)", () => {
     expect(state.riders[a.uuid].lastName).toBe("Levy");
   });
 
-  it("needs results.update: owner, admin, results judge and (0.3.6) the counter / invited judge — not check-in or start alone", () => {
+  it("needs results.update: owner, admin, results judge (019: no longer the finish judge by itself)", () => {
     const { state, a } = setup();
     const act = makeAction("RiderNameCorrected", { riderUuid: a.uuid, changes: { lastName: "Levy" }, reason: "typo" });
     const ok = (isOwner: boolean, roles: string[]) => authorizeAction(effectiveAccess({ isOwner, roles: roles as never, permissions: {} }), act, state).ok;
     expect(ok(true, [])).toBe(true);
     expect(ok(false, ["admin"])).toBe(true);
     expect(ok(false, ["results"])).toBe(true);
-    expect(ok(false, ["start", "counter", "checkin"])).toBe(true);
-    expect(ok(false, ["counter"])).toBe(true);
+    expect(ok(false, ["start", "counter", "checkin", "results"])).toBe(true); // an invited judge after migration 019
+    expect(ok(false, ["counter"])).toBe(false);
     expect(ok(false, ["checkin"])).toBe(false);
     expect(ok(false, ["start"])).toBe(false);
     expect(ok(false, ["viewer"])).toBe(false);
@@ -74,15 +74,18 @@ describe("RiderNameCorrected (audited name fix after GO)", () => {
 });
 
 describe("who may approve", () => {
-  it("live.update or results.update with the category in scope", () => {
+  it("owner, admin, APPROVE or a judge from before 019, with the category in scope", () => {
     const { elite } = setup();
     const can = (isOwner: boolean, roles: string[], permissions = {}) => canApproveCategory(effectiveAccess({ isOwner, roles: roles as never, permissions }), elite);
     expect(can(true, [])).toBe(true);
-    expect(can(false, ["start", "counter", "checkin"])).toBe(true);
-    expect(can(false, ["results"])).toBe(true);
+    expect(can(false, ["admin"])).toBe(true);
+    expect(can(false, ["approve"])).toBe(true);
+    expect(can(false, ["start", "counter", "checkin", "results"], { approveCategories: true })).toBe(true); // migrated by 019
+    expect(can(false, ["counter"])).toBe(false);
+    expect(can(false, ["results"])).toBe(false);
     expect(can(false, ["checkin"])).toBe(false);
     expect(can(false, ["start"])).toBe(false);
     expect(can(false, ["viewer"])).toBe(false);
-    expect(can(false, ["counter"], { waves: [2] })).toBe(false); // out of scope
+    expect(can(false, ["approve"], { waves: [2] })).toBe(false); // out of scope
   });
 });

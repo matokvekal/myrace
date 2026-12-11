@@ -254,6 +254,11 @@ async function canAccept(d: Db, i: InvitationRow, userId: string): Promise<boole
   return true; // open link
 }
 
+/** An open link (not addressed to anyone): whoever joins through it starts as a viewer. */
+const isOpenLink = (i: { email: string | null; userId: string | null }) => !i.email && !i.userId;
+/** A link joiner's wave / category limits are kept; nothing that grants a write. */
+const scopeOnly = ({ waves, categories }: MemberPermissions): MemberPermissions => ({ ...(waves ? { waves } : {}), ...(categories ? { categories } : {}) });
+
 async function accept(i: InvitationRow, userId: string) {
   const seq = await tx(async (d) => {
     const locked = await d.one<InvitationRow>(`${SELECT_INVITATION} WHERE i.id = $1 FOR UPDATE OF i`, [i.id]);
@@ -272,17 +277,22 @@ async function accept(i: InvitationRow, userId: string) {
       `SELECT roles, permissions FROM race_members WHERE "raceUuid" = $1 AND "userId" = $2 AND "revokedAt" IS NULL`,
       [locked.raceUuid, userId],
     );
-    const denied = delegationError(locked.createdBy === owner.ownerUserId, cur, { roles: locked.roles, permissions: locked.permissions });
+    const open = isOpenLink(locked);
+    // Opening the link again never changes the roles a member already has.
+    if (open && cur) return null;
+    const roles: MemberRole[] = open ? ["viewer"] : locked.roles;
+    const permissions = open ? scopeOnly(locked.permissions) : locked.permissions;
+    const denied = delegationError(locked.createdBy === owner.ownerUserId, cur, { roles, permissions });
     if (denied) throw new ApiError(403, "owner_only_admin", denied);
     await d.query(
       `INSERT INTO race_members ("raceUuid", "userId", roles, permissions, "invitationId", "addedBy")
        VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT ("raceUuid", "userId") DO UPDATE SET roles = EXCLUDED.roles, permissions = EXCLUDED.permissions,
          "invitationId" = EXCLUDED."invitationId", "revokedAt" = NULL, "updatedAt" = now()`,
-      [locked.raceUuid, userId, locked.roles, JSON.stringify(locked.permissions), locked.id, null],
+      [locked.raceUuid, userId, roles, JSON.stringify(permissions), locked.id, null],
     );
     await d.query(`UPDATE invitations SET "useCount" = "useCount" + 1 WHERE id = $1`, [locked.id]);
-    return logMemberChange(d, locked.raceUuid, userId, { userId, roles: locked.roles, permissions: locked.permissions });
+    return logMemberChange(d, locked.raceUuid, userId, { userId, roles, permissions });
   });
   await refreshMemberSockets(i.raceUuid, userId);
   if (seq) await announceSeq(i.raceUuid, seq);
@@ -297,10 +307,10 @@ invitationsRouter.get("/:token", route(async (req, res) => {
   const i = await db.one<InvitationRow>(`${SELECT_INVITATION} WHERE i."tokenHash" = $1`, [sha256(String(req.params.token))]);
   if (!i) throw new ApiError(404, "not_found", "Invitation not found");
   res.json({
-    id: i.id, raceUuid: i.raceUuid, raceName: i.raceName, raceDate: i.raceDate, invitedBy: i.invitedBy, roles: i.roles,
+    id: i.id, raceUuid: i.raceUuid, raceName: i.raceName, raceDate: i.raceDate, invitedBy: i.invitedBy, roles: isOpenLink(i) ? ["viewer"] : i.roles,
     waves: i.permissions.waves ?? null, status: invitationStatus(i), forEmail: i.email,
     // An admin-like invitation from someone who is no longer the owner (e.g. after a transfer) can't be accepted.
-    canAccept: (await canAccept(db, i, authed(req).userId)) && !delegationError(i.createdBy === i.ownerUserId, await db.one<{ roles: MemberRole[]; permissions: MemberPermissions }>(
+    canAccept: isOpenLink(i) || (await canAccept(db, i, authed(req).userId)) && !delegationError(i.createdBy === i.ownerUserId, await db.one<{ roles: MemberRole[]; permissions: MemberPermissions }>(
       `SELECT roles, permissions FROM race_members WHERE "raceUuid" = $1 AND "userId" = $2 AND "revokedAt" IS NULL`,
       [i.raceUuid, authed(req).userId],
     ), i),

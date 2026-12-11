@@ -47,8 +47,23 @@ export async function signedInOwner(page: Page) {
 test("the race creator opening TEAM directly gets team management, not a read-only card", async ({ page }) => {
   await signedInOwner(page);
   await page.goto(`${APP}/race/${RACE}/team`);
+  await expect(page.getByTestId("team-my-role")).toContainText("Race creator");
   await expect(page.getByTestId("member-writes-toggle")).toBeVisible();
-  await expect(page.getByText("David Cohen")).toBeVisible();
+  const david = page.getByTestId("team-member").filter({ hasText: "David Cohen" });
+  await expect(david).toContainText("david@test.invalid");
   // Everything on the screen really takes a tap (nothing lies over the cards).
-  await page.getByRole("button", { name: "Edit access" }).click();
+  await david.getByTestId("team-standings").click({ trial: true });
+  await page.getByTestId("judge-link-create").click({ trial: true });
+});
+
+test("on a phone the six roles of a judge stay on screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signedInOwner(page);
+  await page.goto(`${APP}/race/${RACE}/team`);
+  const david = page.getByTestId("team-member").filter({ hasText: "David Cohen" });
+  for (const column of ["admin", "viewer", "start", "finish", "standings", "approve"]) {
+    await expect(david.getByTestId(`team-${column}`)).toBeInViewport();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/team-phone.png`, fullPage: true });
 });

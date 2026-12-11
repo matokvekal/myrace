@@ -38,9 +38,9 @@ describe("official podium approval", () => {
     const race = await publishRace(owner, 2, 2, 1);
     const r = race.raceUuid;
     const [cat1, cat2] = race.cats;
-    await addMember(owner, r, judge, ["start", "counter", "checkin"]);
+    await addMember(owner, r, judge, ["start", "counter", "checkin", "approve"]); // 019: approving is its own role
     await addMember(owner, r, checkin, ["checkin"]);
-    await addMember(owner, r, resultsJudge, ["results"]);
+    await addMember(owner, r, resultsJudge, ["results", "approve"]);
     await addMember(owner, r, viewer, ["viewer"]);
     expect((await api().put(`/api/v1/races/${r}/member-writes`).set(auth(owner.token)).send({ enabled: true })).status).toBe(200);
 
@@ -85,7 +85,7 @@ describe("official podium approval", () => {
     // After GO: the normal edit stays locked; the audited correction needs results.update and a reason.
     const fix = (changes: Record<string, unknown>, reason?: string) => action(r, "RiderNameCorrected", { riderUuid: w1[0].uuid, changes, ...(reason === undefined ? {} : { reason }) });
     expect((await send(owner, r, action(r, "RiderEdited", { riderUuid: w1[0].uuid, changes: { lastName: "Typo" } })))[0].reason).toBe("locked");
-    // 0.3.6: the invited judge (counter) may correct names too; check-in-only and viewers may not.
+    // A results judge corrects names; check-in-only and viewers may not.
     expect((await send(checkin, r, fix({ lastName: "Fixed" }, "Spelling on the start list")))[0].reason).toBe("forbidden");
     expect((await send(viewer, r, fix({ lastName: "Fixed" }, "Spelling on the start list")))[0].reason).toBe("forbidden");
     expect((await send(owner, r, fix({ lastName: "Fixed" })))[0].reason).toBe("invalid");
@@ -119,7 +119,7 @@ describe("official podium approval", () => {
   it("members' writes off: only the owner approves", async () => {
     const race = await publishRace(owner, 1, 1, 1);
     const r = race.raceUuid;
-    await addMember(owner, r, judge, ["start", "counter", "checkin"]);
+    await addMember(owner, r, judge, ["start", "counter", "checkin", "approve"]); // 019: approving is its own role
     await send(owner, r, action(r, "WaveStarted", { heat: 1 }), action(r, "AddLap", { riderUuid: race.riders[0].uuid }, { at: new Date(Date.now() + 61_000).toISOString() }), action(r, "WaveFinished", { heat: 1 }));
     expect((await approve(judge, r, race.cats[0].uuid)).status).toBe(403);
     expect((await approve(owner, r, race.cats[0].uuid)).status).toBe(201);

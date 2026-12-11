@@ -62,3 +62,5 @@ correction_refused
 broadcast_plays
 # TASK-028 organizer report (history scope=organizer)
 previousCategory
+# TASK-028 TEAM roles (019)
+approveCategories

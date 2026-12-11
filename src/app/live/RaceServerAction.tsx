@@ -16,6 +16,7 @@ import { toast } from "react-toastify";
 import { AlertTriangle, CloudCheck, CloudUpload, Loader2 } from "lucide-react";
 import { isPendingPublish, openLiveRace, saveRaceToServer, useLiveStore } from "@/services/live/liveClient";
 import { isLiveRace, LIVE_ACCESS_EVENT } from "@/services/live/liveBridge";
+import { canManageSummary } from "../../shared/race/access";
 import PublishControl from "./PublishControl";
 import TrialLinks from "./TrialLinks";
 import styles from "./raceServerAction.module.css";
@@ -98,6 +99,7 @@ export function UploadPrompt({
 
 function OnServer({ raceUuid, raceName }: { raceUuid: string; raceName: string }) {
   const isOwner = useLiveStore((s) => !!s.access[raceUuid]?.isOwner);
+  const canManage = useLiveStore((s) => canManageSummary(s.access[raceUuid]));
   const sync = useLiveStore((s) => s.sync[raceUuid]);
   const connected = useLiveStore((s) => s.socketConnected);
   const online = useLiveStore((s) => s.online);
@@ -128,7 +130,7 @@ function OnServer({ raceUuid, raceName }: { raceUuid: string; raceName: string }
           </div>
         </div>
       </div>
-      {isOwner && <PublishControl raceUuid={raceUuid} raceName={raceName} />}
+      {canManage && <PublishControl raceUuid={raceUuid} raceName={raceName} />}
       {isOwner && <TrialLinks raceUuid={raceUuid} />}
     </section>
   );

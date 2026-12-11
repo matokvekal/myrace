@@ -594,3 +594,26 @@ race or appoints/removes admins; judges joining by invitation link start as VIEW
 Owner asked to clarify TASK-027 first: they report it implemented and tested on `feature/task-027-results-management`.
 That branch was NOT found on this machine (branches, worktrees, stashes, reflog, orphaned commits, old clone, session logs)
 or on GitHub. Do not recreate it; wait for the owner to locate it.
+
+### TASK-028 Phase 2: built (2026-12-11), server database tests NOT RUN
+
+- Decision 3 approved: wave limits stay in force, not edited in the TEAM table.
+- Migration `server/sql/019-team-roles.sql`; apply together with the API, then the app. Server release before web.
+- Outstanding: run the server DB tests (`cd server && npm run test:db`; new `test/db/team-roles.test.ts`, updated
+  `podium-approval`, `judge-checkin-sync`, `helpers`, `schema`). Docker Desktop would not start on 2026-12-11.
+- Outstanding: `tests/multiuser.spec.ts` and `tests/event-judges.spec.ts` (gated, need a real stack) still drive the
+  removed role-chip invite form; update them to `judge-link-create` + the TEAM table before relying on them.
+- Removed with the old TEAM form: `InviteJudges.tsx` (RACE screen button) and `inviteAccessReset.test.tsx`
+  (tested only that form). Email / directory invitations remain on the server, without a screen.
+
+**Permission integration points with TASK-027 (Results Management):**
+1. `results.update` now comes only from `results` (STANDINGS), admin and owner. The finish judge (`counter`) no longer
+   has it: no Results correction panel and no `RiderNameCorrected`. `LapCountCorrection` / `StatusCorrection` still
+   also accept `live.update` (Live operations).
+2. "Chief Commissaire" = owner or admin. Amend = `canManageRace` + `results.update` (`server/src/results/routes.ts`).
+3. Approval = `access.approveCategories` / `approveResults` (`canApproveCategory`, `canApproveRaceResults`), no longer
+   derived from write permissions. A result change still withdraws approvals.
+4. A new correction Action (lap time, penalty) needs its rule in `authorizeAction`, normally `results.update`.
+5. Migration number 019 is taken; TASK-027 must use a later one. Likely merge points: `shared/race/access.ts`,
+   `roles.ts`, `roles.test.ts`, `approval.test.ts`, `server/src/results/routes.ts`.
+

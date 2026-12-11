@@ -102,3 +102,4 @@ dfeaf7);height:100vh;height:100dvh;overflow:hidden}
 # TASK-028 race management
 rider-list-share
 organizer-share
+team-table

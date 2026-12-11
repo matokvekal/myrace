@@ -29,7 +29,8 @@ export function useModeItems() {
     ...(serverConfigured ? [{ key: "team" as const, label: t("live.teamTitle", "Team"), icon: <Users aria-hidden="true" /> }] : []),
   ];
   // A judge (member without Team access) works in Race / Live and sees Results / Board.
-  if (isJudgeOnly(raceUuid)) return all.filter((i) => i.key !== "setup" && i.key !== "team");
+  // Judges keep Team: it shows their own role there, nothing to manage.
+  if (isJudgeOnly(raceUuid)) return all.filter((i) => i.key !== "setup");
   if (finalized) return all.filter((i) => i.key === "setup" || i.key === "results" || i.key === "board" || i.key === "team");
   // Create has no results to show yet; Results stays reachable from Race / Live.
   return mode === "setup" ? all.filter((i) => i.key !== "results") : all;

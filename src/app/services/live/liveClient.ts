@@ -2142,6 +2142,8 @@ export interface Member {
   permissions: MemberPermissions;
   isOwner: boolean;
   revokedAt: string | null;
+  /** Quick Trial Access: a temporary judge. */
+  trialUntil?: string | null;
 }
 
 export const invitations = {

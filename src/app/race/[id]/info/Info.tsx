@@ -36,7 +36,8 @@ import {
   type FinalizationCheck,
 } from "@/utils/raceSignature";
 import { toast } from "react-toastify";
-import { deletesForEveryone, isLiveRace } from "@/services/live/liveBridge";
+import { deletesForEveryone, isLiveRace, readLiveAccess } from "@/services/live/liveBridge";
+import { canManageSummary } from "../../../../shared/race/access";
 
 interface Props {
   race: RaceProps;
@@ -95,6 +96,9 @@ const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
   /** Identity stamped on exports and on the finalization record. */
   const actingUser = currentUser?.email || currentUser?.id || "anonymous";
   const finalized = race.finalized;
+  // Shared race: Finish Race is the owner's or an admin's (the server checks). Unknown access: shown, as before.
+  const liveAccess = isLiveRace(race.uuid) ? readLiveAccess(race.uuid) : null;
+  const mayFinish = !liveAccess || canManageSummary(liveAccess);
 
   // Re-verify the certificate against the riders actually in the store, so a
   // race whose data was altered out-of-band (dev tools, a hand-edited import)
@@ -827,7 +831,7 @@ const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
           The footer action, deliberately placed after everything else: it is
           the last thing you do to a race. Hidden on a downloaded view-only
           copy — you can't close someone else's event. */}
-      {!race.viewOnly && !finalized && (
+      {!race.viewOnly && !finalized && mayFinish && (
         <div className={styles.finishZone}>
           <div className={styles.finishTitle}>
             <Flag size={15} /> Finish Race

@@ -98,7 +98,11 @@ trialLinksRouter.post("/trial-links", route(async (req, res) => {
   const body = createBody.parse(req.body ?? {});
   const m = await requireTrialOwner(req);
   const secret = randomToken(32);
-  const permissions: MemberPermissions = body.waves ? { waves: [...new Set(body.waves)] } : {};
+  const permissions: MemberPermissions = {
+    ...(body.waves ? { waves: [...new Set(body.waves)] } : {}),
+    // Trial judges keep approving categories, as before 019 (never the race-wide approval).
+    ...(body.roles.includes("counter") || body.roles.includes("results") ? { approveCategories: true } : {}),
+  };
   const { link, seq } = await tx(async (d) => {
     if (!(await d.one(`SELECT 1 FROM races WHERE uuid = $1 AND "deletedAt" IS NULL FOR UPDATE`, [m.raceUuid]))) throw raceNotFound();
     const expiresAt = new Date(Date.now() + body.linkExpiresInDays * DAY);

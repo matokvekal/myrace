@@ -3,6 +3,11 @@
 **Updated:** 2026-12-10 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## TASK-028 phase 2: TEAM (2026-12-11, branch feature/race-management)
+Built and committed; app tests pass; server database tests NOT run (no database available). Migration 019 needed at
+deploy. Details and TASK-027 integration points: BACKLOG TASK-028. TASK-027: its branch was not found; not recreated.
+Next: Phase 3 (REPORT) storage proposal for the owner.
+
 ## TASK-028 race management: Phase 1 done (2026-12-11), not released
 Branch `feature/race-management` (from rc.34, local only). Done: TEAM loads access on open (creator was shown as "viewer");
 Riders menu → Share rider list / Print; Results cards ⇄ list view; organizer report (DNS, removed, category changes, start

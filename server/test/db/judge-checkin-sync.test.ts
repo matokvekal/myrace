@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "../../src/db/pool";
 import { action, addMember, api, auth, collect, newUser, publishRace, send, socketFor, startServer, stopServer, until, type TestUser } from "./helpers";
 
-const JUDGE_ROLES = ["start", "counter", "checkin"];
+const JUDGE_ROLES = ["start", "counter", "checkin", "results"]; // an invited judge after migration 019
 let owner: TestUser, judge: TestUser, viewer: TestUser;
 
 beforeAll(async () => {

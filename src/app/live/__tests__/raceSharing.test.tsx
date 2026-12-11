@@ -27,9 +27,8 @@ vi.mock("@/services/live/liveBridge", async (orig) => ({
   ...(await orig<typeof import("@/services/live/liveBridge")>()),
   isLiveRace: () => s.linked,
 }));
-vi.mock("../RaceServerAction", () => ({ UploadPrompt: () => <p data-testid="upload-prompt">upload</p> }));
 
-import InviteJudges, { JUDGE_ROLES } from "../InviteJudges";
+import JudgeInvite from "../JudgeInvite";
 import PublicShareButton from "../PublicShareButton";
 
 beforeEach(() => {
@@ -38,40 +37,15 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("Invite Judges", () => {
-  it("only the owner of a shared race sees it", () => {
-    s.isOwner = false;
-    render(<InviteJudges raceUuid="r1" raceName="Race" />);
-    expect(screen.queryByTestId("invite-judges-btn")).toBeNull();
-  });
-
-  it("creates a revocable link with the operational roles only, and lets judges record in THIS race", async () => {
-    render(<InviteJudges raceUuid="r1" raceName="Race" />);
-    await userEvent.click(screen.getByTestId("invite-judges-btn"));
-    await userEvent.click(await screen.findByTestId("judge-link-create"));
+describe("Judge invitation link (Team)", () => {
+  it("creates a revocable link that joins as viewer, and changes no permission", async () => {
+    render(<JudgeInvite raceUuid="r1" />);
+    await userEvent.click(screen.getByTestId("judge-link-create"));
     await waitFor(() => expect((screen.getByTestId("judge-link-url") as HTMLInputElement).value).toContain("/invite/SECRET"));
-    expect(s.invite).toHaveBeenCalledWith("r1", expect.objectContaining({ link: true, roles: ["start", "counter", "checkin"], sendEmail: false }));
-    expect(JUDGE_ROLES).not.toContain("admin");
-    expect(s.setMemberWrites).toHaveBeenCalledWith("r1", true);
+    expect(s.invite).toHaveBeenCalledWith("r1", expect.objectContaining({ link: true, roles: ["viewer"], sendEmail: false }));
+    expect(s.setMemberWrites).not.toHaveBeenCalled();
     await userEvent.click(screen.getByTestId("judge-link-stop"));
     expect(s.revokeInvitation).toHaveBeenCalledWith("r1", "inv1");
-  });
-
-  it("lists judges (not the owner) and the owner can remove one", async () => {
-    render(<InviteJudges raceUuid="r1" raceName="Race" />);
-    await userEvent.click(screen.getByTestId("invite-judges-btn"));
-    expect((await screen.findByTestId("judge-list")).textContent).toContain("Judge One");
-    expect(screen.getByTestId("judge-list").textContent).not.toContain("Owner");
-    await userEvent.click(screen.getByTestId("judge-remove"));
-    expect(s.removeMember).toHaveBeenCalledWith("r1", "j1");
-  });
-
-  it("a local race asks to upload first", async () => {
-    s.linked = false;
-    render(<InviteJudges raceUuid="r1" raceName="Race" />);
-    await userEvent.click(screen.getByTestId("invite-judges-btn"));
-    expect(screen.getByTestId("upload-prompt")).toBeTruthy();
-    expect(s.invite).not.toHaveBeenCalled();
   });
 });
 

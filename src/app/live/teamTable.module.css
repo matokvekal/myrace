@@ -1,0 +1,126 @@
+.mine {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wrap {
+  container-type: inline-size;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.table th,
+.table td {
+  border-bottom: 1px solid var(--border-card);
+  padding: 8px 6px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.table thead th {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.table th:first-child {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.email,
+.note {
+  display: block;
+  font-weight: 400;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 36px;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.cell input {
+  width: 20px;
+  height: 20px;
+}
+
+.cellName {
+  display: none;
+}
+
+.remove {
+  min-width: 40px;
+  min-height: 40px;
+  background: none;
+  border: 0;
+  color: var(--danger, #dc2626);
+  cursor: pointer;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Phones: each judge is a small card with the same six labelled boxes. */
+@container (max-width: 620px) {
+  .table,
+  .table tbody {
+    display: block;
+  }
+
+  .table thead {
+    display: none;
+  }
+
+  .table tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-bottom: 1px solid var(--border-card);
+    padding: 8px 0;
+  }
+
+  .table th,
+  .table td {
+    border: 0;
+    padding: 2px;
+    text-align: start;
+  }
+
+  .table th:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .cell {
+    justify-content: flex-start;
+    min-height: 44px;
+  }
+
+  .cellName {
+    display: inline;
+    font-size: 0.8rem;
+  }
+
+  .actions {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}

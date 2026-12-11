@@ -3,7 +3,7 @@
  *
  * Three independent dimensions, all per race:
  *  - Roles (`race_members.roles`): owner (the race's `ownerUserId`), admin,
- *    start, counter, checkin, viewer. Several per member; they give defaults.
+ *    start, counter, checkin, results, approve, viewer. Several per member; they give defaults.
  *  - Screen permissions: view / create / update / delete per screen. The owner
  *    or an admin may override the role defaults per member.
  *  - Data scope: which waves (and, for counters, which categories) the member
@@ -57,6 +57,11 @@ export interface MemberPermissions {
   waves?: number[];
   /** Categories a member may act on and see (FR-11); unset = all categories. */
   categories?: CategoryUuid[];
+  /**
+   * Set by migration 019 on judges who could already approve a category (counter / results): they keep
+   * exactly that, never the race-wide approval. Gone as soon as their roles are saved from TEAM.
+   */
+  approveCategories?: boolean;
 }
 
 export interface EffectiveAccess {
@@ -66,6 +71,12 @@ export interface EffectiveAccess {
   waves: number[] | null;
   /** null = every category. */
   categories: CategoryUuid[] | null;
+  /** 019: owner or admin — publish, Finish Race (a full wave/category scope is also needed). */
+  manage?: boolean;
+  /** 019: may approve a category's results (podium), in scope. */
+  approveCategories?: boolean;
+  /** 019: may give the race-wide APPROVE RESULTS (a full wave/category scope is also needed). */
+  approveResults?: boolean;
 }
 
 const NONE: ScreenAccess = { view: false, create: false, update: false, delete: false };
@@ -88,12 +99,11 @@ export const ROLE_DEFAULTS: Readonly<Record<MemberRole, Partial<Record<Screen, S
     ...screensWith(VIEW, ALL_SCREENS_EXCEPT_TEAM),
     start: { view: true, create: false, update: true, delete: false },
   },
-  // 0.3.6: the counter also corrects results (lap count, status, audited name fix after GO) and
-  // approves the podium — the invited judge (start + counter + checkin) works RESULTS too.
+  // The finish judge: crossings, laps, finish (and Finish Wave, see authorizeAction). Results
+  // corrections and approval are their own roles since 019.
   counter: {
     ...screensWith(VIEW, ALL_SCREENS_EXCEPT_TEAM),
     live: FULL,
-    results: { view: true, create: false, update: true, delete: false },
   },
   // 0.3.6: rider management includes delete; the engine still refuses it after GO / with laps.
   checkin: {
@@ -107,6 +117,8 @@ export const ROLE_DEFAULTS: Readonly<Record<MemberRole, Partial<Record<Screen, S
     ...screensWith(VIEW, ALL_SCREENS_EXCEPT_TEAM),
     results: { view: true, create: false, update: true, delete: false },
   },
+  // Approves results; changes nothing else (019).
+  approve: screensWith(VIEW, ALL_SCREENS_EXCEPT_TEAM),
   viewer: screensWith(VIEW, ["live", "board", "status", "results", "map", "info"]),
 };
 
@@ -119,7 +131,7 @@ export interface MemberAccessInput {
 /** A member's effective access: role defaults, then overrides, then scope. */
 export function effectiveAccess({ isOwner, roles, permissions }: MemberAccessInput): EffectiveAccess {
   if (isOwner) {
-    return { isOwner: true, screens: Object.fromEntries(SCREENS.map((s) => [s, { ...FULL }])) as Record<Screen, ScreenAccess>, waves: null, categories: null };
+    return { isOwner: true, screens: Object.fromEntries(SCREENS.map((s) => [s, { ...FULL }])) as Record<Screen, ScreenAccess>, waves: null, categories: null, manage: true, approveCategories: true, approveResults: true };
   }
   const screens = Object.fromEntries(SCREENS.map((s) => [s, { ...NONE }])) as Record<Screen, ScreenAccess>;
   for (const role of roles) {
@@ -133,11 +145,17 @@ export function effectiveAccess({ isOwner, roles, permissions }: MemberAccessInp
   }
   // No write without view: a screen you cannot see cannot be changed.
   for (const screen of SCREENS) if (!screens[screen].view) screens[screen] = { ...NONE };
+  const admin = roles.includes("admin");
+  const approver = roles.includes("approve");
+  const corrects = screens.live.update || screens.results.update;
   return {
     isOwner: false,
     screens,
     waves: permissions?.waves ? [...permissions.waves] : null,
     categories: permissions?.categories ? [...permissions.categories] : null,
+    manage: admin && screens.info.update,
+    approveCategories: approver || ((admin || !!permissions?.approveCategories) && corrects),
+    approveResults: approver || (admin && screens.results.update),
   };
 }
 
@@ -151,7 +169,8 @@ export const readOnlyPermissions = (waves?: number[]): MemberPermissions => ({
 export function validatePermissions(value: unknown): string | null {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return "permissions must be an object";
   const p = value as Record<string, unknown>;
-  for (const key of Object.keys(p)) if (!["screens", "waves", "categories"].includes(key)) return `unknown key "${key}"`;
+  for (const key of Object.keys(p)) if (!["screens", "waves", "categories", "approveCategories"].includes(key)) return `unknown key "${key}"`;
+  if (p.approveCategories !== undefined && typeof p.approveCategories !== "boolean") return "approveCategories must be true or false";
   if (p.screens !== undefined) {
     if (p.screens === null || typeof p.screens !== "object" || Array.isArray(p.screens)) return "screens must be an object";
     for (const [screen, ops] of Object.entries(p.screens as Record<string, unknown>)) {
@@ -334,21 +353,37 @@ const invalid: AuthResult = { ok: false, reason: "invalid" };
 type Need = [Screen, WriteOperation];
 const anyOf = (access: EffectiveAccess, needs: Need[]): boolean => needs.some(([s, op]) => access.screens[s][op]);
 
-/**
- * 0.3.5 — who may approve a category's official results (podium): a judge who records or
- * corrects results (live.update or results.update: owner, admin, counter, results judge)
- * with the category in scope. Server-enforced; the app only uses it to show the button.
- * Members' writes off (per race) strips this too, like every other write.
- */
-export const canApproveCategory = (access: EffectiveAccess, category: SharedCategory | undefined): boolean =>
-  !!category && anyOf(access, [["live", "update"], ["results", "update"]]) && categoryInScope(access, category);
+/** The same rule for the app, from the access summary the server sends (UI only). */
+export const canManageSummary = (a: {
+  isOwner: boolean;
+  roles?: readonly string[];
+  screens?: Partial<Record<Screen, { update?: boolean }>> | Record<string, { update?: boolean } | undefined>;
+  waves?: number[] | null;
+  categories?: string[] | null;
+  trialUntil?: string;
+} | null | undefined): boolean =>
+  !!a && (a.isOwner || (!a.trialUntil && !!a.roles?.includes("admin") && !!a.screens?.info?.update && !a.waves && !a.categories));
 
 /**
- * Race-wide APPROVE RESULTS (1.2.1): the owner, or an admin member whose writes are on (access
- * already stripped otherwise) with the whole race in scope. Never other judges, never a trial user.
+ * Who may approve a category's official results (podium): owner, admin, the APPROVE role (and
+ * judges who had the right before 019), with the category in scope. Server-enforced; the app only
+ * uses it to show the button. Members' writes off (per race) strips this too, like every write.
  */
-export const canApproveRaceResults = (m: { isOwner: boolean; roles: readonly MemberRole[]; access: EffectiveAccess; trial?: boolean }): boolean =>
-  m.isOwner || (!m.trial && m.roles.includes("admin") && can(m.access, "results", "update") && m.access.waves === null && m.access.categories === null);
+export const canApproveCategory = (access: EffectiveAccess, category: SharedCategory | undefined): boolean =>
+  !!category && !!access.approveCategories && categoryInScope(access, category);
+
+const wholeRace = (access: Pick<EffectiveAccess, "waves" | "categories">): boolean => access.waves === null && access.categories === null;
+
+/**
+ * Race-wide APPROVE RESULTS: the owner, an admin or the APPROVE role, with writes on (access
+ * already stripped otherwise) and the whole race in scope. Never a trial user.
+ */
+export const canApproveRaceResults = (m: { isOwner: boolean; roles?: readonly MemberRole[]; access: EffectiveAccess; trial?: boolean }): boolean =>
+  m.isOwner || (!m.trial && !!m.access.approveResults && wholeRace(m.access));
+
+/** Publish / unpublish, Finish Race, Amend: the owner, or an admin with the whole race in scope. */
+export const canManageRace = (m: { isOwner: boolean; access: EffectiveAccess; trial?: boolean }): boolean =>
+  m.isOwner || (!m.trial && !!m.access.manage && wholeRace(m.access));
 
 const SCHEDULE_FIELDS = new Set(["startTime", "heat"]);
 const MAP_FIELDS = new Set<string>(RACE_MAP_FIELDS);
@@ -419,10 +454,12 @@ export function authorizeAction(access: EffectiveAccess, action: RaceAction, sta
       // Same people as a status change: they run Live or correct Results.
       return onRider(action.payload.riderUuid, [["live", "update"], ["results", "update"]]);
     case "WaveStarted":
-    case "WaveFinished":
       return onWave(action.payload.heat, [["start", "update"]]);
+    // 019: the finish judge (live.update) closes what they are finishing.
+    case "WaveFinished":
+      return onWave(action.payload.heat, [["start", "update"], ["live", "update"]]);
     case "CategoryFinished":
-      return onCategory(action.payload.categoryUuid, [["start", "update"]]);
+      return onCategory(action.payload.categoryUuid, [["start", "update"], ["live", "update"]]);
     case "CategoryAdded":
       if (!anyOf(access, [["categories", "create"]])) return forbidden;
       return waveInScope(access, action.payload.category.heat) && access.categories === null ? OK : outOfScope;
@@ -482,7 +519,7 @@ export function authorizeAction(access: EffectiveAccess, action: RaceAction, sta
       return action.payload.userId === state.race.ownerUserId ? forbidden : OK;
     case "Finalized":
     case "Amended":
-      return access.isOwner ? OK : forbidden;
+      return access.isOwner || (!!access.manage && wholeRace(access)) ? OK : forbidden;
     case "RaceAdmin":
       // Written by the Server only (audit of owner/admin operations); never from a Device.
       return forbidden;

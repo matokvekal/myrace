@@ -70,13 +70,15 @@ export async function publishRace(owner: TestUser, waves = 3, perWave = 3, laps 
   return { raceUuid: r.body.race.uuid, cats, riders: riders.map((x) => ({ uuid: x.uuid, bibNumber: x.bibNumber, category: x.category, heat: x.heat })) };
 }
 
-/** Invites by open link and accepts as `user`. */
+/** Invites by open link, accepts as `user` (who starts as a viewer), then the owner assigns the roles. */
 export async function addMember(owner: TestUser, raceUuid: string, user: TestUser, roles: string[], permissions: Record<string, unknown> = {}) {
   const inv = await api().post(`/api/v1/races/${raceUuid}/invitations`).set(auth(owner.token)).send({ link: true, roles, permissions, sendEmail: false });
   if (inv.status !== 201) throw new Error(`invite failed: ${inv.status} ${JSON.stringify(inv.body)}`);
   const token = inv.body.invitations[0].url.split("/invite/")[1];
   const acc = await api().post(`/api/v1/invitations/${token}/accept`).set(auth(user.token));
   if (acc.status !== 200) throw new Error(`accept failed: ${acc.status} ${JSON.stringify(acc.body)}`);
+  const set = await api().patch(`/api/v1/races/${raceUuid}/members/${user.id}`).set(auth(owner.token)).send({ roles, permissions });
+  if (set.status !== 200) throw new Error(`roles failed: ${set.status} ${JSON.stringify(set.body)}`);
 }
 
 export const T = (offsetMs = 0) => new Date(Date.now() + offsetMs).toISOString();

@@ -10,13 +10,13 @@ import { authed, requireAuth } from "../auth/auth.js";
 import { db, tx } from "../db/pool.js";
 import { ApiError, randomCode, route } from "../lib/core.js";
 import { closeRace, refreshMemberSockets, refreshRaceSockets } from "../realtime/socket.js";
-import { canApproveCategory, canApproveRaceResults, categoryInScope, projectCategory, projectRace, projectRider, projectState, waveInScope } from "../../../src/shared/race/access.js";
+import { canApproveCategory, canApproveRaceResults, canManageRace, categoryInScope, projectCategory, projectRace, projectRider, projectState, waveInScope } from "../../../src/shared/race/access.js";
 import { APPROVAL_CONFIRM_WORD, approvalBlocker } from "../../../src/shared/race/approval.js";
 import { approvalViews, resultsApprovalView, storeApproval, storeResultsApproval } from "./approvals.js";
 import { categoryOfRider, deriveRider, rankRiders } from "../../../src/shared/race/engine.js";
 import type { RaceState, SharedCategory, SharedRace, SharedRider } from "../../../src/shared/race/state.js";
 import { DEFAULT_MIN_LAP_SECONDS } from "../../../src/shared/race/state.js";
-import { accessSummary, isCreatorOf, loadMembership, raceNotFound, requireMember, requireOwner } from "./access.js";
+import { accessSummary, isCreatorOf, loadMembership, raceNotFound, requireMember, requireOwner, requireManager } from "./access.js";
 import { shareTokenFor } from "../public/shareToken.js";
 import { isOfficial, processActions } from "./actions.js";
 import { announceSeq, logServerEvent } from "./audit.js";
@@ -178,7 +178,7 @@ racesRouter.get("/", route(async (req, res) => {
     const m = await loadMembership(db, row.uuid, userId).catch(() => null);
     const state = await loadState(db, row.uuid);
     if (!m || m.revoked || !state) continue;
-    out.push({ race: projectRace(m.access, state.race), access: accessSummary(m), published: m.isOwner ? row.publishedAt !== null : undefined, accountId: row.accountId });
+    out.push({ race: projectRace(m.access, state.race), access: accessSummary(m), published: canManageRace({ ...m, trial: m.trialUntil !== null }) ? row.publishedAt !== null : undefined, accountId: row.accountId });
   }
   res.json({ races: out, removed });
 }));
@@ -428,21 +428,21 @@ racesRouter.post("/:raceUuid/join-code", route(async (req, res) => {
 
 /**
  * GET /races/:raceUuid/share-link — the race's public, read-only link token and
- * whether the race is published (owner only). Stable: the same race always gets the
+ * whether the race is published (owner or admin). Stable: the same race always gets the
  * same token. The link works ONLY while the race is published.
  */
 racesRouter.get("/:raceUuid/share-link", route(async (req, res) => {
   const m = await requireMember(db, raceUuidOf(req), authed(req).userId);
-  requireOwner(m);
+  requireManager(m);
   const r = await db.one<{ publishedAt: Date | null }>(`SELECT "publishedAt" FROM races WHERE uuid = $1`, [m.raceUuid]);
   res.json({ token: shareTokenFor(m.raceUuid), published: !!r?.publishedAt, publishedAt: r?.publishedAt ?? null });
 }));
 
-/** PUT /races/:raceUuid/publication { published } — publish / unpublish (owner only). Unpublish revokes public access at once. */
+/** PUT /races/:raceUuid/publication { published } — publish / unpublish (owner or admin). Unpublish revokes public access at once. */
 racesRouter.put("/:raceUuid/publication", route(async (req, res) => {
   const { published } = z.object({ published: z.boolean() }).parse(req.body);
   const m = await requireMember(db, raceUuidOf(req), authed(req).userId);
-  requireOwner(m);
+  requireManager(m);
   const { r, seq } = await tx(async (d) => {
     const before = await d.one<{ publishedAt: Date | null }>(`SELECT "publishedAt" FROM races WHERE uuid = $1 FOR UPDATE`, [m.raceUuid]);
     const r = await d.one<{ publishedAt: Date | null }>(
@@ -504,7 +504,7 @@ racesRouter.get("/:raceUuid/approvals", route(async (req, res) => {
 
 /**
  * POST /races/:raceUuid/results-approval { confirm: "APPROVED" } (1.2.1) — the race-wide APPROVE
- * RESULTS: PROVISIONAL → OFFICIAL. Owner or admin only (`canApproveRaceResults`), only after
+ * RESULTS: PROVISIONAL → OFFICIAL. Owner, admin or the APPROVE role (`canApproveRaceResults`), only after
  * Finish Race (an official version exists). Audited (RaceAdmin resultsApproved). Any later change
  * of the results withdraws it (invalidateChangedApprovals); approving again is allowed.
  */
@@ -512,7 +512,7 @@ racesRouter.post("/:raceUuid/results-approval", route(async (req, res) => {
   const body = z.object({ confirm: z.string() }).parse(req.body);
   if (body.confirm !== APPROVAL_CONFIRM_WORD) throw new ApiError(400, "invalid", `Type ${APPROVAL_CONFIRM_WORD} to approve`);
   const m = await requireMember(db, raceUuidOf(req), authed(req).userId);
-  if (!canApproveRaceResults({ ...m, trial: m.trialUntil !== null })) throw new ApiError(403, "forbidden", "Only the race owner or an admin can approve the results");
+  if (!canApproveRaceResults({ ...m, trial: m.trialUntil !== null })) throw new ApiError(403, "forbidden", "Your role in this race does not allow approving results");
   const seq = await tx(async (d) => {
     const state = await loadState(d, m.raceUuid, true); // race row lock: no result change can slip in between
     if (!state) throw raceNotFound();
