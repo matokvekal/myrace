@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import LiveBoard from "../LiveBoard";
@@ -89,5 +89,41 @@ describe("Board: expandable category results", () => {
     expect(btn).toHaveTextContent("Top 5");
     await user.click(btn);
     expect(screen.queryByTestId(`board-results-${w1a.id}`)).not.toBeInTheDocument();
+  });
+});
+
+describe("Board: global TOP 3 / Show all", () => {
+  const many = Array.from({ length: 6 }, (_, i) =>
+    makeRider({ category: "Elite", bibNumber: 40 + i, raceStatus: "running", lapsCounter: 1, timeStartRace: new Date().toISOString() }));
+  const expand = (c: typeof w1a) => screen.getByTestId(`board-expand-${c.id}`);
+  const shown = (c: typeof w1a) => expand(c).closest('[data-part="cat"]')!.querySelectorAll('[data-part="row"]').length;
+  const states = () => cats.filter((c) => screen.queryByTestId(`board-expand-${c.id}`)).map((c) => expand(c).getAttribute("aria-expanded"));
+
+  it("a category's own Show all is cleared by either global choice", async () => {
+    const user = userEvent.setup();
+    useRiderStore.setState({ riders: [...many, ...riders.slice(3)], lastFetchedRaceUuid: RACE });
+    renderBoard();
+
+    await user.click(expand(w1a)); // only this category
+    expect(states()).toEqual(["true", "false", "false"]);
+
+    await user.click(screen.getByTestId("board-top3"));
+    expect(states()).toEqual(["false", "false", "false"]);
+    expect(shown(w1a)).toBe(3);
+
+    await user.click(screen.getByTestId("board-show-all"));
+    expect(states()).toEqual(["true", "true", "true"]);
+    expect(shown(w1a)).toBe(6);
+
+    await user.click(expand(w1a)); // one category back to the short list
+    expect(states()).toEqual(["false", "true", "true"]);
+    await user.click(screen.getByTestId("board-show-all")); // overrides cleared, still "Show all"
+    expect(states()).toEqual(["true", "true", "true"]);
+
+    // New results arriving keep the choice
+    act(() => useRiderStore.setState({ riders: [...many.map((r) => ({ ...r, lapsCounter: 2 })), ...riders.slice(3)] }));
+    expect(states()).toEqual(["true", "true", "true"]);
+    await user.click(screen.getByTestId("board-top3"));
+    expect(shown(w1a)).toBe(3);
   });
 });

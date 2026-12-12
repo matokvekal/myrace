@@ -7,7 +7,7 @@ import calculatePositions from "@/utils/calculatePosition";
 import { parseClockTime, riderElapsedMs } from "@/utils/timeUtils";
 import { riderInCategory, withCategoryLaps, buildSchedule, DEFAULT_WAVE_GAP_MINUTES } from "../schedule/Schedule";
 import { buildCategoryResults } from "@/utils/boardResults";
-import { Trophy, Flag, Zap, SlidersHorizontal, RefreshCw } from "lucide-react";
+import { Trophy, Flag, Zap, SlidersHorizontal, RefreshCw, List } from "lucide-react";
 import { refreshRaceData } from "@/services/live/liveRaceRoom";
 import { useBoardStyle } from "@/stores/boardStyleStore";
 import DesignIconPicker from "@/components/design/DesignIconPicker";
@@ -92,7 +92,10 @@ const LiveBoard: React.FC<Props> = ({ raceUuid, waveNum, categories, scrollOnOpe
   const [podiumSizes, setPodiumSizes] = useState<Record<string, 3 | 5>>({});
   const [visibleFields, setVisibleFields] = useState<Set<BoardField>>(loadVisibleFields);
   const [showFieldMenu, setShowFieldMenu] = useState(false);
-  const [expandedCats, setExpandedCats] = useState<Set<number>>(new Set());
+  // Global "Show all", and the categories whose own button says otherwise. Both are view state of this
+  // component, so a results refresh keeps them (and a category that appears later follows the global one).
+  const [showAll, setShowAll] = useState(false);
+  const [flippedCats, setFlippedCats] = useState<Set<number>>(new Set());
   const [refreshing, setRefreshing] = useState(false);
   const boardStyle = useBoardStyle((st) => st.style);
   const setBoardStyle = useBoardStyle((st) => st.setStyle);
@@ -105,8 +108,9 @@ const LiveBoard: React.FC<Props> = ({ raceUuid, waveNum, categories, scrollOnOpe
       setRefreshing(false);
     }
   };
+  const isExpanded = (id: number) => showAll !== flippedCats.has(id);
   const toggleExpanded = (id: number) =>
-    setExpandedCats((prev) => {
+    setFlippedCats((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -187,6 +191,24 @@ const LiveBoard: React.FC<Props> = ({ raceUuid, waveNum, categories, scrollOnOpe
   const togglePodiumSize = (catName: string) =>
     setPodiumSizes((prev) => ({ ...prev, [catName]: prev[catName] === 5 ? 3 : 5 }));
 
+  // A global choice clears every category's own choice. Pressing the active one again (nothing
+  // overridden) goes back to the default short list.
+  const noOverrides = flippedCats.size === 0 && Object.values(podiumSizes).every((n) => n === 3);
+  const clearOverrides = () => {
+    setFlippedCats(new Set());
+    setPodiumSizes({});
+  };
+  const chooseTop3 = () => {
+    setPodiumMode(!(podiumMode && !showAll && noOverrides));
+    setShowAll(false);
+    clearOverrides();
+  };
+  const chooseShowAll = () => {
+    setShowAll(!(showAll && noOverrides));
+    setPodiumMode(false);
+    clearOverrides();
+  };
+
   if (!categories.length) {
     return <div className={styles.empty}>No categories in this wave.</div>;
   }
@@ -237,12 +259,22 @@ const LiveBoard: React.FC<Props> = ({ raceUuid, waveNum, categories, scrollOnOpe
         </div>
         <button
           className={`${styles.podiumToggle} ${podiumMode ? styles.podiumToggleOn : ""}`}
-          onClick={() => setPodiumMode((v) => !v)}
-          aria-label="Podium"
+          onClick={chooseTop3}
           aria-pressed={podiumMode}
-          title="Podium"
+          title="Top 3 in every category"
+          data-testid="board-top3"
         >
-          <Trophy size={15} aria-hidden="true" /> <span className={styles.btnLabel}>Podium</span>
+          <Trophy size={15} aria-hidden="true" /> Top 3
+        </button>
+        <button
+          type="button"
+          className={`${styles.podiumToggle} ${showAll ? styles.podiumToggleOn : ""}`}
+          onClick={chooseShowAll}
+          aria-pressed={showAll}
+          title="All results in every category"
+          data-testid="board-show-all"
+        >
+          <List size={15} aria-hidden="true" /> Show all
         </button>
         <button
           type="button"
@@ -328,7 +360,7 @@ const LiveBoard: React.FC<Props> = ({ raceUuid, waveNum, categories, scrollOnOpe
               );
             })()}
 
-            {expandedCats.has(cat.id) ? (
+            {isExpanded(cat.id) ? (
               <div data-testid={`board-results-${cat.id}`}>
                 {buildCategoryResults([...catRiders, ...catOut]).map(({ rider, position, label }) => (
                   <div
@@ -383,10 +415,10 @@ const LiveBoard: React.FC<Props> = ({ raceUuid, waveNum, categories, scrollOnOpe
                 type="button"
                 className={styles.expandBtn}
                 data-testid={`board-expand-${cat.id}`}
-                aria-expanded={expandedCats.has(cat.id)}
+                aria-expanded={isExpanded(cat.id)}
                 onClick={() => toggleExpanded(cat.id)}
               >
-                {expandedCats.has(cat.id) ? "Top 5" : `All results (${catRiders.length + catOut.length})`}
+                {isExpanded(cat.id) ? `Top ${podiumMode ? podSize : 5}` : `All results (${catRiders.length + catOut.length})`}
               </button>
             )}
 

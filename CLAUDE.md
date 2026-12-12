@@ -600,6 +600,11 @@ still open).
 - Guests and public pages follow the same device setting, so they see Classic unless Modern was chosen there.
 - UI-only changes: targeted tests + screenshots (phone, desktop; light, dark, Sun; Hebrew); full suite once per release.
 
+### BOARD colours and global TOP 3 / Show all (rc.37)
+- Every BOARD colour is a `--bs-*` token; the palettes (mode x theme) live only in `raceMode/boardDesigns.css`.
+  `liveBoard.module.css` never writes a colour; keep text pairs at 4.5:1.
+- TOP 3 and Show all are global and clear every category's own choice; a category button flips only that category.
+
 ### App version
 - Single source of truth: `src/app/version.json` (`{ version, date }`), imported
   by `components/Version/Version.tsx` and shown in the side-menu footer. Edit it

@@ -1,67 +1,93 @@
 /*
- * BOARD designs (TASK-024): Holo Blue, Las Vegas Gaming, Galactic 2200. Approved 2026-12-06 from
- * docs/ui-redesign/07-board-tv/preview.html. "current" matches nothing here: today's BOARD is unchanged.
- * Presentation only; hooks are data-part / data-board-style on LiveBoard. The category colour is --cat on each block.
- * Light / Dark / Sun follow the app theme (data-theme light | dark | contrast), as the LIVE card styles do.
+ * BOARD colours and shapes, one place for the four display modes (current | holo | vegas | galactic).
+ * liveBoard.module.css only reads the --bs-* tokens below, so no colour is written anywhere else.
+ * Hooks are data-part / data-board-style on LiveBoard; the category colour is --cat on each block.
+ * Every text/background pair here is at least 4.5:1.
  */
+/* Current: its indigo board in every theme but Sun; the Modern appearance has its own navy */
+[data-board-style="current"] {
+  --bs-board: #120e2e; --bs-board-ink: #f1edff; --bs-panel: #221b4d; --bs-alt: #2c2462; --bs-ink: #ffffff; --bs-sub: #c3bbec; --bs-line: #3d3478; --bs-edge: #a57f2a; --bs-accent: #ffd27a; --bs-num: #ffd27a; --bs-time: #e3ecff; --bs-head: linear-gradient(90deg, #45348f, #2a1f63); --bs-head-ink: #ffffff; --bs-done: linear-gradient(90deg, #6b4a00, #8a6100); --bs-done-ink: #ffffff; --bs-chip: #ffffff; --bs-chip-ink: #10151f; --bs-out: #ff9db8; --bs-ctl: #221b4d; --bs-ctl-ink: #ffffff;
+}
+html[data-design="modern"] [data-board-style="current"] {
+  --bs-board: #04101f; --bs-board-ink: #eaf2ff; --bs-panel: #0b2547; --bs-alt: #12335e; --bs-ink: #ffffff; --bs-sub: #c9d8ee; --bs-line: #24467a; --bs-edge: #f4cb45; --bs-accent: #9ad8ff; --bs-num: #f4cb45; --bs-time: #ffffff; --bs-head: #0a56a8; --bs-head-ink: #ffffff; --bs-done: #7a5600; --bs-done-ink: #ffffff; --bs-chip: #ffffff; --bs-chip-ink: #061632; --bs-out: #ff9db8; --bs-ctl: #0b2547; --bs-ctl-ink: #ffffff;
+}
+html[data-theme="contrast"]:root [data-board-style="current"] {
+  --bs-board: #ffffff; --bs-board-ink: #000000; --bs-panel: #ffffff; --bs-alt: #e9e6f7; --bs-ink: #000000; --bs-sub: #1c1642; --bs-line: #1c1642; --bs-edge: #000000; --bs-accent: #3b2a86; --bs-num: #000000; --bs-time: #000000; --bs-head: #1c1642; --bs-head-ink: #ffffff; --bs-done: #5a3d00; --bs-done-ink: #ffffff; --bs-chip: #1c1642; --bs-chip-ink: #ffffff; --bs-out: #8a0030; --bs-ctl: #ffffff; --bs-ctl-ink: #000000;
+}
+
+/* Holo Blue: glass blue and cyan. Light and Warm themes, then Dark and Night, then Sun */
+[data-board-style="holo"] {
+  --bs-board: #dcecfb; --bs-board-ink: #08213f; --bs-panel: #ffffff; --bs-alt: #eaf4fe; --bs-ink: #08213f; --bs-sub: #27496f; --bs-line: #a9cdf0; --bs-edge: #2a7bc8; --bs-accent: #0663ac; --bs-num: #0663ac; --bs-time: #08213f; --bs-head: linear-gradient(180deg, #d3e8fc, #e8f3fe); --bs-head-ink: #08213f; --bs-done: linear-gradient(180deg, #0a4f8c, #083d6d); --bs-done-ink: #ffffff; --bs-chip: #08213f; --bs-chip-ink: #ffffff; --bs-out: #a3123f; --bs-ctl: #ffffff; --bs-ctl-ink: #08213f;
+}
+:root[data-theme="dark"] [data-board-style="holo"], :root[data-theme="night"] [data-board-style="holo"] {
+  --bs-board: #030b1f; --bs-board-ink: #e8f6ff; --bs-panel: #0a1a3c; --bs-alt: #112752; --bs-ink: #ffffff; --bs-sub: #bcd7f5; --bs-line: #1d4d8f; --bs-edge: #2c6fb5; --bs-accent: #5fd0ff; --bs-num: #9fe8ff; --bs-time: #ffffff; --bs-head: linear-gradient(180deg, #14346e, #0b2048); --bs-head-ink: #ffffff; --bs-done: linear-gradient(180deg, #0b5f86, #08455f); --bs-done-ink: #ffffff; --bs-chip: #ffffff; --bs-chip-ink: #06204a; --bs-out: #ff9db8; --bs-ctl: #0a1a3c; --bs-ctl-ink: #ffffff;
+}
+html[data-theme="contrast"]:root [data-board-style="holo"] {
+  --bs-board: #ffffff; --bs-board-ink: #000000; --bs-panel: #ffffff; --bs-alt: #e2f0ff; --bs-ink: #000000; --bs-sub: #002b55; --bs-line: #004a8f; --bs-edge: #000000; --bs-accent: #00437f; --bs-num: #00437f; --bs-time: #000000; --bs-head: #00437f; --bs-head-ink: #ffffff; --bs-done: #002b55; --bs-done-ink: #ffffff; --bs-chip: #00437f; --bs-chip-ink: #ffffff; --bs-out: #8a0030; --bs-ctl: #ffffff; --bs-ctl-ink: #000000;
+}
+
+/* Las Vegas Gaming: crimson and gold. Light and Warm themes, then Dark and Night, then Sun */
+[data-board-style="vegas"] {
+  --bs-board: #f7ecd2; --bs-board-ink: #3a0d18; --bs-panel: #fffdf5; --bs-alt: #f8efd9; --bs-ink: #2a1400; --bs-sub: #66491f; --bs-line: #e2cd8f; --bs-edge: #a5730a; --bs-accent: #8a1232; --bs-num: #7a4d00; --bs-time: #2a1400; --bs-head: linear-gradient(180deg, #8d1736, #650d25); --bs-head-ink: #ffe9ac; --bs-done: linear-gradient(180deg, #6b4a00, #533900); --bs-done-ink: #fff3cc; --bs-chip: #650d25; --bs-chip-ink: #ffe9ac; --bs-out: #a3123f; --bs-ctl: #fffdf5; --bs-ctl-ink: #2a1400;
+}
+:root[data-theme="dark"] [data-board-style="vegas"], :root[data-theme="night"] [data-board-style="vegas"] {
+  --bs-board: #12070c; --bs-board-ink: #f7e7bd; --bs-panel: #1c1218; --bs-alt: #2a1a22; --bs-ink: #f6efe2; --bs-sub: #d8c49a; --bs-line: #4a2f38; --bs-edge: #d4af37; --bs-accent: #f2ca50; --bs-num: #f2ca50; --bs-time: #fff4d6; --bs-head: linear-gradient(180deg, #7a1430, #4a0a1d); --bs-head-ink: #ffe9ac; --bs-done: linear-gradient(180deg, #6b4a00, #533900); --bs-done-ink: #fff3cc; --bs-chip: #f2ca50; --bs-chip-ink: #1c1218; --bs-out: #ff9db8; --bs-ctl: #1c1218; --bs-ctl-ink: #f7e7bd;
+}
+html[data-theme="contrast"]:root [data-board-style="vegas"] {
+  --bs-board: #ffffff; --bs-board-ink: #000000; --bs-panel: #ffffff; --bs-alt: #fbefc9; --bs-ink: #000000; --bs-sub: #3d0010; --bs-line: #6a0a22; --bs-edge: #000000; --bs-accent: #6a0a22; --bs-num: #000000; --bs-time: #000000; --bs-head: #6a0a22; --bs-head-ink: #ffffff; --bs-done: #4d3500; --bs-done-ink: #ffffff; --bs-chip: #6a0a22; --bs-chip-ink: #ffffff; --bs-out: #8a0030; --bs-ctl: #ffffff; --bs-ctl-ink: #000000;
+}
+
+/* Galactic 2200: deep-space teal and aurora green. Light and Warm themes, then Dark and Night, then Sun */
+[data-board-style="galactic"] {
+  --bs-board: #ddf5ee; --bs-board-ink: #052a22; --bs-panel: #ffffff; --bs-alt: #ecfaf6; --bs-ink: #062a23; --bs-sub: #2f574e; --bs-line: #b3e4d7; --bs-edge: #0f8f73; --bs-accent: #00695a; --bs-num: #00695a; --bs-time: #062a23; --bs-head: linear-gradient(90deg, #cdf3e8, #e6fbf5); --bs-head-ink: #052a22; --bs-done: linear-gradient(90deg, #07594a, #05463a); --bs-done-ink: #ffffff; --bs-chip: #05362c; --bs-chip-ink: #d9fff4; --bs-out: #a3123f; --bs-ctl: #ffffff; --bs-ctl-ink: #062a23;
+}
+:root[data-theme="dark"] [data-board-style="galactic"], :root[data-theme="night"] [data-board-style="galactic"] {
+  --bs-board: #02100d; --bs-board-ink: #d9fff4; --bs-panel: #06201b; --bs-alt: #0c2f28; --bs-ink: #eafffa; --bs-sub: #a9d8cb; --bs-line: #155447; --bs-edge: #1f8f76; --bs-accent: #4dffc3; --bs-num: #4dffc3; --bs-time: #eafffa; --bs-head: linear-gradient(90deg, #0b3f35, #072a23); --bs-head-ink: #e3fff7; --bs-done: linear-gradient(90deg, #4a3a8c, #332765); --bs-done-ink: #ffffff; --bs-chip: #4dffc3; --bs-chip-ink: #02211a; --bs-out: #ff9db8; --bs-ctl: #06201b; --bs-ctl-ink: #d9fff4;
+}
+html[data-theme="contrast"]:root [data-board-style="galactic"] {
+  --bs-board: #ffffff; --bs-board-ink: #000000; --bs-panel: #ffffff; --bs-alt: #def7ef; --bs-ink: #000000; --bs-sub: #003a2f; --bs-line: #005a49; --bs-edge: #000000; --bs-accent: #00513f; --bs-num: #00513f; --bs-time: #000000; --bs-head: #00513f; --bs-head-ink: #ffffff; --bs-done: #003a2f; --bs-done-ink: #ffffff; --bs-chip: #00513f; --bs-chip-ink: #ffffff; --bs-out: #8a0030; --bs-ctl: #ffffff; --bs-ctl-ink: #000000;
+}
+
 [data-board-style="holo"], [data-board-style="vegas"], [data-board-style="galactic"] { --bs-fm: "Barlow Condensed", "Heebo Variable", sans-serif; }
 [data-board-style="holo"] { --bs-fh: "Exo 2", "Barlow Condensed", "Heebo Variable", sans-serif; --bs-fm: "Exo 2", "Barlow Condensed", sans-serif; }
 [data-board-style="vegas"] { --bs-fh: "Playfair Display", "Heebo Variable", serif; --bs-fm: "JetBrains Mono", monospace; }
 [data-board-style="galactic"] { --bs-fh: "Sora", "Geist Variable", "Heebo Variable", sans-serif; --bs-fm: "JetBrains Mono", monospace; }
 
-/* tokens: dark (default of the app's dark theme), light, sun */
-[data-board-style="holo"] { --bs-panel: #0a1a3c; --bs-head: linear-gradient(180deg, #14346e, #0b2048); --bs-ink: #ffffff; --bs-sub: #bcd7f5; --bs-line: #1d4d8f; --bs-edge: #2c6fb5; --bs-accent: #1fb6ff; --bs-num: #9fe8ff; --bs-chip: #ffffff; --bs-chip-ink: #06204a; }
-[data-board-style="vegas"] { --bs-panel: #14121c; --bs-head: linear-gradient(180deg, #2b2834, #1c1a25); --bs-ink: #e6e0ef; --bs-sub: #d0c5af; --bs-line: #3b3743; --bs-edge: #d4af37; --bs-accent: #f2ca50; --bs-num: #f2ca50; --bs-chip: #0f0d17; --bs-chip-ink: #f2ca50; }
-[data-board-style="galactic"] { --bs-panel: #0b1221; --bs-head: rgba(24, 28, 34, 0.7); --bs-ink: #e0e2eb; --bs-sub: #b9cacb; --bs-line: #1f3f48; --bs-edge: rgba(0, 240, 255, 0.6); --bs-accent: #00f0ff; --bs-num: #00f0ff; --bs-chip: #0b1221; --bs-chip-ink: #dbfcff; }
-:root:not([data-theme="dark"]) [data-board-style="holo"] { --bs-panel: #ffffff; --bs-head: #e1eefc; --bs-ink: #08213f; --bs-sub: #27496f; --bs-line: #a9cdf0; --bs-edge: #2a7bc8; --bs-accent: #0a7fd1; --bs-num: #0a7fd1; --bs-chip: #08213f; --bs-chip-ink: #ffffff; }
-:root:not([data-theme="dark"]) [data-board-style="vegas"] { --bs-panel: #fffdf5; --bs-head: #f6e9c4; --bs-ink: #2a1e00; --bs-sub: #6b5a2a; --bs-line: #e2cd8f; --bs-edge: #b9810a; --bs-accent: #7a5600; --bs-num: #7a5600; --bs-chip: #fff6d6; --bs-chip-ink: #6b4a00; }
-:root:not([data-theme="dark"]) [data-board-style="galactic"] { --bs-panel: #ffffff; --bs-head: #f1fbfd; --bs-ink: #0b1a22; --bs-sub: #3b5560; --bs-line: #b5e3ea; --bs-edge: #00a3b8; --bs-accent: #00697a; --bs-num: #00697a; --bs-chip: #e1f7fa; --bs-chip-ink: #00323d; }
-:root[data-theme="contrast"] [data-board-style="holo"], :root[data-theme="contrast"] [data-board-style="vegas"], :root[data-theme="contrast"] [data-board-style="galactic"] {
-  --bs-panel: #ffffff; --bs-head: #ffffff; --bs-ink: #000000; --bs-sub: #000000; --bs-line: #000000; --bs-edge: #000000; --bs-accent: #000000; --bs-num: #000000; --bs-chip: #000000; --bs-chip-ink: #ffffff;
-}
+/* Type of the three designs */
+:is([data-board-style="holo"], [data-board-style="vegas"], [data-board-style="galactic"]) [data-part="cat-head"][data-part] span { font-family: var(--bs-fh); }
+:is([data-board-style="holo"], [data-board-style="vegas"], [data-board-style="galactic"]) [data-part="pos"][data-part], :is([data-board-style="holo"], [data-board-style="vegas"], [data-board-style="galactic"]) [data-part="bib"][data-part] { font-family: var(--bs-fm); }
 
-/* blocks */
-[data-board-style="holo"] [data-part="cat"], [data-board-style="vegas"] [data-part="cat"], [data-board-style="galactic"] [data-part="cat"] {
-  position: relative; color: var(--bs-ink); border: 1.5px solid var(--bs-edge); background: var(--bs-panel);
-}
-[data-board-style="holo"] [data-part="cat-head"], [data-board-style="vegas"] [data-part="cat-head"], [data-board-style="galactic"] [data-part="cat-head"] { background: var(--bs-head); color: var(--bs-ink); border-bottom-color: var(--bs-accent); font-family: var(--bs-fh); }
-[data-board-style="holo"] [data-part="cat"] [data-part="row"], [data-board-style="vegas"] [data-part="cat"] [data-part="row"], [data-board-style="galactic"] [data-part="cat"] [data-part="row"] { color: var(--bs-ink); border-top-color: var(--bs-line); background: transparent; }
-[data-board-style="holo"] [data-part="cat"] [data-part="pos"], [data-board-style="vegas"] [data-part="cat"] [data-part="pos"], [data-board-style="galactic"] [data-part="cat"] [data-part="pos"] { font-family: var(--bs-fm); background: var(--bs-chip); color: var(--bs-chip-ink); }
-[data-board-style="holo"] [data-part="cat"] [data-part="bib"], [data-board-style="vegas"] [data-part="cat"] [data-part="bib"], [data-board-style="galactic"] [data-part="cat"] [data-part="bib"] { font-family: var(--bs-fm); color: var(--bs-num); font-weight: 800; }
-[data-board-style="holo"] [data-part="cat"] [data-part="row"] > span:not([data-part]), [data-board-style="vegas"] [data-part="cat"] [data-part="row"] > span:not([data-part]), [data-board-style="galactic"] [data-part="cat"] [data-part="row"] > span:not([data-part]) { color: var(--bs-ink); }
-
-/* Holo Blue: chamfered glass plate, category colour on the top edge and the tint */
-[data-board-style="holo"] [data-part="cat"] {
+/* Holo Blue: chamfered glass plate, category colour on the top edge */
+[data-board-style="holo"] [data-part="cat"][data-part] {
   border-radius: 0; border-color: color-mix(in srgb, var(--cat) 70%, var(--bs-edge));
   clip-path: polygon(10px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--cat) 30%, var(--bs-panel)), var(--bs-panel) 42%);
 }
-[data-board-style="holo"] [data-part="cat"]::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--cat); z-index: 1; }
-[data-board-style="holo"] [data-part="cat-head"] { background: transparent; padding-top: 12px; font-style: italic; }
-[data-board-style="holo"] [data-part="cat"] [data-part="pos"] { font-style: italic; }
+[data-board-style="holo"] [data-part="cat-head"] { padding-top: 12px; font-style: italic; }
 
-/* Las Vegas Gaming: gold-bevel frame, gold numerals */
-[data-board-style="vegas"] [data-part="cat"] {
-  border: 1.5px solid transparent; border-radius: 12px; background-origin: border-box; background-clip: padding-box, border-box;
-  background-image: linear-gradient(180deg, color-mix(in srgb, var(--cat) 28%, var(--bs-panel)) 0%, var(--bs-panel) 34%), linear-gradient(135deg, #f2ca50 0%, #d4af37 50%, #574500 100%);
-  box-shadow: 0 6px 14px rgba(5, 4, 9, 0.55), 0 0 10px rgba(212, 175, 55, 0.14);
+/* Las Vegas Gaming: gold-bevel frame, bib in a gold-rimmed plate */
+[data-board-style="vegas"] [data-part="cat"][data-part] {
+  border: 1.5px solid transparent; border-radius: 12px;
+  background: linear-gradient(var(--bs-panel), var(--bs-panel)) padding-box, linear-gradient(135deg, #f2ca50 0%, #d4af37 50%, #574500 100%) border-box;
+  box-shadow: 0 6px 14px rgba(5, 4, 9, 0.4);
 }
-[data-board-style="vegas"] [data-part="cat"]::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--cat); z-index: 1; }
-[data-board-style="vegas"] [data-part="cat"] [data-part="bib"] { background: var(--bs-chip); border-radius: 6px; padding: 1px 6px; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(212, 175, 55, 0.55); }
+[data-board-style="vegas"] [data-part="row"] [data-part="bib"] { background: var(--bs-chip); color: var(--bs-chip-ink); border-radius: 6px; box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.7); text-align: center; }
 
-/* Galactic 2200: glass with a chamfered corner and a glowing category bar */
-[data-board-style="galactic"] [data-part="cat"] {
+/* Galactic 2200: chamfered corners and a glowing category bar */
+[data-board-style="galactic"] [data-part="cat"][data-part] {
   border-radius: 0; clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--cat) 26%, var(--bs-panel)) 0, var(--bs-panel) 36%); box-shadow: inset 0 0 20px rgba(0, 240, 255, 0.05);
 }
-[data-board-style="galactic"] [data-part="cat"]::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--cat); box-shadow: 0 0 10px var(--cat); z-index: 1; }
-:root[data-theme="dark"] [data-board-style="galactic"] [data-part="cat"] [data-part="bib"] { text-shadow: 0 0 10px rgba(0, 240, 255, 0.4); }
+[data-board-style="galactic"] [data-part="cat"]::before { box-shadow: 0 0 10px var(--cat); }
 
-/* Sun: solid white, black frames, the category colour as a thick bar (outdoor reading) */
-:root[data-theme="contrast"] [data-board-style="holo"] [data-part="cat"], :root[data-theme="contrast"] [data-board-style="vegas"] [data-part="cat"], :root[data-theme="contrast"] [data-board-style="galactic"] [data-part="cat"] {
-  background: #ffffff; background-image: none; border: 2.5px solid #000000; border-radius: 6px; clip-path: none; box-shadow: none;
+/* The category colour: a bar on top of each block */
+:is([data-board-style="holo"], [data-board-style="vegas"], [data-board-style="galactic"]) [data-part="cat"] { position: relative; }
+:is([data-board-style="holo"], [data-board-style="vegas"], [data-board-style="galactic"]) [data-part="cat"]::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--cat); z-index: 1; }
+
+/* Sun: square solid frames, a thick category bar, no effects (outdoor reading) */
+html[data-theme="contrast"]:root [data-board-style] [data-part="cat"][data-part] {
+  background: var(--bs-panel); border: 2.5px solid #000000; border-radius: 6px; clip-path: none; box-shadow: none;
 }
-:root[data-theme="contrast"] [data-board-style="holo"] [data-part="cat"]::before, :root[data-theme="contrast"] [data-board-style="vegas"] [data-part="cat"]::before, :root[data-theme="contrast"] [data-board-style="galactic"] [data-part="cat"]::before { height: 8px; box-shadow: none; }
+html[data-theme="contrast"]:root [data-board-style] [data-part="cat"]::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--cat); box-shadow: none; z-index: 1; }
+html[data-theme="contrast"]:root [data-board-style] [data-part="cat-head"] { padding-top: 14px; }
 
 /* the design icons sit in the toolbar; on a narrow phone they take their own row under the buttons */
 [data-board-style] [data-part="design-picker"] { flex: none; }
