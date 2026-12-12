@@ -70,6 +70,8 @@
 .root [data-part="card"][data-state="finished"] [data-part="state"] { background: #3a4658; }
 .root [data-part="card"][data-state="running"] [data-part="state"] { background: #19e36b; color: #00210d; }
 .root [data-part="card"][data-problem] [data-part="state"] { background: #a33a00; color: #ffffff; }
+.root [data-part="card"][data-state] [data-part="state"][data-approval="needs"] { background: #b3001b; color: #ffffff; }
+.root [data-part="card"][data-state] [data-part="state"][data-approval="approved"] { background: #0b6b34; color: #ffffff; }
 .root [data-part="ci-tag"] { background: #ffffff; color: #0b0f17; border: 1px solid #3a4658; font-size: 11px; }
 
 .root [data-part="start-row"] { border-top: 1px solid currentColor; border-top-color: color-mix(in srgb, currentColor 30%, transparent); font-size: 11px; }

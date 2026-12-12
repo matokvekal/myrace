@@ -246,6 +246,8 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
                   }),
                 });
                 const stateLabel = problem ?? STATE_LABEL[it.state];
+                // Approval is status, not an action: it takes the status slot so it never pushes the buttons.
+                const approval = it.state === "finished" && !compact ? approvalByWave?.get(it.wave) : undefined;
                 return (
                   <div
                     key={it.wave}
@@ -272,27 +274,40 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
                     <span className={styles.cardTop}>
                       <span className={styles.cardName} data-part="wave-name">{compact ? `W${it.wave}` : `Wave ${it.wave}`}</span>
                       <span className={styles.cardTime} data-part="wave-time">{it.startLabel}</span>
-                      <span className={styles.cardStats} data-part="stats">
-                        {it.state === "running" ? (
-                          <b>{s.onCourse}/{s.started} riding</b>
-                        ) : (
-                          <>{s.registered} riders</>
-                        )}
-                        {it.state === "upcoming" && s.registered > 0 && (
-                          <span
-                            className={`${styles.ciTag} ${s.accounted === s.registered ? styles.ciDone : ciWarn ? styles.ciWarn : s.accounted > 0 ? styles.ciPart : ""}`}
-                            title={`Check-In ${s.accounted} / ${s.registered}`}
-                            aria-label={`Check-In ${s.accounted} of ${s.registered}`}
-                            data-part="ci-tag"
-                          >
-                            {s.accounted === s.registered ? <CheckCircle2 size={12} /> : <ClipboardCheck size={12} />}
-                            {s.accounted}/{s.registered}
-                          </span>
-                        )}
-                      </span>
-                      <span className={`${styles.state} ${problem ? styles.stateProblem : styles[`state_${it.state}`]}`} title={stateLabel} data-part="state">
-                        {problem ? <AlertTriangle size={13} /> : <StateIcon s={it.state} />} <span className={styles.stateLabel}>{stateLabel}</span>
-                      </span>
+                      {/* With an approval status the count is left to the Start rows (narrow cards). */}
+                      {!approval && (
+                        <span className={styles.cardStats} data-part="stats">
+                          {it.state === "running" ? (
+                            <b>{s.onCourse}/{s.started} riding</b>
+                          ) : (
+                            <>{s.registered} riders</>
+                          )}
+                          {it.state === "upcoming" && s.registered > 0 && (
+                            <span
+                              className={`${styles.ciTag} ${s.accounted === s.registered ? styles.ciDone : ciWarn ? styles.ciWarn : s.accounted > 0 ? styles.ciPart : ""}`}
+                              title={`Check-In ${s.accounted} / ${s.registered}`}
+                              aria-label={`Check-In ${s.accounted} of ${s.registered}`}
+                              data-part="ci-tag"
+                            >
+                              {s.accounted === s.registered ? <CheckCircle2 size={12} /> : <ClipboardCheck size={12} />}
+                              {s.accounted}/{s.registered}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                      {approval === "needs" ? (
+                        <button type="button" className={styles.state} data-part="state" data-approval={approval} onClick={(e) => { e.stopPropagation(); onAction?.(it.wave, "results"); }} aria-label={`Needs approval, wave ${it.wave}`} title="Open Results to approve this wave" data-testid={`wave-act-approve-${it.wave}`}>
+                          <BadgeCheck size={13} /> <span className={styles.stateLabel}>Needs approval</span>
+                        </button>
+                      ) : approval ? (
+                        <span className={styles.state} data-part="state" data-approval={approval} data-testid={`wave-${approval}-${it.wave}`}>
+                          {approval === "approved" && <BadgeCheck size={13} />} <span className={styles.stateLabel}>{approval === "approved" ? "Approved" : "Not approved"}</span>
+                        </span>
+                      ) : (
+                        <span className={`${styles.state} ${problem ? styles.stateProblem : styles[`state_${it.state}`]}`} title={stateLabel} data-part="state">
+                          {problem ? <AlertTriangle size={13} /> : <StateIcon s={it.state} />} <span className={styles.stateLabel}>{stateLabel}</span>
+                        </span>
+                      )}
                     </span>
                     {!compact && (
                       <span className={styles.starts}>
@@ -329,17 +344,6 @@ const WaveTimeline: React.FC<Props> = ({ schedule, states, riders, selected, onS
                         )}
                         {it.state === "finished" ? (
                           <>
-                            {approvalByWave?.get(it.wave) === "needs" && (
-                              <button type="button" className={`${styles.act} ${styles.actTodo}`} onClick={() => onAction(it.wave, "results")} aria-label={`Needs approval, wave ${it.wave}`} title="Open Results to approve this wave" data-testid={`wave-act-approve-${it.wave}`}>
-                                <BadgeCheck size={13} /> Needs approval
-                              </button>
-                            )}
-                            {approvalByWave?.get(it.wave) === "not-approved" && (
-                              <span className={`${styles.act} ${styles.actTodo}`} data-testid={`wave-not-approved-${it.wave}`}>Not approved</span>
-                            )}
-                            {approvalByWave?.get(it.wave) === "approved" && (
-                              <span className={`${styles.act} ${styles.actDone}`} data-testid={`wave-approved-${it.wave}`}><BadgeCheck size={13} /> Approved</span>
-                            )}
                             <button type="button" className={styles.act} onClick={() => onAction(it.wave, "results")} aria-label={`Results, wave ${it.wave}`} data-testid={`wave-act-results-${it.wave}`}>
                               <Trophy size={13} /> Results
                             </button>

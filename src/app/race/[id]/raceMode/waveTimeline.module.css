@@ -960,3 +960,11 @@
   font-weight: 700;
   text-align: center;
 }
+
+/* Finished wave: the status slot shows the results approval. */
+.cardTop .state { flex-shrink: 0; white-space: nowrap; }
+button.state { position: relative; border: 0; font-family: inherit; cursor: pointer; }
+button.state::after { content: ""; position: absolute; inset: -7px -4px; }
+.state[data-approval="needs"] { background: #b91c1c; color: #fff; }
+.state[data-approval="approved"] { background: #15803d; color: #fff; }
+.state[data-approval="not-approved"] { background: #475569; color: #fff; }
