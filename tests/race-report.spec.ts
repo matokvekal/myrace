@@ -22,9 +22,9 @@ async function mockApi(page: Page) {
     const path = url.pathname.replace("/api/v1", "");
     const snapshot = { lastSeq: 1, access, race: { uuid: RACE, name: "Report Race", date: "2027-01-01", location: "Carmel" }, categories: [], riders: [] };
     let body: unknown = {};
-    if (path === "/me") body = { user: { id: "u1", email: "owner@test.invalid", name: "Owner One", identities: [] } };
+    if (path === "/me") body = { id: "u1", email: "owner@test.invalid", name: "Owner One", identities: [] };
     else if (path === `/races/${RACE}/reports` && request.method() === "POST") {
-      const entry = { ...request.postDataJSON(), authorName: "Owner One", included: false };
+      const entry = { ...request.postDataJSON(), authorName: "Owner One", included: false, mine: true, history: [] };
       entries.push(entry);
       body = { entry };
     } else if (path === `/races/${RACE}/reports`) body = { entries, final, canAdd: true, canManage: true };

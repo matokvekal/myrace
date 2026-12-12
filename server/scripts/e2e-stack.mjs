@@ -5,6 +5,7 @@
  *   cd server && npm run e2e:stack              # DB + API :4100 + app :3100, Ctrl+C stops all
  *   npm run e2e:stack -- --no-app               # DB + API only
  *   npm run e2e:stack -- --no-build             # reuse server/dist
+ *   TEST_DB_NO_DOCKER=1 npm run e2e:stack       # a test PostgreSQL already listens on 127.0.0.1:55432
  *   npm run e2e:stack -- --stop                 # stop the API/app of a run killed without Ctrl+C
  *
  * 1. Starts the isolated PostgreSQL of docker-compose.test.yml (127.0.0.1:55432).
@@ -66,7 +67,7 @@ if (!/_test$/.test(u.pathname.slice(1)) || !["127.0.0.1", "localhost", "::1"].in
 const shell = process.platform === "win32";
 const run = (cmd, a, cwd) => spawnSync(cmd, a, { stdio: "inherit", cwd, shell });
 
-if (run("docker", ["compose", "-f", composeFile, "up", "-d", "--wait"], serverDir).status !== 0) {
+if (process.env.TEST_DB_NO_DOCKER !== "1" && run("docker", ["compose", "-f", composeFile, "up", "-d", "--wait"], serverDir).status !== 0) {
   console.error("Could not start the test database (is Docker running?).");
   process.exit(1);
 }

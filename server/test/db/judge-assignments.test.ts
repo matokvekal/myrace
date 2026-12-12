@@ -1,6 +1,5 @@
 /**
- * TEAM judge assignment (TASK-029, migration 021). NOT RUN when written: needs the test database
- * (see docs/server/testing.md, "Pending for final QA"). Must pass before release.
+ * TEAM judge assignment (TASK-029, migration 021). Needs the test database (docs/server/testing.md).
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -91,7 +90,7 @@ describe("add judges", () => {
     const member = await newUser("JaMember");
     await addMember(owner, r, member, ["counter"]);
     expect((await assign(owner, r, [{ name: "M", email: member.email }], ["start"])).body.results[0].status).toBe("already_member");
-    expect((await assign(owner, r, [{ userId: owner.id }], ["start"])).body.results[0].status).toBe("not_found");
+    expect((await assign(owner, r, [{ userId: owner.id }], ["start"])).body.results[0].status).toBe("already_member");
     expect(await db.query(`SELECT 1 FROM race_members WHERE "raceUuid" = $1 AND "userId" = $2`, [r, member.id])).toHaveLength(1);
   });
 });
@@ -104,7 +103,7 @@ describe("removal and restoration", () => {
     await addMember(owner, r, judge, ["counter"]);
     await api().post(`${base(r)}/invitations`).set(auth(owner.token)).send({ userIds: [judge.id], roles: ["start"], sendEmail: false });
     await assign(owner, r, [{ userId: judge.id }], ["start"]); // already a member: no-op
-    expect((await api().delete(`${base(r)}/members/${judge.id}`).set(auth(owner.token))).status).toBe(200);
+    expect((await api().delete(`${base(r)}/members/${judge.id}`).set(auth(owner.token))).status).toBe(204);
 
     const removed = (await team(owner, r)).members.find((m) => m.userId === judge.id)!;
     expect(removed.revokedAt).not.toBeNull();

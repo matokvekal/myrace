@@ -162,7 +162,8 @@ judgesRouter.post("/assignments", route(async (req, res) => {
           if (userId) { out.push({ ref: email, status: "already_member" }); continue; }
         }
       }
-      const ref = email ?? userId!;
+      // Echo what the caller sent: the user id for a picked judge, the address for a typed one.
+      const ref = "userId" in p ? p.userId : email!;
 
       if (userId) {
         if (userId === race.ownerUserId) { out.push({ ref, status: "already_member" }); continue; }

@@ -17,7 +17,7 @@ import { test, expect, type Page, type Route } from "@playwright/test";
  * Against your own build: E2E_BASE_URL=<app built with VITE_SERVER_URL=E2E_SERVER_URL> npx playwright test tests/guest-share.spec.ts
  */
 const SERVER = process.env.E2E_SERVER_URL ?? "http://localhost:4999";
-test.use({ baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3001" });
+test.use({ baseURL: process.env.E2E_BASE_URL ?? process.env.E2E_SERVER_APP ?? "http://localhost:3001" });
 const TOKEN = "AAAAAAAAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB";
 
 const race = (over: Record<string, unknown> = {}) => ({

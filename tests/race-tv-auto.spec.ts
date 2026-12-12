@@ -5,7 +5,7 @@ import { test, expect, type Page } from "@playwright/test";
  * a link with `tab=` stays a single view, and `theme=` swaps the look. Public API MOCKED; no server data is touched.
  */
 const SERVER = process.env.E2E_SERVER_URL ?? "http://localhost:4999";
-test.use({ baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3001", viewport: { width: 1280, height: 720 } });
+test.use({ baseURL: process.env.E2E_BASE_URL ?? process.env.E2E_SERVER_APP ?? "http://localhost:3001", viewport: { width: 1280, height: 720 } });
 const TOKEN = "AAAAAAAAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB";
 const T0 = Date.now() - 40 * 60_000;
 const iso = (min: number) => new Date(T0 + min * 60_000).toISOString();

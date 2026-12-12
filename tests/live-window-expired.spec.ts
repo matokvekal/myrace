@@ -10,7 +10,7 @@ import { test, expect, type Page } from "@playwright/test";
  * same page for a race inside its window and shows it DOES poll, so "no polling" cannot pass by accident.
  */
 const SERVER = process.env.E2E_SERVER_URL ?? "http://localhost:4999";
-test.use({ baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3001" });
+test.use({ baseURL: process.env.E2E_BASE_URL ?? process.env.E2E_SERVER_APP ?? "http://localhost:3001" });
 const TOKEN = "AAAAAAAAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB";
 const POLL_MS = 10_000; // LIVE tab refresh interval while a wave runs
 const WATCH_MS = POLL_MS + 3_000; // longer than one interval: a poll would have fired by now

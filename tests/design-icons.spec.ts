@@ -6,7 +6,7 @@ import { test, expect, type Page } from "@playwright/test";
  * Design is independent of AUTO, layout and theme.
  */
 const SERVER = process.env.E2E_SERVER_URL ?? "http://localhost:4999";
-test.use({ baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3001" });
+test.use({ baseURL: process.env.E2E_BASE_URL ?? process.env.E2E_SERVER_APP ?? "http://localhost:3001" });
 const TOKEN = "AAAAAAAAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB";
 
 const T0 = Date.now() - 40 * 60_000;

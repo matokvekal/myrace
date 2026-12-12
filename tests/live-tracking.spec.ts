@@ -10,7 +10,7 @@ import { test, expect, type Page } from "@playwright/test";
  * stops polling is covered by tests/live-window-expired.spec.ts.
  */
 const SERVER = process.env.E2E_SERVER_URL ?? "http://localhost:4999";
-test.use({ baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3001" });
+test.use({ baseURL: process.env.E2E_BASE_URL ?? process.env.E2E_SERVER_APP ?? "http://localhost:3001" });
 const TOKEN = "AAAAAAAAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB";
 const N = 60;
 

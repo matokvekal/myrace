@@ -360,15 +360,16 @@ describe("invitation edge cases (QA T3/T4)", () => {
     expect((await api().get("/api/v1/me/invitations").set(auth(g.token))).body.invitations.map((i: { raceUuid: string }) => i.raceUuid)).not.toContain(other.raceUuid);
   });
 
-  it("after a transfer, the old owner's pending admin invitation shows as not acceptable", async () => {
+  it("after a transfer, the old owner's open admin link still joins as viewer only", async () => {
     const race = await publishRace(owner, 1, 1, 2);
     await addMember(owner, race.raceUuid, admin, ["admin"]);
     const inv = await api().post(`/api/v1/races/${race.raceUuid}/invitations`).set(auth(owner.token)).send({ link: true, roles: ["admin"], sendEmail: false });
     const token = String(inv.body.invitations[0].url).split("/invite/")[1];
     await api().post(`/api/v1/races/${race.raceUuid}/transfer`).set(auth(owner.token)).send({ userId: admin.id });
     const info = await api().get(`/api/v1/invitations/${token}`).set(auth(outsider.token));
-    expect(info.body.canAccept).toBe(false);
-    expect((await api().post(`/api/v1/invitations/${token}/accept`).set(auth(outsider.token))).status).toBe(403);
+    expect(info.body).toMatchObject({ canAccept: true, roles: ["viewer"] });
+    expect((await api().post(`/api/v1/invitations/${token}/accept`).set(auth(outsider.token))).status).toBe(200);
+    expect(await db.one(`SELECT roles FROM race_members WHERE "raceUuid" = $1 AND "userId" = $2`, [race.raceUuid, outsider.id])).toEqual({ roles: ["viewer"] });
   });
 });
 

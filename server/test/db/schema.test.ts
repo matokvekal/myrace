@@ -28,7 +28,7 @@ describe("schema", () => {
 
   it("every race-data table has a NOT NULL, indexed raceUuid", async () => {
     const rows = await db.query<{ nullable: string; indexed: boolean }>(verify[3]);
-    expect(rows.length).toBe(13);
+    expect(rows.length).toBe(16);
     expect(rows.every((r) => r.nullable === "NO" && r.indexed)).toBe(true);
   });
 

@@ -105,3 +105,8 @@ report-final-save
 schedule-manage
 report-edit-save
 judge-link-create
+# TASK-029 TEAM: Add Judges, status, restore, history
+add-judges-dialog
+judge-history-race
+judge-share-invitation
+judge-restore

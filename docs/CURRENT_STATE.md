@@ -1,26 +1,24 @@
 # Commissaire — Current State (resume here)
 
-**Updated:** 2026-12-11 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
+**Updated:** 2026-12-12 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
-## Release candidate 1.2.1-rc.35 (2026-12-11) — NOT fully tested
-Branch feature/race-management: TASK-028 phases 1-4 + TASK-029 SERVER side only (migration 021). No full regression, no database tests (019, 020, 021), multiuser/event-judges not run. TASK-029 client UI not built. See `docs/BACKLOG.md` and `docs/server/testing.md`.
+## 1.2.1-rc.36 prepared (2026-12-12): TASK-028 + TASK-029, branch `feature/race-management`, NOT released
+Built: rider list share/print, Results list view, organizer report, TEAM role table, REPORT, Schedule → Manage, Add
+Judges (existing / manual), Pending / Joined / Synced / Removed status, Restore, judge history, Share Invitation.
+New strings are translated to Hebrew only (the other languages cover a small part of the app).
 
-## TASK-028 phase 4 (2026-12-11, branch feature/race-management, not pushed)
-SCHEDULE → Manage, report corrections with history, local report follows its race on upload. Targeted unit and browser
-tests and type checks pass. NOT run: full regression, database tests, `multiuser` / `event-judges` (updated only).
-Next: the owner's manual review (`docs/server/testing.md`), then database tests and the full regression.
+**Tested 2026-12-12:** type check, lint (0 errors); unit 1268/1269 (the one failure is TASK-020, its file passes alone);
+server database tests 299/299 (includes 019-021; local PostgreSQL 18 with `TEST_DB_NO_DOCKER=1`, not the CI's 16);
+browser suite: all pass after fixing six specs that hardcoded port 3001 and a stale mock in `race-report.spec.ts`
+(30 files' tests rerun, not the whole suite); `multiuser` and `event-judges` pass on a real local API.
 
-## TASK-028 phases 2 and 3 (2026-12-11, branch feature/race-management, not pushed)
-TEAM and REPORT built and committed; unit, type and browser checks pass. Database and migration tests (019, 020) NOT
-run: listed in `docs/server/testing.md` for final QA. TASK-027: its branch was not found; not recreated.
-
-## TASK-028 race management: Phase 1 done (2026-12-11), not released
-Branch `feature/race-management` (from rc.34, local only). Done: TEAM loads access on open (creator was shown as "viewer");
-Riders menu → Share rider list / Print; Results cards ⇄ list view; organizer report (DNS, removed, category changes, start
-times, share/print). **API change:** `history?scope=organizer` + `races/riderIdentities.ts`, no migration; the app falls back
-to `scope=checkin` on an older server. **Not run:** server DB tests (Docker down), full regression (end of TASK-028).
-**Next:** owner reviews the Phase 2 TEAM proposal. TASK-027 is still PENDING.
+**Remaining (owner)**
+1. Manual review of TEAM and the TASK-028 screens (`docs/server/testing.md`, "Manual review"), and a check on real phones.
+2. Approval to merge / release. A GitHub prerelease makes the Linux agent deploy, so none was published.
+3. Server: apply migrations 019, 020 and 021 before starting the new API; check 019 on real `race_members`,
+   `invitations` and `trial_links` rows.
+4. TASK-027 (Results Management audit) is still PENDING and separate.
 
 ## 1.2.1-rc.34: LIVE fits the visible mobile viewport, web-only hotfix
 Owner report: on a phone, the browser's bottom address bar covered part of LIVE. Root cause: no app regression (manifest,

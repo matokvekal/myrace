@@ -63,7 +63,8 @@ describe("TEAM roles", () => {
     const counter = await newUser("TrOldCounter");
     const later = await newUser("TrNewCounter");
     await addMember(owner, r, counter, ["counter"]);
-    // Put the pre-019 constraint back, as on a database that has not had the migration.
+    // Put the pre-019 constraint back, as on a database that has not had the migration (no 'approve' rows).
+    await db.query(`UPDATE race_members SET roles = array_remove(roles, 'approve')`);
     await db.query(`ALTER TABLE race_members DROP CONSTRAINT race_members_roles_known`);
     await db.query(`ALTER TABLE race_members ADD CONSTRAINT race_members_roles_known CHECK (roles <@ ARRAY['admin','start','counter','checkin','results','viewer']::text[])`);
     const migration = readFileSync(new URL("../../sql/019-team-roles.sql", import.meta.url), "utf8");

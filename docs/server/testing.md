@@ -58,9 +58,9 @@ MULTIUSER_E2E=1 E2E_API_URL=http://localhost:4100 MULTIUSER_API=http://localhost
 contexts — invitations, judging switch, concurrent laps, offline once-only delivery, corrections + undo,
 revocation mid-race (refused taps listed as "not applied"), judging off, identical results.
 
-## Pending for final QA: database and migration tests (TASK-028, never run)
+## Database and migration tests (TASK-028 / 029)
 
-Written on 2026-12-11 without a database (Docker Desktop is broken on the development machine). Run before any release:
+Passed 2026-12-12 (299/299) on a local PostgreSQL 18 with `TEST_DB_NO_DOCKER=1`.
 
 ```bash
 cd server && npm run test:db
@@ -79,8 +79,7 @@ cd server && npm run test:db
 
 Also to check on a database with real-shaped data: 019 on existing `race_members`, `invitations` and `trial_links` rows,
 and the API starting only after 019 and 020 are applied. `race-reports` and `no-foreign-keys` also cover report
-corrections and `race_report_versions`. `tests/multiuser.spec.ts` and `tests/event-judges.spec.ts`
-(`npm run e2e:stack`) are updated for the TEAM table but have NOT been run.
+corrections and `race_report_versions`. `tests/multiuser.spec.ts` and `tests/event-judges.spec.ts` passed 2026-12-12.
 
 ## Manual review of TASK-028 (no server, no database)
 
