@@ -93,5 +93,18 @@
   "prefs.cards.night": "夜间",
   "prefs.cards.metallic": "金属号牌",
   "prefs.cards.original": "原版",
-  "race.locationUnspecified": "未指定"
+  "race.locationUnspecified": "未指定",
+  "organizer.finish": "完赛",
+  "organizer.duration": "用时",
+  "organizer.noWave": "无批次",
+  "organizer.event.added": "新增车手",
+  "organizer.event.removed": "移除车手",
+  "organizer.event.bib": "号码变更",
+  "organizer.event.name": "姓名变更",
+  "organizer.event.category": "组别变更",
+  "organizer.event.details": "其他变更",
+  "organizer.event.status": "恢复出发",
+  "raceReport.onCourse": "赛道上",
+  "raceReport.notStarted": "未出发",
+  "raceReport.total": "总计"
 }

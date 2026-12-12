@@ -798,5 +798,18 @@
   "teamUi.noHistory": "אין היסטוריה עדיין.",
   "teamUi.close": "סגירה",
   "teamUi.shareInvitation": "שיתוף הזמנה",
-  "race.locationUnspecified": "לא צוין"
+  "race.locationUnspecified": "לא צוין",
+  "organizer.finish": "סיום",
+  "organizer.duration": "משך",
+  "organizer.noWave": "ללא גל",
+  "organizer.event.added": "רוכבים שנוספו",
+  "organizer.event.removed": "רוכבים שהוסרו",
+  "organizer.event.bib": "שינויי מספר",
+  "organizer.event.name": "שינויי שם",
+  "organizer.event.category": "שינויי קטגוריה",
+  "organizer.event.details": "שינויים אחרים",
+  "organizer.event.status": "חזרו לזינוק",
+  "raceReport.onCourse": "על המסלול",
+  "raceReport.notStarted": "לא זינקו עדיין",
+  "raceReport.total": "סה״כ"
 }

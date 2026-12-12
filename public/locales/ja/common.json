@@ -93,5 +93,18 @@
   "prefs.cards.night": "ナイト",
   "prefs.cards.metallic": "メタルプレート",
   "prefs.cards.original": "オリジナル",
-  "race.locationUnspecified": "未指定"
+  "race.locationUnspecified": "未指定",
+  "organizer.finish": "終了",
+  "organizer.duration": "所要時間",
+  "organizer.noWave": "ウェーブなし",
+  "organizer.event.added": "追加した選手",
+  "organizer.event.removed": "削除した選手",
+  "organizer.event.bib": "ゼッケン変更",
+  "organizer.event.name": "氏名変更",
+  "organizer.event.category": "カテゴリー変更",
+  "organizer.event.details": "その他の変更",
+  "organizer.event.status": "出走に復帰",
+  "raceReport.onCourse": "コース上",
+  "raceReport.notStarted": "未スタート",
+  "raceReport.total": "合計"
 }

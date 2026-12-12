@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildSchedule, DEFAULT_WAVE_GAP_MINUTES } from "../../schedule/Schedule";
-import { dnsRows, reportCounts, startRows, withWaves } from "../organizerReport";
+import { dnsRows, reportCounts, reportDoc, reportEvents, startRows, waveSummaries, withWaves } from "../organizerReport";
+import { toCsv, toHtml } from "@/utils/shareTable";
 import { riderEditChanges, sharedCheckInChanges } from "@/stores/checkInChangesStore";
 import useRiderStore from "@/stores/ridersStore";
 
@@ -29,6 +30,27 @@ describe("organizer report", () => {
     expect(reportCounts([], dns).get(2)).toBe(1);
     const change = { timestamp: "", kind: "status" as const, wave: 2, bib: 2, riderName: "", text: "standing → DNS", by: "" };
     expect(reportCounts([change], dns).get(2)).toBe(1);
+  });
+
+  it("groups the report by wave and event type, one line per rider, empty types left out", () => {
+    const at = new Date(2027, 0, 1, 8, 50).toISOString();
+    const events = reportEvents(schedule, riders, [
+      { timestamp: at, kind: "bib", wave: 1, bib: 1, riderName: "L1 F", text: "Bib 12 → 1", by: "Org" },
+      { timestamp: at, kind: "status", wave: 2, bib: 2, riderName: "L2 F", text: "standing → DNS", by: "Org" },
+    ]);
+    const doc = reportDoc("Cup", waveSummaries(schedule, riders), events, (_, fallback) => fallback);
+    expect(doc.sections.map((s) => s.group ?? s.title)).toEqual(["Wave 1 · 09:00", "Bib changes (1)", "Wave 2 · 09:30", "DNS (1)"]);
+    expect(doc.sections[1].rows[0].slice(0, 3)).toEqual(["12 → 1", "L1 F", "Elite"]);
+    expect(toCsv(doc)).toContain("2,L2 F,Masters");
+    expect(toHtml(doc)).toContain('<table class="compact">');
+  });
+
+  it("gives finish time and duration once the whole wave is finished", () => {
+    const start = new Date(2027, 0, 1, 9, 0).getTime();
+    const done = buildSchedule([cat(1, "Elite", 1, "09:00", { status: "finished", startedAt: start, finishedAt: start + 3_723_000 })], DEFAULT_WAVE_GAP_MINUTES);
+    expect(waveSummaries(done, [rider(1, "Elite", "finished", { raceStatus: "finished" })])[0])
+      .toMatchObject({ actual: "09:00", finish: "10:02", duration: "1:02:03", registered: 1, starters: 1, finishers: 1 });
+    expect(waveSummaries(schedule, riders)[0]).toMatchObject({ finish: "", duration: "" });
   });
 
   it("reads CREATE / rider-card edits: removed, moved category, with the category's wave", () => {

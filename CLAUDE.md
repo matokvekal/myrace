@@ -605,6 +605,11 @@ still open).
   `liveBoard.module.css` never writes a colour; keep text pairs at 4.5:1.
 - TOP 3 and Show all are global and clear every category's own choice; a category button flips only that category.
 
+### Reports by wave (rc.37)
+- Organizer report: one block per wave (`waveSummaries`), then events by TYPE (`reportEvents`, `eventBlocks`), one line
+  per rider; DNS/DNF/DSQ come from the riders, not the log. `TableDoc` sections take `group` (wave heading) and `compact`.
+- Race report: one summary table (row per wave + Total) and By category; same `waveSummaries` / `countRider`.
+
 ### App version
 - Single source of truth: `src/app/version.json` (`{ version, date }`), imported
   by `components/Version/Version.tsx` and shown in the side-menu footer. Edit it

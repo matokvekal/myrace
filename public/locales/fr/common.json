@@ -93,5 +93,18 @@
   "prefs.cards.night": "Nuit",
   "prefs.cards.metallic": "Plaques métal",
   "prefs.cards.original": "Original",
-  "race.locationUnspecified": "Non précisé"
+  "race.locationUnspecified": "Non précisé",
+  "organizer.finish": "Arrivée",
+  "organizer.duration": "Durée",
+  "organizer.noWave": "Sans vague",
+  "organizer.event.added": "Coureurs ajoutés",
+  "organizer.event.removed": "Coureurs retirés",
+  "organizer.event.bib": "Changements de dossard",
+  "organizer.event.name": "Changements de nom",
+  "organizer.event.category": "Changements de catégorie",
+  "organizer.event.details": "Autres changements",
+  "organizer.event.status": "De retour au départ",
+  "raceReport.onCourse": "En course",
+  "raceReport.notStarted": "Non partis",
+  "raceReport.total": "Total"
 }

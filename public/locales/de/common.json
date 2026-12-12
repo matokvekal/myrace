@@ -93,5 +93,18 @@
   "prefs.cards.night": "Nacht",
   "prefs.cards.metallic": "Metallschilder",
   "prefs.cards.original": "Original",
-  "race.locationUnspecified": "Nicht angegeben"
+  "race.locationUnspecified": "Nicht angegeben",
+  "organizer.finish": "Zielzeit",
+  "organizer.duration": "Dauer",
+  "organizer.noWave": "Ohne Welle",
+  "organizer.event.added": "Neue Fahrer",
+  "organizer.event.removed": "Entfernte Fahrer",
+  "organizer.event.bib": "Nummernänderungen",
+  "organizer.event.name": "Namensänderungen",
+  "organizer.event.category": "Kategoriewechsel",
+  "organizer.event.details": "Weitere Änderungen",
+  "organizer.event.status": "Wieder am Start",
+  "raceReport.onCourse": "Auf der Strecke",
+  "raceReport.notStarted": "Nicht gestartet",
+  "raceReport.total": "Gesamt"
 }

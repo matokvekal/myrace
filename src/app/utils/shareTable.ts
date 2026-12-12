@@ -5,6 +5,10 @@
  */
 export interface DocSection {
   title?: string;
+  /** A larger heading above the section (a wave). */
+  group?: string;
+  /** A list of one-line records: no column header row, no cell borders. */
+  compact?: boolean;
   columns: string[];
   rows: (string | number)[][];
 }
@@ -25,8 +29,9 @@ export function toCsv(doc: TableDoc): string {
   const lines: string[] = [];
   doc.sections.forEach((s, i) => {
     if (i > 0) lines.push("");
+    if (s.group) lines.push(csvCell(s.group));
     if (s.title) lines.push(csvCell(s.title));
-    lines.push(s.columns.map(csvCell).join(","));
+    if (!s.compact) lines.push(s.columns.map(csvCell).join(","));
     for (const row of s.rows) lines.push(row.map(csvCell).join(","));
   });
   return "﻿" + lines.join("\r\n") + "\r\n";
@@ -37,13 +42,15 @@ const esc = (v: string | number) => String(v).replace(/&/g, "&amp;").replace(/</
 export function toHtml(doc: TableDoc, rtl = false): string {
   const sections = doc.sections
     .map((s) =>
-      `${s.title ? `<h2 dir="auto">${esc(s.title)}</h2>` : ""}<table><thead><tr>${s.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>` +
+      `${s.group ? `<h2 dir="auto">${esc(s.group)}</h2>` : ""}${s.title ? `<h3 dir="auto">${esc(s.title)}</h3>` : ""}` +
+      (s.compact ? `<table class="compact">` : `<table><thead><tr>${s.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>`) +
       `<tbody>${s.rows.map((r) => `<tr>${r.map((c) => `<td dir="auto">${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`)
     .join("");
   return `<!DOCTYPE html><html dir="${rtl ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>${esc(doc.title)}</title><style>
 body{font-family:Arial,sans-serif;color:#000;margin:12mm;font-size:12px}
-h1{font-size:18px;margin:0 0 8px}h2{font-size:14px;margin:14px 0 4px}
-table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:3px 6px;text-align:start;white-space:pre-wrap}
+h1{font-size:18px;margin:0 0 8px}h2{font-size:15px;margin:14px 0 4px;border-bottom:2px solid #000}h3{font-size:12px;margin:8px 0 2px}
+h2,h3{break-after:avoid}table.compact{width:auto;min-width:60%}table.compact td{font-size:12px;border:0;border-bottom:1px solid #ddd;padding:1px 14px 1px 0}
+table{width:100%;border-collapse:collapse}th,td{font-size:11px;border:1px solid #999;padding:3px 4px;text-align:start;white-space:pre-wrap}
 thead{display:table-header-group}tr{break-inside:avoid}
 </style></head><body><h1 dir="auto">${esc(doc.title)}</h1>${sections}</body></html>`;
 }

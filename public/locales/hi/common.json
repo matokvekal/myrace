@@ -93,5 +93,18 @@
   "prefs.cards.night": "रात",
   "prefs.cards.metallic": "धातु प्लेट",
   "prefs.cards.original": "मूल",
-  "race.locationUnspecified": "निर्दिष्ट नहीं"
+  "race.locationUnspecified": "निर्दिष्ट नहीं",
+  "organizer.finish": "समाप्ति",
+  "organizer.duration": "अवधि",
+  "organizer.noWave": "बिना वेव",
+  "organizer.event.added": "जोड़े गए राइडर",
+  "organizer.event.removed": "हटाए गए राइडर",
+  "organizer.event.bib": "बिब बदलाव",
+  "organizer.event.name": "नाम बदलाव",
+  "organizer.event.category": "श्रेणी बदलाव",
+  "organizer.event.details": "अन्य बदलाव",
+  "organizer.event.status": "वापस स्टार्ट पर",
+  "raceReport.onCourse": "कोर्स पर",
+  "raceReport.notStarted": "शुरू नहीं हुए",
+  "raceReport.total": "कुल"
 }
