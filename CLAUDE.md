@@ -544,7 +544,7 @@ still open).
   now calls `useLiveRaceRoom(raceUuid)` for every view (hook re-runs when the race becomes shared).
 - **Judge permissions = existing roles** start + counter + checkin (no EDIT_RACE): `riders.create/update`
   (add, bib, name), `checkin.update`, `live` (laps, Undo, DNF/DSQ), `start` (GO). No categories/info/settings
-  writes, no Team. (0.3.6 widened this — see "Invited judges (0.3.6)" below.) Name pencil on Check-In (`checkin-editname-*`) next to the bib pencil, both
+  writes, no Team. (0.3.6 widened this — see "Invited judges (0.3.6)" below.) One Edit button on Check-In (`checkin-edit-*`, dialog for bib + name),
   gated by `canOnScreen(race, "riders", "update")` and hidden after the wave's GO.
 - **Shared Check-In change log:** `GET /races/:uuid/history?scope=checkin` (needs `checkin.view`, not Team):
   applied StatusCorrection / RiderAdded / RiderEdited(bib/name) before the rider's wave GO, with author name and

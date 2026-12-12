@@ -959,9 +959,8 @@
   font-size: 15px;
   font-weight: 600;
   color: var(--text-primary, #0b1220);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
+  line-height: 1.2;
 }
 
 .who .cat {
@@ -1130,9 +1129,26 @@
 /* Narrow phones: the rider's name comes first. It wraps instead of being cut,
    and the bib is changed from the status menu. */
 @media (max-width: 420px) {
+  /* The name keeps at least 130px: when it can't, the actions take a second line. */
   .row {
+    position: relative;
+    flex-wrap: wrap;
     gap: 7px;
-    padding-inline-end: 6px;
+    padding-inline: 12px 6px;
+  }
+
+  .rowColorBar {
+    position: absolute;
+    inset-block: 4px;
+    inset-inline-start: 0;
+  }
+
+  .who {
+    flex: 1 1 130px;
+  }
+
+  .rowActions {
+    margin-inline-start: auto;
   }
 
   .row .name {
@@ -1141,14 +1157,14 @@
     -webkit-line-clamp: 3;
     white-space: normal;
     line-height: 1.2;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
-  /* Phones: the pencil stays (it's the only way to change a bib now), just smaller. */
+  /* Phones: the one Edit button, a full-size target beside the check. */
   .row .bibEditBtn {
-    width: 22px;
-    height: 22px;
-    min-height: 22px;
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
   }
 
   .row .bib {
@@ -1195,3 +1211,15 @@
 .checkAllBtn:hover {
   background: #15803d;
 }
+
+/* Four-digit bibs keep one width, long names wrap: the columns stay aligned in every sort order. */
+.row .bib { min-width: calc(4ch + 10px); padding-inline: 4px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* Edit rider dialog */
+.editForm { display: flex; flex-direction: column; gap: 10px; }
+.editForm label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; text-align: start; }
+.editForm input { width: 100%; min-height: 44px; padding: 6px 10px; border: 2px solid #63a6fc; border-radius: 8px; background: transparent; color: inherit; font-size: 16px; }
+.editForm input.editBibInput { font-size: 26px; font-weight: 800; }
+.editActions { display: flex; justify-content: flex-end; gap: 8px; }
+.editActions button { min-height: 44px; min-width: 96px; border: 1px solid #7a7a9a; border-radius: 8px; background: transparent; color: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.editActions button[type="submit"] { background: #0a56a8; border-color: #0a56a8; color: #fff; }

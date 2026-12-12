@@ -11,10 +11,8 @@ interface StatusModalProps {
   onStatusChange: (status: RiderStatus) => void;
   /** The statuses this screen offers. Default: all of them. */
   statuses?: RiderStatus[];
-  /** Adds a Change bib button. */
-  onEditBib?: () => void;
-  /** Adds a Change name button. */
-  onEditName?: () => void;
+  /** Opens the rider's bib and name editor. */
+  onEdit?: () => void;
 }
 
 // Out-statuses first — DNF, then DSQ, then DNS. These are what a commissaire
@@ -31,7 +29,7 @@ const LABEL: Record<RiderStatus, { label: string; hint: string; tone: string }> 
   finished: { label: "Finished", hint: "Crossed the line", tone: "toneOk" },
 };
 
-const StatusModal: React.FC<StatusModalProps> = ({ rider, onStatusChange, statuses = ALL_STATUSES, onEditBib, onEditName }) => {
+const StatusModal: React.FC<StatusModalProps> = ({ rider, onStatusChange, statuses = ALL_STATUSES, onEdit }) => {
   const { modals, closeModal } = useUIStore();
 
   if (!modals.modalStatus) return null;
@@ -82,28 +80,16 @@ const StatusModal: React.FC<StatusModalProps> = ({ rider, onStatusChange, status
           })}
         </div>
 
-        {onEditBib && (
+        {onEdit && (
           <button
             type="button"
             className={styles.editBib}
             onClick={() => {
-              onEditBib();
+              onEdit();
               close();
             }}
           >
-            <Pencil size={15} /> Change bib number
-          </button>
-        )}
-        {onEditName && (
-          <button
-            type="button"
-            className={styles.editBib}
-            onClick={() => {
-              onEditName();
-              close();
-            }}
-          >
-            <Pencil size={15} /> Change name
+            <Pencil size={15} /> Edit rider
           </button>
         )}
       </div>

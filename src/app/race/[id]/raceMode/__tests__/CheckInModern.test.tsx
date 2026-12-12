@@ -76,10 +76,10 @@ describe.each(["plates", "grid"] as const)("Modern Check-In: %s", (layout) => {
     return screen.getByTestId("status-modal");
   };
   /** Plates: the button on the rider. Grid: the same action in the rider's menu. */
-  const edit = async (user: ReturnType<typeof userEvent.setup>, bib: number, what: "bib" | "name") => {
-    if (layout === "plates") return user.click(screen.getByTestId(`checkin-edit${what}-${bib}`));
+  const edit = async (user: ReturnType<typeof userEvent.setup>, bib: number) => {
+    if (layout === "plates") return user.click(screen.getByTestId(`checkin-edit-${bib}`));
     const menu = await openStatus(user, bib);
-    await user.click(within(menu).getByRole("button", { name: `Change ${what === "bib" ? "bib number" : "name"}` }));
+    await user.click(within(menu).getByRole("button", { name: "Edit rider" }));
   };
 
   it("checks in and undoes it", async () => {
@@ -94,12 +94,12 @@ describe.each(["plates", "grid"] as const)("Modern Check-In: %s", (layout) => {
 
   it("changes a bib and refuses one already used", async () => {
     const { user, a } = await setup();
-    await edit(user, 10, "bib");
-    let input = screen.getByTestId("checkin-bibinput-10");
+    await edit(user, 10);
+    let input = screen.getByTestId("checkin-edit-bib");
     await user.clear(input);
     await user.type(input, "20{Enter}");
     expect(await screen.findByText(/Bib 20 is already used/)).toBeInTheDocument();
-    input = screen.getByTestId("checkin-bibinput-10");
+    input = screen.getByTestId("checkin-edit-bib");
     await user.clear(input);
     await user.type(input, "99{Enter}");
     expect(await screen.findByTestId("checkin-row-99")).toBeInTheDocument();
@@ -109,14 +109,26 @@ describe.each(["plates", "grid"] as const)("Modern Check-In: %s", (layout) => {
 
   it("edits a rider's name (Hebrew too)", async () => {
     const { user, b } = await setup();
-    await edit(user, 20, "name");
+    await edit(user, 20);
     const first = screen.getByTestId("checkin-name-first");
     await user.clear(first);
     await user.type(first, "יואב");
-    await user.click(screen.getByTestId("checkin-name-save"));
-    await waitFor(() => expect(screen.queryByTestId("checkin-name-modal")).not.toBeInTheDocument());
+    await user.click(screen.getByTestId("checkin-edit-save"));
+    await waitFor(() => expect(screen.queryByTestId("checkin-edit-modal")).not.toBeInTheDocument());
     expect((await stored(b.id))!.firstName).toBe("יואב");
     expect(row(20)).toHaveTextContent("יואב");
+  });
+
+  it("changes a four-digit bib and a long name in one save", async () => {
+    const { user, b } = await setup();
+    await edit(user, 20);
+    await user.clear(screen.getByTestId("checkin-edit-bib"));
+    await user.type(screen.getByTestId("checkin-edit-bib"), "4321");
+    await user.clear(screen.getByTestId("checkin-name-last"));
+    await user.type(screen.getByTestId("checkin-name-last"), "Featherstonehaugh-Montgomery");
+    await user.click(screen.getByTestId("checkin-edit-save"));
+    expect(await screen.findByTestId("checkin-row-4321")).toHaveTextContent("Featherstonehaugh-Montgomery");
+    expect(await stored(b.id)).toMatchObject({ bibNumber: 4321, lastName: "Featherstonehaugh-Montgomery", checked: true });
   });
 
   it("marks DNS (no check control) and goes back to Standing", async () => {
@@ -144,10 +156,9 @@ describe.each(["plates", "grid"] as const)("Modern Check-In: %s", (layout) => {
   it("locks the check and hides the edits once the wave runs; status stays available", async () => {
     const { user } = await setup([{ ...elite, status: "running" }]);
     expect(screen.queryByTestId("checkin-check-10")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("checkin-editbib-10")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("checkin-editname-10")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("checkin-edit-10")).not.toBeInTheDocument();
     const menu = await openStatus(user, 10);
-    expect(within(menu).queryByRole("button", { name: /Change/ })).not.toBeInTheDocument();
+    expect(within(menu).queryByRole("button", { name: /Edit rider/ })).not.toBeInTheDocument();
   });
 
   it("does not check in without permission", async () => {

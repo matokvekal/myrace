@@ -61,13 +61,11 @@ const CheckIn: React.FC<Props> = ({ raceUuid, waveNum, categories, slots }) => {
   const [toolsOpen, setToolsOpen] = useState(false);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const sortScope = "category" as "category" | "wave";
-  const [editingBibId, setEditingBibId] = useState<number | null>(null);
-  const [bibDraft, setBibDraft] = useState("");
-  const [bibError, setBibError] = useState("");
+  // One dialog edits a rider's bib and name together
+  const [edit, setEdit] = useState<{ id: number; bib: string; firstName: string; lastName: string } | null>(null);
+  const [editError, setEditError] = useState("");
   const [savedBibId, setSavedBibId] = useState<number | null>(null);
   // 0.3.3: name correction before GO (judges: the race-scoped riders.update, never Create)
-  const [nameEdit, setNameEdit] = useState<{ id: number; firstName: string; lastName: string } | null>(null);
-  const [nameError, setNameError] = useState("");
 
   useEffect(() => { getRiders(raceUuid); }, [raceUuid, getRiders]);
 
@@ -213,127 +211,91 @@ const CheckIn: React.FC<Props> = ({ raceUuid, waveNum, categories, slots }) => {
     }
   };
 
-  // ── Edit bib ──
-  const startEditBib = (rider: RiderProps) => {
-    setEditingBibId(rider.id);
-    setBibDraft(String(rider.bibNumber));
-    setBibError("");
+  // ── Edit rider (bib and/or name) ──
+  const startEdit = (rider: RiderProps) => {
+    setEditError("");
+    setEdit({ id: rider.id, bib: String(rider.bibNumber), firstName: rider.firstName ?? "", lastName: rider.lastName ?? "" });
+  };
+  const changeEdit = (patch: { bib?: string; firstName?: string; lastName?: string }) => {
+    setEdit((e) => e && { ...e, ...patch });
+    setEditError("");
   };
 
-  const cancelEditBib = () => {
-    setEditingBibId(null);
-    setBibError("");
-  };
+  const saveEdit = async () => {
+    if (!edit || !canEditRiders) return;
+    const current = riders.find((r) => r.id === edit.id);
+    if (!current) return setEdit(null);
+    const bib = Number(edit.bib);
+    const firstName = edit.firstName.trim();
+    const lastName = edit.lastName.trim();
+    const bibChanged = !edit.bib.trim() || bib !== current.bibNumber;
+    const nameChanged = firstName !== (current.firstName ?? "") || lastName !== (current.lastName ?? "");
+    if (!bibChanged && !nameChanged) return setEdit(null);
+    if (bibChanged) {
+      if (!canForRace(raceUuid, "CHECKIN_RIDER")) return;
+      if (!edit.bib.trim() || !Number.isInteger(bib) || bib <= 0) return setEditError("Enter a valid bib number");
+      const clash = riders.find((r) => r.raceUuid === raceUuid && r.id !== current.id && r.bibNumber === bib);
+      if (clash) return setEditError(`Bib ${bib} is already used by ${clash.lastName} ${clash.firstName}`);
+    }
+    if (nameChanged && !firstName && !lastName) return setEditError("Enter a name");
 
-  const saveBib = async (rider: RiderProps) => {
-    if (!canForRace(raceUuid, "CHECKIN_RIDER") || !canEditRiders) return;
-    const bib = Number(bibDraft);
-    if (!bibDraft.trim() || !Number.isInteger(bib) || bib <= 0) {
-      setBibError("Enter a valid bib number");
-      return;
-    }
-    if (bib === rider.bibNumber) {
-      cancelEditBib();
-      return;
-    }
-    const clash = riders.find((r) => r.raceUuid === raceUuid && r.id !== rider.id && r.bibNumber === bib);
-    if (clash) {
-      setBibError(`Bib ${bib} is already used by ${clash.lastName} ${clash.firstName}`);
-      return;
-    }
-    // A rider handing in a new bib is standing at the desk — check them in too
-    // (same DNS rule as toggleCheck: a checked-in rider can't stay DNS).
-    const wasChecked = rider.checked;
-    await updateRider({
-      ...rider,
-      bibNumber: bib,
-      checked: true,
-      ...(rider.status === "DNS" ? { status: "standing" as const } : {}),
-    });
-    if (!wasChecked) void recordCheckin({ ...rider, bibNumber: bib }, true);
-    logCheckInChange(raceUuid, {
-      kind: "bib",
-      wave: waveNum,
-      rider: { ...rider, bibNumber: bib },
-      text: `Bib ${rider.bibNumber} → ${bib}`,
-      before: rider.bibNumber,
-      after: bib,
-    });
-    void recordRaceEvent({
-      raceUuid,
-      riderId: rider.id,
-      bibNumber: bib,
-      eventType: "RIDER_EDITED",
-      payload: { riderLocalId: rider.id, riderPatch: { bibNumber: bib }, previousBib: rider.bibNumber },
-    });
-    setEditingBibId(null);
-    setBibError("");
-    setSavedBibId(rider.id);
-    setTimeout(() => setSavedBibId((id) => (id === rider.id ? null : id)), 2500);
-  };
-
-  const saveName = async () => {
-    if (!nameEdit || !canEditRiders) return;
-    const current = riders.find((r) => r.id === nameEdit.id);
-    if (!current) return setNameEdit(null);
-    const firstName = nameEdit.firstName.trim();
-    const lastName = nameEdit.lastName.trim();
-    if (!firstName && !lastName) return setNameError("Enter a name");
-    if (firstName === (current.firstName ?? "") && lastName === (current.lastName ?? "")) return setNameEdit(null);
-    await updateRider({ ...current, firstName, lastName });
+    const next: RiderProps = {
+      ...current,
+      ...(nameChanged ? { firstName, lastName } : {}),
+      // A rider handing in a new bib is standing at the desk — check them in too
+      // (same DNS rule as toggleCheck: a checked-in rider can't stay DNS).
+      ...(bibChanged ? { bibNumber: bib, checked: true, ...(current.status === "DNS" ? { status: "standing" as const } : {}) } : {}),
+    };
+    const wasChecked = current.checked;
+    await updateRider(next);
     // The store refuses (silently) what the role or the GO lock doesn't allow.
     const saved = useRiderStore.getState().riders.find((r) => r.id === current.id);
-    if (saved?.firstName !== firstName || saved?.lastName !== lastName) return setNameError("You can't change this rider");
-    logCheckInChange(raceUuid, {
-      kind: "name",
-      wave: waveNum,
-      rider: { ...current, firstName, lastName },
-      text: `${current.lastName} ${current.firstName} → ${lastName} ${firstName}`,
-      before: { firstName: current.firstName, lastName: current.lastName },
-      after: { firstName, lastName },
-    });
-    setNameEdit(null);
+    if (saved?.bibNumber !== next.bibNumber || saved.firstName !== next.firstName || saved.lastName !== next.lastName) {
+      return setEditError("You can't change this rider");
+    }
+    if (bibChanged) {
+      if (!wasChecked) void recordCheckin({ ...current, bibNumber: bib }, true);
+      logCheckInChange(raceUuid, {
+        kind: "bib",
+        wave: waveNum,
+        rider: next,
+        text: `Bib ${current.bibNumber} → ${bib}`,
+        before: current.bibNumber,
+        after: bib,
+      });
+      void recordRaceEvent({
+        raceUuid,
+        riderId: current.id,
+        bibNumber: bib,
+        eventType: "RIDER_EDITED",
+        payload: { riderLocalId: current.id, riderPatch: { bibNumber: bib }, previousBib: current.bibNumber },
+      });
+    }
+    if (nameChanged) {
+      logCheckInChange(raceUuid, {
+        kind: "name",
+        wave: waveNum,
+        rider: next,
+        text: `${current.lastName} ${current.firstName} → ${lastName} ${firstName}`,
+        before: { firstName: current.firstName, lastName: current.lastName },
+        after: { firstName, lastName },
+      });
+    }
+    setEdit(null);
+    setSavedBibId(current.id);
+    setTimeout(() => setSavedBibId((id) => (id === current.id ? null : id)), 2500);
   };
 
-  const renderBib = (rider: RiderProps, card = false) => {
-    if (editingBibId === rider.id) {
-      return (
-        <span className={styles.bibEdit}>
-          <input
-            className={styles.bibInput}
-            type="number"
-            inputMode="numeric"
-            autoFocus
-            value={bibDraft}
-            data-testid={`checkin-bibinput-${rider.bibNumber}`}
-            onChange={(e) => { setBibDraft(e.target.value); setBibError(""); }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void saveBib(rider);
-              if (e.key === "Escape") cancelEditBib();
-            }}
-          />
-          <button className={styles.bibSave} onClick={() => void saveBib(rider)} title="Save bib" aria-label="Save bib">✓</button>
-          <button className={styles.bibCancel} onClick={cancelEditBib} title="Cancel" aria-label="Cancel">✕</button>
-          {bibError && <span className={styles.bibError}>{bibError}</span>}
-        </span>
-      );
-    }
-    return (
-      <span className={styles.bibWrap}>
-        {!card && <span className={styles.bib}>{rider.bibNumber}</span>}
-        {savedBibId === rider.id && <span className={styles.bibSaved}>✓ Saved</span>}
-        {canEditRiders && (
-          <button
-            className={styles.bibEditBtn}
-            onClick={() => startEditBib(rider)}
-            title="Edit bib number"
-            aria-label={`Edit bib ${rider.bibNumber}`}
-            data-testid={`checkin-editbib-${rider.bibNumber}`}
-          ><Pencil size={13} aria-hidden="true" /></button>
-        )}
-      </span>
-    );
-  };
+  const editButton = (rider: RiderProps) => (
+    <button
+      type="button"
+      className={styles.bibEditBtn}
+      onClick={() => startEdit(rider)}
+      title="Edit rider"
+      aria-label={`Edit rider #${rider.bibNumber}`}
+      data-testid={`checkin-edit-${rider.bibNumber}`}
+    ><Pencil size={15} aria-hidden="true" /></button>
+  );
 
   const renderRow = (rider: RiderProps, showCat = false) => {
     const hasStatus = ["DNS", "DNF", "DSQ"].includes(rider.status);
@@ -355,24 +317,17 @@ const CheckIn: React.FC<Props> = ({ raceUuid, waveNum, categories, slots }) => {
         className={`${styles.row} ${rider.checked ? styles.checked : ""} ${hasStatus ? styles.out : ""}`}
       >
         <span className={styles.rowColorBar} style={{ background: catColorOfRider(rider) }} title={rider.category} />
-        {renderBib(rider)}
+        <span className={styles.bib}>{rider.bibNumber}</span>
         <span className={styles.who}>
           <span className={styles.name} dir="auto">
             {rider.lastName} {rider.firstName}
             {st != null && <span className={styles.standing} title="Standing">S{st}</span>}
-            {canEditRiders && (
-              <button
-                className={styles.bibEditBtn}
-                onClick={() => { setNameError(""); setNameEdit({ id: rider.id, firstName: rider.firstName ?? "", lastName: rider.lastName ?? "" }); }}
-                title="Edit name"
-                aria-label={`Edit name of #${rider.bibNumber}`}
-                data-testid={`checkin-editname-${rider.bibNumber}`}
-              ><Pencil size={13} aria-hidden="true" /></button>
-            )}
           </span>
           {showCat && <span className={styles.cat} dir="auto">{rider.category}</span>}
         </span>
         <div className={styles.rowActions}>
+          {savedBibId === rider.id && <span className={styles.bibSaved}>✓ Saved</span>}
+          {canEditRiders && editButton(rider)}
           {!hasStatus && (isRaceActive ? (
             <span className={`${styles.actState} ${rider.checked ? styles.actIn : ""}`} title="Check-in locked">
               {rider.checked ? "✓ In" : "—"}
@@ -430,7 +385,10 @@ const CheckIn: React.FC<Props> = ({ raceUuid, waveNum, categories, slots }) => {
           </div>
           <div className={styles.tileStanding}>S{st ?? "–"}</div>
           {hasStatus && <div className={styles.tileStatusBadge}>{rider.status}</div>}
-          {renderBib(rider, true)}
+          <span className={styles.bibWrap}>
+            {savedBibId === rider.id && <span className={styles.bibSaved}>✓ Saved</span>}
+            {canEditRiders && editButton(rider)}
+          </span>
         </div>
         <button
           className={styles.checkTileBtn}
@@ -447,11 +405,6 @@ const CheckIn: React.FC<Props> = ({ raceUuid, waveNum, categories, slots }) => {
     setSelectedRider(rider);
     openModal("modalStatus");
   };
-  const startEditName = (rider: RiderProps) => {
-    setNameError("");
-    setNameEdit({ id: rider.id, firstName: rider.firstName ?? "", lastName: rider.lastName ?? "" });
-  };
-
   const renderModern = (list: RiderProps[]) => {
     const View: React.FC<RiderViewProps> = layout === "grid" ? TileRider : PlateRider;
     return (
@@ -464,11 +417,9 @@ const CheckIn: React.FC<Props> = ({ raceUuid, waveNum, categories, slots }) => {
             standing={standingOf(r)}
             locked={isRaceActive}
             canEdit={canEditRiders}
-            bibEditor={editingBibId === r.id ? renderBib(r) : null}
             saved={savedBibId === r.id}
             onToggle={() => toggleCheck(r)}
-            onEditBib={() => startEditBib(r)}
-            onEditName={() => startEditName(r)}
+            onEdit={() => startEdit(r)}
             onStatus={() => openStatus(r)}
           />
         ))}
@@ -620,25 +571,39 @@ const CheckIn: React.FC<Props> = ({ raceUuid, waveNum, categories, slots }) => {
       {/* No riders yet: no toolbar or counts, just each category with its Add button */}
       <div className={styles.groupWrap}>{slotList.map(renderSlot)}</div>
 
-      {nameEdit && createPortal(
-        <div className={styles.addOverlay} onClick={() => setNameEdit(null)}>
-          <div className={styles.addModal} role="dialog" aria-modal="true" aria-label="Edit rider name" onClick={(e) => e.stopPropagation()} data-testid="checkin-name-modal">
-            <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: 12 }}>
-              <strong>Edit name</strong>
-              <input className={styles.bibInput} style={{ width: "100%" }} dir="auto" placeholder="First name" autoFocus
-                value={nameEdit.firstName} data-testid="checkin-name-first"
-                onChange={(e) => { setNameEdit({ ...nameEdit, firstName: e.target.value }); setNameError(""); }} />
-              <input className={styles.bibInput} style={{ width: "100%" }} dir="auto" placeholder="Last name"
-                value={nameEdit.lastName} data-testid="checkin-name-last"
-                onChange={(e) => { setNameEdit({ ...nameEdit, lastName: e.target.value }); setNameError(""); }}
-                onKeyDown={(e) => { if (e.key === "Enter") void saveName(); }} />
-              {nameError && <span className={styles.bibError} role="alert">{nameError}</span>}
-              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-                <button className={styles.bibCancel} onClick={() => setNameEdit(null)} aria-label="Cancel">✕</button>
-                <button className={styles.bibSave} onClick={() => void saveName()} aria-label="Save name" data-testid="checkin-name-save">✓</button>
-              </div>
+      {edit && createPortal(
+        <div className={styles.addOverlay} onClick={() => setEdit(null)}>
+          <form
+            className={`${styles.addModal} ${styles.editForm}`}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Edit rider"
+            data-testid="checkin-edit-modal"
+            noValidate
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => { if (e.key === "Escape") setEdit(null); }}
+            onSubmit={(e) => { e.preventDefault(); void saveEdit(); }}
+          >
+            <strong>Edit rider</strong>
+            <label>
+              Bib number
+              <input className={styles.editBibInput} type="number" inputMode="numeric" autoFocus value={edit.bib} data-testid="checkin-edit-bib"
+                onChange={(e) => changeEdit({ bib: e.target.value })} />
+            </label>
+            <label>
+              First name
+              <input dir="auto" value={edit.firstName} data-testid="checkin-name-first" onChange={(e) => changeEdit({ firstName: e.target.value })} />
+            </label>
+            <label>
+              Last name
+              <input dir="auto" value={edit.lastName} data-testid="checkin-name-last" onChange={(e) => changeEdit({ lastName: e.target.value })} />
+            </label>
+            {editError && <span className={styles.bibError} role="alert">{editError}</span>}
+            <div className={styles.editActions}>
+              <button type="button" onClick={() => setEdit(null)} data-testid="checkin-edit-cancel">Cancel</button>
+              <button type="submit" data-testid="checkin-edit-save">Save</button>
             </div>
-          </div>
+          </form>
         </div>,
         document.body
       )}
@@ -648,8 +613,7 @@ const CheckIn: React.FC<Props> = ({ raceUuid, waveNum, categories, slots }) => {
           rider={riders.find((r) => r.id === selectedRider.id) ?? selectedRider}
           onStatusChange={handleStatusChange}
           statuses={["DSQ", "DNS", "standing"]}
-          onEditBib={modern && layout === "grid" && canEditRiders ? () => startEditBib(selectedRider) : undefined}
-          onEditName={modern && layout === "grid" && canEditRiders ? () => startEditName(selectedRider) : undefined}
+          onEdit={modern && layout === "grid" && canEditRiders ? () => startEdit(selectedRider) : undefined}
         />
       )}
 

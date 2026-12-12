@@ -17,7 +17,7 @@ google-signin
 309442632847-s6vn7mliu05v8l48dhnk4s9lc1jr3jrp
 judge-link-create
 public-share-ask-owner
-checkin-editname-
+checkin-edit-
 Undo is possible for 30 seconds only
 NOT STARTED
 commissaire.otherRaces.v1

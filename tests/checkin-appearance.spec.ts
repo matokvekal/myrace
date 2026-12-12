@@ -63,3 +63,55 @@ for (const layout of ["plates", "grid"] as const) {
     });
   }
 }
+
+for (const view of ["classic", "plates", "grid"] as const) {
+  test(`${view} at 320px: four-digit bib and long name edited in one dialog, aligned in both sorts`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await loadDemoRace(page);
+    await setAppearance(page, view === "classic" ? "classic" : "modern");
+    if (view !== "classic") await page.evaluate((l) => localStorage.setItem("commissaire.checkinLayout.v1", JSON.stringify({ state: { layout: l }, version: 0 })), view);
+    await page.reload();
+    await gotoRaceMode(page, "Race");
+    const backdrop = page.getByTestId("sheet-backdrop");
+    if (await backdrop.isVisible().catch(() => false)) await backdrop.click({ position: { x: 5, y: 5 } });
+    await page.getByTestId("wave-act-checkin-2").click();
+    const sheet = page.getByTestId("wave-sheet");
+    const rows = sheet.locator('[data-testid^="checkin-row-"]');
+    const first = (await rows.first().getAttribute("data-testid"))!.replace("checkin-row-", "");
+
+    if (view === "grid") {
+      await rows.first().getByRole("button", { name: `Status for #${first}` }).click();
+      await page.getByRole("button", { name: "Edit rider" }).click();
+    } else await page.getByTestId(`checkin-edit-${first}`).click();
+    await page.getByTestId("checkin-edit-bib").fill("8888");
+    await page.getByTestId("checkin-name-first").fill("Maximiliana-Alexandra");
+    await page.getByTestId("checkin-name-last").fill("Featherstonehaughwellington");
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/checkin-${view}-dialog.png` });
+    await page.getByTestId("checkin-edit-save").click();
+    await expect(page.getByTestId("checkin-row-8888")).toContainText("Featherstonehaughwellington");
+
+    for (const sort of ["Bib", "Name"]) {
+      if (!(await sheet.getByRole("button", { name: sort, exact: true }).isVisible())) await page.getByTestId("checkin-tools").click();
+      await sheet.getByRole("button", { name: sort, exact: true }).click();
+      const problems = await sheet.evaluate((el) => {
+        const list = [...el.querySelectorAll<HTMLElement>('[data-testid^="checkin-row-"]')];
+        // Where each row's name starts, measured from its own row: one value = aligned columns.
+        const starts = list.flatMap((r) => {
+          const name = r.querySelector<HTMLElement>('[dir="auto"]');
+          // clientLeft: a checked-in row has a thicker border
+          return name ? [Math.round(name.getBoundingClientRect().x - r.getBoundingClientRect().x - r.clientLeft)] : [];
+        });
+        return {
+          cut: list.filter((r) => r.scrollWidth > r.clientWidth + 1).length,
+          sideways: document.documentElement.scrollWidth > window.innerWidth + 1,
+          starts: new Set(starts).size,
+        };
+      });
+      expect(problems.cut, sort).toBe(0);
+      expect(problems.sideways, sort).toBe(false);
+      if (view !== "grid") expect(problems.starts, sort).toBe(1);
+      await page.getByTestId("checkin-row-8888").scrollIntoViewIfNeeded();
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/checkin-${view}-${sort}.png` });
+    }
+  });
+}

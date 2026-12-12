@@ -3,7 +3,7 @@
  * what it does are decided by CheckIn, exactly as for the Classic rows; these only draw it and report taps.
  */
 import React from "react";
-import { Check, ChevronDown, Hash, MoreHorizontal, Pencil } from "lucide-react";
+import { Check, ChevronDown, MoreHorizontal, Pencil } from "lucide-react";
 import type { RiderProps } from "@/types/types";
 import styles from "./checkInModern.module.css";
 
@@ -15,12 +15,9 @@ export interface RiderViewProps {
   locked: boolean;
   /** Bib and name edits allowed. */
   canEdit: boolean;
-  /** The bib editor while this rider's bib is being changed, else null. */
-  bibEditor: React.ReactNode;
   saved: boolean;
   onToggle: () => void;
-  onEditBib: () => void;
-  onEditName: () => void;
+  onEdit: () => void;
   onStatus: () => void;
 }
 
@@ -36,7 +33,7 @@ const rowProps = ({ rider, standing }: RiderViewProps) => ({
 const statusLabel = (r: RiderProps) => `${OUT.includes(r.status) ? `${r.status}, status` : "Status"} for #${r.bibNumber}`;
 
 export function PlateRider(props: RiderViewProps) {
-  const { rider, color, standing, locked, canEdit, bibEditor, saved, onToggle, onEditBib, onEditName, onStatus } = props;
+  const { rider, color, standing, locked, canEdit, saved, onToggle, onEdit, onStatus } = props;
   const out = OUT.includes(rider.status);
   return (
     <div {...rowProps(props)} className={styles.plate} data-in={rider.checked || undefined} data-out={out || undefined}>
@@ -46,25 +43,16 @@ export function PlateRider(props: RiderViewProps) {
         {rider.lastName} {rider.firstName}
       </span>
       <div className={styles.tools}>
-        {bibEditor ?? (
-          <>
-            {standing != null && <span className={styles.standing} title="Standing">S{standing}</span>}
-            {canEdit && (
-              <button type="button" className={styles.tool} onClick={onEditBib} aria-label={`Edit bib ${rider.bibNumber}`} title="Edit bib number" data-testid={`checkin-editbib-${rider.bibNumber}`}>
-                <Hash aria-hidden="true" />
-              </button>
-            )}
-            {canEdit && (
-              <button type="button" className={styles.tool} onClick={onEditName} aria-label={`Edit name of #${rider.bibNumber}`} title="Edit name" data-testid={`checkin-editname-${rider.bibNumber}`}>
-                <Pencil aria-hidden="true" />
-              </button>
-            )}
-            <button type="button" className={styles.tool} data-status-out={out || undefined} onClick={onStatus} aria-label={statusLabel(rider)}>
-              {out ? rider.status : "Status"} <ChevronDown aria-hidden="true" />
-            </button>
-            {saved && <span className={styles.saved}>✓ Saved</span>}
-          </>
+        {standing != null && <span className={styles.standing} title="Standing">S{standing}</span>}
+        {canEdit && (
+          <button type="button" className={styles.tool} onClick={onEdit} aria-label={`Edit rider #${rider.bibNumber}`} title="Edit rider" data-testid={`checkin-edit-${rider.bibNumber}`}>
+            <Pencil aria-hidden="true" /> Edit
+          </button>
         )}
+        <button type="button" className={styles.tool} data-status-out={out || undefined} onClick={onStatus} aria-label={statusLabel(rider)}>
+          {out ? rider.status : "Status"} <ChevronDown aria-hidden="true" />
+        </button>
+        {saved && <span className={styles.saved}>✓ Saved</span>}
       </div>
       {!out &&
         (locked ? (
@@ -92,7 +80,7 @@ export function PlateRider(props: RiderViewProps) {
  * menu (status, bib, name). Nothing small to hit by mistake.
  */
 export function TileRider(props: RiderViewProps) {
-  const { rider, color, standing, locked, bibEditor, saved, onToggle, onStatus } = props;
+  const { rider, color, standing, locked, saved, onToggle, onStatus } = props;
   const out = OUT.includes(rider.status);
   const checkable = !out && !locked;
   const body = (
@@ -110,34 +98,25 @@ export function TileRider(props: RiderViewProps) {
     </>
   );
   return (
-    <div {...rowProps(props)} className={styles.tile} data-in={rider.checked || undefined} data-out={out || undefined} data-editing={bibEditor ? "true" : undefined}>
+    <div {...rowProps(props)} className={styles.tile} data-in={rider.checked || undefined} data-out={out || undefined}>
       <span className={styles.tileBar} style={{ background: color }} title={rider.category} />
-      {bibEditor ? (
-        <div className={styles.tileEditor}>
-          <span className={styles.name} dir="auto">{rider.lastName} {rider.firstName}</span>
-          {bibEditor}
-        </div>
+      {checkable ? (
+        <button
+          type="button"
+          className={styles.tileMain}
+          onClick={onToggle}
+          aria-pressed={!!rider.checked}
+          aria-label={rider.checked ? `Undo check-in #${rider.bibNumber}` : `Check in #${rider.bibNumber}`}
+          data-testid={`checkin-check-${rider.bibNumber}`}
+        >
+          {body}
+        </button>
       ) : (
-        <>
-          {checkable ? (
-            <button
-              type="button"
-              className={styles.tileMain}
-              onClick={onToggle}
-              aria-pressed={!!rider.checked}
-              aria-label={rider.checked ? `Undo check-in #${rider.bibNumber}` : `Check in #${rider.bibNumber}`}
-              data-testid={`checkin-check-${rider.bibNumber}`}
-            >
-              {body}
-            </button>
-          ) : (
-            <div className={styles.tileMain}>{body}</div>
-          )}
-          <button type="button" className={styles.tileMenu} onClick={onStatus} aria-label={statusLabel(rider)}>
-            <MoreHorizontal aria-hidden="true" />
-          </button>
-        </>
+        <div className={styles.tileMain}>{body}</div>
       )}
+      <button type="button" className={styles.tileMenu} onClick={onStatus} aria-label={statusLabel(rider)}>
+        <MoreHorizontal aria-hidden="true" />
+      </button>
     </div>
   );
 }

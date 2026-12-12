@@ -185,11 +185,11 @@ describe("Check-In: edit bib", () => {
 
   it("saves a new bib, shows it, persists it and logs the edit", async () => {
     const { user, a } = await setup();
-    await user.click(screen.getByTestId("checkin-editbib-10"));
-    const input = screen.getByTestId("checkin-bibinput-10");
+    await user.click(screen.getByTestId("checkin-edit-10"));
+    const input = screen.getByTestId("checkin-edit-bib");
     await user.clear(input);
     await user.type(input, "777");
-    await user.click(screen.getByLabelText("Save bib"));
+    await user.click(screen.getByTestId("checkin-edit-save"));
 
     expect(await screen.findByTestId("checkin-row-777")).toBeInTheDocument();
     expect(screen.queryByTestId("checkin-row-10")).not.toBeInTheDocument();
@@ -203,13 +203,13 @@ describe("Check-In: edit bib", () => {
 
   it("Enter saves and Escape cancels", async () => {
     const { user } = await setup();
-    await user.click(screen.getByTestId("checkin-editbib-10"));
-    await user.type(screen.getByTestId("checkin-bibinput-10"), "{Escape}");
-    expect(screen.queryByTestId("checkin-bibinput-10")).not.toBeInTheDocument();
+    await user.click(screen.getByTestId("checkin-edit-10"));
+    await user.type(screen.getByTestId("checkin-edit-bib"), "{Escape}");
+    expect(screen.queryByTestId("checkin-edit-bib")).not.toBeInTheDocument();
     expect(screen.getByTestId("checkin-row-10")).toBeInTheDocument();
 
-    await user.click(screen.getByTestId("checkin-editbib-10"));
-    const input = screen.getByTestId("checkin-bibinput-10");
+    await user.click(screen.getByTestId("checkin-edit-10"));
+    const input = screen.getByTestId("checkin-edit-bib");
     await user.clear(input);
     await user.type(input, "11{Enter}");
     expect(await screen.findByTestId("checkin-row-11")).toBeInTheDocument();
@@ -217,11 +217,11 @@ describe("Check-In: edit bib", () => {
 
   it("rejects a bib used by another rider and keeps the old one", async () => {
     const { user, a } = await setup();
-    await user.click(screen.getByTestId("checkin-editbib-10"));
-    const input = screen.getByTestId("checkin-bibinput-10");
+    await user.click(screen.getByTestId("checkin-edit-10"));
+    const input = screen.getByTestId("checkin-edit-bib");
     await user.clear(input);
     await user.type(input, "20");
-    await user.click(screen.getByLabelText("Save bib"));
+    await user.click(screen.getByTestId("checkin-edit-save"));
 
     expect(await screen.findByText(/Bib 20 is already used by Beta B/)).toBeInTheDocument();
     expect(useRiderStore.getState().riders.find((r) => r.id === a.id)!.bibNumber).toBe(10);
@@ -233,33 +233,33 @@ describe("Check-In: edit bib", () => {
 
   it.each(["", "0", "-5"])("rejects an invalid bib (%j)", async (bad) => {
     const { user, a } = await setup();
-    await user.click(screen.getByTestId("checkin-editbib-10"));
-    const input = screen.getByTestId("checkin-bibinput-10");
+    await user.click(screen.getByTestId("checkin-edit-10"));
+    const input = screen.getByTestId("checkin-edit-bib");
     await user.clear(input);
     if (bad) await user.type(input, bad);
-    await user.click(screen.getByLabelText("Save bib"));
+    await user.click(screen.getByTestId("checkin-edit-save"));
     expect(await screen.findByText(/valid bib/i)).toBeInTheDocument();
     expect(useRiderStore.getState().riders.find((r) => r.id === a.id)!.bibNumber).toBe(10);
   });
 
   it("saving the unchanged bib just closes the editor (no event, no error)", async () => {
     const { user } = await setup();
-    await user.click(screen.getByTestId("checkin-editbib-10"));
-    await user.click(screen.getByLabelText("Save bib"));
-    expect(screen.queryByTestId("checkin-bibinput-10")).not.toBeInTheDocument();
+    await user.click(screen.getByTestId("checkin-edit-10"));
+    await user.click(screen.getByTestId("checkin-edit-save"));
+    expect(screen.queryByTestId("checkin-edit-bib")).not.toBeInTheDocument();
     expect(recordRaceEvent).not.toHaveBeenCalled();
   });
 
   it("allows reusing a bib freed by a previous edit", async () => {
     const { user } = await setup();
-    await user.click(screen.getByTestId("checkin-editbib-10"));
-    let input = screen.getByTestId("checkin-bibinput-10");
+    await user.click(screen.getByTestId("checkin-edit-10"));
+    let input = screen.getByTestId("checkin-edit-bib");
     await user.clear(input);
     await user.type(input, "99{Enter}");
     await screen.findByTestId("checkin-row-99");
 
-    await user.click(screen.getByTestId("checkin-editbib-20"));
-    input = screen.getByTestId("checkin-bibinput-20");
+    await user.click(screen.getByTestId("checkin-edit-20"));
+    input = screen.getByTestId("checkin-edit-bib");
     await user.clear(input);
     await user.type(input, "10{Enter}");
     expect(await screen.findByTestId("checkin-row-10")).toBeInTheDocument();
@@ -268,17 +268,17 @@ describe("Check-In: edit bib", () => {
   it("is not offered once the race is running", () => {
     seed([makeRider({ category: "Men Elite", bibNumber: 10 })]);
     renderCheckIn([makeCategory({ name: "Men Elite", status: "running" })]);
-    expect(screen.queryByTestId("checkin-editbib-10")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("checkin-edit-10")).not.toBeInTheDocument();
   });
 
   it("does nothing without check-in permission", async () => {
     const { user, a } = await setup();
-    await user.click(screen.getByTestId("checkin-editbib-10"));
-    const input = screen.getByTestId("checkin-bibinput-10");
+    await user.click(screen.getByTestId("checkin-edit-10"));
+    const input = screen.getByTestId("checkin-edit-bib");
     await user.clear(input);
     await user.type(input, "55");
     canForRace.mockReturnValue(false);
-    await user.click(screen.getByLabelText("Save bib"));
+    await user.click(screen.getByTestId("checkin-edit-save"));
     expect(useRiderStore.getState().riders.find((r) => r.id === a.id)!.bibNumber).toBe(10);
   });
 });

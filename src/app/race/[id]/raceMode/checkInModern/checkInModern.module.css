@@ -40,7 +40,7 @@
 .plate {
   position: relative;
   display: grid;
-  grid-template-columns: 62px minmax(0, 1fr) 62px;
+  grid-template-columns: auto minmax(0, 1fr) 62px;
   grid-template-areas: "number name check" "number tools check";
   align-items: center;
   column-gap: 8px;
@@ -59,6 +59,9 @@
 
 .number {
   grid-area: number;
+  /* Room for four digits on every plate, so names line up whatever the bib */
+  min-width: calc(4ch + 20px);
+  padding: 0 4px;
   min-height: 62px;
   display: flex;
   align-items: center;
@@ -71,7 +74,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.name { grid-area: name; min-width: 0; font-size: 18px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; text-align: start; }
+.name { grid-area: name; min-width: 0; font-size: 18px; font-weight: 700; line-height: 1.2; overflow-wrap: break-word; text-align: start; }
 .tools { grid-area: tools; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
 .standing { padding: 3px 5px; border-radius: 6px; background: #0b0f17; color: #ffffff; font-size: 12px; font-weight: 800; }
 
@@ -178,14 +181,6 @@ button.tileMain { cursor: pointer; }
 .tile[data-in] { background: #19e36b; border: 2px solid #067a37; color: #00210d; }
 .tile[data-in] .tileTop .circle { background: #00210d; border-color: #00210d; color: #19e36b; }
 .tile[data-out] { background: repeating-linear-gradient(-45deg, rgba(120, 130, 150, 0.28) 0 8px, transparent 8px 16px), var(--m-silver); }
-.tile[data-editing] { grid-column: 1 / -1; }
-.tileEditor { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
-
-/* The bib editor (shared markup) with full-size controls */
-.tools input,
-.tileEditor input { min-height: 44px; width: 96px; font-size: 18px; font-weight: 700; }
-.tools button[title],
-.tileEditor button[title] { min-width: 44px; min-height: 44px; }
 
 .plates button:focus-visible,
 .grid button:focus-visible { outline: 3px solid var(--m-accent); outline-offset: -3px; }
@@ -200,7 +195,7 @@ button.tileMain { cursor: pointer; }
 
 /* Narrow phones */
 @container (max-width: 330px) {
-  .plate { grid-template-columns: 52px minmax(0, 1fr) 52px; column-gap: 6px; padding-inline-start: 10px; }
+  .plate { grid-template-columns: auto minmax(0, 1fr) 52px; column-gap: 6px; padding-inline-start: 10px; }
   .number { font-size: 27px; }
 }
 
