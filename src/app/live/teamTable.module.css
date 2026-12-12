@@ -143,3 +143,5 @@
 .chip[data-status="synced"] { background: #2e7d32; }
 .chip[data-status="removed"] { background: #757575; }
 .restore { min-height: 44px; min-width: 44px; }
+
+.nameBtn { background: none; border: 0; padding: 0; min-height: 44px; font: inherit; font-weight: 700; color: inherit; text-decoration: underline; text-align: start; cursor: pointer; }

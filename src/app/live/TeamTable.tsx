@@ -6,8 +6,11 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { UserMinus, UserPlus, RotateCcw } from "lucide-react";
+import { UserMinus, UserPlus, RotateCcw, Share2 } from "lucide-react";
+import useRaceStore from "@/stores/racesStore";
 import AddJudges from "./AddJudges";
+import JudgeHistory from "./JudgeHistory";
+import { shareJudgeLink } from "./shareJudgeLink";
 import { team, type AccessSummary, type Member, type PendingJudge } from "@/services/live/liveClient";
 import { TEAM_COLUMNS, cellState, setColumn, type TeamColumn } from "../../shared/race/teamRoles";
 import live from "./live.module.css";
@@ -65,6 +68,8 @@ export function TeamTable({ raceUuid, isOwner, canManage, memberWrites }: { race
   const [pending, setPending] = useState<PendingJudge[]>([]);
   const [removed, setRemoved] = useState<Member[]>([]);
   const [adding, setAdding] = useState(false);
+  const [history, setHistory] = useState<Member | null>(null);
+  const raceName = useRaceStore((st) => st.races.find((r) => r.uuid === raceUuid)?.name) ?? "";
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
@@ -156,6 +161,7 @@ export function TeamTable({ raceUuid, isOwner, canManage, memberWrites }: { race
           </button>
         )}
       </div>
+      {history && <JudgeHistory raceUuid={raceUuid} userId={history.userId} name={history.name} onClose={() => setHistory(null)} />}
       {adding && <AddJudges raceUuid={raceUuid} isOwner={isOwner} onClose={() => setAdding(false)} onDone={() => void load()} />}
       {waiting && <p className={live.muted} data-testid="team-judging-paused">{t("teamUi.paused", "Judging is paused: roles take effect when the race creator turns it on.")}</p>}
       {error && <p className={live.error} role="alert" dir="auto">{error}</p>}
@@ -173,7 +179,9 @@ export function TeamTable({ raceUuid, isOwner, canManage, memberWrites }: { race
             return (
               <tr key={m.userId} data-testid="team-member">
                 <th scope="row">
-                  <span dir="auto">{m.name}</span>
+                  {canManage && !m.isOwner ? (
+                    <button type="button" className={styles.nameBtn} dir="auto" onClick={() => setHistory(m)} data-testid="judge-name">{m.name}</button>
+                  ) : <span dir="auto">{m.name}</span>}
                   {m.email && <span className={styles.email} dir="ltr">{m.email}</span>}
                   {note(m) && <span className={styles.note} dir="auto">{note(m)}</span>}
                   {!m.isOwner && <span>{chip(m.synced ? "synced" : "joined")}</span>}
@@ -221,13 +229,20 @@ export function TeamTable({ raceUuid, isOwner, canManage, memberWrites }: { race
               {TEAM_COLUMNS.map((c) => (
                 <td key={c}><input type="checkbox" readOnly disabled checked={cellState(p, c) === "on"} aria-label={`${p.name}: ${text.name(c)}`} /></td>
               ))}
-              <td />
+              <td className={styles.actions}>
+                {canManage && (
+                  <button type="button" className={styles.restore} aria-label={`${t("teamUi.shareInvitation", "Share Invitation")} ${p.name}`} title={t("teamUi.shareInvitation", "Share Invitation")} data-testid="judge-share-invitation"
+                    onClick={() => void shareJudgeLink(raceUuid, raceName, t("teamUi.shareText", 'Judge "{{race}}" with me on Commissaire:', { race: raceName })).catch((e) => setError(msg(e)))}>
+                    <Share2 size={16} aria-hidden="true" />
+                  </button>
+                )}
+              </td>
             </tr>
           ))}
           {removed.map((m) => (
             <tr key={m.userId} data-testid="team-removed">
               <th scope="row">
-                <span dir="auto">{m.name}</span>
+                {canManage ? <button type="button" className={styles.nameBtn} dir="auto" onClick={() => setHistory(m)} data-testid="judge-name">{m.name}</button> : <span dir="auto">{m.name}</span>}
                 {m.email && <span className={styles.email} dir="ltr">{m.email}</span>}
                 <span>{chip("removed")}</span>
               </th>

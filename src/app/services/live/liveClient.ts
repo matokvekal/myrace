@@ -2079,6 +2079,8 @@ export const team = {
   assign: (local: string, body: { people: ({ userId: string } | { name: string; email: string })[]; roles: MemberRole[]; permissions?: MemberPermissions }) =>
     api<{ results: { ref: string; status: string }[] }>("POST", `/races/${linkOf(local)!.serverRaceUuid}/assignments`, body),
   restoreMember: (local: string, userId: string) => api("POST", `/races/${linkOf(local)!.serverRaceUuid}/members/${userId}/restore`, {}),
+  judgeHistory: (local: string, userId: string) =>
+    api<JudgeHistory>("GET", `/races/${linkOf(local)!.serverRaceUuid}/members/${userId}/history`),
   /** Judges from races I manage (never a global directory). */
   myJudges: (local: string, q: string) =>
     api<{ judges: { userId: string; name: string; email: string | null; races: number }[] }>(
@@ -2183,6 +2185,17 @@ export interface Member {
   trialUntil?: string | null;
   /** Set when the member's own device reported in after access started (server `synced`). */
   synced?: boolean;
+}
+
+export interface JudgeHistory {
+  judge: { userId: string; name: string; email: string | null };
+  races: {
+    raceUuid: string; name: string; date: string; location: string; roles: string[];
+    status: "invited" | "joined" | "participated" | "removed";
+    invitedAt: string | null; invitedBy: string | null; joinedAt: string | null; assignedBy: string | null; removedAt: string | null;
+    actions: number;
+    timeline: { at: string; kind: "invited" | "joined" | "restored" | "roles" | "removed" | "assignment"; roles: string[] | null; by: string | null }[];
+  }[];
 }
 
 /** An assigned judge who has not joined yet. */

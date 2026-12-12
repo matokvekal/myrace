@@ -782,5 +782,20 @@
   "teamUi.statusJoined": "הצטרף",
   "teamUi.statusSynced": "מסונכרן",
   "teamUi.statusRemoved": "הוסר",
-  "teamUi.restore": "שחזור"
+  "teamUi.restore": "שחזור",
+  "teamUi.history": "היסטוריית שופט",
+  "teamUi.hist_invited": "הוזמן",
+  "teamUi.hist_joined": "הצטרף",
+  "teamUi.hist_participated": "השתתף",
+  "teamUi.hist_removed": "הוסר",
+  "teamUi.step_invited": "הוזמן",
+  "teamUi.step_assignment": "תפקידים נקבעו",
+  "teamUi.step_joined": "הצטרף",
+  "teamUi.step_roles": "תפקידים שונו",
+  "teamUi.step_removed": "הוסר",
+  "teamUi.step_restored": "שוחזר",
+  "teamUi.actions": "פעולות שנרשמו: {{n}}",
+  "teamUi.noHistory": "אין היסטוריה עדיין.",
+  "teamUi.close": "סגירה",
+  "teamUi.shareInvitation": "שיתוף הזמנה"
 }

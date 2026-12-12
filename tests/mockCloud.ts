@@ -23,8 +23,11 @@ type Entry = Record<string, any>;
 export async function mockCloud(page: Page) {
   const members: Entry[] = [
     { userId: "u1", name: "Owner One", email: "owner@test.invalid", roles: [], permissions: {}, isOwner: true, revokedAt: null },
-    { userId: "u2", name: "David Cohen", email: "david@test.invalid", roles: ["viewer"], permissions: {}, isOwner: false, revokedAt: null },
+    { userId: "u2", name: "David Cohen", email: "david@test.invalid", roles: ["viewer"], permissions: {}, isOwner: false, revokedAt: null, synced: true },
+    { userId: "u3", name: "Noa Levi", email: "noa@test.invalid", roles: ["counter"], permissions: {}, isOwner: false, revokedAt: null, synced: false },
+    { userId: "u4", name: "Ron Bar", email: "ron@test.invalid", roles: ["checkin"], permissions: {}, isOwner: false, revokedAt: "2026-12-01T10:00:00Z" },
   ];
+  const pending: Entry[] = [{ id: "p1", name: "Maya Katz", email: "maya@test.invalid", roles: ["start", "checkin"], permissions: {} }];
   const reports: Record<string, Entry[]> = {
     [SHARED]: [{ id: "66666666-6666-4666-8666-666666666666", authorName: "David Cohen", rider: "12", location: "Bridge", body: "Took a shortcut", recordedAt: new Date().toISOString(), included: false, mine: false, history: [] }],
   };
@@ -39,15 +42,25 @@ export async function mockCloud(page: Page) {
     const [, root, race, area, id] = url.pathname.replace("/api/v1", "").split("/");
     const input = () => request.postDataJSON();
     let body: unknown = {};
-    if (root === "me") body = !race ? user : race === "groups" ? { groups: [] } : race === "contacts" ? { contacts: [] } : {};
+    if (root === "me") body = !race ? user : race === "groups" ? { groups: [] } : race === "contacts" ? { contacts: [] } : race === "judges" ? { judges: [{ userId: "u9", name: "Tal Mor", email: "tal@test.invalid", races: 2 }] } : {};
     else if (root === "races" && !race) body = { races: [], removed: [] };
     else if (race === "publish") {
       published.push(input().race.name);
       body = { race: { uuid: UPLOADED } };
+    } else if (area === "members" && (url.pathname.endsWith("/history"))) {
+      body = { judge: { userId: id, name: "Judge", email: null }, races: [{ raceUuid: race, name: "Demo race", date: "2026-12-12", location: "Park", roles: ["counter"], status: "participated", invitedAt: "2026-12-10T08:00:00Z", invitedBy: "Owner One", joinedAt: "2026-12-10T09:00:00Z", assignedBy: "Owner One", removedAt: null, actions: 14,
+        timeline: [{ at: "2026-12-10T08:00:00Z", kind: "invited", roles: ["counter"], by: "Owner One" }, { at: "2026-12-10T09:00:00Z", kind: "joined", roles: ["counter"], by: "Owner One" }] }] };
+    } else if (area === "members" && url.pathname.endsWith("/restore")) {
+      Object.assign(members.find((m) => m.userId === id)!, { revokedAt: null });
+      body = { ok: true };
+    } else if (area === "assignments") {
+      const { people, roles } = input();
+      for (const p of people) pending.push({ id: `p${pending.length + 1}`, name: p.name ?? "Existing judge", email: p.email ?? null, roles, permissions: {} });
+      body = { results: people.map((_: unknown, i: number) => ({ ref: String(i), status: "pending" })) };
     } else if (area === "members") {
       if (method === "PATCH") Object.assign(members.find((m) => m.userId === id)!, input());
-      if (method === "DELETE") members.splice(members.findIndex((m) => m.userId === id), 1);
-      body = { members };
+      if (method === "DELETE") members.find((m) => m.userId === id)!.revokedAt = new Date().toISOString();
+      body = { members, pending };
     } else if (area === "invitations" && method === "POST") {
       body = { invitations: [{ id: "demo", url: `${APP}/invite/demo-link`, qrSvg: "" }] };
     } else if (area === "report-final") body = { final: (finals[race] = input()) };

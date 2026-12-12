@@ -94,4 +94,7 @@ npx playwright test tests/review-manual.spec.ts --headed
 ```
 
 Close the browser (or press Resume in the Playwright window) to finish, then `Remove-Item Env:REVIEW`.
+TASK-029 (TEAM): open the race menu → Team. The mock has Pending (Maya), Joined (Noa), Synced (David) and Removed (Ron);
+try Add Judges (Existing / Manual), click a name for the history, Share Invitation on a pending row, Restore on Ron.
+Browser check: `npx playwright test tests/team-judges.spec.ts`.
 What the mock can't show: server permission checks, a second signed-in judge, Approve Results, real invitations.
