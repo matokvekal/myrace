@@ -766,5 +766,21 @@
   "raceReport.corrected": "תוקן · גרסאות קודמות",
   "scheduleManage.button": "ניהול",
   "scheduleManage.riders": "רוכבים",
-  "scheduleManage.organizer": "דוח מארגן"
+  "scheduleManage.organizer": "דוח מארגן",
+  "teamUi.addJudges": "הוספת שופטים",
+  "teamUi.existingJudges": "שופטים קיימים",
+  "teamUi.manualEntry": "הזנה ידנית",
+  "teamUi.searchJudges": "חיפוש לפי שם או אימייל",
+  "teamUi.noJudges": "לא נמצאו שופטים.",
+  "teamUi.judgeName": "שם",
+  "teamUi.judgeEmail": "אימייל",
+  "teamUi.addHint": "התפקידים יופעלו כשהשופט יצטרף עם אימייל מאומת. שלחו לו את קישור המרוץ.",
+  "teamUi.addNotFound": "לא ניתן היה להוסיף חלק מהאנשים.",
+  "teamUi.cancel": "ביטול",
+  "teamUi.add": "הוספה",
+  "teamUi.statusPending": "ממתין",
+  "teamUi.statusJoined": "הצטרף",
+  "teamUi.statusSynced": "מסונכרן",
+  "teamUi.statusRemoved": "הוסר",
+  "teamUi.restore": "שחזור"
 }

@@ -124,3 +124,22 @@
     justify-self: end;
   }
 }
+
+/* TASK-029: Add Judges dialog + status chips */
+.dialogBack { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 12px; }
+.dialog { width: min(420px, 100%); max-height: 90dvh; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.dialog input[type="search"], .dialog input[type="email"], .dialog input:not([type]) { padding: 8px; min-height: 44px; }
+.tabs { display: flex; gap: 6px; }
+.tabs button { flex: 1; min-height: 44px; border: 0; border-bottom: 2px solid transparent; background: none; font-weight: 600; color: inherit; }
+.tabs button[aria-selected="true"] { border-bottom-color: currentColor; }
+.pickList { list-style: none; margin: 0; padding: 0; max-height: 200px; overflow: auto; }
+.pickList label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 44px; }
+.rolePick { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.rolePick label { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
+.dialogActions { display: flex; justify-content: flex-end; gap: 8px; }
+.chip { display: inline-block; font-size: .7rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; color: #fff; margin-block-start: 2px; }
+.chip[data-status="pending"] { background: #c62828; }
+.chip[data-status="joined"] { background: #b26a00; }
+.chip[data-status="synced"] { background: #2e7d32; }
+.chip[data-status="removed"] { background: #757575; }
+.restore { min-height: 44px; min-width: 44px; }

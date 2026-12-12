@@ -6,8 +6,9 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { UserMinus } from "lucide-react";
-import { team, type AccessSummary, type Member } from "@/services/live/liveClient";
+import { UserMinus, UserPlus, RotateCcw } from "lucide-react";
+import AddJudges from "./AddJudges";
+import { team, type AccessSummary, type Member, type PendingJudge } from "@/services/live/liveClient";
 import { TEAM_COLUMNS, cellState, setColumn, type TeamColumn } from "../../shared/race/teamRoles";
 import live from "./live.module.css";
 import styles from "./teamTable.module.css";
@@ -61,6 +62,9 @@ export function TeamTable({ raceUuid, isOwner, canManage, memberWrites }: { race
   const { t } = useTranslation();
   const text = useColumnText();
   const [members, setMembers] = useState<Member[] | null>(null);
+  const [pending, setPending] = useState<PendingJudge[]>([]);
+  const [removed, setRemoved] = useState<Member[]>([]);
+  const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
@@ -69,6 +73,8 @@ export function TeamTable({ raceUuid, isOwner, canManage, memberWrites }: { race
     try {
       const r = await team.members(raceUuid);
       setMembers(r.members.filter((m) => !m.revokedAt));
+      setRemoved(r.members.filter((m) => !!m.revokedAt));
+      setPending(r.pending ?? []);
     } catch (e) {
       setError(msg(e));
     }
@@ -120,6 +126,16 @@ export function TeamTable({ raceUuid, isOwner, canManage, memberWrites }: { race
     void run(m.userId, () => team.removeMember(raceUuid, m.userId));
   };
 
+  const chip = (status: "pending" | "joined" | "synced" | "removed") => {
+    const text = {
+      pending: t("teamUi.statusPending", "Pending"),
+      joined: t("teamUi.statusJoined", "Joined"),
+      synced: t("teamUi.statusSynced", "Synced"),
+      removed: t("teamUi.statusRemoved", "Removed"),
+    }[status];
+    return <span className={styles.chip} data-status={status} data-testid={`judge-status-${status}`} title={text}>{text}</span>;
+  };
+
   const note = (m: Member): string =>
     [
       m.isOwner ? t("teamUi.creator", "Race creator") : "",
@@ -132,7 +148,15 @@ export function TeamTable({ raceUuid, isOwner, canManage, memberWrites }: { race
 
   return (
     <div className={`${live.card} ${styles.wrap}`}>
-      <h2 className={live.subtitle}>{t("live.members", "Members")}</h2>
+      <div className={live.spread}>
+        <h2 className={live.subtitle}>{t("live.members", "Members")}</h2>
+        {canManage && (
+          <button type="button" className={live.button} onClick={() => setAdding(true)} data-testid="add-judges">
+            <UserPlus size={16} aria-hidden="true" /> {t("teamUi.addJudges", "Add Judges")}
+          </button>
+        )}
+      </div>
+      {adding && <AddJudges raceUuid={raceUuid} isOwner={isOwner} onClose={() => setAdding(false)} onDone={() => void load()} />}
       {waiting && <p className={live.muted} data-testid="team-judging-paused">{t("teamUi.paused", "Judging is paused: roles take effect when the race creator turns it on.")}</p>}
       {error && <p className={live.error} role="alert" dir="auto">{error}</p>}
       <table className={styles.table} data-testid="team-table">
@@ -152,6 +176,7 @@ export function TeamTable({ raceUuid, isOwner, canManage, memberWrites }: { race
                   <span dir="auto">{m.name}</span>
                   {m.email && <span className={styles.email} dir="ltr">{m.email}</span>}
                   {note(m) && <span className={styles.note} dir="auto">{note(m)}</span>}
+                  {!m.isOwner && <span>{chip(m.synced ? "synced" : "joined")}</span>}
                 </th>
                 {TEAM_COLUMNS.map((c) => {
                   const state = m.isOwner ? (c === "viewer" ? "off" : "on") : cellState(m, c);
@@ -186,6 +211,36 @@ export function TeamTable({ raceUuid, isOwner, canManage, memberWrites }: { race
               </tr>
             );
           })}
+          {pending.map((p) => (
+            <tr key={p.id} data-testid="team-pending">
+              <th scope="row">
+                <span dir="auto">{p.name}</span>
+                {p.email && <span className={styles.email} dir="ltr">{p.email}</span>}
+                <span>{chip("pending")}</span>
+              </th>
+              {TEAM_COLUMNS.map((c) => (
+                <td key={c}><input type="checkbox" readOnly disabled checked={cellState(p, c) === "on"} aria-label={`${p.name}: ${text.name(c)}`} /></td>
+              ))}
+              <td />
+            </tr>
+          ))}
+          {removed.map((m) => (
+            <tr key={m.userId} data-testid="team-removed">
+              <th scope="row">
+                <span dir="auto">{m.name}</span>
+                {m.email && <span className={styles.email} dir="ltr">{m.email}</span>}
+                <span>{chip("removed")}</span>
+              </th>
+              <td colSpan={TEAM_COLUMNS.length} />
+              <td className={styles.actions}>
+                {canManage && !(!isOwner && m.roles.includes("admin")) && (
+                  <button type="button" className={styles.restore} disabled={saving !== null} aria-label={`${t("teamUi.restore", "Restore")} ${m.name}`} data-testid="judge-restore" onClick={() => void run(m.userId, () => team.restoreMember(raceUuid, m.userId))}>
+                    <RotateCcw size={16} aria-hidden="true" />
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

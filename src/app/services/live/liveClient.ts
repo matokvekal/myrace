@@ -2071,10 +2071,18 @@ export const trial = {
 };
 
 export const team = {
-  members: (local: string) => api<{ members: Member[] }>("GET", `/races/${linkOf(local)!.serverRaceUuid}/members`),
+  members: (local: string) => api<{ members: Member[]; pending?: PendingJudge[] }>("GET", `/races/${linkOf(local)!.serverRaceUuid}/members`),
   updateMember: (local: string, userId: string, body: { roles?: MemberRole[]; permissions?: MemberPermissions }) =>
     api("PATCH", `/races/${linkOf(local)!.serverRaceUuid}/members/${userId}`, body),
   removeMember: (local: string, userId: string) => api("DELETE", `/races/${linkOf(local)!.serverRaceUuid}/members/${userId}`),
+  /** TASK-029: add judges before they join (existing judges by id, or name + email). */
+  assign: (local: string, body: { people: ({ userId: string } | { name: string; email: string })[]; roles: MemberRole[]; permissions?: MemberPermissions }) =>
+    api<{ results: { ref: string; status: string }[] }>("POST", `/races/${linkOf(local)!.serverRaceUuid}/assignments`, body),
+  restoreMember: (local: string, userId: string) => api("POST", `/races/${linkOf(local)!.serverRaceUuid}/members/${userId}/restore`, {}),
+  /** Judges from races I manage (never a global directory). */
+  myJudges: (local: string, q: string) =>
+    api<{ judges: { userId: string; name: string; email: string | null; races: number }[] }>(
+      "GET", `/me/judges?race=${linkOf(local)!.serverRaceUuid}&q=${encodeURIComponent(q)}`),
   invite: (local: string, body: Record<string, unknown>) =>
     api<{ invitations: { id: string; email: string | null; userId: string | null; link: boolean; url: string; qrSvg: string }[] }>(
       "POST", `/races/${linkOf(local)!.serverRaceUuid}/invitations`, body),
@@ -2173,6 +2181,17 @@ export interface Member {
   revokedAt: string | null;
   /** Quick Trial Access: a temporary judge. */
   trialUntil?: string | null;
+  /** Set when the member's own device reported in after access started (server `synced`). */
+  synced?: boolean;
+}
+
+/** An assigned judge who has not joined yet. */
+export interface PendingJudge {
+  id: string;
+  name: string;
+  email: string | null;
+  roles: MemberRole[];
+  permissions: MemberPermissions;
 }
 
 export const invitations = {

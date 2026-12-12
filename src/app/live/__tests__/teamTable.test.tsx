@@ -12,9 +12,13 @@ const s = vi.hoisted(() => ({
   updateMember: vi.fn(async () => undefined),
   removeMember: vi.fn(async () => undefined),
   setMemberWrites: vi.fn(async () => undefined),
+  pending: [] as unknown[],
+  assign: vi.fn(async () => ({ results: [{ ref: "x", status: "pending" }] })),
+  restoreMember: vi.fn(async () => undefined),
+  myJudges: vi.fn(async () => ({ judges: [] })),
 }));
 vi.mock("@/services/live/liveClient", () => ({
-  team: { members: async () => ({ members: s.list }), updateMember: s.updateMember, removeMember: s.removeMember, setMemberWrites: s.setMemberWrites },
+  team: { members: async () => ({ members: s.list, pending: s.pending }), assign: s.assign, restoreMember: s.restoreMember, myJudges: s.myJudges, updateMember: s.updateMember, removeMember: s.removeMember, setMemberWrites: s.setMemberWrites },
 }));
 
 import { MyRole, TeamTable } from "../TeamTable";
@@ -85,5 +89,27 @@ describe("MyRole", () => {
     expect(text).not.toContain("Read-only");
     rerender(<MyRole access={access({ roles: ["viewer"] })} />);
     expect(screen.getByTestId("team-my-role").textContent).toContain("Read-only");
+  });
+
+  it("shows Pending, Joined, Synced and Removed; restore calls the server", async () => {
+    s.list = [owner, row("j", "Dana", ["viewer"]), row("k", "Kim", ["viewer"], { synced: true }), row("r", "Rex", ["viewer"], { revokedAt: "2026-12-01" })];
+    s.pending = [{ id: "p1", name: "Pat", email: "pat@x.test", roles: ["counter"], permissions: {} }];
+    render(<TeamTable raceUuid="r1" isOwner canManage memberWrites />);
+    await rowOf("Dana");
+    for (const st of ["pending", "joined", "synced", "removed"]) expect(screen.getAllByTestId(`judge-status-${st}`).length).toBe(1);
+    await userEvent.click(screen.getByTestId("judge-restore"));
+    expect(s.restoreMember).toHaveBeenCalledWith("r1", "r");
+    s.pending = [];
+  });
+
+  it("Add Judges: manual entry sends name, email and the ticked roles", async () => {
+    render(<TeamTable raceUuid="r1" isOwner canManage memberWrites />);
+    await userEvent.click(await screen.findByTestId("add-judges"));
+    await userEvent.click(screen.getByTestId("add-judges-tab-manual"));
+    await userEvent.type(screen.getByTestId("add-judges-name"), "Pat");
+    await userEvent.type(screen.getByTestId("add-judges-email"), "pat@x.test");
+    await userEvent.click(screen.getByTestId("add-judges-finish"));
+    await userEvent.click(screen.getByTestId("add-judges-save"));
+    await waitFor(() => expect(s.assign).toHaveBeenCalledWith("r1", { people: [{ name: "Pat", email: "pat@x.test" }], roles: ["counter"], permissions: {} }));
   });
 });

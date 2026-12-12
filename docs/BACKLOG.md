@@ -31,7 +31,7 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-026 | "Install Commissaire" banner covers the bottom keypad row on LIVE (browser tab) | MEDIUM | PENDING |
 | TASK-027 | Results Management: Chief Commissaire corrections audit (laps, lap times, penalties, re-ranking) | HIGH | PENDING |
 | TASK-028 | Race management improvements (rider list share, standings view, organizer report, TEAM, REPORT, Schedule hub) | HIGH | IN_PROGRESS |
-| TASK-029 | TEAM: Add Judges, pending assignments, judge status, removal/restore, judge history (org-ready) | HIGH | IN_PROGRESS (approved A-D; server side built, TEAM screen NOT built) |
+| TASK-029 | TEAM: Add Judges, pending assignments, judge status, removal/restore, judge history (org-ready) | HIGH | IN_PROGRESS (approved A-D; server side built; TEAM: Add Judges dialog + status chips + Restore built, history sheet and Share per pending judge NOT built) |
 
 ---
 
