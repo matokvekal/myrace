@@ -92,5 +92,6 @@
   "prefs.cards.sunlight": "日なた",
   "prefs.cards.night": "ナイト",
   "prefs.cards.metallic": "メタルプレート",
-  "prefs.cards.original": "オリジナル"
+  "prefs.cards.original": "オリジナル",
+  "race.locationUnspecified": "未指定"
 }

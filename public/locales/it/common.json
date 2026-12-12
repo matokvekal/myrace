@@ -92,5 +92,6 @@
   "prefs.cards.sunlight": "Pieno sole",
   "prefs.cards.night": "Notte",
   "prefs.cards.metallic": "Targhe metalliche",
-  "prefs.cards.original": "Originale"
+  "prefs.cards.original": "Originale",
+  "race.locationUnspecified": "Non specificato"
 }

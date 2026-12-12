@@ -13,6 +13,8 @@ import useCategoryStore from "@/stores/categoryStore";
 import { safeHttpUrl } from "@/utils/safeUrl";
 import { useAuthStore } from "@/stores/authStore";
 import { Edit2, Check, Plus, X, ExternalLink, Download, Upload, ShieldCheck, ScrollText, Flag, Lock, Calendar, Clock, MapPin, Route, Trophy, Bike, Building2, UserRound, Phone, Globe, ImagePlus, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { knownLocation, locationLabel } from "@/utils/locationLabel";
 import { compressImage } from "@/utils/compressImage";
 import { resolveRaceImage } from "@/utils/resolveRaceImage";
 // xlsx (~430 kB) and its wrappers load on demand from the handlers below so they
@@ -59,6 +61,7 @@ const formatEventDate = (d: string): string => {
 };
 
 const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
+  const { t } = useTranslation();
   const [showDeleteRace, setShowDeleteRace] = useState(false);
   // The server only hides a FINISHED shared race (even for its creator), and only the
   // creator deletes an active one — everyone else just removes it from their list.
@@ -388,7 +391,7 @@ const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
       name: race.name ?? "",
       date: race.date ?? "",
       time: race.time ?? "",
-      location: race.location ?? "",
+      location: knownLocation(race.location),
       distance: race.distance ?? 0,
       type: race.type ?? "",
       level: race.level ?? "",
@@ -604,7 +607,7 @@ const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
                 <div className={styles.evChips}>
                   {race.date && <span className={styles.evChip}><Calendar size={14} /> {formatEventDate(race.date)}</span>}
                   {race.time && <span className={styles.evChip}><Clock size={14} /> {race.time}</span>}
-                  {race.location && <span className={styles.evChip} dir="auto"><MapPin size={14} /> {race.location}</span>}
+                  {race.location && <span className={styles.evChip} dir="auto"><MapPin size={14} /> {locationLabel(race.location, t)}</span>}
                 </div>
               </div>
               {race.federationLogo && <img className={styles.evFedLogo} src={race.federationLogo} alt="Organizer logo" />}
@@ -626,8 +629,8 @@ const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
 
             <section className={styles.evCard}>
               <h3 className={styles.evCardTitle}><MapPin size={15} /> Venue</h3>
-              <InfoItem icon={<MapPin size={15} />} label="Location" value={race.location} />
-              {race.location && (
+              <InfoItem icon={<MapPin size={15} />} label="Location" value={locationLabel(race.location, t)} />
+              {knownLocation(race.location) && (
                 <a
                   className={styles.evLink}
                   href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(race.location)}`}

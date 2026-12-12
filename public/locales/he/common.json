@@ -797,5 +797,6 @@
   "teamUi.actions": "פעולות שנרשמו: {{n}}",
   "teamUi.noHistory": "אין היסטוריה עדיין.",
   "teamUi.close": "סגירה",
-  "teamUi.shareInvitation": "שיתוף הזמנה"
+  "teamUi.shareInvitation": "שיתוף הזמנה",
+  "race.locationUnspecified": "לא צוין"
 }

@@ -4,6 +4,7 @@ import { Bike, ExternalLink, MapPin, Route, Timer, User } from "lucide-react";
 import type { RaceProps } from "@/types/types";
 import { datePlate, raceBadge, racePhoto } from "../../../main/modern/raceCardData";
 import { useRaceFacts } from "../../components/raceInfo/useRaceFacts";
+import { locationLabel } from "@/utils/locationLabel";
 import styles from "./racePage.module.css";
 import "../../../main/modern/fonts";
 
@@ -30,7 +31,7 @@ export default function ModernRaceHeader({ race }: { race: RaceProps }) {
       </div>
       <ul className={styles.facts}>
         <li><Timer aria-hidden="true" /> {[race.date, race.time].filter(Boolean).join(" · ")}</li>
-        {facts.location && <li dir="auto"><MapPin aria-hidden="true" /> {facts.location}</li>}
+        {facts.location && <li dir="auto"><MapPin aria-hidden="true" /> {locationLabel(facts.location, t)}</li>}
         {facts.riders > 0 && <li><Bike aria-hidden="true" /> {t("main.ridersCount", "{{count}} riders", { count: facts.riders })}</li>}
         {(facts.kind || facts.distance) && (
           <li dir="auto"><Route aria-hidden="true" /> {[facts.kind, facts.distance ? `${facts.distance} km` : ""].filter(Boolean).join(" · ")}</li>

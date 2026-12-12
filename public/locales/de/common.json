@@ -92,5 +92,6 @@
   "prefs.cards.sunlight": "Sonnenlicht",
   "prefs.cards.night": "Nacht",
   "prefs.cards.metallic": "Metallschilder",
-  "prefs.cards.original": "Original"
+  "prefs.cards.original": "Original",
+  "race.locationUnspecified": "Nicht angegeben"
 }
