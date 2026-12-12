@@ -3,6 +3,13 @@
 **Updated:** 2026-12-12 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## rc.37 in progress (2026-12-12), branch `feature/race-management`: not pushed, not prepared
+rc.36 is published as a GitHub prerelease. Committed since, with targeted tests only: SCHEDULE approval status in the
+card's status slot; INFO "Not specified" instead of TBD; one Check-In Edit dialog (bib + name); BOARD palettes and
+global TOP 3 / Show all.
+**Waiting for the owner:** the requirements for the Organizer Report and Final Race Report improvements (not received).
+Then push and prepare rc.37.
+
 ## 1.2.1-rc.36 prepared (2026-12-12): TASK-028 + TASK-029, branch `feature/race-management`, NOT released
 Built: rider list share/print, Results list view, organizer report, TEAM role table, REPORT, Schedule → Manage, Add
 Judges (existing / manual), Pending / Joined / Synced / Removed status, Restore, judge history, Share Invitation.
