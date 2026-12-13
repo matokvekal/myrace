@@ -43,10 +43,17 @@ const LiveInvitePage = lazy(() => import("./app/live/InvitePage"));
 const TrialPage = lazy(() => import("./app/live/TrialPage"));
 // Guests: one race, read-only, through its share link (Race Access Rules).
 const SharePage = lazy(() => import("./app/share/SharePage"));
+// TV Connect: the phone's camera lands here from a TV's QR code.
+const TvPairPage = lazy(() => import("./app/live/TvPairPage"));
 // Broadcast Studio (organizers): the server decides who gets in; off unless the API enables it.
 const StudioPage = lazy(() => import("./app/studio/StudioPage"));
 const StudioPreviewFrame = lazy(() => import("./app/studio/PreviewFrame"));
 const serverConfigured = !!import.meta.env.VITE_SERVER_URL;
+
+function TvRedirect() {
+  useEffect(() => window.location.replace(`${import.meta.env.BASE_URL}tv/index.html`), []);
+  return null;
+}
 
 export default function App() {
   // Shared races (multi-user): the live client loads only when VITE_SERVER_URL is
@@ -111,6 +118,10 @@ export default function App() {
           {/* Quick Trial Access: a new judge opens the race with no account (no AccountOnly on purpose). */}
           {serverConfigured && <Route path="/trial/:token" element={<TrialPage />} />}
           {serverConfigured && <Route path="/share/:token" element={<SharePage />} />}
+          {/* commissaire.us/tv is the standalone public/tv/index.html; this catches /TV and hosts that
+              answer /tv with the app. */}
+          <Route path="/tv" element={<TvRedirect />} />
+          {serverConfigured && <Route path="/tv/pair" element={<TvPairPage />} />}
           {serverConfigured && <Route path="/studio/*" element={<AccountOnly><StudioPage /></AccountOnly>} />}
           {/* The planner's TV preview (an iframe): it only draws what the planner posts to it. */}
           {serverConfigured && <Route path="/studio-preview" element={<StudioPreviewFrame />} />}

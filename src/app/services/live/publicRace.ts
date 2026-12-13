@@ -25,6 +25,8 @@ export interface PublicRace {
   approvals?: CategoryApprovalView[];
   /** 1.2.1: the race-wide approval when VALID (RESULTS OFFICIAL); null/missing = PROVISIONAL. */
   resultsApproval?: ResultsApprovalView | null;
+  /** TV Connect is on (full race load only). */
+  tvConnect?: boolean;
   /** Broadcast Studio revision, only when the race has Studio content. */
   broadcast?: BroadcastStamp;
 }

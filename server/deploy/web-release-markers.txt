@@ -113,3 +113,7 @@ judge-restore
 # rc.37: BOARD Show all, Organizer report by wave
 board-show-all
 organizer-wave
+# TV Connect
+watch-on-tv
+tv-no-race
+tv-connect-submit

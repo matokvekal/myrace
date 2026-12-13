@@ -1941,13 +1941,15 @@ export interface MyRace {
   race: Partial<SharedRace>;
   access: AccessSummary;
   localRaceUuid: string | null;
+  /** Sent only for races this account may manage (publish, Finish, Connect to TV). */
+  published?: boolean;
 }
 
 export async function myRaces(): Promise<MyRace[]> {
   return (await myRacesWithRemoved()).races;
 }
 async function myRacesWithRemoved(): Promise<{ races: MyRace[]; removed: string[] }> {
-  const r = await api<{ races: { race: Partial<SharedRace>; access: AccessSummary }[]; removed?: string[] }>("GET", "/races");
+  const r = await api<{ races: { race: Partial<SharedRace>; access: AccessSummary; published?: boolean }[]; removed?: string[] }>("GET", "/races");
   return { races: r.races.map((x) => ({ ...x, localRaceUuid: localUuidOf(x.race.uuid!) })), removed: r.removed ?? [] };
 }
 

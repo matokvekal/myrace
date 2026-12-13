@@ -811,5 +811,22 @@
   "organizer.event.status": "חזרו לזינוק",
   "raceReport.onCourse": "על המסלול",
   "raceReport.notStarted": "לא זינקו עדיין",
-  "raceReport.total": "סה״כ"
+  "raceReport.total": "סה״כ",
+  "tvConnect.title": "חיבור לטלוויזיה",
+  "tvConnect.cancel": "ביטול",
+  "tvConnect.success": "הטלוויזיה חוברה בהצלחה.",
+  "tvConnect.another": "חיבור טלוויזיה נוספת",
+  "tvConnect.close": "סיום",
+  "tvConnect.publishFirst": "הטלוויזיה מציגה את העמוד הציבורי של המרוץ. יש לפרסם את המרוץ תחילה.",
+  "tvConnect.open": "בטלוויזיה פתחו את commissaire.us/tv",
+  "tvConnect.scan": "סריקת קוד QR",
+  "tvConnect.noCamera": "לא ניתן לפתוח את המצלמה. הקלידו את הקוד.",
+  "tvConnect.code": "הקוד שמופיע בטלוויזיה",
+  "tvConnect.connect": "חברו טלוויזיה",
+  "tvConnect.offline": "אין חיבור לשרת.",
+  "tvConnect.badLink": "קישור הטלוויזיה אינו שלם. סרקו שוב את קוד ה-QR.",
+  "tvConnect.pick": "בחרו את המרוץ להצגה בטלוויזיה.",
+  "tvConnect.noRaces": "אין לכם מרוץ שאפשר להציג בטלוויזיה.",
+  "tvConnect.notPublished": "לא פורסם",
+  "tvConnect.back": "דף הבית"
 }

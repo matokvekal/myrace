@@ -3,9 +3,9 @@
  * It only links to screens that exist, and lists what this user may open. Approve Results stays on
  * Results: it applies after Finish Race, when there is no Schedule screen.
  */
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ClipboardList, FileText, Settings2, Trophy, UserRound, Users } from "lucide-react";
+import { ClipboardList, FileText, Settings2, Trophy, Tv, UserRound, Users } from "lucide-react";
 import type { CategoryProps } from "@/types/types";
 import { useDataStore } from "@/stores/appStore";
 import useUIStore from "@/stores/uiStore";
@@ -20,7 +20,10 @@ import { useModeItems } from "../../components/raceSidebar/RaceSidebar";
 import { useRaceModeNav } from "../../components/raceSidebar/useRaceModeNav";
 import { buildSchedule, DEFAULT_WAVE_GAP_MINUTES } from "../schedule/Schedule";
 import CheckInChanges from "./CheckInChanges";
+import { useTvEnabled } from "../../../live/tvConnect";
 import styles from "./scheduleManage.module.css";
+
+const ConnectTv = lazy(() => import("../../../live/ConnectTv"));
 
 const NO_CHANGES: CheckInChange[] = [];
 
@@ -28,6 +31,8 @@ const ScheduleManage: React.FC<{ raceUuid: string; categories: CategoryProps[] }
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [report, setReport] = useState(false);
+  const [tv, setTv] = useState(false);
+  const tvEnabled = useTvEnabled();
   const { go } = useRaceModeNav();
   // The race menu's own list decides what exists for this user (Team, Results, Report).
   const modes = useModeItems();
@@ -52,6 +57,8 @@ const ScheduleManage: React.FC<{ raceUuid: string; categories: CategoryProps[] }
   }, [open]);
 
   const mayReview = isLiveRace(raceUuid) ? !!readLiveAccess(raceUuid)?.screens.checkin?.view : canForRace(raceUuid, "EDIT_RACE");
+  // Connect to TV shows the public page: any member of a shared race; a local race's organizer uploads it first.
+  const mayShowOnTv = isLiveRace(raceUuid) || (!race?.viewOnly && canForRace(raceUuid, "EDIT_RACE"));
   const mode = (key: "team" | "results" | "report", icon: React.ReactNode) =>
     modes.filter((m) => m.key === key).map((m) => ({ key, label: m.label, icon, run: () => go[key]() }));
   const items = [
@@ -65,6 +72,9 @@ const ScheduleManage: React.FC<{ raceUuid: string; categories: CategoryProps[] }
       ? [{ key: "organizer", label: t("scheduleManage.organizer", "Organizer report"), icon: <ClipboardList aria-hidden="true" />, run: () => setReport(true) }]
       : []),
     ...mode("report", <FileText aria-hidden="true" />),
+    ...(tvEnabled && mayShowOnTv
+      ? [{ key: "tv", label: t("tvConnect.title", "Connect to TV"), icon: <Tv aria-hidden="true" />, run: () => setTv(true) }]
+      : []),
   ];
 
   return (
@@ -85,6 +95,11 @@ const ScheduleManage: React.FC<{ raceUuid: string; categories: CategoryProps[] }
             ))}
           </div>
         </>
+      )}
+      {tv && race && (
+        <Suspense fallback={null}>
+          <ConnectTv raceUuid={raceUuid} raceName={race.name} onClose={() => setTv(false)} />
+        </Suspense>
       )}
       {report && (
         <CheckInChanges

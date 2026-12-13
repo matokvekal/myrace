@@ -19,6 +19,7 @@ import { resultsRouter, signingKeyStatus } from "./results/routes.js";
 import { reportsRouter } from "./races/reports.js";
 import { trialLinksRouter, trialRouter } from "./races/trialAccess.js";
 import { mediaRouter, screenRouter, studioRouter } from "./studio/routes.js";
+import { tvRouter } from "./tv/routes.js";
 
 export function createApp() {
   const app = express();
@@ -27,7 +28,12 @@ export function createApp() {
   app.use(helmet());
   app.use(cors({ origin: env.CORS_ORIGINS.length ? env.CORS_ORIGINS : true, credentials: true }));
   app.use(express.json({ limit: "10mb" })); // a published start list with course maps
-  app.use(pinoHttp({ logger, autoLogging: env.NODE_ENV !== "test" }));
+  // A TV session token is in its URL: keep it out of the logs.
+  const hideTvToken = (r: { url?: string }) => {
+    if (r.url) r.url = r.url.replace(/(\/tv\/sessions\/)[^/?]+/, "$1-");
+    return r;
+  };
+  app.use(pinoHttp({ logger, autoLogging: env.NODE_ENV !== "test", serializers: { req: hideTvToken } }));
   // Account data must never be cached (browser, service worker, proxy): an answer
   // for one account's token must not be replayed to another on the same device.
   app.use("/api", (_req, res, next) => {
@@ -58,6 +64,8 @@ export function createApp() {
   app.use("/api/v1/screen", screenRouter);
   // Guests: read-only, one race per share link, no account (public/routes.ts).
   app.use("/api/v1/public", publicRouter);
+  // TV Connect (off unless TV_CONNECT_ENABLED): pairing sessions for smart TVs.
+  app.use("/api/v1/tv", tvRouter);
   app.use("/api/v1/me/invitations", myInvitationsRouter);
   app.use("/api/v1/me/judges", judgeDirectoryRouter);
   app.use("/api/v1/me/account-invitations", myAccountInvitationsRouter);

@@ -70,3 +70,7 @@ report-final
 assignmentChanged
 # TASK-028 report corrections (020)
 race_report_versions
+# TV Connect
+/api/v1/tv
+TV_CONNECT_ENABLED
+tv_code_invalid

@@ -18,3 +18,6 @@ process.env.TRIAL_RATE_LIMIT = "10000";
 process.env.DB_POOL_MAX = "4";
 process.env.LOG_LEVEL = "silent";
 process.env.TRIAL_ACCESS_ENABLED = "true"; // Quick Trial Access (014); one test switches it off to check the shutdown
+process.env.TV_CONNECT_ENABLED = "true"; // TV Connect; its limits are raised for the suite
+process.env.TV_CREATE_RATE_LIMIT = "10000";
+process.env.TV_MAX_PER_IP = "10000";

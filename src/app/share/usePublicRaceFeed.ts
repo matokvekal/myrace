@@ -17,6 +17,7 @@ import { fetchPublicChanges, fetchPublicRace, fetchPublicSeq, PublicApiError, ty
 import type { SharedCategory, SharedRace, SharedRider } from "../../shared/race/state";
 import type { CategoryApprovalView, ResultsApprovalView } from "../../shared/race/approval";
 import type { BroadcastStamp } from "../../shared/broadcast/studio";
+import { scheduledStartMs } from "../../shared/race/guestPolling";
 import { PUBLIC_FOCUS_REVALIDATE_MIN_MS, PUBLIC_MANUAL_REFRESH_MIN_MS, PUBLIC_RATE_LIMITED_MS, PUBLIC_RESULTS_STATUS_MS, publicRefreshDelay } from "./publicRefresh";
 
 export type PublicRider = Partial<SharedRider>;
@@ -30,7 +31,18 @@ export const LIVE_ENDED_STATUS = "unfinished";
 /** TV (no hands on it): lastSeq check interval once the live window is closed. */
 export const TV_SEQ_CHECK_MS = 30_000;
 
-export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resultsTab?: boolean; tv?: boolean } = {}) {
+/** A connected TV starts refreshing this long before the scheduled start (TV Connect). */
+export const CONNECTED_WAKE_MS = 60 * 60 * 1000;
+
+/**
+ * `connected` = a TV paired through TV Connect, left on for days: it sends NOTHING once the race is
+ * finished, deleted or unpublished, or while its start is more than an hour away.
+ */
+export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resultsTab?: boolean; tv?: boolean; connected?: boolean } = {}) {
+  const connected = !!opts.connected;
+  const [gone, setGone] = useState(false);
+  const [tvConnect, setTvConnect] = useState(false);
+  const [, setWoken] = useState(0);
   const seqCheckMs = opts.tv ? TV_SEQ_CHECK_MS : PUBLIC_RESULTS_STATUS_MS;
   const liveTab = !!opts.liveTab;
   const resultsTab = !!opts.resultsTab;
@@ -81,6 +93,7 @@ export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resu
     setApprovalList(r.approvals);
     setResultsApproval(r.resultsApproval?.status === "approved" ? r.resultsApproval : null);
     setPolling(r.polling);
+    setTvConnect(r.tvConnect === true);
   }, [token, noteServerTime, noteBroadcast]);
 
   const loadChanges = useCallback(async () => {
@@ -132,6 +145,7 @@ export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resu
         setError(null);
       } catch (e) {
         rateLimited.current = e instanceof PublicApiError && e.status === 429;
+        if (e instanceof PublicApiError && e.status === 404) setGone(true);
         if (!loaded.current) {
           setError(e instanceof PublicApiError && e.status === 404 ? "This race link is not valid or the race was removed." : e instanceof Error ? e.message : String(e));
         } else setOffline(true); // keep showing the last results
@@ -159,7 +173,17 @@ export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resu
     () => [...categories.values()].map((c) => (liveEnded && c.status === "running" ? ({ ...c, status: LIVE_ENDED_STATUS } as unknown as SharedCategory) : c)),
     [categories, liveEnded],
   );
-  const delay = publicRefreshDelay(polling?.open, race, categoryList, Date.now(), { liveTab, results: resultsTab });
+  // Connected TV, nobody started yet: wait on a local timer until an hour before the start.
+  const start = connected && race && race.status !== "finished" && !categoryList.some((c) => c.status === "running" || c.startedAt != null) ? scheduledStartMs(race, categoryList) : null;
+  const sleepMs = start === null ? 0 : Math.max(0, start - CONNECTED_WAKE_MS - Date.now());
+  const asleep = sleepMs > 0;
+  useEffect(() => {
+    if (!asleep) return;
+    const t = setTimeout(() => setWoken((n) => n + 1), Math.min(sleepMs, 2 ** 31 - 1));
+    return () => clearTimeout(t);
+  }, [asleep, start]); // eslint-disable-line react-hooks/exhaustive-deps
+  const idle = connected && (gone || asleep);
+  const delay = idle ? null : publicRefreshDelay(polling?.open, race, categoryList, Date.now(), { liveTab, results: resultsTab });
 
   // Automatic refresh: paused while hidden, revalidate on return.
   useEffect(() => {
@@ -199,7 +223,8 @@ export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resu
   // Also for a race not finished yet: a wave approved after the live window closed must still appear.
   // Broadcast Studio: a TV with Studio content checks this often too, so an emergency stop is quick
   // even between waves (when the race itself refreshes only every few minutes).
-  const watchSeq = !!race && ((resultsTab && polling?.open === false) || (!!opts.tv && broadcast != null));
+  // Connected TV: never once the race is finished, gone or still far off.
+  const watchSeq = !!race && !(connected && (idle || polling?.open === false)) && ((resultsTab && polling?.open === false) || (!!opts.tv && broadcast != null));
   useEffect(() => {
     if (!watchSeq) return;
     let stopped = false;
@@ -234,7 +259,7 @@ export function usePublicRaceFeed(token: string, opts: { liveTab?: boolean; resu
     return true;
   }, [fetchNow]);
 
-  return { race, liveEnded, categories: categoryList, riders, approvals, resultsApproval, polling, error, offline, updatedAt, refreshing, live: delay != null, delayMs: delay, clockOffsetMs, broadcast, refresh };
+  return { race, liveEnded, categories: categoryList, riders, approvals, resultsApproval, polling, error, offline, updatedAt, refreshing, live: delay != null, delayMs: delay, clockOffsetMs, broadcast, gone, tvConnect, refresh };
 }
 
 export type PublicRaceFeed = ReturnType<typeof usePublicRaceFeed>;

@@ -32,6 +32,7 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-027 | Results Management: Chief Commissaire corrections audit (laps, lap times, penalties, re-ranking) | HIGH | PENDING |
 | TASK-028 | Race management improvements (rider list share, standings view, organizer report, TEAM, REPORT, Schedule hub) | HIGH | IN_PROGRESS |
 | TASK-029 | TEAM: Add Judges, pending assignments, judge status, removal/restore, judge history (org-ready) | HIGH | IN_PROGRESS (built and tested; 1.2.1-rc.36 prepared, waiting for the owner\'s manual review) |
+| TASK-030 | TV Connect MVP: pair a smart TV with a public race (commissaire.us/tv), behind a flag | HIGH | IN_PROGRESS (rc.38 built; LG and phone tests, then enable: owner) |
 
 ---
 

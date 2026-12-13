@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COMMISSAIRE - TV Connect</title>
+<link rel="icon" href="/favicon.ico">
+<!--
+  TV Connect pairing page (https://commissaire.us/tv). Deliberately standalone and ES5 (XHR,
+  no build step, no libraries) so old smart TV browsers can run it.
+  Server: server/src/tv/. One session per load; after it expires nothing runs until Refresh.
+-->
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #0b0f14; color: #fff; font-family: Arial, Helvetica, sans-serif; text-align: center; }
+  .page { display: table; width: 100%; height: 100%; }
+  .cell { display: table-cell; vertical-align: middle; padding: 2vh 3vw; }
+  .brand { font-size: 5vh; font-weight: bold; letter-spacing: 0.3em; color: #ffd54a; }
+  h1 { font-size: 4vh; margin: 0.5vh 0 3vh; letter-spacing: 0.15em; font-weight: normal; }
+  .row { display: inline-block; vertical-align: middle; margin: 0 3vw; }
+  #code { font-size: 17vh; font-weight: bold; letter-spacing: 0.08em; font-family: "Courier New", monospace; line-height: 1.1; direction: ltr; }
+  #qr { width: 36vh; height: 36vh; background: #fff; border-radius: 1vh; }
+  .muted { color: #b8c4d0; font-size: 2.8vh; margin: 1vh 0; }
+  #status { font-size: 3.6vh; margin: 3vh 0 1vh; }
+  ol { display: inline-block; text-align: left; font-size: 2.8vh; line-height: 1.7; margin: 1vh 0; color: #e6edf3; }
+  [dir="rtl"] ol { text-align: right; }
+  #message { font-size: 7vh; font-weight: bold; margin: 4vh 0; }
+  #detail { font-size: 3vh; color: #b8c4d0; margin-bottom: 4vh; }
+  button { font-size: 5vh; font-weight: bold; padding: 2vh 6vw; border: 0.6vh solid #fff; border-radius: 1.5vh; background: #ffd54a; color: #000; cursor: pointer; }
+  button:focus { border-color: #4ab3ff; outline: none; }
+  .hidden { display: none; }
+  @media (orientation: portrait) { #code { font-size: 14vw; } #qr { width: 50vw; height: 50vw; } }
+</style>
+</head>
+<body>
+<div class="page"><div class="cell">
+  <div class="brand">COMMISSAIRE</div>
+  <h1 data-t="title">TV CONNECT</h1>
+  <div id="pairing" class="hidden">
+    <div class="row">
+      <div class="muted" data-t="enter">Enter this code on your phone</div>
+      <div id="code" data-testid="tv-code">------</div>
+      <div class="muted"><span data-t="newCode">New code in</span> <span id="codeLeft">60</span> <span data-t="sec">s</span></div>
+    </div>
+    <div class="row">
+      <img id="qr" alt="QR code" data-testid="tv-qr">
+      <div class="muted" data-t="scan">or scan with the phone camera</div>
+    </div>
+    <div id="status" data-testid="tv-status" data-t="waiting">Waiting for connection...</div>
+    <div class="muted"><span data-t="ends">This screen expires in</span> <span id="left">2:00</span></div>
+    <ol>
+      <li data-t="step1">Open your race in COMMISSAIRE on your phone.</li>
+      <li data-t="step2">Tap "Watch on TV" or "Connect to TV".</li>
+      <li data-t="step3">Enter the code, or scan the QR code.</li>
+    </ol>
+  </div>
+  <div id="stopped" class="hidden">
+    <div id="message" data-testid="tv-message"></div>
+    <div id="detail"></div>
+    <button type="button" id="refresh" data-testid="tv-refresh" data-t="refresh">Refresh</button>
+  </div>
+  <div id="old" class="muted hidden" data-testid="tv-old-browser" data-t="old">This TV browser is old: the race screen may not open on it.</div>
+</div></div>
+<script>
+(function () {
+  "use strict";
+  var API = "/api/v1/tv/sessions";
+  var POLL_MS = 5000;
+
+  var TEXT = {
+    en: { expired: "Connection expired", again: "Refresh to connect to a race.", unavailable: "TV Connect is not available", busy: "The server is busy", offline: "No connection", retry: "Press Refresh to try again." },
+    he: {
+      title: "חיבור טלוויזיה", enter: "הקלידו את הקוד בטלפון", newCode: "קוד חדש בעוד", sec: "שנ׳", scan: "או סרקו עם מצלמת הטלפון",
+      waiting: "ממתין לחיבור...", ends: "המסך יפוג בעוד", step1: "פתחו את המרוץ ב-COMMISSAIRE בטלפון.", step2: "לחצו על ״Watch on TV״ או ״חיבור לטלוויזיה״.",
+      step3: "הקלידו את הקוד או סרקו את ה-QR.", refresh: "רענון", old: "הדפדפן בטלוויזיה ישן: ייתכן שמסך המרוץ לא ייפתח.",
+      expired: "פג תוקף החיבור", again: "רעננו כדי להתחבר למרוץ.", unavailable: "חיבור טלוויזיה אינו זמין", busy: "השרת עמוס", offline: "אין חיבור", retry: "לחצו על רענון כדי לנסות שוב."
+    }
+  };
+  var lang = /^(he|iw)/i.test(navigator.language || navigator.userLanguage || "") ? "he" : "en";
+  var t = TEXT[lang];
+  if (lang === "he") {
+    document.documentElement.lang = "he";
+    document.documentElement.dir = "rtl";
+    var nodes = document.querySelectorAll("[data-t]");
+    for (var i = 0; i < nodes.length; i++) nodes[i].textContent = t[nodes[i].getAttribute("data-t")];
+  }
+  // The race screen itself is the app's TV view, which needs a browser from about 2022 (Chromium 87+).
+  var chrome = /Chrome\/(\d+)/.exec(navigator.userAgent);
+  if (chrome && +chrome[1] < 87) show("old");
+
+  var token = null, source = null, xhr = null;
+  var pollTimer = null, deadlineTimer = null, clockTimer = null, firstEventTimer = null;
+  var deadline = 0, codeDeadline = 0, sseErrors = 0, done = false, polling = false;
+
+  function el(id) { return document.getElementById(id); }
+  function show(id) { el(id).className = el(id).className.replace(/\s*hidden/g, ""); }
+  function hide(id) { if (!/hidden/.test(el(id).className)) el(id).className += " hidden"; }
+
+  function request(method, url, callback) {
+    var r = new XMLHttpRequest();
+    r.open(method, url, true);
+    r.timeout = POLL_MS - 1000;
+    r.onreadystatechange = function () {
+      if (r.readyState !== 4) return;
+      var body = null;
+      try { body = JSON.parse(r.responseText); } catch (e) { /* not JSON */ }
+      callback(r.status, body);
+    };
+    r.send();
+    return r;
+  }
+
+  // Every timer, listener and connection of the session ends here.
+  function stop() {
+    done = true;
+    clearTimeout(pollTimer);
+    clearTimeout(deadlineTimer);
+    clearTimeout(firstEventTimer);
+    clearInterval(clockTimer);
+    if (source) { source.close(); source = null; }
+    if (xhr) { xhr.onreadystatechange = null; xhr.abort(); xhr = null; }
+  }
+
+  function end(message, detail) {
+    stop();
+    hide("pairing");
+    el("qr").removeAttribute("src");
+    el("code").textContent = "------";
+    el("message").textContent = message;
+    el("detail").textContent = detail || t.retry;
+    show("stopped");
+    el("refresh").focus();
+  }
+
+  function paired(url) {
+    // Only ever this site's public race page.
+    if (typeof url !== "string" || url.indexOf("/share/") !== 0) return expired();
+    stop();
+    window.location.href = url;
+  }
+
+  function expired() { end(t.expired, t.again); }
+
+  function clock() {
+    var now = new Date().getTime();
+    var left = Math.max(0, Math.ceil((deadline - now) / 1000));
+    var sec = left % 60;
+    el("left").textContent = Math.floor(left / 60) + ":" + (sec < 10 ? "0" : "") + sec;
+    el("codeLeft").textContent = Math.max(0, Math.ceil((codeDeadline - now) / 1000));
+  }
+
+  /** One answer, from SSE or polling. */
+  function apply(state) {
+    if (done || !state) return;
+    if (state.status === "PAIRED") return paired(state.url);
+    if (state.status === "EXPIRED") return expired();
+    if (state.code) {
+      el("code").textContent = state.code;
+      codeDeadline = new Date().getTime() + state.codeExpiresInMs;
+      clock();
+    }
+  }
+
+  function poll() {
+    if (done) return;
+    pollTimer = setTimeout(function () {
+      if (done) return;
+      xhr = request("GET", API + "/" + token + "/status", function (status, body) {
+        xhr = null;
+        if (status === 200) apply(body);
+        else if (status === 404) return end(t.unavailable);
+        poll(); // the next one only after this one answered: never two at once
+      });
+    }, POLL_MS - 500 + Math.random() * 1000);
+  }
+
+  // SSE is gone for good: polling only from now on (never both).
+  function fallBack() {
+    if (done || polling) return;
+    polling = true;
+    clearTimeout(firstEventTimer);
+    if (source) { source.close(); source = null; }
+    poll();
+  }
+
+  function listen() {
+    if (!window.EventSource) return fallBack();
+    try { source = new EventSource(API + "/" + token + "/events"); } catch (e) { return fallBack(); }
+    function on(name) {
+      source.addEventListener(name, function (event) {
+        clearTimeout(firstEventTimer);
+        sseErrors = 0;
+        var data = null;
+        try { data = JSON.parse(event.data); } catch (e) { return; }
+        apply(data);
+      });
+    }
+    on("pairing-code");
+    on("paired");
+    on("expired");
+    source.onerror = function () {
+      sseErrors++;
+      if (sseErrors >= 3 || (source && source.readyState === 2)) fallBack();
+    };
+    // A proxy that holds the stream back gives no error and no event.
+    firstEventTimer = setTimeout(fallBack, 7000);
+  }
+
+  function start() {
+    xhr = request("POST", API, function (status, body) {
+      xhr = null;
+      if (status !== 201 || !body) {
+        if (status === 404) return end(t.unavailable);
+        if (status === 429 || status === 503) return end(t.busy);
+        return end(t.offline);
+      }
+      token = body.token;
+      deadline = new Date().getTime() + body.expiresInMs;
+      el("qr").src = body.qr;
+      show("pairing");
+      deadlineTimer = setTimeout(expired, body.expiresInMs);
+      clockTimer = setInterval(clock, 1000);
+      apply(body);
+      listen();
+    });
+  }
+
+  el("refresh").onclick = function () { window.location.reload(); };
+  window.addEventListener("pagehide", stop);
+  // Coming "back" to a frozen copy of this page: never start by itself.
+  window.addEventListener("pageshow", function (event) { if (event.persisted) expired(); });
+  start();
+})();
+</script>
+</body>
+</html>

@@ -18,6 +18,7 @@
 import { Router, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
+import { env } from "../config/env.js";
 import { db } from "../db/pool.js";
 import { ApiError, route } from "../lib/core.js";
 import { loadState } from "../races/repo.js";
@@ -60,7 +61,7 @@ publicRouter.get("/races/:token", route(async (req, res) => {
   const state = await stateOf(String(req.params.token));
   // 0.3.5: only VALID approvals (result unchanged since APPROVED), no judge identity.
   // 1.2.1: race-wide approval → RESULTS OFFICIAL (valid only, no judge identity); null = PROVISIONAL.
-  await send(res, state, { ...projectPublicState(state), approvals: await approvalViews(db, state, { guest: true }), resultsApproval: await resultsApprovalView(db, state, { guest: true }) });
+  await send(res, state, { ...projectPublicState(state), approvals: await approvalViews(db, state, { guest: true }), resultsApproval: await resultsApprovalView(db, state, { guest: true }), tvConnect: env.TV_CONNECT_ENABLED });
 }));
 
 publicRouter.get("/races/:token/seq", route(async (req, res) => {

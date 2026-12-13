@@ -53,6 +53,7 @@ Read this file first, then drill into the specific doc as needed.
 | Rider data structure + store | `docs/rider-data.md` |
 | Race data structure + store | `docs/race-data.md` |
 | Category data structure + store | `docs/category-data.md` |
+| TV Connect (smart TV pairing, `TV_CONNECT_ENABLED`) | `docs/tv-connect.md` |
 | Server tests (unit always; database tests only on a dedicated `*_test` cloud DB) | `docs/server/testing.md` |
 | Production deployment (one Linux server: app in `/var/www/commissaire`, API = PM2 `server-commissaire` :5000, same domain; manual releases) | `docs/server/deployment.md` |
 | Old GitHub Pages setup (no longer used for production) | `docs/github-pages.md` |

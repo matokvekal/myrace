@@ -3,6 +3,11 @@
 **Updated:** 2026-12-12 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## 1.2.1-rc.38 (2026-12-13): TV Connect (TASK-030), branch `feature/tv-connect`, from rc.37, not merged
+Published as a prerelease for the Linux agent; feature off unless `TV_CONNECT_ENABLED=true`. No migration.
+Details: `docs/tv-connect.md`. Tested: TV server tests, `tests/tv-connect.spec.ts` + `guest-share`, real-API pairing,
+load 100 / 500 / 1,000. Full regression stopped on the owner's instruction (not run). Not tried on a real LG TV or phone.
+
 ## 1.2.1-rc.37 (2026-12-12), branch `feature/race-management`
 SCHEDULE approval status, INFO "Not specified", Check-In Edit dialog, BOARD palettes + TOP 3 / Show all, Organizer
 report by wave and event type, race report summary by wave. Targeted tests only (no full regression, owner's choice).

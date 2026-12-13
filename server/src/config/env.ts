@@ -99,6 +99,12 @@ const schema = z.object({
   // Where uploaded files live: outside the release folder and the web root, and backed up.
   STUDIO_MEDIA_DIR: z.string().optional().default(""),
   STUDIO_QUOTA_MB: z.coerce.number().int().positive().default(200),
+  // TV Connect: pair a smart TV with a published race (in-memory sessions, one API process).
+  TV_CONNECT_ENABLED: bool,
+  TV_MAX_SESSIONS: z.coerce.number().int().positive().default(1000),
+  // Waiting TVs and new sessions per minute allowed from one address (a venue shares one).
+  TV_MAX_PER_IP: z.coerce.number().int().positive().default(20),
+  TV_CREATE_RATE_LIMIT: z.coerce.number().int().positive().default(30),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
 

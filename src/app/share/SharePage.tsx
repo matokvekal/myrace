@@ -17,7 +17,7 @@
  */
 import React, { Fragment, lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { BadgeCheck, Calendar, ChevronDown, Clock, MapPin, Radio, RefreshCw, Share2, Trophy, Tv } from "lucide-react";
+import { BadgeCheck, Calendar, Cast, ChevronDown, Clock, MapPin, Radio, RefreshCw, Share2, Trophy, Tv } from "lucide-react";
 import type { SharedCategory } from "../../shared/race/state";
 import type { CategoryApprovalView, ResultsApprovalView } from "../../shared/race/approval";
 import { ResultsStatusBadge } from "./results/ResultsStatusBadge";
@@ -52,6 +52,10 @@ import { studioAdvertising } from "./studio/adSource";
 import { createPlayRecorder } from "./studio/plays";
 import type { RecordPlay, StudioView } from "./studio/context";
 import { phaseOf } from "./broadcast/core/snapshot";
+import { rememberTvRace } from "../live/tvConnect";
+import { NoActiveRace } from "./NoActiveRace";
+
+const WatchOnTv = lazy(() => import("../live/WatchOnTv"));
 
 type Rider = PublicRider;
 // TV preview with simulated data, development builds only (broadcast/dev/Simulator).
@@ -119,7 +123,10 @@ function SpectatorRace({ token, adSource }: { token: string; adSource: ReturnTyp
   const tv = params.get("view") === "tv";
   // TV can't be refreshed by hand: whatever screen it shows it polls like the LIVE tab
   // (10 s while a wave runs, 30 s otherwise) and, once the live window closed, checks lastSeq every 30 s.
-  const feed = usePublicRaceFeed(token, { liveTab: tab === "live" || tv, resultsTab: tab === "results" || tv, tv });
+  // TV Connect: the server adds `connected=1` to a paired TV's link.
+  const connected = tv && params.get("connected") === "1";
+  const feed = usePublicRaceFeed(token, { liveTab: tab === "live" || tv, resultsTab: tab === "results" || tv, tv, connected });
+  const [watchTv, setWatchTv] = useState(false);
   // Hotfix: spectators star riders on LIVE to follow them (this browser only, per share link).
   const myRiders = useMyRiders(token);
   const { race, categories, riders, error, offline, updatedAt, refreshing, live } = feed;
@@ -184,6 +191,9 @@ function SpectatorRace({ token, adSource }: { token: string; adSource: ReturnTyp
     if (!race?.name) return;
     rememberOtherRace({ token, name: race.name, date: race.date ?? null, location: race.location ?? null });
   }, [token, race?.name, race?.date, race?.location]);
+  useEffect(() => {
+    if (feed.tvConnect && !tv && race?.uuid) rememberTvRace({ raceUuid: race.uuid, name: race.name ?? "" });
+  }, [feed.tvConnect, tv, race?.uuid, race?.name]);
 
   const ridersByCat = useMemo(() => {
     const m = new Map<string, Rider[]>();
@@ -208,6 +218,7 @@ function SpectatorRace({ token, adSource }: { token: string; adSource: ReturnTyp
   const now = useTicker(5_000, tab === "live" || tv);
   const freshness = feedFreshness({ offline, updatedAt, delayMs: feed.delayMs, raceFinished: race?.status === "finished", now });
 
+  if (connected && (feed.gone || error)) return <NoActiveRace />;
   if (error) {
     return (
       <div className={styles.page}>
@@ -296,8 +307,18 @@ function SpectatorRace({ token, adSource }: { token: string; adSource: ReturnTyp
           <button type="button" className={`${styles.refreshBtn} ${liveStyles.tvBtn}`} onClick={openTv} aria-label="TV broadcast mode" title="TV broadcast mode" data-testid="share-tv">
             <Tv size={14} aria-hidden="true" />
           </button>
+          {feed.tvConnect && race.uuid && (
+            <button type="button" className={`${styles.refreshBtn} ${liveStyles.tvBtn} ${styles.watchTv}`} onClick={() => setWatchTv(true)} data-testid="watch-on-tv">
+              <Cast size={14} aria-hidden="true" /> Watch on TV
+            </button>
+          )}
         </div>
       </header>
+      {watchTv && race.uuid && (
+        <Suspense fallback={null}>
+          <WatchOnTv raceId={race.uuid} raceName={race.name ?? ""} onClose={() => setWatchTv(false)} />
+        </Suspense>
+      )}
 
       <AdSlot placement="MOBILE_TOP" />
 
