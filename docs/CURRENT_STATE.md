@@ -3,6 +3,10 @@
 **Updated:** 2026-12-12 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## 1.2.1-rc.39 (2026-12-13): TV Connect background video, web only change
+`public/tv/bg-v1.mp4` (2.2 MB) on the pairing, expired and "No active race" screens (`docs/tv-connect.md`).
+Tested: `tests/tv-connect.spec.ts` and playback in desktop Chrome; not on a real TV. Published for the Linux agent.
+
 ## 1.2.1-rc.38 (2026-12-13): TV Connect (TASK-030), branch `feature/tv-connect`, from rc.37, not merged
 Published as a prerelease for the Linux agent; feature off unless `TV_CONNECT_ENABLED=true`. No migration.
 Details: `docs/tv-connect.md`. Tested: TV server tests, `tests/tv-connect.spec.ts` + `guest-share`, real-API pairing,

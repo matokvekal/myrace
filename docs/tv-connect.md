@@ -19,6 +19,11 @@ TV opens the existing TV view. Off unless the API has `TV_CONNECT_ENABLED=true`.
 | `GET /sessions/:token/status` | polling fallback (5 s ± 0.5), memory only |
 | `POST /pair` | `{raceId, code}` or `{raceId, qr}`, no account |
 
+## Background video
+`public/tv/bg-v1.mp4` (720p H.264 Main 3.1, no audio, 9.25 s seamless loop, 2.2 MB) over the still `bg-v1.jpg`, on the
+pairing, expired and "No active race" screens only. Downloaded once into memory (blob), so looping sends nothing. Where
+that or the codec is unsupported the image stays. A new video needs a new file name (`bg-v2`): caches keep the old one.
+
 ## Limits
 Code 60 s, session 120 s (never extended), heartbeat 30 s, one SSE connection per session, 1,000 sessions, 20 per
 address, 30 new per minute per address, 20 failed pairing attempts per address per 10 min. Settings:
