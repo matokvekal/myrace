@@ -3,6 +3,16 @@
 **Updated:** 2026-12-12 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## 1.2.1-rc.40 (2026-12-15): TASK-031 Phase A pilot readiness, merged into main
+Children's privacy (server masking in `projectPublicState`, `shared/race/publicNames.ts`; category + rider settings; hidden rider shows `#bib`),
+Official-results labels (public Results + TV), Print Race QR and Race Readiness (SCHEDULE → Manage), sync badge says "Needs review" instead of
+"Synced" when Actions were rejected, "Commissire" typo fixed.
+**Migration 022 (additive, 3 nullable columns) is NOT validated against a database yet — deployment prerequisite:** the Linux agent runs it on a COPY
+of the production database first (`psql -1 -v ON_ERROR_STOP=1 -f server/sql/022-children-privacy.sql`, then `migrate-cli --check`), then production.
+Not run here: server database tests (Docker would not start; no local PostgreSQL credentials). Tested: typecheck, lint (0 errors), unit 170 files,
+server unit tests, full Playwright once. Known limits: public exports are the same projection (no separate export endpoint); team/club of a child is not masked.
+Rollback of 022: drop the three columns (nothing reads them before rc.40).
+
 ## 1.2.1-rc.39 (2026-12-13): TV Connect background video, web only change
 `public/tv/bg-v1.mp4` (2.2 MB) on the pairing, expired and "No active race" screens (`docs/tv-connect.md`).
 Tested: `tests/tv-connect.spec.ts` and playback in desktop Chrome; not on a real TV. Published for the Linux agent.
