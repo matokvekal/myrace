@@ -4,7 +4,7 @@
 import { build } from "esbuild";
 
 await build({
-  entryPoints: ["src/server.ts", "src/db/migrate-cli.ts"],
+  entryPoints: ["src/server.ts", "src/db/migrate-cli.ts", "src/admin/bootstrap-cli.ts"],
   outdir: "dist",
   bundle: true,
   platform: "node",

@@ -3,6 +3,11 @@
 **Updated:** 2026-12-12 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## 1.2.1-rc.42 (2026-12-15): Platform Admin (API + web, migration 023)
+Dashboard, Customers (usage, entitlements, limits), Users, Races, Audit log; English + Hebrew. See `docs/admin-management.md` (bootstrap command,
+deployment prerequisites). **Deployment prerequisite:** migration 023 on a COPY of production, and `server/test/db/admin.test.ts` green in an isolated
+`*_test` database. Neither was run here (no Docker). Tested here: typecheck, admin client + catalog unit tests. Not enforced: limits, retention, suspension.
+
 ## 1.2.1-rc.41 (2026-12-15): COMMISSAIRE branding. WEB-ONLY release: no API change, no database migration
 Also replaced the typed wordmark in My Races (Classic + Modern header, drawer), the public race page header and the default TV bumper (lockup). Checked: print pages, service worker v6 → v7, landing, My Races header, TV header (classic, via guest-share mock). To verify manually in production: sign-in screen, installed PWA icon, TV Connect screens, dark themes of the new headers.
 New logo system from `docs/brand/commissaire-logo-package` (README there is the source of truth); runtime files in `public/brand/`, tokens in

@@ -47,6 +47,7 @@ export const REQUIRED_TABLES = [
   "column_mappings", // 015
   "race_broadcast", "studio_ads", "rider_profiles", "broadcast_plays", // 018
   "race_reports", "race_report_versions", "race_report_final", // 020
+  "platform_admins", "account_entitlements", // 023
 ];
 
 /**

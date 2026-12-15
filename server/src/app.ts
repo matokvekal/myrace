@@ -19,6 +19,7 @@ import { resultsRouter, signingKeyStatus } from "./results/routes.js";
 import { reportsRouter } from "./races/reports.js";
 import { trialLinksRouter, trialRouter } from "./races/trialAccess.js";
 import { mediaRouter, screenRouter, studioRouter } from "./studio/routes.js";
+import { adminRouter } from "./admin/routes.js";
 import { tvRouter } from "./tv/routes.js";
 
 export function createApp() {
@@ -59,6 +60,7 @@ export function createApp() {
 
   app.use("/api/v1/auth", authRouter);
   // Broadcast Studio (018): management (signed in), media files, venue screen playback totals.
+  app.use("/api/v1/admin", adminRouter); // platform admins only (023)
   app.use("/api/v1/studio", studioRouter);
   app.use("/api/v1/media", mediaRouter);
   app.use("/api/v1/screen", screenRouter);
