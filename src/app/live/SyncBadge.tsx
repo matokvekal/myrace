@@ -36,7 +36,9 @@ export default function SyncBadge({ raceUuid, compact = false }: { raceUuid: str
         ? { cls: styles.dotWarn, text: pending ? t("live.syncOfflinePending", "Offline · {{n}} waiting", { n: pending }) : t("live.syncOffline", "Offline") }
         : pending
           ? { cls: styles.dot, text: t("live.syncSending", "Sending {{n}}", { n: pending }) }
-          : { cls: styles.dotOk, text: t("live.synced", "Synced") };
+          : (sync?.notApplied.length ?? 0) > 0
+            ? { cls: styles.dotWarn, text: t("live.syncNeedsReview", "Needs review") } // never "Synced" while Actions were rejected
+            : { cls: styles.dotOk, text: t("live.synced", "Synced") };
 
   const notApplied = sync?.notApplied.length ?? 0;
   const notAppliedText = t("live.notAppliedCount", "{{n}} not applied", { n: notApplied });

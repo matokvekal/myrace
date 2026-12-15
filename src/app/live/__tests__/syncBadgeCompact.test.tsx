@@ -52,7 +52,7 @@ describe("SyncBadge compact", () => {
     expect(btn).toHaveTextContent("55 not applied"); // accessible name
     fireEvent.click(btn);
     expect(await screen.findByTestId("rejected-actions")).toBeInTheDocument();
-    expect(screen.getByTestId("rejected-status")).toHaveTextContent("Synced · 55 not applied");
+    expect(screen.getByTestId("rejected-status")).toHaveTextContent("Needs review · 55 not applied");
   });
 
   it("offline with nothing rejected: warning icon (no count) opens the status", () => {
