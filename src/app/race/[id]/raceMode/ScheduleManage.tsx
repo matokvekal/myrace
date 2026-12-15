@@ -5,7 +5,7 @@
  */
 import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ClipboardList, FileText, QrCode, Settings2, Trophy, Tv, UserRound, Users } from "lucide-react";
+import { ClipboardList, FileText, QrCode, ListChecks, Settings2, Trophy, Tv, UserRound, Users } from "lucide-react";
 import type { CategoryProps } from "@/types/types";
 import { useDataStore } from "@/stores/appStore";
 import useUIStore from "@/stores/uiStore";
@@ -20,6 +20,7 @@ import { useModeItems } from "../../components/raceSidebar/RaceSidebar";
 import { useRaceModeNav } from "../../components/raceSidebar/useRaceModeNav";
 import { buildSchedule, DEFAULT_WAVE_GAP_MINUTES } from "../schedule/Schedule";
 import CheckInChanges from "./CheckInChanges";
+import ReadinessCheck from "./ReadinessCheck";
 import { useTvEnabled } from "../../../live/tvConnect";
 import { printRaceQr } from "../../../live/printRaceQr";
 import styles from "./scheduleManage.module.css";
@@ -33,6 +34,7 @@ const ScheduleManage: React.FC<{ raceUuid: string; categories: CategoryProps[] }
   const [open, setOpen] = useState(false);
   const [report, setReport] = useState(false);
   const [tv, setTv] = useState(false);
+  const [ready, setReady] = useState(false);
   const [qrError, setQrError] = useState("");
   const tvEnabled = useTvEnabled();
   const { go } = useRaceModeNav();
@@ -74,6 +76,7 @@ const ScheduleManage: React.FC<{ raceUuid: string; categories: CategoryProps[] }
       ? [{ key: "organizer", label: t("scheduleManage.organizer", "Organizer report"), icon: <ClipboardList aria-hidden="true" />, run: () => setReport(true) }]
       : []),
     ...mode("report", <FileText aria-hidden="true" />),
+    { key: "readiness", label: t("scheduleManage.readiness", "Race Readiness"), icon: <ListChecks aria-hidden="true" />, run: () => setReady(true) },
     ...(isLiveRace(raceUuid) && !isJudgeOnly(raceUuid) && race
       ? [{
           key: "qr",
@@ -111,6 +114,7 @@ const ScheduleManage: React.FC<{ raceUuid: string; categories: CategoryProps[] }
           </div>
         </>
       )}
+      {ready && <ReadinessCheck raceUuid={raceUuid} race={race} categories={categories} riders={riders} onClose={() => setReady(false)} />}
       {qrError && (
         <div role="alert" className={styles.item} onClick={() => setQrError("")} data-testid="schedule-manage-qr-error">
           {qrError}

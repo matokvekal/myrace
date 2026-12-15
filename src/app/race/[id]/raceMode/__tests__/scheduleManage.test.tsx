@@ -27,7 +27,7 @@ afterEach(cleanup);
 
 describe("Schedule → Manage", () => {
   it("the organizer reaches riders, team, results and the report; no organizer report without waves", () => {
-    expect(open()).toEqual(["Riders", "team", "Results", "report"]);
+    expect(open()).toEqual(["Riders", "team", "Results", "report", "Race Readiness"]);
     fireEvent.click(screen.getByTestId("schedule-manage-report"));
     expect(s.go.report).toHaveBeenCalled();
     expect(screen.queryByRole("menu")).toBeNull();
@@ -36,6 +36,6 @@ describe("Schedule → Manage", () => {
   it("a viewer judge gets no Riders and no Report", () => {
     s.judge = true;
     s.modes = ["team"];
-    expect(open()).toEqual(["team", "Results"]);
+    expect(open()).toEqual(["team", "Results", "Race Readiness"]);
   });
 });
