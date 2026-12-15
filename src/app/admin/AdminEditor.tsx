@@ -1,6 +1,5 @@
 /** Platform administration, slice 1: Customers + entitlement editor. The server decides who may open it. */
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { api } from "@/services/live/liveClient";
 import type { EntitlementDef, EntitlementValue } from "../../shared/entitlements";
 
