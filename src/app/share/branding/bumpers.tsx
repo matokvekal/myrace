@@ -3,8 +3,8 @@ import { isSafeMediaUrl } from "../advertising/safety";
 import type { BumperRenderProps, BumperSpec } from "./types";
 import styles from "./branding.module.css";
 
-/** The Commissaire cube logo (public/logo-backup/logo.png) — the default bumper mark. */
-export const COMMISSAIRE_MARK = `${import.meta.env.BASE_URL}logo-backup/logo.png`;
+/** The Commissaire cube logo (public/brand/arch-color.svg) — the default bumper mark. */
+export const COMMISSAIRE_MARK = `${import.meta.env.BASE_URL}brand/arch-color.svg`;
 
 /** Logo + optional line, one light CSS animation; static under prefers-reduced-motion (CSS). */
 function CssBumper({ spec }: BumperRenderProps) {

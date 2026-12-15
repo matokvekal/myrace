@@ -5,13 +5,18 @@
  * (/socket.io/*) are same-origin in production; caching them served one account's
  * /me, race list and snapshots to the next account on the same device (v2 bug,
  * fixed in v3). Only static, non-personal files are cached. */
-const CACHE_VERSION = 'commissire-v6';
+const CACHE_VERSION = 'commissire-v7';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.json',
   '/favicon.ico',
-  '/logo.png',
+  '/favicon.svg',
+  '/brand/wordmark-color.svg',
+  '/brand/wordmark-reversed.svg',
+  '/brand/lockup-color.svg',
+  '/brand/lockup-reversed.svg',
+  '/brand/arch-color.svg',
   '/pwa-192.png',
   '/pwa-512.png',
   // Offline OCR (Scan Start List) — vendored by `npm run ocr-assets`.

@@ -39,6 +39,10 @@ export function toCsv(doc: TableDoc): string {
 
 const esc = (v: string | number) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+/** The brand wordmark for printed pages (absolute URL: the print frame has no base). Nothing outside a browser. */
+const brandImg = () =>
+  typeof window === "undefined" ? "" : `<img src="${window.location.origin}${import.meta.env.BASE_URL}brand/wordmark-black.svg" alt="COMMISSAIRE" style="height:9mm;width:auto;margin:0 0 6px">`;
+
 export function toHtml(doc: TableDoc, rtl = false): string {
   const sections = doc.sections
     .map((s) =>
@@ -52,7 +56,7 @@ h1{font-size:18px;margin:0 0 8px}h2{font-size:15px;margin:14px 0 4px;border-bott
 h2,h3{break-after:avoid}table.compact{width:auto;min-width:60%}table.compact td{font-size:12px;border:0;border-bottom:1px solid #ddd;padding:1px 14px 1px 0}
 table{width:100%;border-collapse:collapse}th,td{font-size:11px;border:1px solid #999;padding:3px 4px;text-align:start;white-space:pre-wrap}
 thead{display:table-header-group}tr{break-inside:avoid}
-</style></head><body><h1 dir="auto">${esc(doc.title)}</h1>${sections}</body></html>`;
+</style></head><body>${brandImg()}<h1 dir="auto">${esc(doc.title)}</h1>${sections}</body></html>`;
 }
 
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim() || "list";
