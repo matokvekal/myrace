@@ -9,10 +9,11 @@ import type { SharedCategory, SharedRace } from "../../../shared/race/state";
 import { categoryLabel } from "../waves/activeWaves";
 import { RaceClock } from "../waves/raceClock";
 import { AdSlot } from "../advertising/AdSlot";
+import { RESULTS_TAG_TEXT, type ResultsTag } from "../results/resultsTag";
 import styles from "./broadcast.module.css";
 
 export type BroadcastStatus = "live" | "finished" | "idle" | "stale" | "ended";
-export type BroadcastTag = "provisional" | "official" | null;
+export type BroadcastTag = ResultsTag | null;
 
 export type ClockSpec =
   | { kind: "wave"; startedAt: number | null; finishedAt: number | null; label?: string }
@@ -81,7 +82,7 @@ export function BroadcastHeader({
           )}
           {tag && (
             <span className={styles.tag} data-tag={tag} data-testid="tv-tag">
-              {tag === "provisional" ? "Provisional" : "Official results"}
+              {RESULTS_TAG_TEXT[tag]}
             </span>
           )}
         </div>

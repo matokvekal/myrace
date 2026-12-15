@@ -100,7 +100,7 @@
 .status[data-status="live"]::before { content: ""; width: calc(9 * var(--u)); height: calc(9 * var(--u)); border-radius: 50%; background: #fff; }
 .status[data-status="finished"] { color: var(--tv-accent); }
 .status[data-status="stale"], .status[data-status="ended"], .kind[data-kind="provisional"] { color: var(--tv-amber); }
-.tag[data-tag="provisional"] { background: #fbb917; color: #261900; }
+.tag[data-tag="live"], .tag[data-tag="awaiting"], .tag[data-tag="provisional"] { background: #fbb917; color: #261900; }
 .tag[data-tag="official"] { background: var(--tv-green); color: var(--tv-s0); }
 .kind[data-kind="official"] { color: var(--tv-accent); }
 .kind[data-kind="approved"] { color: var(--tv-green); }

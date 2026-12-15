@@ -402,7 +402,7 @@ function ResultsTab({
 
   return (
     <>
-      <ResultsStatusBadge approval={resultsApproval} testId="share-results-status" />
+      <ResultsStatusBadge approval={resultsApproval} raceFinished={raceFinished} testId="share-results-status" />
       <ResultsFilters value={rf} waves={resultWaves(withRiders)} onChange={setRf} />
       <div className={styles.toolbar}>
         {visible.length > 1 && (

@@ -19,6 +19,7 @@ import { headerStatus, type BroadcastCommon } from "./BroadcastLeaderboard";
 import { useFitRows, usePager } from "./useBroadcast";
 import { AdSlot } from "../advertising/AdSlot";
 import { plateStyle } from "../bibPlate";
+import { finishedResultsTag } from "../results/resultsTag";
 import styles from "./broadcast.module.css";
 
 /** Results pages turn faster than the other TV screens (the category list shows where we are). */
@@ -64,7 +65,7 @@ export function BroadcastResults(
       <BroadcastHeader
         race={race}
         status={headerStatus(freshness, raceFinished, props.waves.some((w) => w.state === "running"))}
-        tag={raceFinished ? (official ? "official" : "provisional") : pages.length ? "provisional" : null}
+        tag={raceFinished ? finishedResultsTag(resultsApproval) : pages.length ? "live" : null}
         context={current ? null : race.date ?? null}
         contextCategories={current ? [current.category] : undefined}
         clock={{ kind: "text", label: "Race", text: raceFinished ? "Final" : "In progress" }}

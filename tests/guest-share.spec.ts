@@ -129,7 +129,7 @@ for (const vp of [{ name: "PC", width: 1280, height: 860 }, { name: "phone", wid
       await page.getByTestId("share-tv").click();
       await expect(page).toHaveURL(/view=tv/);
       await expect(page.getByTestId("tv-title")).toHaveText("Guest Cup");
-      await expect(page.getByTestId("tv-tag")).toContainText("Provisional");
+      await expect(page.getByTestId("tv-tag")).toContainText("LIVE — Unofficial");
       const overflow = await page.evaluate(() => ({ x: document.documentElement.scrollWidth > window.innerWidth, y: document.documentElement.scrollHeight > window.innerHeight }));
       expect(overflow).toEqual({ x: false, y: false });
       await page.mouse.move(10, 10);

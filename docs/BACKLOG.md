@@ -776,4 +776,4 @@ Rules: minimum change, reuse existing code/APIs/permissions, additive DB only (a
 4. Connection/sync indicators — connected, offline, pending count, synchronizing, errors (never "synced" if rejected); last successful update time on public results/TV; keep last results offline; keep TV Connect zero-traffic rule; sync engine untouched.
 5. Race Readiness — compact check from SCHEDULE: riders, categories, waves, settings, judges, sync, public results; warnings only, never blocking.
 6. Small fixes — "Commissire" typo; verify footer version; verify offline CSV export.
-Status: 6 typo DONE (2026-12-15).
+Status (2026-12-15): 6 typo DONE; 3 Print Race QR DONE; 2 Official results labels DONE; 6 footer version + offline CSV (shareTable, client-side) verified; 1, 4, 5 PENDING.

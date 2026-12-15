@@ -93,7 +93,7 @@ export function BroadcastLiveByCategory(props: BroadcastCommon & { panels?: Pane
       <BroadcastHeader
         race={race}
         status={status}
-        tag="provisional"
+        tag="live"
         context={`${active.map((w) => waveLabel(w.key)).join(" · ")} · by category · top ${top}`}
         clock={{ kind: "wave", startedAt: lead.startedAt, finishedAt: null }}
         clockOffsetMs={clockOffsetMs}

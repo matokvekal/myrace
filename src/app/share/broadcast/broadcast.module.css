@@ -143,7 +143,7 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
-.tag[data-tag="provisional"] { color: var(--tv-amber); box-shadow: inset 0 0 0 0.1em rgba(255, 179, 71, 0.65); }
+.tag[data-tag="live"], .tag[data-tag="awaiting"], .tag[data-tag="provisional"] { color: var(--tv-amber); box-shadow: inset 0 0 0 0.1em rgba(255, 179, 71, 0.65); }
 .tag[data-tag="official"] { color: var(--tv-accent); box-shadow: inset 0 0 0 0.1em rgba(242, 193, 78, 0.7); }
 .tag[data-tag="info"] { color: var(--tv-ink-3); box-shadow: inset 0 0 0 0.1em var(--tv-line); }
 

@@ -7,22 +7,26 @@
 import React from "react";
 import { BadgeCheck, Hourglass } from "lucide-react";
 import type { ResultsApprovalView } from "../../../shared/race/approval";
+import { finishedResultsTag, RESULTS_TAG_TEXT } from "./resultsTag";
 import styles from "./results.module.css";
 
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-export function ResultsStatusBadge({ approval, testId = "results-status" }: { approval: ResultsApprovalView | null | undefined; testId?: string }) {
-  const official = approval?.status === "approved";
+export function ResultsStatusBadge({ approval, raceFinished = true, testId = "results-status" }: { approval: ResultsApprovalView | null | undefined; raceFinished?: boolean; testId?: string }) {
+  const tag = raceFinished ? finishedResultsTag(approval) : "live";
+  const official = tag === "official";
   return (
-    <p className={styles.status} data-status={official ? "official" : "provisional"} role="status" data-testid={testId}>
+    <p className={styles.status} data-status={official ? "official" : "provisional"} data-tag={tag} role="status" data-testid={testId}>
       {official ? <BadgeCheck size={15} aria-hidden="true" /> : <Hourglass size={14} aria-hidden="true" />}
-      <b>{official ? "Official" : "Provisional"}</b>
+      <b>{RESULTS_TAG_TEXT[tag]}</b>
       <span dir="auto">
         {official
           ? `Approved ${hhmm(approval!.approvedAt)}${approval!.approvedByName ? ` · ${approval!.approvedByName}` : ""}`
-          : approval?.status === "invalidated"
+          : tag === "provisional"
             ? "Changed after approval · awaiting re-approval"
-            : "Awaiting approval"}
+            : tag === "live"
+              ? "Results may change until the race is approved"
+              : "Results are not final yet"}
       </span>
     </p>
   );

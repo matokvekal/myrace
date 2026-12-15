@@ -124,7 +124,7 @@ export function BroadcastLive(props: BroadcastCommon) {
       <BroadcastHeader
         race={race}
         status={status}
-        tag="provisional"
+        tag="live"
         context={`${waveLabel(wave.key)} · ${wave.onCourse} on course · ${wave.finished} finished`}
         contextCategories={wave.categories}
         clock={{ kind: "wave", startedAt: wave.startedAt, finishedAt: null }}

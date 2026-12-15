@@ -42,6 +42,7 @@ import { LogoContext, previewLogo, useTvLogo } from "./logos";
 import { STAGE_MS, StageTransition } from "./StageTransition";
 import { Card, toDisplayDate, u } from "./parts";
 import "./fonts";
+import { RESULTS_TAG_TEXT, finishedResultsTag } from "../../results/resultsTag";
 import styles from "./modern.module.css";
 
 const SPOTLIGHT_SCENE: SceneDefinition = { id: "riderSpotlight", eligible: () => true, Component: () => null };
@@ -89,7 +90,7 @@ function headerFor(id: SceneId, page: ModernPage, s: BroadcastSnapshot): HeaderS
     const wave = page.kind === "overall" ? page.wave : lead;
     return {
       context: page.kind === "overall" ? `${waveLabel(page.wave.key)} · overall` : `${s.activeWaves.map((w) => waveLabel(w.key)).join(" · ")} · by category`,
-      tag: "provisional",
+      tag: "live",
       status,
       clock: { kind: "wave", startedAt: wave?.startedAt ?? null, finishedAt: null },
     };
@@ -99,7 +100,7 @@ function headerFor(id: SceneId, page: ModernPage, s: BroadcastSnapshot): HeaderS
     const official = s.resultsApproval?.status === "approved";
     return {
       context: s.phase === "finished" ? "Final results" : published ? "Approved categories · race in progress" : "Results",
-      tag: s.phase === "finished" ? (official ? "official" : "provisional") : published ? "provisional" : null,
+      tag: s.phase === "finished" ? finishedResultsTag(s.resultsApproval) : published ? "live" : null,
       status,
       clock: s.phase === "finished" ? { kind: "text", label: "Race", text: "" } : raceClock,
     };
@@ -135,7 +136,7 @@ function Header({ s, spec }: { s: BroadcastSnapshot; spec: HeaderSpec }) {
           <span className={styles.status} data-status={spec.status} data-testid="tv-status">{STATUS_TEXT[spec.status]}</span>
         )}
         {spec.tag && (
-          <span className={styles.tag} data-tag={spec.tag} data-testid="tv-tag">{spec.tag === "provisional" ? "Provisional" : "Official results"}</span>
+          <span className={styles.tag} data-tag={spec.tag} data-testid="tv-tag">{RESULTS_TAG_TEXT[spec.tag]}</span>
         )}
       </div>
       <AdSlot placement="TV_HEADER" className={styles.headerAd} />

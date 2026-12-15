@@ -318,7 +318,7 @@ describe("RESULTS status after Finish Race (1.2.1 race-wide approval)", () => {
     await flush();
     const pending = screen.getByTestId("share-results-status");
     expect(pending.getAttribute("data-status")).toBe("provisional");
-    expect(pending.textContent).toMatch(/Provisional.*Awaiting approval/);
+    expect(pending.textContent).toMatch(/Awaiting Approval/);
     expect(screen.getAllByTestId("share-results-category").length).toBeGreaterThan(0); // visible, as provisional
     cleanup();
 
@@ -369,7 +369,7 @@ describe("RESULTS status after Finish Race (1.2.1 race-wide approval)", () => {
     api.fetchPublicRace.mockResolvedValue(snapshot({ ...finishedRace, resultsApproval: null }));
     mount(`/share/${TOKEN}?tab=results&view=tv`);
     await flush();
-    expect(screen.getByTestId("tv-tag").textContent).toMatch(/Provisional/);
+    expect(screen.getByTestId("tv-tag").textContent).toMatch(/Awaiting Approval/);
 
     setVisibility("hidden");
     await tick(3 * 60_000);
@@ -379,7 +379,7 @@ describe("RESULTS status after Finish Race (1.2.1 race-wide approval)", () => {
     api.fetchPublicRace.mockResolvedValue({ ...snapshot({ ...finishedRace, resultsApproval: { status: "approved", approvedAt: new Date().toISOString() } }), lastSeq: 6 });
     setVisibility("visible"); // back on screen: checked at once
     await flush();
-    expect(screen.getByTestId("tv-tag").textContent).toMatch(/Official results/);
+    expect(screen.getByTestId("tv-tag").textContent).toMatch(/Official Results/);
   });
 
   it("LIVE / RACE tabs of a finished race never check", async () => {
@@ -437,7 +437,7 @@ describe("TV broadcast mode", () => {
     expect(where).toBe(`/share/${TOKEN}?tab=live&view=tv`);
     expect(screen.getByTestId("tv-title").textContent).toBe("Guest Cup");
     expect(screen.getByTestId("tv-status").textContent).toBe("LIVE");
-    expect(screen.getByTestId("tv-tag").textContent).toMatch(/Provisional/);
+    expect(screen.getByTestId("tv-tag").textContent).toMatch(/LIVE — Unofficial/);
     expect(screen.getByTestId("tv-clock").textContent).toBe("0:42:07");
     await tick(3_000);
     expect(screen.getByTestId("tv-clock").textContent).toBe("0:42:10");
@@ -495,13 +495,13 @@ describe("TV broadcast mode", () => {
     api.fetchPublicRace.mockResolvedValue(snapshot(finishedRace));
     mount(`/share/${TOKEN}?tab=results&view=tv`);
     await flush();
-    expect(screen.getByTestId("tv-tag").textContent).toMatch(/Provisional/);
+    expect(screen.getByTestId("tv-tag").textContent).toMatch(/Awaiting Approval/);
     cleanup();
 
     api.fetchPublicRace.mockResolvedValue(snapshot({ ...finishedRace, resultsApproval: { status: "approved", approvedAt: new Date().toISOString() } }));
     mount(`/share/${TOKEN}?tab=results&view=tv`);
     await flush();
-    expect(screen.getByTestId("tv-tag").textContent).toMatch(/Official results/);
+    expect(screen.getByTestId("tv-tag").textContent).toMatch(/Official Results/);
     expect(screen.getByTestId("tv-podium").textContent).toMatch(/R12.*R11|R11.*R12/);
     // Only finishers: the DNF and the not-crossed rider are not listed
     expect(screen.getAllByTestId("tv-result-row").map((r) => r.textContent)).toEqual([expect.stringMatching(/^112/), expect.stringMatching(/^211/)]);
