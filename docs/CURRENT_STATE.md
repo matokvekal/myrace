@@ -3,6 +3,16 @@
 **Updated:** 2026-12-12 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## 1.2.1-rc.41 (2026-12-15): COMMISSAIRE branding, prepared on main, NOT built or published
+New logo system from `docs/brand/commissaire-logo-package` (README there is the source of truth); runtime files in `public/brand/`, tokens in
+`src/app/styles/brand.css` (`--cm-*`, brand only: no status or theme colour changed). `components/brand/BrandLogo.tsx` swaps colour / reversed with the
+theme (dark, night = reversed; TV follows its outdoor theme). Replaced: landing hero + top bar, sign-in, TV header, default bumper mark, print pages
+(report tables, Race QR), favicon.ico / svg / 32 px / apple-touch, PWA icons (same file names, manifest id / scope / start_url / name kept, theme_color
+#29ABE2). Service worker CACHE_VERSION v7 (precaches favicon + brand files); old cube favicon.ico backups deleted. Tested: typecheck, 23 related unit files, one
+screenshot check of the landing page (light, dark). **Not checked:** sign-in screen, TV header, installed PWA, print preview. Left unchanged on purpose: the Modern TV
+logo picker (shields / cubes, approved design), `public/logo.png` (sponsor demo data), dead `HeaderLogo`. Unsure: arch hero on the landing page replaces the cube
+illustration; the "Race Control" caption stays as text beside the lockup. Release rc.41 needs web build, pack, publish (no migration, no API change).
+
 ## 1.2.1-rc.40 (2026-12-15): TASK-031 Phase A pilot readiness, merged into main
 Children's privacy (server masking in `projectPublicState`, `shared/race/publicNames.ts`; category + rider settings; hidden rider shows `#bib`),
 Official-results labels (public Results + TV), Print Race QR and Race Readiness (SCHEDULE → Manage), sync badge says "Needs review" instead of
