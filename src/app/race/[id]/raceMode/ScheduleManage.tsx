@@ -5,7 +5,7 @@
  */
 import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ClipboardList, FileText, Settings2, Trophy, Tv, UserRound, Users } from "lucide-react";
+import { ClipboardList, FileText, QrCode, Settings2, Trophy, Tv, UserRound, Users } from "lucide-react";
 import type { CategoryProps } from "@/types/types";
 import { useDataStore } from "@/stores/appStore";
 import useUIStore from "@/stores/uiStore";
@@ -21,6 +21,7 @@ import { useRaceModeNav } from "../../components/raceSidebar/useRaceModeNav";
 import { buildSchedule, DEFAULT_WAVE_GAP_MINUTES } from "../schedule/Schedule";
 import CheckInChanges from "./CheckInChanges";
 import { useTvEnabled } from "../../../live/tvConnect";
+import { printRaceQr } from "../../../live/printRaceQr";
 import styles from "./scheduleManage.module.css";
 
 const ConnectTv = lazy(() => import("../../../live/ConnectTv"));
@@ -32,6 +33,7 @@ const ScheduleManage: React.FC<{ raceUuid: string; categories: CategoryProps[] }
   const [open, setOpen] = useState(false);
   const [report, setReport] = useState(false);
   const [tv, setTv] = useState(false);
+  const [qrError, setQrError] = useState("");
   const tvEnabled = useTvEnabled();
   const { go } = useRaceModeNav();
   // The race menu's own list decides what exists for this user (Team, Results, Report).
@@ -72,6 +74,19 @@ const ScheduleManage: React.FC<{ raceUuid: string; categories: CategoryProps[] }
       ? [{ key: "organizer", label: t("scheduleManage.organizer", "Organizer report"), icon: <ClipboardList aria-hidden="true" />, run: () => setReport(true) }]
       : []),
     ...mode("report", <FileText aria-hidden="true" />),
+    ...(isLiveRace(raceUuid) && !isJudgeOnly(raceUuid) && race
+      ? [{
+          key: "qr",
+          label: t("scheduleManage.printQr", "Print Race QR"),
+          icon: <QrCode aria-hidden="true" />,
+          run: () => {
+            setQrError("");
+            printRaceQr(raceUuid, race.name, race.date).catch((e: Error) =>
+              setQrError(e.message === "not_published" ? t("scheduleManage.qrNotPublished", "Publish the race first to print its QR.") : t("scheduleManage.qrFailed", "Could not create the QR. Check the connection.")),
+            );
+          },
+        }]
+      : []),
     ...(tvEnabled && mayShowOnTv
       ? [{ key: "tv", label: t("tvConnect.title", "Connect to TV"), icon: <Tv aria-hidden="true" />, run: () => setTv(true) }]
       : []),
@@ -95,6 +110,11 @@ const ScheduleManage: React.FC<{ raceUuid: string; categories: CategoryProps[] }
             ))}
           </div>
         </>
+      )}
+      {qrError && (
+        <div role="alert" className={styles.item} onClick={() => setQrError("")} data-testid="schedule-manage-qr-error">
+          {qrError}
+        </div>
       )}
       {tv && race && (
         <Suspense fallback={null}>
