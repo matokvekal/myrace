@@ -2,6 +2,7 @@
  * Small presentation pieces of the Modern layout. Names and category labels are isolated (<bdi>) so Hebrew keeps its own
  * direction inside the left-to-right layout without jumping to the far edge of its column.
  */
+import { publicDisplayName } from "../../../../shared/race/publicNames";
 import React from "react";
 import type { SharedCategory } from "../../../../shared/race/state";
 import { lapsDownText } from "../../../../shared/race/classification/labels";
@@ -38,7 +39,7 @@ export function CategoryPill({ category }: { category: SharedCategory }) {
  */
 export function RiderName({ rider, stacked, team, width, base }: { rider: PublicRider; stacked: boolean; team: boolean; width: number; base: number }) {
   const first = [rider.firstName, rider.middleName].filter(Boolean).join(" ");
-  const last = rider.lastName ?? "";
+  const last = rider.lastName || (first ? "" : publicDisplayName(rider));
   const club = team ? rider.team?.trim() : null;
   const size = (n: number, wrap: boolean): React.CSSProperties => ({ fontSize: u(n), whiteSpace: wrap ? "normal" : "nowrap" });
   if (stacked) {

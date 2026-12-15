@@ -62,3 +62,11 @@ describe("who may change the settings", () => {
     expect(authorizeAction(judge, editRider({ hideNamePublicly: true }), state).ok).toBe(false);
   });
 });
+
+describe("hidden rider display", () => {
+  it("shows the bib only; named riders show their name", async () => {
+    const { publicDisplayName } = await import("../../src/shared/race/publicNames");
+    expect(publicDisplayName({ firstName: "", middleName: null, lastName: "", bibNumber: 7 })).toBe("#7");
+    expect(publicDisplayName({ firstName: "D.", lastName: "Cohen", bibNumber: 7 })).toBe("D. Cohen");
+  });
+});

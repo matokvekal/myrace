@@ -24,6 +24,7 @@ import { riderElapsedMs } from "@/utils/timeUtils";
 import { STATUS_LABEL } from "@/utils/statusLabels";
 import { removalLabel } from "../../../shared/race/classification/labels";
 import type { SharedCategory } from "../../../shared/race/state";
+import { publicDisplayName } from "../../../shared/race/publicNames";
 import type { PublicRider } from "../usePublicRaceFeed";
 import { categoryKey, isFinishedRider, isOutRider } from "../waves/activeWaves";
 
@@ -166,7 +167,7 @@ export function formatGap(gap: LiveGap): string {
 }
 
 /** Display name: first (middle) LAST. */
-export const riderName = (r: PublicRider) => [r.firstName, r.middleName, r.lastName].filter(Boolean).join(" ");
+export const riderName = (r: PublicRider) => publicDisplayName(r);
 
 /** "3/5", "3" when the category laps are unknown. */
 export const lapsText = (e: Pick<LiveEntry, "laps" | "totalLaps">) => (e.totalLaps ? `${e.laps}/${e.totalLaps}` : String(e.laps));

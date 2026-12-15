@@ -19,6 +19,7 @@ import { headerStatus, type BroadcastCommon } from "./BroadcastLeaderboard";
 import { useFitRows, usePager } from "./useBroadcast";
 import { AdSlot } from "../advertising/AdSlot";
 import { plateStyle } from "../bibPlate";
+import { publicDisplayName } from "../../../shared/race/publicNames";
 import { finishedResultsTag } from "../results/resultsTag";
 import styles from "./broadcast.module.css";
 
@@ -109,7 +110,7 @@ export function BroadcastResults(
                     <span className={styles.bibCell}><span className={`${styles.bib} ${styles.bibPlate}`} style={plateStyle(current.category.color)} data-testid="tv-bib-plate">{r.bibNumber ?? "—"}</span></span>
                     <span className={styles.name} dir="auto">
                       <span className={styles.first}>{[r.firstName, r.middleName].filter(Boolean).join(" ")} </span>
-                      <span className={styles.last}>{r.lastName}</span>
+                      <span className={styles.last}>{r.lastName || (r.firstName ? "" : publicDisplayName(r))}</span>
                     </span>
                     <span className={`${styles.num} ${styles.laps}`}>{r.lapsCounter ?? 0}{current.category.laps ? `/${current.category.laps}` : ""}</span>
                     <span className={`${styles.num} ${styles.time}`}>{r.removedRule && !isOutRider(r) ? "—" : r.elapsedTimeFromStart || "—"}</span>
