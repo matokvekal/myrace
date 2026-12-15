@@ -425,6 +425,3 @@ button.resultRow {
 :global(html[data-design="modern"][data-theme="dark"]) .approved { color: #6ee08a; }
 :global(html[data-design="modern"][data-design="modern"]) .header.header { background: var(--m-blue); color: #ffffff; border-bottom: 4px solid #f4cb45; }
 :global(html[data-design="modern"][data-design="modern"]) .tabs > .tabOn { background: var(--m-blue); color: #ffffff; }
-
-/* TV Connect: the one header button with a label. */
-.watchTv { width: auto; border-radius: 999px; padding: 0 10px; gap: 6px; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
