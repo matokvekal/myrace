@@ -37,3 +37,9 @@ export function publicRiderName<T extends NamedRider>(rider: T, category?: Priva
   }
   return rider;
 }
+
+/** A name-less (hidden) rider is shown by bib only: "#7". Otherwise the usual joined name. */
+export function publicDisplayName(r: NamedRider & { bibNumber?: number | null }): string {
+  const name = [r.firstName, r.middleName, r.lastName].filter(Boolean).join(" ");
+  return name || (r.bibNumber ? `#${r.bibNumber}` : "");
+}

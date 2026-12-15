@@ -20,6 +20,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { BadgeCheck, Calendar, Cast, ChevronDown, Clock, MapPin, Radio, RefreshCw, Share2, Trophy, Tv } from "lucide-react";
 import type { SharedCategory } from "../../shared/race/state";
 import type { CategoryApprovalView, ResultsApprovalView } from "../../shared/race/approval";
+import { publicDisplayName } from "../../shared/race/publicNames";
 import { ResultsStatusBadge } from "./results/ResultsStatusBadge";
 import type { RiderProps } from "@/types/types";
 import RiderLapTable from "../race/[id]/results/RiderLapTable";
@@ -69,7 +70,7 @@ const TABS: { key: ShareTab; label: string }[] = [
 const OUT = ["DNF", "DSQ", "DNS"];
 const isOut = (r: Rider) => OUT.includes(String(r.status));
 const catKey = (name?: string | null, sub?: string | null) => `${name ?? ""}::${sub ?? ""}`;
-const fullName = (r: Rider) => [r.firstName, r.middleName, r.lastName].filter(Boolean).join(" ");
+const fullName = (r: Rider) => publicDisplayName(r);
 const catLabel = (c: Pick<SharedCategory, "name" | "subCategory">) => (c.subCategory ? `${c.name} ${c.subCategory}` : c.name);
 const started = (c: SharedCategory) => c.status === "running" || c.startedAt != null;
 
