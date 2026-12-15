@@ -55,7 +55,7 @@ export function MicPermissionModal({ onGranted, onClose }: MicPermissionModalPro
           <>
             <h2 data-lv="title" className={styles.title}>Enable voice input</h2>
             <p data-lv="muted" className={styles.body}>
-              Call out bib numbers and Commissire records laps hands-free. We'll ask your
+              Call out bib numbers and Commissaire records laps hands-free. We'll ask your
               browser for microphone access — audio is processed on your device only.
             </p>
             <div className={styles.actions}>

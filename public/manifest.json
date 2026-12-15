@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Commissire - Bike Race",
-  "short_name": "Commissire",
+  "name": "Commissaire - Bike Race",
+  "short_name": "Commissaire",
   "description": "Simple bike race management",
   "start_url": "/main",
   "scope": "/",
