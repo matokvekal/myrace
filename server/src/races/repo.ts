@@ -17,13 +17,13 @@ export const RACE_COLUMNS = [
 
 export const CATEGORY_COLUMNS = [
   "uuid", "raceUuid", "name", "subCategory", "laps", "startTime", "isConnected", "color", "heat", "status",
-  "linkedFinish", "linkGroup", "ignored", "rule80", "ruleLapped", "bibColor", "bibTextColor", "startedAt", "finishedAt", "importOrder",
+  "linkedFinish", "linkGroup", "ignored", "rule80", "ruleLapped", "childrenCategory", "showFullNamePublicly", "bibColor", "bibTextColor", "startedAt", "finishedAt", "importOrder",
 ] as const;
 
 export const RIDER_COLUMNS = [
   "uuid", "raceUuid", "bibNumber", "category", "subCategory", "checked", "firstName", "middleName", "lastName",
   "flag", "team", "standing", "heat", "status", "comment", "image", "chipNumber", "points", "uciPoints",
-  "federation", "uciNumber", "bibColor", "bibTextColor", "viewOrder", "raceStatus", "timeStartRace", "timeArrive", "lapsCounter", "lapsDetails",
+  "federation", "uciNumber", "bibColor", "bibTextColor", "hideNamePublicly", "viewOrder", "raceStatus", "timeStartRace", "timeArrive", "lapsCounter", "lapsDetails",
   "totalLaps", "elapsedLastLap", "elapsedTimeFromStart", "distance", "position_start", "position_category",
   "position_race", "color", "createdAt", "updatedAt",
   "removedRule", "removedAt", "removedLaps", "removedSeq", "removedPolicy",

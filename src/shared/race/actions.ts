@@ -83,7 +83,7 @@ export type RiderNameField = (typeof RIDER_NAME_FIELDS)[number];
 export type StatusCorrectionValue = "standing" | "running" | "DNF" | "DSQ" | "DNS";
 
 /** Category fields a `CategoryEdited` may change. */
-export type CategoryEditableField = "name" | "laps" | "heat" | "startTime" | "color" | "linkGroup" | "linkedFinish" | "isConnected" | "ignored" | "bibColor" | "bibTextColor" | "rule80" | "ruleLapped";
+export type CategoryEditableField = "name" | "laps" | "heat" | "startTime" | "color" | "linkGroup" | "linkedFinish" | "isConnected" | "ignored" | "bibColor" | "bibTextColor" | "rule80" | "ruleLapped" | "childrenCategory" | "showFullNamePublicly";
 /** Fields of a category a Start commissaire may change (start times, wave assignment). */
 export const START_EDITABLE_CATEGORY_FIELDS = ["startTime", "heat"] as const satisfies readonly CategoryEditableField[];
 

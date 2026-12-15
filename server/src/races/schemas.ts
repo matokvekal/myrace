@@ -87,6 +87,8 @@ const payloads = {
         ignored: z.boolean(),
         rule80: z.boolean(),
         ruleLapped: z.boolean(),
+        childrenCategory: z.boolean(),
+        showFullNamePublicly: z.boolean(),
         bibColor: hexColor.nullable(),
         bibTextColor: hexColor.nullable(),
       })
@@ -94,7 +96,7 @@ const payloads = {
   }),
   CategoryDeleted: z.strictObject({ categoryUuid: uuid }),
   RiderAdded: z.strictObject({ rider: newRider }),
-  RiderEdited: z.strictObject({ riderUuid: uuid, changes: z.strictObject(riderIdentityChanges.shape) }),
+  RiderEdited: z.strictObject({ riderUuid: uuid, changes: z.strictObject({ ...riderIdentityChanges.shape, hideNamePublicly: z.boolean().optional() }) }),
   RiderDeleted: z.strictObject({ riderUuid: uuid }),
   RidersImported: z.strictObject({
     riders: z.array(newRider).max(5000),

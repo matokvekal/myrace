@@ -554,7 +554,9 @@ export function applyAction(state: RaceState, action: RaceAction, atMs: number):
         changes[k] = v;
       }
       // 0.3: once the rider's wave has had its GO (category startedAt), normal edits are refused.
-      if (riderStarted(state, r)) return notApplied("locked");
+      // Hiding a name from the public is allowed at any time; every other edit still locks at GO.
+      const hideOnly = Object.keys(changes).every((k) => k === "hideNamePublicly");
+      if (!hideOnly && riderStarted(state, r)) return notApplied("locked");
       if ("bibNumber" in changes && bibTaken(state, changes.bibNumber as number | null, r.uuid)) return notApplied("invalid");
       const moving = "category" in changes || "subCategory" in changes;
       if (moving && r.lapsCounter > 0) return notApplied("locked");

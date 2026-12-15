@@ -7,7 +7,8 @@ import useRiderStore from "@/stores/ridersStore";
 import { useRaceFinalized } from "@/utils/raceLock";
 import useCategoryStore from "@/stores/categoryStore";
 import { LOCKED_AFTER_GO_TEXT, riderLockedAfterGo } from "@/utils/riderLock";
-import { canOnScreen } from "@/services/live/liveBridge";
+import { canOnScreen, isLiveRace } from "@/services/live/liveBridge";
+import { canForRace } from "@/services/cloud/permissions";
 import { recordRaceEvent } from "@/services/cloud/raceEvents";
 import { logRiderCardEdit } from "@/stores/checkInChangesStore";
 import styles from "./riderDetailModal.module.css";
@@ -276,6 +277,17 @@ export default function RiderDetailModal({ rider, onClose, wave, startInEdit = f
         {/* Data grid */}
         <div className={styles.grid}>
 
+          {isLiveRace(rider.raceUuid) && canForRace(rider.raceUuid, "EDIT_RACE") && !finalized && (
+            <label className={styles.nameEdit} data-testid="hide-name-publicly-row">
+              <input
+                type="checkbox"
+                data-testid="hide-name-publicly"
+                checked={!!rider.hideNamePublicly}
+                onChange={(e) => void updateRider({ ...rider, hideNamePublicly: e.target.checked })}
+              />{" "}
+              Hide name publicly (bib only)
+            </label>
+          )}
           <Field label="Bib" editMode={editMode}
             view={<strong>{rider.bibNumber}</strong>}
             edit={<input className={styles.input} value={form.bibNumber} onChange={e => set("bibNumber", e.target.value)} type="number" />}

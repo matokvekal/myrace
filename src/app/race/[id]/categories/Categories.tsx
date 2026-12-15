@@ -1,4 +1,6 @@
 import React, { useMemo, useState, useEffect } from "react";
+import { ChildrenPrivacyField } from "./ChildrenPrivacyField";
+import { isLiveRace } from "@/services/live/liveBridge";
 import { UciRulesField, type UciRuleId } from "./UciRulesField";
 import { UciRuleHelpModal } from "./UciRuleHelpModal";
 import styles from "./categories.module.css";
@@ -680,6 +682,13 @@ const Categories: React.FC<CategoriesProps> = ({ raceUuid }) => {
                           />
                           <BibBadge rider={{ bibNumber: 123, bibColor: null, bibTextColor: null, raceUuid, category: "", subCategory: null }} category={{ bibColor: normalizeColor(editForm.bibColor), bibTextColor: normalizeColor(editForm.bibTextColor) }} />
                         </div>
+                        {isLiveRace(raceUuid) && (
+                          <ChildrenPrivacyField
+                            childrenCategory={!!editForm.childrenCategory}
+                            showFullNamePublicly={!!editForm.showFullNamePublicly}
+                            onChange={(patch) => setEditForm({ ...editForm, ...patch })}
+                          />
+                        )}
                         <UciRulesField
                           rule80={!!editForm.rule80}
                           ruleLapped={!!editForm.ruleLapped}

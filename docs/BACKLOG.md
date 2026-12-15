@@ -768,7 +768,7 @@ architecture doc update. Nothing in the app calls the new endpoints yet.
 Implementation touches: `server/sql/021-…sql`, `server/src/members/routes.ts`, a new `server/src/members/judges.ts`,
 `races/routes.ts` (snapshot stamp), client `live/TeamTable.tsx`, new `live/AddJudges.tsx`, `live/JudgeHistory.tsx`, `liveClient.ts` team API.
 
-## TASK-030: Phase A — Pilot Readiness (given 2026-12-15) — IN_PROGRESS, priority HIGH
+## TASK-031: Phase A — Pilot Readiness (given 2026-12-15) — IN_PROGRESS, priority HIGH
 Rules: minimum change, reuse existing code/APIs/permissions, additive DB only (ask before significant DB/architecture change), targeted tests only, one commit per sub-task, no merge/publish/deploy without approval, no sub-agents. Out of scope: TASK-027, org management, analytics, new race rules, TV Connect redesign.
 1. Children's privacy — category settings `Children's Category` (off) and `Show Full Name Publicly` (off for children's). Judges see full names; public results/TV/API/history/exports show `D. Cohen`; per-rider "hide name publicly" (bib only); never expose DOB/email/phone; original data preserved; old races work unchanged. Server-side tests required.
 2. Official results — public results + TV show: LIVE — Unofficial / Awaiting Approval / Official Results / Provisional Results (after modification of an approved result). Reuse approval + APPROVE permission; no new states/logic; DSQ/DNF/DNS unchanged.
@@ -776,4 +776,4 @@ Rules: minimum change, reuse existing code/APIs/permissions, additive DB only (a
 4. Connection/sync indicators — connected, offline, pending count, synchronizing, errors (never "synced" if rejected); last successful update time on public results/TV; keep last results offline; keep TV Connect zero-traffic rule; sync engine untouched.
 5. Race Readiness — compact check from SCHEDULE: riders, categories, waves, settings, judges, sync, public results; warnings only, never blocking.
 6. Small fixes — "Commissire" typo; verify footer version; verify offline CSV export.
-Status (2026-12-15): 6 typo DONE; 3 Print Race QR DONE; 2 Official results labels DONE; 6 footer version + offline CSV (shareTable, client-side) verified; 1, 4, 5 PENDING.
+Status (2026-12-15): 6, 3, 2 DONE; 1 children privacy DONE (migration 022, server masking in projectPublicState via shared/race/publicNames.ts; DB tests NOT RUN); 4, 5 PENDING.

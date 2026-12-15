@@ -203,6 +203,10 @@ export interface CategoryProps {
   rule80?: boolean;
   /** UCI lapped-rider rule enabled for this category (default off). */
   ruleLapped?: boolean;
+  /** Children's privacy: public pages show "D. Cohen" (server-enforced). */
+  childrenCategory?: boolean;
+  /** Organizer confirmed publication consent: full names may be public in a children's category. */
+  showFullNamePublicly?: boolean;
   /** Default bib background / text colour for this category's riders ("#RRGGBB"). */
   bibColor?: string | null;
   bibTextColor?: string | null;
@@ -223,6 +227,8 @@ export interface CategoryTemplate {
 }
 
 export interface RiderProps {
+  /** Shared races: organizer hides this rider's name on public pages (bib only). Server-enforced. */
+  hideNamePublicly?: boolean;
   /** Shared races only: the rider's id on the server (same on every Device). */
   uuid?: string;
   bibNumber: number;

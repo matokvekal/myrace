@@ -963,7 +963,7 @@ function toLocalCategory(s: SharedCategory, local: string, existing?: CategoryPr
     lapsCounter: 0, riders: null, isConnected: false, ...(existing ?? {}),
     uuid: s.uuid, raceUuid: local, name: s.name, subCategory: s.subCategory, laps: s.laps, startTime: s.startTime, color: s.color,
     heat: s.heat, status: s.status ?? "upcoming", linkedFinish: s.linkedFinish ?? undefined, linkGroup: s.linkGroup ?? undefined,
-    ignored: s.ignored ?? false, rule80: s.rule80 ?? false, ruleLapped: s.ruleLapped ?? false, bibColor: s.bibColor ?? null, bibTextColor: s.bibTextColor ?? null,
+    ignored: s.ignored ?? false, rule80: s.rule80 ?? false, ruleLapped: s.ruleLapped ?? false, childrenCategory: s.childrenCategory ?? false, showFullNamePublicly: s.showFullNamePublicly ?? false, bibColor: s.bibColor ?? null, bibTextColor: s.bibTextColor ?? null,
     finishedAt: s.finishedAt ?? undefined, startedAt: s.startedAt ?? undefined, importOrder: s.importOrder ?? undefined, id: existing?.id ?? newLocalId(),
   } as CategoryProps;
 }
@@ -1061,6 +1061,8 @@ function categoryDrafts(local: string, kind: "upsert" | "delete", before: Catego
       if (!!prev.ignored !== !!next.ignored) changes.ignored = !!next.ignored;
       if (!!prev.rule80 !== !!next.rule80) changes.rule80 = !!next.rule80;
       if (!!prev.ruleLapped !== !!next.ruleLapped) changes.ruleLapped = !!next.ruleLapped;
+      if (!!prev.childrenCategory !== !!next.childrenCategory) changes.childrenCategory = !!next.childrenCategory;
+      if (!!prev.showFullNamePublicly !== !!next.showFullNamePublicly) changes.showFullNamePublicly = !!next.showFullNamePublicly;
       if (Object.keys(changes).length) actions.push(draft(local, "CategoryEdited", { categoryUuid: prev.uuid, changes }));
     }
   }

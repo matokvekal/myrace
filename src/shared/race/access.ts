@@ -14,6 +14,7 @@
  * The Server enforces all of this on every request, Action and broadcast; the
  * app uses the same functions only to hide controls. Pure TypeScript.
  */
+import { publicRiderName } from "./publicNames";
 import type { RaceAction } from "./actions";
 import { MEMBER_ROLES, type MemberRole } from "./roles";
 import {
@@ -473,9 +474,11 @@ export function authorizeAction(access: EffectiveAccess, action: RaceAction, sta
       // its number when its wave is started) — never move a category or change start times.
       const cat = state.categories[action.payload.categoryUuid];
       const freezesWave = fields.length === 1 && fields[0] === "heat" && !!cat && !(Number(cat.heat) > 0) && cat.status === "upcoming" && cat.startedAt == null;
+      // Children's privacy settings are owner/admin configuration (schedule.update), like start times.
+      const privacy = fields.some((f) => f === "childrenCategory" || f === "showFullNamePublicly");
       const res = onCategory(
         action.payload.categoryUuid,
-        freezesWave ? [["schedule", "update"], ["categories", "update"], ["start", "update"]] : scheduleOnly ? [["schedule", "update"], ["categories", "update"]] : [["categories", "update"]],
+        privacy ? [["schedule", "update"]] : freezesWave ? [["schedule", "update"], ["categories", "update"], ["start", "update"]] : scheduleOnly ? [["schedule", "update"], ["categories", "update"]] : [["categories", "update"]],
       );
       if (!res.ok) return res;
       const newHeat = action.payload.changes.heat;
@@ -487,7 +490,8 @@ export function authorizeAction(access: EffectiveAccess, action: RaceAction, sta
       if (!anyOf(access, [["riders", "create"]])) return forbidden;
       return newRidersInScope([action.payload.rider]) ? OK : outOfScope;
     case "RiderEdited": {
-      const res = onRider(action.payload.riderUuid, [["riders", "update"]]);
+      const hideOnly = Object.keys(action.payload.changes).length > 0 && Object.keys(action.payload.changes).every((f) => f === "hideNamePublicly");
+      const res = onRider(action.payload.riderUuid, hideOnly ? [["schedule", "update"]] : [["riders", "update"]]);
       if (!res.ok) return res;
       const r = rider(action.payload.riderUuid)!;
       const moved = { ...r, ...action.payload.changes };
@@ -557,12 +561,19 @@ export function projectPublicState(state: RaceState): {
   riders: Partial<SharedRider>[];
 } {
   const categories = Object.values(state.categories).filter((c) => !c.ignored);
-  const visible = new Set(categories.map((c) => `${c.name}::${c.subCategory ?? ""}`));
+  const byKey = new Map(categories.map((c) => [`${c.name}::${c.subCategory ?? ""}`, c]));
+  const visible = new Set(byKey.keys());
   return {
     race: pick(state.race, RACE_PUBLIC_FIELDS),
     categories,
     riders: Object.values(state.riders)
       .filter((r) => visible.has(`${r.category}::${r.subCategory ?? ""}`))
-      .map((r) => pick(r, [...RIDER_PUBLIC_FIELDS, ...RIDER_RESULT_FIELDS])),
+      .map((r) => {
+        const p = pick(r, [...RIDER_PUBLIC_FIELDS, ...RIDER_RESULT_FIELDS]);
+        // Children's privacy: names are masked HERE, so every public endpoint (race, changes, studio) is covered.
+        const masked = publicRiderName({ ...p, hideNamePublicly: r.hideNamePublicly }, byKey.get(`${r.category}::${r.subCategory ?? ""}`)) as Partial<SharedRider>;
+        delete masked.hideNamePublicly; // the flag itself is not public
+        return masked;
+      }),
   };
 }

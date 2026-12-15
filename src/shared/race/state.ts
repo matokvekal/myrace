@@ -129,6 +129,10 @@ export interface SharedCategory {
   rule80: boolean;
   /** UCI lapped-rider rule enabled for this category (migration 016; default off). */
   ruleLapped: boolean;
+  /** Children's privacy (migration 022; absent/null = off). Public pages show "D. Cohen" for this category. */
+  childrenCategory?: boolean | null;
+  /** Organizer confirmed publication consent: a children's category may show full names publicly. */
+  showFullNamePublicly?: boolean | null;
   /** Default bib background / text colour of the category's riders ("#RRGGBB"; null = not set). */
   bibColor: string | null;
   bibTextColor: string | null;
@@ -168,6 +172,8 @@ export interface SharedRider {
   /** Per-rider bib colour overrides (null = the category's). */
   bibColor: string | null;
   bibTextColor: string | null;
+  /** Organizer hides this rider's name publicly (bib only). Overrides the category (migration 022). */
+  hideNamePublicly?: boolean | null;
   viewOrder: number;
   // Computed by the rules engine from Actions; never sent by a Device (AD-19).
   raceStatus: RaceProgress;
@@ -214,6 +220,7 @@ export const RIDER_IDENTITY_FIELDS = [
   "uciNumber",
   "bibColor",
   "bibTextColor",
+  "hideNamePublicly",
 ] as const satisfies readonly (keyof SharedRider)[];
 export type RiderIdentityField = (typeof RIDER_IDENTITY_FIELDS)[number];
 
