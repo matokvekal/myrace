@@ -776,4 +776,4 @@ Rules: minimum change, reuse existing code/APIs/permissions, additive DB only (a
 4. Connection/sync indicators — connected, offline, pending count, synchronizing, errors (never "synced" if rejected); last successful update time on public results/TV; keep last results offline; keep TV Connect zero-traffic rule; sync engine untouched.
 5. Race Readiness — compact check from SCHEDULE: riders, categories, waves, settings, judges, sync, public results; warnings only, never blocking.
 6. Small fixes — "Commissire" typo; verify footer version; verify offline CSV export.
-Status (2026-12-15): ALL SIX DONE and committed on feature/tv-connect (not merged, not released). DB tests (migration 022) NOT RUN; no full regression.
+Status (2026-12-15): ALL SIX DONE, released in rc.40. Pending: migration 022 database validation (Linux agent, on a copy of production), real-device visual check of hidden-rider rows.
