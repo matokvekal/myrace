@@ -2,6 +2,7 @@
  * MODERN header and side menu (Side Menu A). The menu offers exactly the app's existing entries; behaviour is
  * useSideMenu and the preferences are MenuPreferences, shared with Classic.
  */
+import BrandLogo from "../../components/brand/BrandLogo";
 import { useTranslation } from "react-i18next";
 import { Bike, Download, FileSpreadsheet, GraduationCap, House, LifeBuoy, LogIn, LogOut, Mail, Menu, Plus, Smartphone, Tv, X } from "lucide-react";
 import Images from "@/constants/Images";
@@ -42,7 +43,7 @@ export default function ModernHeader({ menu, raceCount, onCreateRace }: { menu: 
           <Menu aria-hidden="true" />
         </button>
         <div className={styles.brand}>
-          <span className={styles.word}>Commissaire</span>
+          <BrandLogo kind="wordmark" small height={20} />
           <span className={styles.sub}>{t("main.portalEvents", "Race Portal · {{count}} events", { count: raceCount })}</span>
         </div>
         {/* A trial judge can't create races (the server refuses too). */}

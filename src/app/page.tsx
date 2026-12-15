@@ -6,7 +6,7 @@ import { hasAcceptedCurrentTerms, acceptCurrentTerms } from "./legal/termsAccept
 import "@/styles/arcade.css";
 import styles from "./landing.module.css";
 
-const cubeLogo = `${import.meta.env.BASE_URL}logo.png`;
+const cubeLogo = `${import.meta.env.BASE_URL}brand/arch-color.svg`;
 const liveScreenshot = `${import.meta.env.BASE_URL}images/Capture.PNG`;
 
 const FEATURES = [
@@ -138,7 +138,7 @@ export default function LandingPage() {
           <img
             className={styles.cube}
             src={cubeLogo}
-            alt="Commissaire rider cube — rider number, lap timer and race status"
+            alt="COMMISSAIRE"
           />
           <div className={styles.cubeShadow} />
         </div>

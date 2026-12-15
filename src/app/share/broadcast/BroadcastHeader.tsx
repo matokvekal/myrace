@@ -10,6 +10,7 @@ import { categoryLabel } from "../waves/activeWaves";
 import { RaceClock } from "../waves/raceClock";
 import { AdSlot } from "../advertising/AdSlot";
 import { RESULTS_TAG_TEXT, type ResultsTag } from "../results/resultsTag";
+import BrandLogo from "../../components/brand/BrandLogo";
 import styles from "./broadcast.module.css";
 
 export type BroadcastStatus = "live" | "finished" | "idle" | "stale" | "ended";
@@ -58,8 +59,7 @@ export function BroadcastHeader({
   return (
     <header className={styles.header} data-testid="tv-header">
       <div className={styles.brandBlock}>
-        <img className={styles.brandLogo} src={`${import.meta.env.BASE_URL}logo-backup/logo.png`} alt="" />
-        <span className={styles.brand}>Commissaire</span>
+        <BrandLogo kind="lockup" on="tv" height="3.2em" />
       </div>
       {logo && <img className={styles.logo} src={logo} alt="" onError={() => setLogoFailed(true)} />}
       <div className={styles.titleBlock}>

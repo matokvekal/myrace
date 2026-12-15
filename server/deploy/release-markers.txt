@@ -76,3 +76,5 @@ TV_CONNECT_ENABLED
 tv_code_invalid
 hideNamePublicly
 /api/v1/admin
+platform_admins
+entitlementsChanged

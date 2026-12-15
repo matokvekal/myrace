@@ -1,0 +1,8 @@
+:root {
+  --cm-blue: #29ABE2;      /* rim of the C, arch, 1st place */
+  --cm-yellow: #FFBE3F;    /* 2nd place, start point */
+  --cm-plum: #AC4B89;      /* 3rd place, finish point */
+  --cm-ink: #1D2433;       /* wordmark text, chequers, carpet, the "2" on yellow */
+  --cm-surface-dark: #121826;
+  --cm-white: #FFFFFF;
+}

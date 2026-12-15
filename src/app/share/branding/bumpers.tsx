@@ -1,18 +1,25 @@
+import BrandLogo from "../../components/brand/BrandLogo";
 import React, { useEffect, type ComponentType } from "react";
 import { isSafeMediaUrl } from "../advertising/safety";
 import type { BumperRenderProps, BumperSpec } from "./types";
 import styles from "./branding.module.css";
 
-/** The Commissaire cube logo (public/logo-backup/logo.png) — the default bumper mark. */
-export const COMMISSAIRE_MARK = `${import.meta.env.BASE_URL}logo-backup/logo.png`;
+/** The Commissaire cube logo (public/brand/arch-color.svg) — the default bumper mark. */
+export const COMMISSAIRE_MARK = `${import.meta.env.BASE_URL}brand/arch-color.svg`;
 
 /** Logo + optional line, one light CSS animation; static under prefers-reduced-motion (CSS). */
 function CssBumper({ spec }: BumperRenderProps) {
-  const logo = spec.logoSrc && isSafeMediaUrl(spec.logoSrc, "logo") ? spec.logoSrc : COMMISSAIRE_MARK;
+  const logo = spec.logoSrc && isSafeMediaUrl(spec.logoSrc, "logo") ? spec.logoSrc : null;
   return (
     <div className={styles.bumper} data-role={spec.role} style={{ ["--bumper-ms" as string]: `${spec.durationMs}ms` }}>
-      <img className={styles.mark} src={logo} alt="" />
-      <div className={styles.brand}>Commissaire TV</div>
+      {logo ? (
+        <>
+          <img className={styles.mark} src={logo} alt="" />
+          <div className={styles.brand}>Commissaire TV</div>
+        </>
+      ) : (
+        <BrandLogo kind="lockup" on="tv" height="7em" className={styles.mark} />
+      )}
       {spec.text && <div className={styles.line} dir="auto">{spec.text}</div>}
     </div>
   );

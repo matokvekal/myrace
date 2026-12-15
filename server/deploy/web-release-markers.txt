@@ -118,3 +118,4 @@ watch-on-tv
 tv-no-race
 tv-connect-submit
 Print Race QR
+/admin/dashboard

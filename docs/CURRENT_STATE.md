@@ -3,6 +3,22 @@
 **Updated:** 2026-12-12 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## 1.2.1-rc.42 (2026-12-15): Platform Admin (API + web, migration 023)
+Dashboard, Customers (usage, entitlements, limits), Users, Races, Audit log; English + Hebrew. See `docs/admin-management.md` (bootstrap command,
+deployment prerequisites). **Deployment prerequisite:** migration 023 on a COPY of production, and `server/test/db/admin.test.ts` green in an isolated
+`*_test` database. Neither was run here (no Docker). Tested here: typecheck, admin client + catalog unit tests. Not enforced: limits, retention, suspension.
+
+## 1.2.1-rc.41 (2026-12-15): COMMISSAIRE branding. WEB-ONLY release: no API change, no database migration
+Also replaced the typed wordmark in My Races (Classic + Modern header, drawer), the public race page header and the default TV bumper (lockup). Checked: print pages, service worker v6 → v7, landing, My Races header, TV header (classic, via guest-share mock). To verify manually in production: sign-in screen, installed PWA icon, TV Connect screens, dark themes of the new headers.
+New logo system from `docs/brand/commissaire-logo-package` (README there is the source of truth); runtime files in `public/brand/`, tokens in
+`src/app/styles/brand.css` (`--cm-*`, brand only: no status or theme colour changed). `components/brand/BrandLogo.tsx` swaps colour / reversed with the
+theme (dark, night = reversed; TV follows its outdoor theme). Replaced: landing hero + top bar, sign-in, TV header, default bumper mark, print pages
+(report tables, Race QR), favicon.ico / svg / 32 px / apple-touch, PWA icons (same file names, manifest id / scope / start_url / name kept, theme_color
+#29ABE2). Service worker CACHE_VERSION v7 (precaches favicon + brand files); old cube favicon.ico backups deleted. Tested: typecheck, 23 related unit files, one
+screenshot check of the landing page (light, dark). **Not checked:** sign-in screen, TV header, installed PWA, print preview. Left unchanged on purpose: the Modern TV
+logo picker (shields / cubes, approved design), `public/logo.png` (sponsor demo data), dead `HeaderLogo`. Unsure: arch hero on the landing page replaces the cube
+illustration; the "Race Control" caption stays as text beside the lockup. Release rc.41 needs web build, pack, publish (no migration, no API change).
+
 ## 1.2.1-rc.40 (2026-12-15): TASK-031 Phase A pilot readiness, merged into main
 Children's privacy (server masking in `projectPublicState`, `shared/race/publicNames.ts`; category + rider settings; hidden rider shows `#bib`),
 Official-results labels (public Results + TV), Print Race QR and Race Readiness (SCHEDULE → Manage), sync badge says "Needs review" instead of

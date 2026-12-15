@@ -5,6 +5,7 @@ import { auth, LiveApiError, type CodeSent } from "@/services/live/liveClient";
 import styles from "./live.module.css";
 import own from "./SignInForm.module.css";
 import { afterAuthTarget } from "./authRedirect";
+import BrandLogo from "../components/brand/BrandLogo";
 import GoogleSignInButton, { googleClientId } from "./GoogleSignInButton";
 
 /**
@@ -210,13 +211,9 @@ export default function SignInForm({ next, reason = null, initialMode = "signin"
       <div className={styles.inner}>
         <button className={styles.link} onClick={() => navigate("/main")}>← {t("live.back", "Back")}</button>
         <div className={`${styles.card} ${own.card}`}>
-          <img
-            src={`${import.meta.env.BASE_URL}logo.png`}
-            alt="Commissaire"
-            width={120}
-            height={80}
-            style={{ display: "block", margin: "0 auto 4px", width: 120, height: "auto", borderRadius: 12 }}
-          />
+          <div style={{ display: "flex", justifyContent: "center", margin: "0 auto 8px" }}>
+            <BrandLogo kind="wordmark" height={44} />
+          </div>
           {mode !== "forgot" ? (
             <>
               <h1 className={styles.title}>{mode === "signin" ? t("live.welcomeBack", "Sign in") : t("live.createTitle", "Create your account")}</h1>
