@@ -1,46 +1,55 @@
-/** Platform administration, slice 1: Customers + entitlement editor. The server decides who may open it. */
+/** Entitlement editor for one customer (the only admin write). Values are validated again by the server. */
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import Button from "@/components/ui/Button";
 import { api } from "@/services/live/liveClient";
 import type { EntitlementDef, EntitlementValue } from "../../shared/entitlements";
+import { errText } from "./adminUi";
+import styles from "../studio/studio.module.css";
 
 export interface Ent { catalog: EntitlementDef[]; values: Record<string, EntitlementValue>; effective: Record<string, EntitlementValue> }
 
-const msg = (e: unknown) => (e instanceof Error ? e.message : "Failed");
-
 export function Editor({ customer, onClose }: { customer: { id: string; name: string }; onClose: () => void }) {
+  const { t } = useTranslation();
   const [ent, setEnt] = useState<Ent | null>(null);
   const [draft, setDraft] = useState<Record<string, EntitlementValue>>({});
   const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
-    api<Ent>("GET", `/admin/customers/${customer.id}/entitlements`).then((e) => { setEnt(e); setDraft(e.values); }).catch((e) => setStatus(msg(e)));
+    api<Ent>("GET", `/admin/customers/${customer.id}/entitlements`).then((e) => { setEnt(e); setDraft(e.values); }).catch((e) => setStatus(errText(e)));
   }, [customer.id]);
-  if (!ent) return <p role="status">{status || "Loading…"}</p>;
+  if (!ent) return <p className={styles.muted} role="status">{status || t("admin.loading", "Loading…")}</p>;
   const save = async () => {
     const changed = Object.fromEntries(ent.catalog.filter((d) => draft[d.key] !== ent.values[d.key]).map((d) => [d.key, draft[d.key] ?? null]));
-    if (!Object.keys(changed).length) return setStatus("No changes");
+    if (!Object.keys(changed).length) return setStatus(t("admin.noChanges", "No changes"));
+    setBusy(true);
     try {
       const next = await api<Ent>("PUT", `/admin/customers/${customer.id}/entitlements`, { values: changed });
-      setEnt(next); setDraft(next.values); setStatus("Saved");
-    } catch (e) { setStatus(msg(e)); }
+      setEnt(next); setDraft(next.values); setStatus(t("admin.saved", "Saved"));
+    } catch (e) { setStatus(errText(e)); } finally { setBusy(false); }
   };
   return (
-    <section aria-label={`Entitlements for ${customer.name}`}>
-      <h2>{customer.name}</h2>
-      {ent.catalog.map((d) => (
-        <label key={d.key} style={{ display: "block", margin: "8px 0" }}>
-          {d.kind === "boolean" ? (
+    <section aria-label={t("admin.entitlementsFor", "Entitlements for {{name}}", { name: customer.name })}>
+      {ent.catalog.map((d) => {
+        const label = t(`admin.ent.${d.key}`, d.label);
+        return d.kind === "boolean" ? (
+          <label key={d.key} className={styles.check}>
             <input type="checkbox" checked={draft[d.key] === true} onChange={(e) => setDraft({ ...draft, [d.key]: e.target.checked })} />
-          ) : (
-            <input type="number" min={d.min} max={d.max} value={typeof draft[d.key] === "number" ? (draft[d.key] as number) : ""} style={{ width: 110 }}
+            {label}
+          </label>
+        ) : (
+          <label key={d.key} className={styles.field} style={{ maxWidth: 360 }}>
+            {label} <em>({t("admin.notEnforced", "not enforced yet")})</em>
+            <input type="number" min={d.min} max={d.max} value={typeof draft[d.key] === "number" ? (draft[d.key] as number) : ""}
               onChange={(e) => setDraft({ ...draft, [d.key]: e.target.value === "" ? null : Number(e.target.value) })} />
-          )}{" "}
-          {d.label}
-          {ent.effective[d.key] !== draft[d.key] && ent.values[d.key] === draft[d.key] && <em> (off globally)</em>}
-          {!d.enforced && d.kind === "integer" && <em> (not enforced yet)</em>}
-        </label>
-      ))}
-      <button onClick={save}>Save</button> <button onClick={onClose}>Close</button> <span role="status">{status}</span>
+          </label>
+        );
+      })}
+      <div className={styles.row} style={{ marginTop: 10 }}>
+        <Button variant="primary" size="sm" disabled={busy} onClick={save}>{t("admin.save", "Save")}</Button>
+        <Button variant="secondary" size="sm" onClick={onClose}>{t("admin.close", "Close")}</Button>
+        <span role="status" className={styles.muted} dir="auto">{status}</span>
+      </div>
     </section>
   );
 }
-

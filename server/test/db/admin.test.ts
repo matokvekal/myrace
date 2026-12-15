@@ -47,6 +47,7 @@ describe("entitlements", () => {
     const r = await api().get(`/api/v1/admin/customers/${org}/entitlements`).set(auth(admin.token));
     expect(r.status).toBe(200);
     expect(r.body.values["module.camera"]).toBe(false);
+    expect(r.body.values["module.xc"]).toBe(true);
     expect(r.body.values["module.relay"]).toBe(false);
     expect(r.body.values["limit.races"]).toBeNull();
   });
@@ -54,7 +55,7 @@ describe("entitlements", () => {
     for (const bad of [{ nope: true }, { "module.camera": "yes" }, { "limit.races": -3 }, { "limit.races": 2.5 }, { "module.xc": true, "limit.riders": "x" }]) {
       expect((await put(admin, org, bad)).status).toBe(400);
     }
-    expect((await resolveEntitlements(db, org)).values["module.xc"]).toBe(false);
+    expect((await resolveEntitlements(db, org)).values["module.xc"]).toBe(true);
   });
   it("saves, audits, and null resets to the default", async () => {
     expect((await put(admin, org, { "module.camera": true, "limit.races": 5 })).status).toBe(200);
@@ -90,7 +91,7 @@ describe("read-only lists (slice 2)", () => {
     const r = await get(admin, `/customers/${org}`);
     expect(r.status).toBe(200);
     expect(r.body.usage).toMatchObject({ members: 0, races: 0, riders: 0 });
-    expect(r.body.values["module.xc"]).toBe(false);
+    expect(r.body.values["module.xc"]).toBe(true);
   });
   it("races list hides deleted races unless asked", async () => {
     expect((await get(admin, "/races")).body.races.every((x: { deletedAt: unknown }) => x.deletedAt === null)).toBe(true);
@@ -99,5 +100,31 @@ describe("read-only lists (slice 2)", () => {
   it("has no write routes besides entitlements", async () => {
     for (const [m, p] of [["patch", `/customers/${org}`], ["delete", `/customers/${org}`], ["patch", `/users/${other.id}`], ["delete", "/races/x"]] as const)
       expect((await api()[m](`/api/v1/admin${p}`).set(auth(admin.token))).status).toBe(404);
+  });
+});
+
+describe("authorization of every admin route (slice 3)", () => {
+  it("every registered route refuses anonymous (401) and non-admin (404) callers", async () => {
+    const { adminRouter } = await import("../../src/admin/routes");
+    const routes = (adminRouter as unknown as { stack: { route?: { path: string; methods: Record<string, boolean> } }[] }).stack
+      .flatMap((l) => (l.route ? Object.keys(l.route.methods).map((m) => ({ m, path: l.route!.path })) : []))
+      .filter((r) => r.path !== "/me");
+    expect(routes.length).toBeGreaterThanOrEqual(8);
+    for (const { m, path } of routes) {
+      const url = `/api/v1/admin${path.replace(":id", org)}`;
+      expect((await (api() as any)[m](url)).status, `${m} ${url} anonymous`).toBe(401);
+      expect((await (api() as any)[m](url).set(auth(other.token)).send({ values: { "module.camera": true } })).status, `${m} ${url} non-admin`).toBe(404);
+    }
+  });
+  it("dashboard and audit work for admins; storage is marked partial", async () => {
+    const d = await api().get("/api/v1/admin/dashboard").set(auth(admin.token));
+    expect(d.status).toBe(200);
+    expect(d.body.storage.partial).toBe(true);
+    expect(d.body.modules.find((m: { key: string }) => m.key === "module.camera").customers).toBe(0);
+    expect(d.body.modules.find((m: { key: string }) => m.key === "module.xc").customers).toBe(d.body.customers);
+    const a = await api().get("/api/v1/admin/audit?action=entitlementsChanged&pageSize=1").set(auth(admin.token));
+    expect(a.status).toBe(200);
+    expect(a.body.entries.length).toBeLessThanOrEqual(1);
+    expect((await api().get("/api/v1/admin/audit?from=bad").set(auth(admin.token))).status).toBe(400);
   });
 });

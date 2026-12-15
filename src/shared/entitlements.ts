@@ -1,7 +1,7 @@
 /**
  * Customer entitlements: the ONE catalog of what can be switched on or limited per customer
  * (account). No stored value = the default here, so adding a key never changes anyone.
- * New unreleased modules default to OFF. Limits are recorded but NOT enforced yet.
+ * XC defaults ON (existing customers keep it); unreleased Relay and Camera default OFF. Limits are recorded but NOT enforced yet.
  */
 export type EntitlementKind = "boolean" | "integer";
 
@@ -18,7 +18,7 @@ export interface EntitlementDef {
 }
 
 export const ENTITLEMENTS: readonly EntitlementDef[] = [
-  { key: "module.xc", kind: "boolean", label: "XC race module", default: false, enforced: false },
+  { key: "module.xc", kind: "boolean", label: "XC race module", default: true, enforced: false },
   { key: "module.relay", kind: "boolean", label: "Relay race module", default: false, enforced: false },
   { key: "module.camera", kind: "boolean", label: "Camera module", default: false, enforced: false },
   { key: "tvConnect", kind: "boolean", label: "TV Connect", default: true, enforced: false },

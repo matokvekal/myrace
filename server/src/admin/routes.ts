@@ -23,6 +23,59 @@ adminRouter.get("/me", route(async (req, res) => {
   res.json({ platformAdmin: await isPlatformAdmin(db, authed(req).userId) });
 }));
 
+// EVERY route below this line is platform-admin only (404 for anyone else). A new route is protected by default.
+adminRouter.use((req, res, next) => {
+  requirePlatformAdmin(db, req).then((id) => { res.locals.adminId = id; next(); }, next);
+});
+
+adminRouter.get("/dashboard", route(async (_req, res) => {
+  const one = async (sql: string) => (await db.one<{ n: number }>(sql))!.n;
+  const [customers, activeCustomers, users, activeUsers, races, activeRaces, publishedRaces, deletedRaces, accounts] = await Promise.all([
+    one(`SELECT count(*)::int AS n FROM accounts`),
+    one(`SELECT count(*)::int AS n FROM accounts WHERE status = 'active'`),
+    one(`SELECT count(*)::int AS n FROM users`),
+    one(`SELECT count(*)::int AS n FROM users WHERE "isActive"`),
+    one(`SELECT count(*)::int AS n FROM races WHERE "deletedAt" IS NULL`),
+    one(`SELECT count(*)::int AS n FROM races WHERE "deletedAt" IS NULL AND status = 'running'`),
+    one(`SELECT count(*)::int AS n FROM races WHERE "deletedAt" IS NULL AND "publishedAt" IS NOT NULL`),
+    one(`SELECT count(*)::int AS n FROM races WHERE "deletedAt" IS NOT NULL`),
+    one(`SELECT count(*)::int AS n FROM accounts`),
+  ]);
+  const rows = await db.query<{ key: string; on: number; off: number }>(
+    `SELECT key, count(*) FILTER (WHERE value = 'true'::jsonb)::int AS "on", count(*) FILTER (WHERE value = 'false'::jsonb)::int AS off
+     FROM account_entitlements WHERE key LIKE 'module.%' OR key = 'tvConnect' GROUP BY key`);
+  const modules = ENTITLEMENTS.filter((e) => e.kind === "boolean" && (e.key.startsWith("module.") || e.key === "tvConnect")).map((e) => {
+    const r = rows.find((x) => x.key === e.key);
+    return { key: e.key, label: e.label, customers: e.default === true ? accounts - (r?.off ?? 0) : (r?.on ?? 0) };
+  });
+  const storageBytes = (await db.one<{ n: string }>(`SELECT COALESCE(sum("fileBytes"), 0)::text AS n FROM studio_ads`))!.n;
+  // Storage counts Studio ad files only: other storage is not measured yet.
+  res.json({ customers, activeCustomers, users, activeUsers, races, activeRaces, publishedRaces, deletedRaces, modules, storage: { bytes: Number(storageBytes), partial: true, source: "studio_ads" } });
+}));
+
+adminRouter.get("/audit", route(async (req, res) => {
+  const p = Page.extend({
+    action: z.string().max(60).optional(),
+    account: z.string().uuid().optional(),
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  }).parse(req.query);
+  const where = `($1 = '' OR l.action ILIKE '%' || $1 || '%' OR l."entityType" ILIKE '%' || $1 || '%' OR u.email ILIKE '%' || $1 || '%')
+     AND ($2::text IS NULL OR l.action = $2) AND ($3::uuid IS NULL OR l."accountId" = $3)
+     AND ($4::date IS NULL OR l."createdAt" >= $4::date) AND ($5::date IS NULL OR l."createdAt" < $5::date + 1)`;
+  const args = [p.q, p.action ?? null, p.account ?? null, p.from ?? null, p.to ?? null];
+  const from = `FROM audit_logs l LEFT JOIN users u ON u.id = l."actorUserId" LEFT JOIN accounts a ON a.id = l."accountId"`;
+  const total = (await db.one<{ n: number }>(`SELECT count(*)::int AS n ${from} WHERE ${where}`, args))!.n;
+  const entries = await db.query(
+    `SELECT l.id, l."createdAt", l.action, l."entityType", l."entityId", l."accountId", a.name AS "accountName",
+            l."actorUserId", u.email AS "actorEmail", l.data
+     ${from} WHERE ${where} ORDER BY l."createdAt" DESC LIMIT $6 OFFSET $7`,
+    [...args, p.pageSize, offset(p)],
+  );
+  const actions = (await db.query<{ action: string }>(`SELECT DISTINCT action FROM audit_logs ORDER BY action LIMIT 100`)).map((r) => r.action);
+  res.json({ entries, actions, total, page: p.page, pageSize: p.pageSize });
+}));
+
 const Page = z.object({
   q: z.string().max(80).default("").transform((v) => v.trim()),
   page: z.coerce.number().int().min(1).max(100000).default(1),
@@ -31,7 +84,6 @@ const Page = z.object({
 const offset = (p: { page: number; pageSize: number }) => (p.page - 1) * p.pageSize;
 
 adminRouter.get("/customers", route(async (req, res) => {
-  await requirePlatformAdmin(db, req);
   const p = Page.extend({ type: z.enum(["personal", "organization"]).optional(), status: z.enum(["pending", "active", "suspended"]).optional() }).parse(req.query);
   const where = `($1 = '' OR COALESCE(u.name, a.name) ILIKE '%' || $1 || '%' OR a.slug ILIKE '%' || $1 || '%')
      AND ($2::text IS NULL OR a.type = $2) AND ($3::text IS NULL OR a.status = $3)`;
@@ -49,7 +101,6 @@ adminRouter.get("/customers", route(async (req, res) => {
 }));
 
 adminRouter.get("/customers/:id", route(async (req, res) => {
-  await requirePlatformAdmin(db, req);
   await customer(String(req.params.id));
   const id = String(req.params.id);
   const account = await db.one(
@@ -68,7 +119,6 @@ adminRouter.get("/customers/:id", route(async (req, res) => {
 }));
 
 adminRouter.get("/users", route(async (req, res) => {
-  await requirePlatformAdmin(db, req);
   const p = Page.extend({ active: z.enum(["true", "false"]).optional() }).parse(req.query);
   const where = `($1 = '' OR u.email ILIKE '%' || $1 || '%' OR u.name ILIKE '%' || $1 || '%') AND ($2::boolean IS NULL OR u."isActive" = $2)`;
   const args = [p.q, p.active === undefined ? null : p.active === "true"];
@@ -85,7 +135,6 @@ adminRouter.get("/users", route(async (req, res) => {
 }));
 
 adminRouter.get("/races", route(async (req, res) => {
-  await requirePlatformAdmin(db, req);
   const p = Page.extend({
     status: z.enum(["upcoming", "running", "finished"]).optional(),
     published: z.enum(["true", "false"]).optional(),
@@ -115,7 +164,6 @@ async function customer(id: string) {
 }
 
 adminRouter.get("/customers/:id/entitlements", route(async (req, res) => {
-  await requirePlatformAdmin(db, req);
   await customer(String(req.params.id));
   res.json({ catalog: ENTITLEMENTS, ...(await resolveEntitlements(db, String(req.params.id))) });
 }));
@@ -123,7 +171,7 @@ adminRouter.get("/customers/:id/entitlements", route(async (req, res) => {
 const Body = z.object({ values: z.record(z.string(), z.unknown()).refine((v) => Object.keys(v).length > 0 && Object.keys(v).length <= ENTITLEMENTS.length) });
 
 adminRouter.put("/customers/:id/entitlements", route(async (req, res) => {
-  const actor = await requirePlatformAdmin(db, req);
+  const actor = String(res.locals.adminId);
   await customer(String(req.params.id));
   const { values } = Body.parse(req.body);
   const id = String(req.params.id);

@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { ENTITLEMENTS, entitlementDefaults, entitlementError } from "../entitlements";
 
 describe("entitlement catalog", () => {
-  it("keeps unreleased modules off and existing features on by default", () => {
+  it("keeps XC on and unreleased modules off and existing features on by default", () => {
     const d = entitlementDefaults();
-    for (const k of ["module.xc", "module.relay", "module.camera"]) expect(d[k]).toBe(false);
+    for (const k of ["module.relay", "module.camera"]) expect(d[k]).toBe(false);
+    expect(d["module.xc"]).toBe(true);
     expect(d.tvConnect).toBe(true);
     expect(d["limit.races"]).toBeNull();
     expect(new Set(ENTITLEMENTS.map((e) => e.key)).size).toBe(ENTITLEMENTS.length);
