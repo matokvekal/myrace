@@ -69,3 +69,35 @@ describe("entitlements", () => {
     expect((await put(admin, "00000000-0000-4000-8000-000000000000", { "module.xc": true })).status).toBe(404);
   });
 });
+
+describe("read-only lists (slice 2)", () => {
+  const get = (u: TestUser, path: string) => api().get(`/api/v1/admin${path}`).set(auth(u.token));
+  it("404 for non-admins on every list", async () => {
+    for (const p of ["/customers", `/customers/${org}`, "/users", "/races"]) expect((await get(other, p)).status).toBe(404);
+  });
+  it("paginates and filters", async () => {
+    const all = await get(admin, "/users?pageSize=1&page=1");
+    expect(all.body.users).toHaveLength(1);
+    expect(all.body.total).toBeGreaterThan(1);
+    const one = await get(admin, `/users?q=${encodeURIComponent(other.email)}`);
+    expect(one.body.users.map((u: { id: string }) => u.id)).toEqual([other.id]);
+    expect((await get(admin, "/users?active=false")).body.users.every((u: { isActive: boolean }) => !u.isActive)).toBe(true);
+    expect((await get(admin, "/customers?type=organization&status=active")).body.customers.some((c: { id: string }) => c.id === org)).toBe(true);
+    expect((await get(admin, "/customers?status=bogus")).status).toBe(400);
+    expect((await get(admin, "/races?pageSize=1000")).status).toBe(400);
+  });
+  it("customer detail shows usage and entitlements", async () => {
+    const r = await get(admin, `/customers/${org}`);
+    expect(r.status).toBe(200);
+    expect(r.body.usage).toMatchObject({ members: 0, races: 0, riders: 0 });
+    expect(r.body.values["module.xc"]).toBe(false);
+  });
+  it("races list hides deleted races unless asked", async () => {
+    expect((await get(admin, "/races")).body.races.every((x: { deletedAt: unknown }) => x.deletedAt === null)).toBe(true);
+    expect((await get(admin, "/races?deleted=true")).status).toBe(200);
+  });
+  it("has no write routes besides entitlements", async () => {
+    for (const [m, p] of [["patch", `/customers/${org}`], ["delete", `/customers/${org}`], ["patch", `/users/${other.id}`], ["delete", "/races/x"]] as const)
+      expect((await api()[m](`/api/v1/admin${p}`).set(auth(admin.token))).status).toBe(404);
+  });
+});
