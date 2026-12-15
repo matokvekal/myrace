@@ -3,7 +3,8 @@
 **Updated:** 2026-12-12 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
-## 1.2.1-rc.41 (2026-12-15): COMMISSAIRE branding, prepared on main, NOT built or published
+## 1.2.1-rc.41 (2026-12-15): COMMISSAIRE branding. WEB-ONLY release: no API change, no database migration
+Also replaced the typed wordmark in My Races (Classic + Modern header, drawer), the public race page header and the default TV bumper (lockup). Checked: print pages, service worker v6 → v7, landing, My Races header, TV header (classic, via guest-share mock). To verify manually in production: sign-in screen, installed PWA icon, TV Connect screens, dark themes of the new headers.
 New logo system from `docs/brand/commissaire-logo-package` (README there is the source of truth); runtime files in `public/brand/`, tokens in
 `src/app/styles/brand.css` (`--cm-*`, brand only: no status or theme colour changed). `components/brand/BrandLogo.tsx` swaps colour / reversed with the
 theme (dark, night = reversed; TV follows its outdoor theme). Replaced: landing hero + top bar, sign-in, TV header, default bumper mark, print pages

@@ -15,6 +15,7 @@
  * the result hasn't changed since); otherwise its rankings show as PROVISIONAL. The podium
  * is shown only for APPROVED categories.
  */
+import BrandLogo from "../components/brand/BrandLogo";
 import React, { Fragment, lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { BadgeCheck, Calendar, Cast, ChevronDown, Clock, MapPin, Radio, RefreshCw, Share2, Trophy, Tv } from "lucide-react";
@@ -279,7 +280,7 @@ function SpectatorRace({ token, adSource }: { token: string; adSource: ReturnTyp
     <MyRidersContext.Provider value={myRiders}>
     <div className={styles.page} data-testid="share-page">
       <header className={styles.header}>
-        <div className={styles.brand}>Commissaire</div>
+        <div className={styles.brand}><BrandLogo kind="wordmark" small height={18} /></div>
         <h1 className={styles.raceName} dir="auto">{race.name}</h1>
         <div className={styles.meta}>
           {race.date && <span><Calendar size={14} /> {race.date}</span>}
