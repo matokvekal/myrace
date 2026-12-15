@@ -17,6 +17,12 @@ beforeAll(async () => {
 afterAll(stopServer);
 
 describe("platform admin", () => {
+  it("migration 023 records itself, so the deploy gate sees it as applied", async () => {
+    const { missingMigrations } = await import("../../src/db/migrate");
+    const { pool } = await import("../../src/db/pool");
+    expect(await missingMigrations(pool)).toEqual([]);
+    expect(await db.one(`SELECT 1 FROM schema_migrations WHERE version = '023-platform-admin-entitlements'`)).toBeTruthy();
+  });
   it("grants only an existing user with a verified email", async () => {
     expect(await grantPlatformAdmin(db, "nobody@x.test")).toBe(false);
     await db.query(`UPDATE user_identities SET "emailVerified" = false WHERE "userId" = $1`, [admin.id]);

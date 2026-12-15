@@ -23,3 +23,5 @@ CREATE TABLE IF NOT EXISTS account_entitlements (
   "updatedAt" timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY ("accountId", key)
 );
+
+INSERT INTO schema_migrations (version) VALUES ('023-platform-admin-entitlements') ON CONFLICT (version) DO NOTHING;
