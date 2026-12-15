@@ -47,6 +47,7 @@ const SharePage = lazy(() => import("./app/share/SharePage"));
 const TvPairPage = lazy(() => import("./app/live/TvPairPage"));
 // Broadcast Studio (organizers): the server decides who gets in; off unless the API enables it.
 const StudioPage = lazy(() => import("./app/studio/StudioPage"));
+const AdminPage = lazy(() => import("./app/admin/AdminPage"));
 const StudioPreviewFrame = lazy(() => import("./app/studio/PreviewFrame"));
 const serverConfigured = !!import.meta.env.VITE_SERVER_URL;
 
@@ -102,6 +103,7 @@ export default function App() {
           <Route path="/otp" element={<OtpPage />} />
           <Route path="/loginerror" element={<LoginErrorPage />} />
           <Route path="/main" element={<AccountOnly><MainPage /></AccountOnly>} />
+          <Route path="/admin" element={<AccountOnly><AdminPage /></AccountOnly>} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />

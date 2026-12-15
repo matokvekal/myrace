@@ -1,0 +1,71 @@
+/** Platform admin (023): who may enter, no escalation, entitlement validation, audit, defaults, master switch. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { grantPlatformAdmin } from "../../src/admin/platformAdmin";
+import { resolveEntitlements } from "../../src/admin/entitlements";
+import { db } from "../../src/db/pool";
+import { api, auth, newUser, startServer, stopServer, type TestUser } from "./helpers";
+
+let admin: TestUser, other: TestUser, org: string;
+const put = (u: TestUser, id: string, values: unknown) => api().put(`/api/v1/admin/customers/${id}/entitlements`).set(auth(u.token)).send({ values });
+
+beforeAll(async () => {
+  await startServer();
+  admin = await newUser("Root");
+  other = await newUser("Other");
+  org = (await db.one<{ id: string }>(`INSERT INTO accounts (type, name, status) VALUES ('organization', 'Club', 'active') RETURNING id`))!.id;
+});
+afterAll(stopServer);
+
+describe("platform admin", () => {
+  it("grants only an existing user with a verified email", async () => {
+    expect(await grantPlatformAdmin(db, "nobody@x.test")).toBe(false);
+    await db.query(`UPDATE user_identities SET "emailVerified" = false WHERE "userId" = $1`, [admin.id]);
+    expect(await grantPlatformAdmin(db, admin.email)).toBe(false);
+    await db.query(`UPDATE user_identities SET "emailVerified" = true WHERE "userId" = $1`, [admin.id]);
+    expect(await grantPlatformAdmin(db, admin.email)).toBe(true);
+  });
+  it("answers 404 to everyone else and offers no way to grant rights", async () => {
+    expect((await api().get("/api/v1/admin/customers")).status).toBe(401);
+    expect((await api().get("/api/v1/admin/customers").set(auth(other.token))).status).toBe(404);
+    expect((await put(other, org, { "module.camera": true })).status).toBe(404);
+    expect((await api().post("/api/v1/admin/admins").set(auth(admin.token)).send({ userId: other.id })).status).toBe(404);
+    expect((await api().get("/api/v1/admin/me").set(auth(other.token))).body.platformAdmin).toBe(false);
+    expect((await api().get("/api/v1/admin/me").set(auth(admin.token))).body.platformAdmin).toBe(true);
+  });
+  it("a deactivated admin loses access", async () => {
+    const g = await newUser("Gone");
+    await db.query(`UPDATE user_identities SET "emailVerified" = true WHERE "userId" = $1`, [g.id]);
+    await grantPlatformAdmin(db, g.email);
+    expect((await api().get("/api/v1/admin/customers").set(auth(g.token))).status).toBe(200);
+    await db.query(`UPDATE platform_admins SET "revokedAt" = now() WHERE "userId" = $1`, [g.id]);
+    expect((await api().get("/api/v1/admin/customers").set(auth(g.token))).status).toBe(404);
+  });
+});
+
+describe("entitlements", () => {
+  it("defaults leave existing customers unchanged and new modules off", async () => {
+    const r = await api().get(`/api/v1/admin/customers/${org}/entitlements`).set(auth(admin.token));
+    expect(r.status).toBe(200);
+    expect(r.body.values["module.camera"]).toBe(false);
+    expect(r.body.values["module.relay"]).toBe(false);
+    expect(r.body.values["limit.races"]).toBeNull();
+  });
+  it("validates keys, types and limits server-side, writing nothing on error", async () => {
+    for (const bad of [{ nope: true }, { "module.camera": "yes" }, { "limit.races": -3 }, { "limit.races": 2.5 }, { "module.xc": true, "limit.riders": "x" }]) {
+      expect((await put(admin, org, bad)).status).toBe(400);
+    }
+    expect((await resolveEntitlements(db, org)).values["module.xc"]).toBe(false);
+  });
+  it("saves, audits, and null resets to the default", async () => {
+    expect((await put(admin, org, { "module.camera": true, "limit.races": 5 })).status).toBe(200);
+    expect((await resolveEntitlements(db, org)).values).toMatchObject({ "module.camera": true, "limit.races": 5 });
+    const log = await db.one<{ data: { changes: Record<string, { from: unknown; to: unknown }> } }>(
+      `SELECT data FROM audit_logs WHERE "accountId" = $1 AND action = 'entitlementsChanged' AND "actorUserId" = $2 ORDER BY "createdAt" DESC LIMIT 1`, [org, admin.id]);
+    expect(log!.data.changes).toEqual({ "module.camera": { from: false, to: true }, "limit.races": { from: null, to: 5 } });
+    await put(admin, org, { "module.camera": null, "limit.races": null });
+    expect((await resolveEntitlements(db, org)).values).toMatchObject({ "module.camera": false, "limit.races": null });
+  });
+  it("404 for an unknown customer", async () => {
+    expect((await put(admin, "00000000-0000-4000-8000-000000000000", { "module.xc": true })).status).toBe(404);
+  });
+});
