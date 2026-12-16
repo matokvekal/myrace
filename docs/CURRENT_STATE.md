@@ -3,6 +3,11 @@
 **Updated:** 2026-12-12 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## 1.2.1-rc.43 (2026-12-16): rc.42 + migration 023 fix (API + web)
+- Migration 023 now inserts itself into `schema_migrations` (deploy gate). rc.42 is a DRAFT: do not deploy it.
+- Mandatory before production: `admin.test.ts` on an isolated Linux `*_test` DB (see `docs/admin-management.md`). Not run on the build machine.
+- Unchanged from rc.42 (admin module) and rc.41 (branding).
+
 ## 1.2.1-rc.42 (2026-12-15): Platform Admin (API + web, migration 023)
 Dashboard, Customers (usage, entitlements, limits), Users, Races, Audit log; English + Hebrew. See `docs/admin-management.md` (bootstrap command,
 deployment prerequisites). **Deployment prerequisite:** migration 023 on a COPY of production, and `server/test/db/admin.test.ts` green in an isolated
