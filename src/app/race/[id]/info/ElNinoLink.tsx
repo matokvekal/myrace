@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useState } from "react";
-import { Check, Edit2, ExternalLink, Plus, QrCode, X } from "lucide-react";
+import { Check, Edit2, ExternalLink, Plus, ScanQrCode, X } from "lucide-react";
 import styles from "./info.module.css";
 import type { RaceProps } from "@/types/types";
 import useRaceStore from "@/stores/racesStore";
@@ -79,7 +79,7 @@ const ElNinoLink: React.FC<{ race: RaceProps; canEdit: boolean }> = ({ race, can
             data-testid="el-nino-event-input"
           />
           <button type="button" className={styles.rulesAction} onClick={() => setScanning(true)} data-testid="el-nino-scan">
-            <QrCode size={14} aria-hidden="true" /> Scan QR
+            <ScanQrCode size={14} aria-hidden="true" /> Scan QR
           </button>
           <button type="submit" className={styles.rulesBtn} aria-label="Save El Niño event" data-testid="el-nino-save">
             <Check size={15} />

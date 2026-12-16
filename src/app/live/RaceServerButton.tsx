@@ -6,7 +6,7 @@
  * unchanged, in a modal that works on phone and desktop. Nothing about sharing itself changes.
  */
 import React, { useEffect, useRef, useState } from "react";
-import { CloudCheck, CloudUpload, X } from "lucide-react";
+import { Share2, X } from "lucide-react";
 import { useLiveStore } from "@/services/live/liveClient";
 import { isLiveRace, LIVE_ACCESS_EVENT } from "@/services/live/liveBridge";
 import RaceServerAction from "./RaceServerAction";
@@ -84,7 +84,7 @@ export default function RaceServerButton({ raceUuid, raceName }: { raceUuid: str
         onClick={() => setOpen(true)}
         data-testid="race-server-open"
       >
-        {linked ? <CloudCheck size={20} aria-hidden="true" /> : <CloudUpload size={20} aria-hidden="true" />}
+        <Share2 size={20} aria-hidden="true" />
       </button>
       {open && (
         <div className={modal.overlay} onClick={() => setOpen(false)}>

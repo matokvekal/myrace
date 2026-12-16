@@ -6,7 +6,7 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
-import { CheckCircle2, Tv } from "lucide-react";
+import { CheckCircle2, ScanQrCode } from "lucide-react";
 import { myRaces } from "@/services/live/liveClient";
 import { useHasSession } from "./sessionPresence";
 import { pairTv, tvRaceContext } from "./tvConnect";
@@ -62,7 +62,7 @@ export default function TvPairPage() {
   return (
     <main className={styles.page} data-testid="tv-pair-page">
       <h2>
-        <Tv size={22} aria-hidden="true" /> {t("tvConnect.title", "Connect to TV")}
+        <ScanQrCode size={22} aria-hidden="true" /> {t("tvConnect.title", "Connect to TV")}
       </h2>
       {done ? (
         <p className={styles.success} role="status" data-testid="tv-connect-success">

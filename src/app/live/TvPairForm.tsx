@@ -1,7 +1,7 @@
 /** Connect a TV to one public race: scan its QR code (read on this phone) or type its code. */
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckCircle2, ScanLine } from "lucide-react";
+import { CheckCircle2, ScanQrCode } from "lucide-react";
 import { pairTv } from "./tvConnect";
 import TvQrScanner from "./TvQrScanner";
 import styles from "./connectTv.module.css";
@@ -54,7 +54,7 @@ export default function TvPairForm({ raceId, onClose }: { raceId: string; onClos
       <p className={styles.hint}>{t("tvConnect.open", "On the TV, open commissaire.us/tv")}</p>
       {canScan && !scanning && (
         <button type="button" className={styles.secondary} onClick={() => { setError(null); setScanning(true); }} data-testid="tv-scan">
-          <ScanLine size={18} aria-hidden="true" /> {t("tvConnect.scan", "Scan QR Code")}
+          <ScanQrCode size={18} aria-hidden="true" /> {t("tvConnect.scan", "Scan QR Code")}
         </button>
       )}
       {scanning && (

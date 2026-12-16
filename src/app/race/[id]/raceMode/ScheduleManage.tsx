@@ -5,7 +5,7 @@
  */
 import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ClipboardList, FileText, QrCode, ListChecks, Settings2, Trophy, Tv, UserRound, Users } from "lucide-react";
+import { ClipboardList, FileText, QrCode, ListChecks, Settings2, Trophy, ScanQrCode, UserRound, Users } from "lucide-react";
 import type { CategoryProps } from "@/types/types";
 import { useDataStore } from "@/stores/appStore";
 import useUIStore from "@/stores/uiStore";
@@ -91,7 +91,7 @@ const ScheduleManage: React.FC<{ raceUuid: string; categories: CategoryProps[] }
         }]
       : []),
     ...(tvEnabled && mayShowOnTv
-      ? [{ key: "tv", label: t("tvConnect.title", "Connect to TV"), icon: <Tv aria-hidden="true" />, run: () => setTv(true) }]
+      ? [{ key: "tv", label: t("tvConnect.title", "Connect to TV"), icon: <ScanQrCode aria-hidden="true" />, run: () => setTv(true) }]
       : []),
   ];
 

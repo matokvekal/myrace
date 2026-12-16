@@ -1,7 +1,7 @@
 /** The "Connect to TV" window: title, race name, content. Used by officials and spectators. */
 import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Tv, X } from "lucide-react";
+import { ScanQrCode, X } from "lucide-react";
 import modal from "./shareRace.module.css";
 import styles from "./connectTv.module.css";
 
@@ -19,7 +19,7 @@ export default function TvDialog({ raceName, onClose, children }: { raceName: st
           <X size={18} />
         </button>
         <h3 id="tv-connect-title" className={modal.title}>
-          <Tv size={18} aria-hidden="true" /> {t("tvConnect.title", "Connect to TV")}
+          <ScanQrCode size={18} aria-hidden="true" /> {t("tvConnect.title", "Connect to TV")}
         </h3>
         <p className={styles.race} dir="auto">{raceName}</p>
         {children}

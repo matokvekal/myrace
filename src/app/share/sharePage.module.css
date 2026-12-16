@@ -262,6 +262,8 @@
   cursor: pointer;
 }
 .refreshBtn:disabled { opacity: 0.6; cursor: default; }
+/* TV buttons carry their name: an icon alone did not read as "TV mode". */
+.refreshBtn.tvPill { width: auto; gap: 6px; padding: 0 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }

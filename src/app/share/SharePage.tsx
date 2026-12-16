@@ -18,7 +18,7 @@
 import BrandLogo from "../components/brand/BrandLogo";
 import React, { Fragment, lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { BadgeCheck, Calendar, Cast, ChevronDown, Clock, MapPin, Radio, RefreshCw, Share2, Trophy, Tv } from "lucide-react";
+import { BadgeCheck, Calendar, Cast, ChevronDown, Clock, MapPin, Radio, RefreshCw, Share2, Trophy, MonitorPlay } from "lucide-react";
 import type { SharedCategory } from "../../shared/race/state";
 import type { CategoryApprovalView, ResultsApprovalView } from "../../shared/race/approval";
 import { publicDisplayName } from "../../shared/race/publicNames";
@@ -306,12 +306,12 @@ function SpectatorRace({ token, adSource }: { token: string; adSource: ReturnTyp
           <button type="button" className={`${styles.refreshBtn} ${liveStyles.tvBtn}`} onClick={() => void shareRace()} aria-label="Share this race" title="Share this race" data-testid="share-race">
             <Share2 size={14} aria-hidden="true" />
           </button>
-          <button type="button" className={`${styles.refreshBtn} ${liveStyles.tvBtn}`} onClick={openTv} aria-label="TV broadcast mode" title="TV broadcast mode" data-testid="share-tv">
-            <Tv size={14} aria-hidden="true" />
+          <button type="button" className={`${styles.refreshBtn} ${liveStyles.tvBtn} ${styles.tvPill}`} onClick={openTv} aria-label="TV broadcast mode" title="TV broadcast mode" data-testid="share-tv">
+            <MonitorPlay size={18} aria-hidden="true" /> TV mode
           </button>
           {feed.tvConnect && race.uuid && (
-            <button type="button" className={`${styles.refreshBtn} ${liveStyles.tvBtn} ${styles.watchTv}`} onClick={() => setWatchTv(true)} data-testid="watch-on-tv">
-              <Cast size={14} aria-hidden="true" /> Watch on TV
+            <button type="button" className={`${styles.refreshBtn} ${liveStyles.tvBtn} ${styles.tvPill}`} onClick={() => setWatchTv(true)} data-testid="watch-on-tv">
+              <Cast size={18} aria-hidden="true" /> Watch on TV
             </button>
           )}
         </div>

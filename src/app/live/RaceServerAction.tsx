@@ -13,7 +13,7 @@
 import React, { Suspense, lazy, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { AlertTriangle, CloudCheck, CloudUpload, Loader2, Tv } from "lucide-react";
+import { AlertTriangle, CloudCheck, CloudUpload, Loader2, ScanQrCode } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { isPendingPublish, openLiveRace, saveRaceToServer, useLiveStore } from "@/services/live/liveClient";
 import { isLiveRace, LIVE_ACCESS_EVENT } from "@/services/live/liveBridge";
@@ -142,7 +142,7 @@ function OnServer({ raceUuid, raceName }: { raceUuid: string; raceName: string }
       {canManage && <PublishControl raceUuid={raceUuid} raceName={raceName} />}
       {tvEnabled && (
         <button type="button" className={`${tvStyles.secondary} ${tvStyles.open}`} onClick={() => setTv(true)} data-testid="tv-connect-open">
-          <Tv size={18} aria-hidden="true" /> {t("tvConnect.title", "Connect to TV")}
+          <ScanQrCode size={18} aria-hidden="true" /> {t("tvConnect.title", "Connect to TV")}
         </button>
       )}
       {tv && (
