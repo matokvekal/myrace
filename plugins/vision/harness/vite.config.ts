@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { defineConfig } from "vite";
 
@@ -11,7 +11,9 @@ const headers = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Emb
 
 // The server listens on the LAN for the phone: serve this plugin and what it imports, not the repository.
 const repo = path.resolve(plugin, "../..");
-const allow = [plugin, path.join(repo, "node_modules"), path.join(repo, "src/app/race/[id]/heat/[heatId]/rapidEntry")];
+// A worktree may link node_modules to the main checkout: Vite serves the files under their real path.
+const modules = path.join(repo, "node_modules");
+const allow = [plugin, modules, realpathSync(modules), path.join(repo, "src/app/race/[id]/heat/[heatId]/rapidEntry")];
 
 export default defineConfig({
   root: __dirname,
