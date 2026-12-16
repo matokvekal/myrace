@@ -50,6 +50,7 @@ const StudioPage = lazy(() => import("./app/studio/StudioPage"));
 const AdminPage = lazy(() => import("./app/admin/AdminPage"));
 const StudioPreviewFrame = lazy(() => import("./app/studio/PreviewFrame"));
 const serverConfigured = !!import.meta.env.VITE_SERVER_URL;
+const LegalGate = lazy(() => import("./app/live/LegalGate"));
 
 function TvRedirect() {
   useEffect(() => window.location.replace(`${import.meta.env.BASE_URL}tv/index.html`), []);
@@ -102,7 +103,7 @@ export default function App() {
           <Route path="/login" element={serverConfigured ? <Navigate to="/account" replace /> : <LoginPage />} />
           <Route path="/otp" element={<OtpPage />} />
           <Route path="/loginerror" element={<LoginErrorPage />} />
-          <Route path="/main" element={<AccountOnly><MainPage /></AccountOnly>} />
+          <Route path="/main" element={<AccountOnly><><MainPage />{serverConfigured && <LegalGate />}</></AccountOnly>} />
           <Route path="/admin" element={<AccountOnly><AdminPage /></AccountOnly>} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/terms" element={<TermsPage />} />

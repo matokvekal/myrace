@@ -6,6 +6,9 @@
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
+import { env } from "../config/env.js";
+import { PUBLICATION_CONFIRMATION_VERSION } from "../../../src/shared/legal/versions.js";
+import { recordAcceptance } from "../legal/acceptances.js";
 import { authed, requireAuth } from "../auth/auth.js";
 import { db, tx } from "../db/pool.js";
 import { ApiError, randomCode, route } from "../lib/core.js";
@@ -440,7 +443,9 @@ racesRouter.get("/:raceUuid/share-link", route(async (req, res) => {
 
 /** PUT /races/:raceUuid/publication { published } — publish / unpublish (owner or admin). Unpublish revokes public access at once. */
 racesRouter.put("/:raceUuid/publication", route(async (req, res) => {
-  const { published } = z.object({ published: z.boolean() }).parse(req.body);
+  const { published, confirmation, language } = z
+    .object({ published: z.boolean(), confirmation: z.string().max(40).optional(), language: z.enum(["en", "he"]).default("en") })
+    .parse(req.body);
   const m = await requireMember(db, raceUuidOf(req), authed(req).userId);
   requireManager(m);
   const { r, seq } = await tx(async (d) => {
@@ -451,6 +456,14 @@ racesRouter.put("/:raceUuid/publication", route(async (req, res) => {
     );
     // Audit only a real change (publishing a published race again changes nothing).
     const changed = !!before?.publishedAt !== published;
+    // Becoming public needs the organizer's confirmation, recorded in the same transaction
+    // (a missing or outdated one rolls the publication back).
+    if (env.LEGAL_ACCEPTANCE_ENABLED && published && changed) {
+      if (confirmation !== PUBLICATION_CONFIRMATION_VERSION) {
+        throw new ApiError(400, "confirmation_required", "Confirm the publication permissions first. If you don't see the checkbox, reload the app.");
+      }
+      await recordAcceptance(d, { userId: m.userId, document: "publication", context: "publication", language, raceUuid: m.raceUuid });
+    }
     const seq = changed ? await logServerEvent(d, m.raceUuid, m.userId, "RaceAdmin", { op: published ? "published" : "unpublished" }) : null;
     return { r, seq };
   });

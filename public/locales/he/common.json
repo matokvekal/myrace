@@ -915,5 +915,15 @@
   "admin.ent.images.retentionDays": "שמירת תמונות (ימים, ריק = ללא הגבלה)",
   "admin.ent.limit.races": "מקסימום מרוצים (ריק = ללא הגבלה)",
   "admin.ent.limit.riders": "מקסימום רוכבים למרוץ (ריק = ללא הגבלה)",
-  "admin.ent.limit.storageMb": "אחסון ב-MB (ריק = ללא הגבלה)"
+  "admin.ent.limit.storageMb": "אחסון ב-MB (ריק = ללא הגבלה)",
+  "legal.accept": "קראתי ואני מקבל/ת את",
+  "legal.terms": "תנאי השימוש",
+  "legal.privacy": "מדיניות הפרטיות",
+  "legal.title": "תנאים ופרטיות",
+  "legal.intro": "יש לקרוא את המסמכים העדכניים ולאשר אותם כדי להמשיך.",
+  "legal.continue": "אישור והמשך",
+  "legal.later": "אחר כך",
+  "legal.signOut": "התנתקות",
+  "legal.failed": "השמירה נכשלה. בדקו את החיבור ונסו שוב.",
+  "legal.required": "יש לאשר את תנאי השימוש ואת מדיניות הפרטיות כדי ליצור חשבון."
 }

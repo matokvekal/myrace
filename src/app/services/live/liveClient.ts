@@ -479,10 +479,10 @@ export async function shareLink(local: string): Promise<ShareInfo> {
 }
 
 /** Publish / unpublish the race (owner only). Unpublishing revokes public access at once. */
-export async function setRacePublished(local: string, published: boolean): Promise<ShareInfo> {
+export async function setRacePublished(local: string, published: boolean, consent?: { confirmation: string; language: "en" | "he" }): Promise<ShareInfo> {
   const link = readLinks()[local];
   if (!link) throw new LiveApiError(400, "not_shared", "Save this race to the server first.");
-  const r = await api<{ token: string; published: boolean }>("PUT", `/races/${link.serverRaceUuid}/publication`, { published });
+  const r = await api<{ token: string; published: boolean }>("PUT", `/races/${link.serverRaceUuid}/publication`, { published, ...consent });
   return { url: shareUrl(r.token), published: r.published };
 }
 

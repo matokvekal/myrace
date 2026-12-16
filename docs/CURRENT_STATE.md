@@ -3,6 +3,12 @@
 **Updated:** 2026-12-12 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## Next release: TASK-032 (icons) + TASK-033 (legal acceptance, off) — on `main`, not released
+- Icons: share / scan-QR and the labelled "TV mode" button.
+- **The next API release needs migration `server/sql/024-legal-acceptances.sql` run first** (the API refuses to start
+  without it, even though the feature is off). Keep `LEGAL_ACCEPTANCE_ENABLED` unset until the documents are approved.
+- Migration 024 and the publish transaction are not yet run against a database: run the server DB tests on `*_test`.
+
 ## 1.2.1-rc.43 (2026-12-16): rc.42 + migration 023 fix (API + web)
 - Migration 023 now inserts itself into `schema_migrations` (deploy gate). rc.42 is a DRAFT: do not deploy it.
 - Mandatory before production: `admin.test.ts` on an isolated Linux `*_test` DB (see `docs/admin-management.md`). Not run on the build machine.

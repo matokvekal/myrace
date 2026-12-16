@@ -119,3 +119,6 @@ tv-no-race
 tv-connect-submit
 Print Race QR
 /admin/dashboard
+# Legal acceptance (024)
+publish-confirmation
+legal-gate

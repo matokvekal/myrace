@@ -7,7 +7,11 @@ import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { AlertTriangle, Check, Copy, Globe, Loader2, Lock, Share2 } from "lucide-react";
 import { setRacePublished, shareLink, type ShareInfo } from "@/services/live/liveClient";
+import { useTranslation } from "react-i18next";
+import { legalLanguage, useLegalEnabled } from "@/services/live/legal";
+import { PUBLICATION_CONFIRMATION_TEXT, PUBLICATION_CONFIRMATION_VERSION } from "../../shared/legal/versions";
 import styles from "./raceServerAction.module.css";
+import legalStyles from "./legal.module.css";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -47,6 +51,9 @@ export function PublicLink({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const legalOn = useLegalEnabled();
+  const language = legalLanguage(useTranslation().i18n?.language);
   const url = info ? (screen ? `${info.url}${info.url.includes("?") ? "&" : "?"}tab=${screen === "board" ? "race" : "results"}` : info.url) : "";
 
   const load = useCallback(async () => {
@@ -66,7 +73,11 @@ export function PublicLink({
     setBusy(true);
     setError(null);
     try {
-      const next = await setRacePublished(raceUuid, !info.published);
+      const next =
+        legalOn && !info.published
+          ? await setRacePublished(raceUuid, true, { confirmation: PUBLICATION_CONFIRMATION_VERSION, language })
+          : await setRacePublished(raceUuid, !info.published);
+      setConfirmed(false);
       setInfo(next);
       toast.success(next.published ? "Published. Anyone with the link can follow the race." : "Unpublished. The link no longer opens.", { toastId: "race-publish" });
     } catch (e) {
@@ -97,6 +108,7 @@ export function PublicLink({
   };
 
   const published = !!info?.published;
+  const needsConfirmation = legalOn && !published;
   const canShare = typeof navigator !== "undefined" && "share" in navigator;
   return (
     <div className={styles.share} data-embedded={embedded ? "true" : undefined} data-testid="race-share" data-published={info ? String(published) : undefined}>
@@ -139,12 +151,18 @@ export function PublicLink({
             data-testid="race-share-url"
             data-off={published ? undefined : "true"}
           />
+          {needsConfirmation && (
+            <label className={legalStyles.check}>
+              <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} data-testid="publish-confirmation" />
+              <span dir="auto">{PUBLICATION_CONFIRMATION_TEXT[language]}</span>
+            </label>
+          )}
           <div className={styles.shareActions}>
             <button
               type="button"
               className={published ? styles.btnSecondary : styles.btnPrimary}
               onClick={() => void toggle()}
-              disabled={busy}
+              disabled={busy || (needsConfirmation && !confirmed)}
               data-testid="race-share-publish"
             >
               {busy ? <Loader2 size={15} className={styles.spin} aria-hidden="true" /> : published ? <Lock size={15} aria-hidden="true" /> : <Globe size={15} aria-hidden="true" />}

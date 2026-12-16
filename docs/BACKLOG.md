@@ -33,6 +33,8 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-028 | Race management improvements (rider list share, standings view, organizer report, TEAM, REPORT, Schedule hub) | HIGH | IN_PROGRESS |
 | TASK-029 | TEAM: Add Judges, pending assignments, judge status, removal/restore, judge history (org-ready) | HIGH | IN_PROGRESS (built and tested; 1.2.1-rc.36 prepared, waiting for the owner\'s manual review) |
 | TASK-030 | TV Connect MVP: pair a smart TV with a public race (commissaire.us/tv), behind a flag | HIGH | IN_PROGRESS (rc.38 built; LG and phone tests, then enable: owner) |
+| TASK-032 | Clearer icons: share for publishing, scan-QR for TV/scan, labelled "TV mode" button; ships with the next release | MEDIUM | IN_PROGRESS |
+| TASK-033 | Legal, Terms of Use and Privacy update; acceptance records (off until the owner approves) | HIGH | IN_PROGRESS |
 
 ---
 
@@ -777,3 +779,17 @@ Rules: minimum change, reuse existing code/APIs/permissions, additive DB only (a
 5. Race Readiness — compact check from SCHEDULE: riders, categories, waves, settings, judges, sync, public results; warnings only, never blocking.
 6. Small fixes — "Commissire" typo; verify footer version; verify offline CSV export.
 Status (2026-12-15): ALL SIX DONE, released in rc.40. Pending: migration 022 database validation (Linux agent, on a copy of production), real-device visual check of hidden-rider rows.
+
+## TASK-032: Clearer publishing / scan / TV icons (given 2026-12-16) — IN_PROGRESS, priority MEDIUM
+Owner: the cloud icon did not read as publishing; the TV icon on the public results page was very small and did not look
+like TV mode. **Include in the next release** (no release of its own). Built, on `main`:
+Info tab server button = share icon; Connect to TV / Scan QR = scan-QR icon; public page "TV mode" and "Watch on TV"
+are labelled pill buttons. Type check, related tests and public page tests pass. Not checked in a browser yet.
+Acceptance: visible in the next release notes; owner sees the buttons on a phone. DONE once released.
+
+## TASK-033: Legal, Terms and Privacy update (given 2026-12-16) — IN_PROGRESS, priority HIGH
+Owner request: review and update Terms, Privacy Policy, disclaimer, participant privacy / minors / publication
+responsibility, and versioned acceptance. **All texts are drafts: nothing is published or activated without the owner's
+approval and a qualified Israeli attorney.** Drafts and notes are kept outside git (`docs/legal-private/`, the
+repository is public). Built and switched off (`LEGAL_ACCEPTANCE_ENABLED`): migration 024, acceptance API,
+publication confirmation, sign-up checkbox, renewal window. Open: owner review, attorney review, activation steps.

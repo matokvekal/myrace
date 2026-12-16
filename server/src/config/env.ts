@@ -99,6 +99,9 @@ const schema = z.object({
   // Where uploaded files live: outside the release folder and the web root, and backed up.
   STUDIO_MEDIA_DIR: z.string().optional().default(""),
   STUDIO_QUOTA_MB: z.coerce.number().int().positive().default(200),
+  // Legal acceptance (024): off until the owner approves the documents. On = users are asked to
+  // accept the current Terms and Privacy Policy, and publishing a race needs the organizer's confirmation.
+  LEGAL_ACCEPTANCE_ENABLED: bool,
   // TV Connect: pair a smart TV with a published race (in-memory sessions, one API process).
   TV_CONNECT_ENABLED: bool,
   TV_MAX_SESSIONS: z.coerce.number().int().positive().default(1000),

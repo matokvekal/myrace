@@ -7,12 +7,13 @@
  * Everything rendered on the /terms page and in the startup acceptance gate
  * reads from this file.
  *
- * Bump TERMS_VERSION whenever the wording changes materially.
+ * Bump TERMS_VERSION (src/shared/legal/versions.ts) whenever the wording changes materially.
  */
+import { TERMS_VERSION } from "../../shared/legal/versions";
 
 // draft-3: expanded to all sports, strengthened user responsibility,
 // prohibited unlawful use, and added future paid features.
-export const TERMS_VERSION = "2026-07-draft-3";
+export { TERMS_VERSION };
 
 export const TERMS_EFFECTIVE_DATE = "22 July 2026";
 

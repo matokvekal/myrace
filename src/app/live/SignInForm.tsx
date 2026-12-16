@@ -7,6 +7,8 @@ import own from "./SignInForm.module.css";
 import { afterAuthTarget } from "./authRedirect";
 import BrandLogo from "../components/brand/BrandLogo";
 import GoogleSignInButton, { googleClientId } from "./GoogleSignInButton";
+import LegalAcceptanceCheckbox from "./LegalAcceptanceCheckbox";
+import { acceptLegal, legalLanguage, useLegalEnabled } from "@/services/live/legal";
 
 /**
  * Signed-out account screen: Sign in, New account, and Forgot password.
@@ -98,8 +100,10 @@ function PasswordInput(props: {
 }
 
 export default function SignInForm({ next, reason = null, initialMode = "signin" }: { next: string | null; reason?: string | null; initialMode?: "signin" | "register" }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const legalOn = useLegalEnabled();
+  const [legalOk, setLegalOk] = useState(false);
   const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -166,7 +170,12 @@ export default function SignInForm({ next, reason = null, initialMode = "signin"
     if (emailBad) return setError(t("live.errEmail", "Enter a valid email address."));
     if (passwordShort) return setError(t("live.errPasswordShort", "The password needs at least 8 characters."));
     if (mismatch) return setError(t("live.errMismatch", "The two passwords are not the same."));
-    void run(() => auth.register(cleanEmail, password, name.trim()));
+    if (legalOn && !legalOk) return setError(t("legal.required", "Accept the Terms of Use and Privacy Policy to create an account."));
+    void run(async () => {
+      await auth.register(cleanEmail, password, name.trim());
+      // A lost answer here is not a failed sign-up: My Races asks again (LegalGate).
+      if (legalOn) await acceptLegal("registration", legalLanguage(i18n?.language)).catch(() => {});
+    });
   };
 
   const sendCode = () => {
@@ -300,6 +309,7 @@ export default function SignInForm({ next, reason = null, initialMode = "signin"
                     invalid={(tried || !!password2) && mismatch}
                     hint={password2 && mismatch ? t("live.errMismatch", "The two passwords are not the same.") : undefined}
                   />
+                  {legalOn && <LegalAcceptanceCheckbox checked={legalOk} onChange={setLegalOk} />}
                   {errorBox}
                   <button type="submit" className={`${styles.button} ${own.submit}`} disabled={busy}>
                     {busy ? t("live.creating", "Creating…") : t("live.createAccount", "Create account")}

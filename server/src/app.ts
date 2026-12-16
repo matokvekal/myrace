@@ -11,6 +11,7 @@ import { db } from "./db/pool.js";
 import { directoryRouter } from "./directory/routes.js";
 import { ApiError, logger } from "./lib/core.js";
 import { invitationsRouter, membersRouter, myInvitationsRouter } from "./members/routes.js";
+import { legalRouter } from "./legal/acceptances.js";
 import { judgeDirectoryRouter, judgesRouter } from "./members/judges.js";
 import { preferencesRouter } from "./preferences/routes.js";
 import { publicRouter } from "./public/routes.js";
@@ -59,6 +60,8 @@ export function createApp() {
   app.get("/api/v1/time", (_req, res) => res.json({ now: Date.now() }));
 
   app.use("/api/v1/auth", authRouter);
+  // Legal acceptance records (024): inert unless LEGAL_ACCEPTANCE_ENABLED.
+  app.use("/api/v1/legal", legalRouter);
   // Broadcast Studio (018): management (signed in), media files, venue screen playback totals.
   app.use("/api/v1/admin", adminRouter); // platform admins only (023)
   app.use("/api/v1/studio", studioRouter);

@@ -78,3 +78,7 @@ hideNamePublicly
 /api/v1/admin
 platform_admins
 entitlementsChanged
+# Legal acceptance (024)
+/api/v1/legal
+LEGAL_ACCEPTANCE_ENABLED
+confirmation_required

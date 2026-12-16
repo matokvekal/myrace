@@ -7,10 +7,11 @@
  *
  * Everything rendered on the /privacy page reads from this file.
  *
- * Bump PRIVACY_VERSION whenever the wording changes materially.
+ * Bump PRIVACY_VERSION (src/shared/legal/versions.ts) whenever the wording changes materially.
  */
+import { PRIVACY_VERSION } from "../../shared/legal/versions";
 
-export const PRIVACY_VERSION = "2026-08-draft-1";
+export { PRIVACY_VERSION };
 
 export const PRIVACY_EFFECTIVE_DATE = "4 August 2026";
 

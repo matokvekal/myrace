@@ -1125,3 +1125,9 @@ still open).
   the user may open, taken from the race menu's own list. A new management screen goes there too.
 - `tests/mockCloud.ts` is the browser-only server for these screens (`schedule-manage.spec.ts`, manual review).
 
+
+### Legal acceptance (024) — off unless `LEGAL_ACCEPTANCE_ENABLED`
+- Versions: `src/shared/legal/versions.ts` (app and API). Records: `legal_acceptances`, inserted only, never deleted.
+- On: publishing a race needs the organizer's confirmation (`PublicLink`, same transaction), New account has an
+  unchecked box, My Races asks for renewed acceptance (`live/LegalGate`; never on race screens).
+- **Never turn it on, or change the live `/terms` `/privacy` texts, without the owner's approval.**
