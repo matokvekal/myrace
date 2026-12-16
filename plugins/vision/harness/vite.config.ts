@@ -1,0 +1,23 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { defineConfig } from "vite";
+
+const plugin = path.resolve(__dirname, "..");
+const key = path.join(plugin, ".cert/key.pem");
+// VISION_HTTP=1: plain http for automated checks on localhost (already a secure context there).
+const https = !process.env.VISION_HTTP && existsSync(key) ? { key: readFileSync(key), cert: readFileSync(path.join(plugin, ".cert/cert.pem")) } : undefined;
+// Cross-origin isolation: lets ONNX Runtime use WASM threads.
+const headers = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" };
+
+// The server listens on the LAN for the phone: serve this plugin and what it imports, not the repository.
+const repo = path.resolve(plugin, "../..");
+const allow = [plugin, path.join(repo, "node_modules"), path.join(repo, "src/app/race/[id]/heat/[heatId]/rapidEntry")];
+
+export default defineConfig({
+  root: __dirname,
+  publicDir: path.join(plugin, "assets"),
+  server: { host: "0.0.0.0", port: Number(process.env.VISION_PORT) || 5180, strictPort: true, https, headers, fs: { allow } },
+  worker: { format: "es" },
+  optimizeDeps: { exclude: ["onnxruntime-web"] },
+  build: { outDir: path.join(plugin, "reports/harness-build"), emptyOutDir: true, copyPublicDir: false },
+});

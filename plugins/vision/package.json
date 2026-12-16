@@ -1,0 +1,17 @@
+{
+  "name": "@commissaire/vision",
+  "version": "0.0.1",
+  "private": true,
+  "description": "EXPERIMENTAL camera BIB recognition POC. Removable: see docs/REMOVAL.md.",
+  "type": "module",
+  "scripts": {
+    "assets": "node harness/fetch-assets.mjs",
+    "harness": "vite -c harness/vite.config.ts",
+    "test": "vitest run -c vitest.config.ts",
+    "test:browser": "node tests/browser-smoke.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "onnxruntime-web": "1.31.1"
+  }
+}
