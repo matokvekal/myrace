@@ -32,7 +32,10 @@
     <button id="stop">Stop</button>
   </div>
   <div class="row">
+    <select id="strategy" title="How camera frames reach OCR"></select>
     <select id="models"></select>
+    <select id="charset" title="Numeric-only allows nothing but digits"><option value="full">all characters</option><option value="digits">numeric only</option></select>
+    <select id="confirm" title="Quick: two very sure reads of a listed bib are enough"><option value="standard">confirm: 3 reads</option><option value="quick">confirm: quick</option></select>
     <select id="backend" title="webgpu is experimental: compare it with wasm on your device"><option value="wasm">wasm</option><option value="webgpu">webgpu (experimental)</option><option value="auto">auto</option></select>
     <label>det <select id="side"><option>640</option><option>960</option><option>1280</option><option selected>1536</option><option>2048</option></select></label>
     <label>OCR fps <input id="fps" type="number" value="8" min="1" max="30" /></label>

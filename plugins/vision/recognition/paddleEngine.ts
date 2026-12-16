@@ -1,7 +1,7 @@
 /** PP-OCR detector + recognizer on ONNX Runtime Web (WebGPU or WASM). Runs inside the worker only. */
 import { ctcDecode } from "./ctc";
 import { dbBoxes, type DbOptions } from "./dbPostprocess";
-import type { FrameResult, OcrRead, RecognitionEngine } from "./engine";
+import type { Box, FrameResult, OcrRead, RecognitionEngine } from "./engine";
 import { detectorSize, toTensorData } from "./tensors";
 import { MODEL_SETS, type ModelSetId } from "./models";
 
@@ -14,9 +14,11 @@ export interface PaddleConfig {
   backend: "auto" | "wasm" | "webgpu";
   detMaxSide: number;
   maxBoxes: number;
+  /** "digits" reads each crop with only digits allowed. */
+  charset?: "full" | "digits";
 }
 
-const CACHE = "vision-models-v1";
+const CACHE = "vision-models-v2";
 const REC_HEIGHT = 48;
 
 /** Downloaded once, then served from the Cache API (when the page is a secure context). */
@@ -25,7 +27,10 @@ async function load(url: string): Promise<ArrayBuffer> {
   const hit = await cache?.match(url);
   if (hit) return hit.arrayBuffer();
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`Model not found (${res.status}): ${url}. Run "npm run assets" in plugins/vision.`);
+  // A dev or SPA server answers a missing file with its HTML page and status 200: never keep that.
+  if (!res.ok || res.headers.get("content-type")?.includes("text/html")) {
+    throw new Error(`Model not found (${res.status}): ${url}. Run "npm run assets" in plugins/vision.`);
+  }
   await cache?.put(url, res.clone()).catch(() => undefined);
   return res.arrayBuffer();
 }
@@ -57,40 +62,54 @@ export async function createPaddleEngine(cfg: PaddleConfig): Promise<Recognition
     return ctx.getImageData(0, 0, w, h).data;
   };
 
+  async function detect(zone: ImageBitmap) {
+    const t0 = performance.now();
+    const size = detectorSize(zone.width, zone.height, cfg.detMaxSide);
+    const data = toTensorData(pixels(zone, 0, 0, zone.width, zone.height, size.width, size.height), size.width, size.height, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]);
+    const detOut = await det.run({ [det.inputNames[0]!]: new ort.Tensor("float32", data, [1, 3, size.height, size.width]) });
+    const map = detOut[det.outputNames[0]!]!;
+    const all = dbBoxes(map.data as Float32Array, size.width, size.height, dbOptions);
+    map.dispose?.();
+    // A bib is compact: drop long banner lines, then read the largest candidates first.
+    const found = all
+      .filter((b) => b.w / b.h >= 0.4 && b.w / b.h <= 5)
+      .sort((a, b) => b.w * b.h - a.w * a.h)
+      .slice(0, cfg.maxBoxes)
+      .map((b) => ({ x: b.x / size.width, y: b.y / size.height, w: b.w / size.width, h: b.h / size.height }));
+    return { found, ms: performance.now() - t0 };
+  }
+
+  async function read(zone: ImageBitmap, boxes: Box[]) {
+    const t0 = performance.now();
+    const reads: OcrRead[] = [];
+    for (const box of boxes) {
+      // Crop from the zone at full resolution, not from the downscaled detector input.
+      const sx = box.x * zone.width, sy = box.y * zone.height, sw = box.w * zone.width, sh = box.h * zone.height;
+      const width = Math.min(320, Math.max(16, Math.ceil((REC_HEIGHT * sw) / sh)));
+      // Fixed tensor width: a new width per box would recompile WebGPU shaders on every frame.
+      const input = toTensorData(pixels(zone, sx, sy, sw, sh, width, REC_HEIGHT), width, REC_HEIGHT, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5], 320);
+      const out = await rec.run({ [rec.inputNames[0]!]: new ort.Tensor("float32", input, [1, 3, REC_HEIGHT, 320]) });
+      const logits = out[rec.outputNames[0]!]!;
+      const [, steps, classes] = logits.dims as [number, number, number];
+      const probs = logits.data as Float32Array;
+      const full = ctcDecode(probs, steps, classes, dict);
+      const digits = ctcDecode(probs, steps, classes, dict, true);
+      logits.dispose?.();
+      const shown = cfg.charset === "digits" ? digits : full;
+      reads.push({ ...shown, box, digits: digits.text, digitsConfidence: digits.confidence });
+    }
+    return { reads, ms: performance.now() - t0 };
+  }
+
   return {
     backend: `${backend}${backend === "wasm" ? ` x${ort.env.wasm.numThreads}` : ""}`,
+    detect,
+    read,
 
     async recognize(zone: ImageBitmap): Promise<FrameResult> {
-      const t0 = performance.now();
-      const size = detectorSize(zone.width, zone.height, cfg.detMaxSide);
-      const data = toTensorData(pixels(zone, 0, 0, zone.width, zone.height, size.width, size.height), size.width, size.height, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]);
-      const detOut = await det.run({ [det.inputNames[0]!]: new ort.Tensor("float32", data, [1, 3, size.height, size.width]) });
-      const map = detOut[det.outputNames[0]!]!;
-      const found = dbBoxes(map.data as Float32Array, size.width, size.height, dbOptions);
-      map.dispose?.();
-      const t1 = performance.now();
-
-      // A bib is compact: drop long banner lines, then read the largest candidates first.
-      const candidates = found
-        .filter((b) => b.w / b.h >= 0.4 && b.w / b.h <= 5)
-        .sort((a, b) => b.w * b.h - a.w * a.h)
-        .slice(0, cfg.maxBoxes);
-      const reads: OcrRead[] = [];
-      for (const b of candidates) {
-        const box = { x: b.x / size.width, y: b.y / size.height, w: b.w / size.width, h: b.h / size.height };
-        // Crop from the zone at full resolution, not from the downscaled detector input.
-        const sx = box.x * zone.width, sy = box.y * zone.height, sw = box.w * zone.width, sh = box.h * zone.height;
-        const width = Math.min(320, Math.max(16, Math.ceil((REC_HEIGHT * sw) / sh)));
-        // Fixed tensor width: a new width per box would recompile WebGPU shaders on every frame.
-        const input = toTensorData(pixels(zone, sx, sy, sw, sh, width, REC_HEIGHT), width, REC_HEIGHT, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5], 320);
-        const out = await rec.run({ [rec.inputNames[0]!]: new ort.Tensor("float32", input, [1, 3, REC_HEIGHT, 320]) });
-        const logits = out[rec.outputNames[0]!]!;
-        const [, steps, classes] = logits.dims as [number, number, number];
-        const { text, confidence } = ctcDecode(logits.data as Float32Array, steps, classes, dict);
-        logits.dispose?.();
-        if (text) reads.push({ text, confidence, box });
-      }
-      return { reads, detMs: t1 - t0, recMs: performance.now() - t1, boxes: found.length };
+      const d = await detect(zone);
+      const r = await read(zone, d.found);
+      return { reads: r.reads.filter((x) => x.text), detMs: d.ms, recMs: r.ms, boxes: d.found.length, found: d.found };
     },
 
     async dispose() {

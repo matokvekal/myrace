@@ -1,70 +1,57 @@
-# VISION Phase 1: results (2026-12-16)
+# VISION POC baseline and results (2026-12-16)
 
-PC: i7-4770, GeForce GT 710, headless Chromium, WASM x4. **No real phone has been used yet.**
+PC: i7-4770, GeForce GT 710, headless Chromium, WASM with 4 threads. **No phone has been used yet.** All numbers
+below are from synthetic scenes unless said otherwise: they compare settings, they are not course accuracy.
 
-## Recognition
+## Baseline A
 
-| Test | v6 tiny (6 MB) | v5 mobile English (13 MB) |
-|---|---|---|
-| Synthetic plates 3, 12, 122, 1021; 777 outside the zone | 4/4, outside ignored | 4/4, outside ignored |
-| Frame time, those plates | 340-470 ms | 500-1200 ms |
-| Race clip, every frame at 8 fps: precision / recall | 100% / 100% | 50% / 50% |
-| Race clip, replayed in real time: recall per run | 100%, 50%, 50% | 50%, 0% |
-| Speed in real time | 2-3.6 fps, median 230-480 ms | about 1.6 fps, median 520-640 ms |
+The original engine and frame policy. Two references:
+- **As first built** (git tag `vision-a0-prefix`): the table below.
+- **After the review fixes** (tag `vision-baseline-a`, strategy "A: latest frame only" in the harness): same
+  models and frame policy, corrected tracker and scoring.
 
-- The clip is one 10 s AI-generated video with two riders (21, 12). Far too small to claim an accuracy.
-- Real-time recall varies between runs: rider 12 is readable for a moment and 3 reads are needed. With
-  `reads=2` recall stayed 50% in three runs, so speed is the limit.
-- No wrong number was registered on the clip. The "unexpected 12" in some runs is rider 12 itself, seen in a later
-  shot the manifest does not list.
-- **WebGPU:** real Chrome on the GT 710 gave no answer for the first frame within 15 s. WASM is the default.
-- **Tesseract.js** (already in the app) on the same 80 zone crops: `21` never, `12` once, and confident wrong
-  numbers (4, 32, 47). PaddleOCR is kept.
-- **Live-camera path** (Chromium fake camera, 12 / 122 / 1021): all three, one evidence picture each, landscape
-  and a portrait-shaped page; wake lock held when permitted.
+### As first built: `tests/bench.mjs`, 8 riders, 3 real-time runs (`reports/bench/baseline.json`)
 
-## Angled plates (synthetic only, an upper bound)
+| engine | stills read (of 48) | wrong on stills | found, every frame | found in real time (of 24) | frame median |
+|---|---|---|---|---|---|
+| v6 tiny, detector 1536 (default) | 47 | 1 | 8/8 | 21 | 220 ms |
+| v6 tiny, detector 960 | 46 | 0 | 8/8 | 24 | 94 ms |
+| v5 mobile English, detector 1536 | 45 | 0 | 8/8 | 13 | 459 ms |
 
-Stills, plates read of 4:
+That run scored repeats leniently; it reported no wrong number in real time.
 
-| Digit height (1080p) | 0-45 deg | 60 deg | 70 deg |
-|---|---|---|---|
-| v6 tiny 90 / 40 / 24 px | 4 / 4 / 4 | 4 / 3 / 3 | 1 (+1 wrong) / 0 / 0 |
-| v5 mobile 90 / 40 / 24 px | 4 / 4 / 4 | 2 (+1 wrong) / 4 / 4 | 0 (+1 wrong) / 1 (+2 wrong) / 2 (+1 wrong) |
+### Earlier checks
 
-Moving clips at 45 deg (front-left, front-right, rear-left, rear-right; 2-, 3- and 4-digit bibs, two at a time):
-100% precision and recall in all four with both model sets, stepped mode.
+- One 10 s AI-generated race clip, riders 21 and 12, every frame at 8 fps: v6 found both, v5 one. In real time the
+  results varied between runs (v6: 1 or 2 of 2). Far too small to state an accuracy.
+- Angled stills and clips (`tests/angles.mjs`): all plates read up to 45 degrees; marginal at 60, mostly failing
+  at 70.
+- Synthetic plates 3, 12, 122, 1021 with 777 outside the zone: both model sets read the four, not the fifth.
+- Live-camera path with Chromium's fake camera, landscape and portrait-shaped page: three of three, wake lock held.
+- WebGPU on this PC's GT 710 gave no answer; backend "auto" now falls back to WASM.
 
-## Fixed during this work
+## Frame strategies
 
-A different rider appearing near where a confirmed plate had been, within 1.5 s, was absorbed into it and **lost
-silently** (the second pair of the angle clips). Plates are now matched by number first, then by position only for
-compatible numbers. Covered by unit tests.
+See [STRATEGIES.md](STRATEGIES.md).
+
+## Independent review
+
+Two full rounds and a check of the second round's fixes. Fixed: riders absorbed into a neighbour's plate,
+duplicates hidden from the precision figure, repeat passages after occlusion, report export after Stop, a missing
+model cached for good, start-up and stop races, and several faults in the strategies and the replay.
 
 ## Known limitations
 
-- Not tested on any phone: true speed, heat, battery, camera zoom, autofocus, motion blur, portrait frames.
-- At about 2 fps a rider readable for under 1.5 s is missed (listed as "not confirmed" at best).
-- No plate detector: any number inside the zone is read (jerseys, banners). The start list marks unknown bibs
-  but does not suppress them.
-- Without a start list, bib 12 right behind 122 at the same spot (within 1.5 s) is taken for a cut-off read.
-- While a plate is not yet confirmed, a next bib one digit apart at the same spot can merge with it.
-- No perspective correction; 60 deg is marginal, 70 deg fails.
-- Times are "nearest the reference line" at the processing rate. Not finish timing.
-- One real-time replay with v5 did not finish its automated run; not reproduced in 3 later runs.
-- Not in the app, so there is no entitlement gate yet; anyone on the same network can open the harness while it runs.
+- No phone: true speed, heat, battery, memory, zoom, autofocus, motion blur and portrait frames are unknown.
+- Overlapping plates fail.
+- No plate detector: any number inside the zone is read (jerseys, banners).
+- Without a start list, a partly hidden number can be registered as a shorter one.
+- The portrait zone costs about 3 times more per frame than landscape, and only the 12 largest text boxes are read.
+- Times are capture times of the read nearest the reference line. Not finish timing.
+- Not wired into the app, so there is no entitlement gate; anyone on the network can open the harness while it runs.
 
 ## Regression
 
-- Baseline = `d1112c5` (main), CI run 49717117683: server job and Playwright passed; unit tests **1282 passed,
-  2 failed**, both known intermittent ones (TASK-018 `finishRacePending`, TASK-020 `rejectedActions`).
-- After VISION: the plugin is outside the core's TypeScript, Vitest and Vite inputs, and nothing in `src/`,
-  `server/`, `tests/` or `scripts/` imports it. `eslint plugins/vision` is clean. Plugin: type check clean,
-  19 unit tests pass.
-- The core suite was **not** rerun locally: the working tree holds another session's unfinished changes, so the
-  result would not describe VISION.
-
-## Changes outside the plugin
-
-`docs/BACKLOG.md` and `docs/CURRENT_STATE.md` (task entry and progress). No code, configuration, dependency,
-database or CI change. `video/` (the clip) is untracked and was already there.
+The plugin is outside the core's TypeScript, Vitest and Vite inputs and nothing in the app imports it; it no longer
+imports anything from the app. The core suite was not run for VISION. CI on `d1112c5` had 1282 unit tests passing
+and 2 known intermittent failures.

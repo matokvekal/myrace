@@ -8,7 +8,9 @@ export interface Comparison {
   matched: { bib: string; atSec: number }[];
   missed: Manifest["passages"];
   unexpected: { bib: string; atSec: number }[];
-  /** matched / everything reported; null when nothing was reported. */
+  /** Unexpected passages of a number that had already been matched: a rider counted again. */
+  duplicates: number;
+  /** matched / EVERY passage reported, duplicates and repeats included; null when nothing was reported. */
   precision: number | null;
   /** matched / expected; null for an empty manifest. */
   recall: number | null;
@@ -28,6 +30,7 @@ export function compareToManifest(manifest: Manifest, seen: { bib: string; atSec
     matched,
     missed,
     unexpected: open,
+    duplicates: open.filter((u) => matched.some((m) => m.bib === u.bib)).length,
     precision: seen.length ? matched.length / seen.length : null,
     recall: manifest.passages.length ? matched.length / manifest.passages.length : null,
   };

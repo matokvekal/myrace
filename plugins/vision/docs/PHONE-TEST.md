@@ -1,51 +1,53 @@
 # Test VISION on a smartphone (Android Chrome)
 
-PC and phone on the same Wi-Fi.
+PC and phone on the same Wi-Fi. Allow about 20 minutes.
 
 ## 1. PC
 
 ```
-cd E:\DEV2026\commissaire\race-pwa\plugins\vision
-npm run harness
+cd E:\DEV2026\commissaire\race-pwa-vision\plugins\vision
+$env:VISION_PORT='5190'; npm run harness
 ```
 
-It must print an **https** address (the camera does not open over http). If port 5180 is taken, an older harness is
-still running: close it, or use `$env:VISION_PORT='5190'; npm run harness` (PowerShell) and use 5190 below.
+This is the VISION worktree, not the main project folder. It must print an **https** address: the camera does not
+open over http. Port 5190 is used because an old harness may still hold 5180.
 
 ## 2. Phone
 
-1. Chrome: `https://192.168.10.21:5180/` (the PC's Wi-Fi address; `ipconfig` if it changed).
+1. Chrome: `https://<PC Wi-Fi address>:5190/` (the address Vite prints under "Network"; 192.168.10.21 on
+   2026-12-16).
 2. The certificate is self-made: **Advanced > Proceed**.
-3. Page does not load: allow Node.js through Windows Firewall on private networks.
-4. Press **Camera**, allow access. The status line should say `Screen wake lock held`.
-   The first load downloads about 20 MB from the PC.
+3. Page does not load: the PC's Wi-Fi is set to "Public" in Windows, which blocks incoming connections. Either set
+   that network to Private, or allow Node.js in Windows Firewall for public networks while testing.
+4. Press **Camera** and allow access. The status must say `Screen wake lock held`. The first load fetches about
+   20 MB from the PC.
 
 ## 3. Monitor experiment
 
-1. On the PC, open one of these full screen (not looping):
-   - `plugins/vision/reports/angles/front-left.webm` (also `front-right`, `rear-left`, `rear-right`): synthetic,
-     bibs **9, 27, 148, 1305**. Made by `node tests/angles.mjs`.
-   - a cycling race video.
-2. Phone on a stand, landscape, the plates passing through the green rectangle. Darken the room a little;
-   if the monitor flickers or shows bands, change distance or lower its brightness.
-3. Type the clip's bibs in **Start list bibs**.
-4. Press **Camera**, then play the clip once, then **Stop** (Stop also decides the plates still being followed).
+1. Get a clip with known numbers on the PC, full screen, not looping:
+   `plugins\vision\reports\bench\crossings.webm` (eight synthetic riders: 9 27 148 1305 61 502 73 2048), made by
+   `node tests/bench.mjs`; or any cycling race video.
+2. Phone on a stand, landscape, plates passing through the green rectangle. If the monitor flickers or shows
+   bands, change the distance or lower its brightness.
+3. Type the clip's numbers in **Start list bibs**.
+4. Press **Camera**, play the clip once, press **Stop**, and wait for "Done" (queued frames are read first).
 5. **Export report** and send the file back.
-6. Optional: load a manifest (`reports/angles/front-left.manifest.json`, copied to the phone) with **Expected** to
-   see precision and recall on the phone.
+6. Optional: load `crossings.manifest.json` with **Expected** to see precision, recall and duplicates.
 
-## What to try, one change at a time
+## What to compare, one change at a time
 
 | Setting | Try | Why |
 |---|---|---|
+| strategy | A, B, C, D | the point of the test: which finds most riders on your phone |
+| det | 1536, then 960 | 960 is about 3x faster on the PC and missed fewer riders there |
+| backend | wasm, then auto | auto uses WebGPU if it answers, else falls back to wasm and says so |
 | models | v6 tiny, then v5 mobile | speed against accuracy |
-| backend | wasm, then webgpu | webgpu may be much faster on a phone, or may not answer at all (it hangs on the PC) |
-| det | 1536, then 960 | 960 is faster but misses small numbers |
-| reads | 3 (default) | 2 confirms sooner; more risk of a wrong number |
+| charset | all, then numeric only | numeric only may invent numbers from lettering |
+| confirm | 3 reads, then quick | quick registers sooner, with more risk |
 | zoom | camera zoom if offered | digital zoom adds no detail |
-| orientation | landscape and portrait | portrait has only been tested in part |
+| orientation | landscape, then portrait | portrait costs about 3x more per frame (untimed on a phone) |
 
 ## Please report
 
-Phone model; OCR fps and frame median from the stats line; bibs that passed and bibs listed; wrong numbers;
-errors in **Processing errors**; wake lock and heat after 10 minutes; the exported report.
+Phone model; the two stats lines; numbers that passed and numbers listed; wrong or repeated numbers; anything
+under **Processing errors**; wake lock and heat after 10 minutes; the exported reports.

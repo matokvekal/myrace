@@ -10,5 +10,5 @@
     "isolatedModules": true,
     "types": ["vite/client"]
   },
-  "include": ["camera/**/*.ts", "recognition/**/*.ts", "tracking/**/*.ts", "workers/**/*.ts", "harness/**/*.ts", "tests/**/*.ts"]
+  "include": ["camera/**/*.ts", "recognition/**/*.ts", "tracking/**/*.ts", "workers/**/*.ts", "harness/**/*.ts", "pipeline/**/*.ts", "bench/**/*.ts", "tests/**/*.ts"]
 }

@@ -13,10 +13,12 @@ const headers = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Emb
 const repo = path.resolve(plugin, "../..");
 // A worktree may link node_modules to the main checkout: Vite serves the files under their real path.
 const modules = path.join(repo, "node_modules");
-const allow = [plugin, modules, realpathSync(modules), path.join(repo, "src/app/race/[id]/heat/[heatId]/rapidEntry")];
+const allow = [plugin, modules, realpathSync(modules)];
 
 export default defineConfig({
   root: __dirname,
+  // No single-page fallback: a missing model must be a 404, not this page.
+  appType: "mpa",
   publicDir: path.join(plugin, "assets"),
   server: { host: "0.0.0.0", port: Number(process.env.VISION_PORT) || 5180, strictPort: true, https, headers, fs: { allow } },
   worker: { format: "es" },

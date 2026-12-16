@@ -1,46 +1,91 @@
 /**
- * Test harness: image, recorded video and live camera go through the SAME pipeline
- * (zone crop -> worker -> tracker). It records nothing in any race.
+ * Test harness: image, recorded video and live camera go through the SAME pipeline: zone crop -> frame
+ * strategy -> OCR worker -> tracker. It records nothing in any race.
  */
-import { buildBibIndex } from "../../../src/app/race/[id]/heat/[heatId]/rapidEntry/bibIndex";
 import { keepAwake, openRearCamera, type CameraHandle } from "../camera/cameraSource";
 import { zoneRect } from "../camera/zone";
 import { clearEvidence, countEvidence, saveEvidence } from "../evidence/evidenceStore";
-import { isBibText, type FrameResult } from "../recognition/engine";
+import { createStrategy, STRATEGIES, TUNING, type Strategy, type StrategyId } from "../pipeline/strategies";
+import type { Job, Thumb } from "../pipeline/types";
+import { isBibText, type FrameResult, type OcrRead } from "../recognition/engine";
 import { MODEL_SETS, type ModelSetId } from "../recognition/models";
-import { DEFAULT_TRACKER, PassageTracker, type TrackerEvent } from "../tracking/passageTracker";
+import { DEFAULT_TRACKER, type TrackerEvent, type TrackerOptions } from "../tracking/passageTracker";
 import { startRecognizer, type Recognizer } from "../workers/recognizer";
 import { compareToManifest, type Manifest } from "./compare";
 
 const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as unknown as T;
 const stage = $<HTMLDivElement>("stage");
 for (const [id, set] of Object.entries(MODEL_SETS)) $<HTMLSelectElement>("models").add(new Option(set.label, id));
+for (const [id, label] of Object.entries(STRATEGIES)) $<HTMLSelectElement>("strategy").add(new Option(label, id));
+
+/** Capture rate of the buffering strategies: what the offline benchmark uses, and it bounds memory. */
+const CAPTURE_FPS = 12;
+
+interface Logged {
+  event: TrackerEvent;
+  atSec: number;
+  /** First read captured -> decision, ms. Null when the end of the run forced the decision. */
+  delayMs: number | null;
+  listed: boolean | null;
+}
 
 interface Session {
+  /** Aborted: nothing may touch the page any more. */
   stopped: boolean;
+  /** No more capture; queued frames are still being read. */
+  finishing: boolean;
+  config: ReturnType<typeof readConfig>;
+  backend: string;
   recognizer: Recognizer | null;
-  tracker: PassageTracker;
-  /** A live camera has no clock in common with whatever it films. */
+  strategy: Strategy;
+  /** Pixels of the frames the strategy still wants. */
+  frames: Map<number, ImageBitmap>;
+  working: number | null;
+  seq: number;
+  capturing: boolean;
+  pumping: Promise<void> | null;
+  failures: number;
+  /** Recent frames that held a number, by capture time: the source of evidence pictures. */
+  pictures: Map<number, Blob>;
+  events: Logged[];
+  samples: { atSec: number; kind: Job["kind"]; reads: OcrRead[]; detMs: number; recMs: number }[];
   live: boolean;
-  /** Recent frames that held a number, by tracker time: the source of evidence pictures. */
-  frames: Map<number, Blob>;
+  /** Wall-clock time of each capture, so that queueing is counted even after a video has stopped. */
+  captured: Map<number, number>;
+  startedAt: number;
+  endedAt: number | null;
   atSec(ms: number): number;
-  cleanup: (() => void)[];
+  /** Stops the source (camera, video). */
+  release: (() => void)[];
   stop(): void;
 }
+
 let session: Session | null = null;
+/** Kept after Stop so it can still be exported. */
+let last: Session | null = null;
 let manifest: Manifest | null = null;
-let events: (TrackerEvent & { atSec: number; match?: string })[] = [];
-let samples: (FrameResult & { atSec: number })[] = [];
-let dropped = 0;
-let startedAt = 0;
 let digitalZoom = 1;
-let liveRun = false;
 let camera: CameraHandle | null = null;
 
 const status = (text: string) => ($<HTMLPreElement>("status").textContent = text);
 const appendStatus = (text: string) => status(`${$<HTMLPreElement>("status").textContent}\n${text}`);
-const startList = () => new Set($("startList").value.split(/[^0-9]+/).filter(isBibText));
+const startList = () => $("startList").value.split(/[^0-9]+/).filter(isBibText);
+
+function readConfig() {
+  return {
+    strategy: $<HTMLSelectElement>("strategy").value as StrategyId,
+    models: $<HTMLSelectElement>("models").value as ModelSetId,
+    charset: $<HTMLSelectElement>("charset").value as "full" | "digits",
+    confirm: $<HTMLSelectElement>("confirm").value,
+    requestedBackend: $<HTMLSelectElement>("backend").value as "auto" | "wasm" | "webgpu",
+    detMaxSide: Number($<HTMLSelectElement>("side").value),
+    ocrFps: Number($("fps").value),
+    reads: Number($("reads").value),
+    minConfidence: Number($("conf").value),
+    stepped: $("stepped").checked,
+    startList: startList(),
+  };
+}
 
 function logError(message: string): void {
   const li = document.createElement("li");
@@ -55,56 +100,85 @@ const showEvidenceCount = () =>
     (e: Error) => logError(`Evidence storage unavailable: ${e.message}`),
   );
 
-function stop(): void {
-  session?.stop();
-  session = null;
-}
-
 async function newSession(): Promise<Session> {
-  stop();
-  events = [];
-  samples = [];
-  dropped = 0;
+  session?.stop();
   delete document.body.dataset.done;
   $<HTMLOListElement>("log").querySelectorAll("img").forEach((i) => URL.revokeObjectURL(i.src));
   $<HTMLOListElement>("log").replaceChildren();
   $<HTMLOutputElement>("lastBib").textContent = "-";
   $<HTMLSpanElement>("lastInfo").textContent = "no BIB recognised yet";
+  $<HTMLPreElement>("stats").textContent = "";
+  $<HTMLPreElement>("compare").hidden = true;
   digitalZoom = 1;
   $("zoom").value = "1";
-  liveRun = false;
-  $<HTMLPreElement>("compare").hidden = true;
-  const cleanup: (() => void)[] = [];
+
+  const config = readConfig();
+  TUNING.maxFps = config.ocrFps;
+  const tracker: TrackerOptions = {
+    ...DEFAULT_TRACKER,
+    minReads: config.reads,
+    minConfidence: config.minConfidence,
+    startList: new Set(config.startList),
+    quickConfidence: config.confirm === "quick" ? 0.97 : undefined,
+  };
+  let cancel = () => {};
   const s: Session = {
     stopped: false,
+    finishing: false,
+    config,
+    backend: "not loaded",
     recognizer: null,
-    live: false,
+    strategy: createStrategy(config.strategy, tracker),
     frames: new Map(),
+    working: null,
+    seq: 0,
+    capturing: false,
+    pumping: null,
+    failures: 0,
+    pictures: new Map(),
+    events: [],
+    samples: [],
+    live: false,
+    startedAt: performance.now(),
+    endedAt: null,
+    captured: new Map(),
     atSec: (ms) => ms / 1000,
-    cleanup,
-    tracker: new PassageTracker({ ...DEFAULT_TRACKER, minReads: Number($("reads").value), minConfidence: Number($("conf").value), startList: startList() }),
+    release: [],
     stop() {
+      if (s.stopped) return;
       s.stopped = true;
+      s.endedAt ??= performance.now();
+      cancel();
       s.recognizer?.stop();
-      cleanup.forEach((c) => c());
+      s.release.splice(0).forEach((c) => c());
+      s.frames.forEach((b) => b.close());
+      s.frames.clear();
       stage.querySelectorAll("video, img").forEach((e) => e.remove());
       $<HTMLDivElement>("boxes").replaceChildren();
     },
   };
-  session = s;
+  session = last = s;
   status("Loading models...");
-  const recognizer = await startRecognizer({
-    assetsUrl: new URL(import.meta.env.BASE_URL, location.href).href,
-    modelSet: $<HTMLSelectElement>("models").value as ModelSetId,
-    backend: $<HTMLSelectElement>("backend").value as "auto" | "wasm" | "webgpu",
-    detMaxSide: Number($<HTMLSelectElement>("side").value),
-    maxBoxes: 12,
+  const recognizer = await startRecognizer(
+    {
+      assetsUrl: new URL(import.meta.env.BASE_URL, location.href).href,
+      modelSet: config.models,
+      backend: config.requestedBackend,
+      detMaxSide: config.detMaxSide,
+      maxBoxes: 12,
+      charset: config.charset,
+    },
+    (stop) => (cancel = stop),
+  ).catch((e: Error) => {
+    throw s.stopped ? new Error("cancelled") : e;
   });
   if (s.stopped) {
     recognizer.stop();
     throw new Error("cancelled");
   }
   s.recognizer = recognizer;
+  s.backend = recognizer.backend;
+  s.startedAt = performance.now();
   status(`Ready: ${recognizer.backend}, models loaded in ${Math.round(recognizer.loadMs)} ms, isolated=${crossOriginIsolated}`);
   return s;
 }
@@ -118,145 +192,252 @@ function show(el: HTMLVideoElement | HTMLImageElement, width: number, height: nu
   el.style.transform = `scale(${digitalZoom})`;
 }
 
-function record(s: Session, list: TrackerEvent[]): void {
-  const atSec = s.atSec;
-  const bibs = startList();
-  const index = buildBibIndex(bibs); // the core's own bib matcher, not a copy
-  for (const e of list) {
-    const at = atSec(e.kind === "passage" ? e.lineMs : e.firstSeenMs);
-    const match = e.kind === "passage" && bibs.size ? index.classify(e.bib) : undefined;
-    events.push({ ...e, atSec: at, match });
-    const li = document.createElement("li");
-    li.className = e.kind;
-    li.textContent =
-      e.kind === "passage"
-        ? `${at.toFixed(2)}s  BIB ${e.bib}  conf ${e.confidence.toFixed(2)}  reads ${e.reads}${match ? `  [${match === "none" || match === "prefix" ? "not in start list" : match}]` : ""}${e.repeat ? "  (repeat)" : ""}`
-        : `${at.toFixed(2)}s  not confirmed: ${e.reason} (${e.candidates.map((c) => `${c.text}x${c.reads}`).join(", ")})`;
-    $<HTMLOListElement>("log").prepend(li);
-    if (e.kind === "passage") {
-      $<HTMLOutputElement>("lastBib").textContent = e.bib;
-      $<HTMLSpanElement>("lastInfo").textContent = `confidence ${(e.confidence * 100).toFixed(0)}%, ${e.reads} reads${e.repeat ? ", repeat" : ""}`;
-    }
-    const frame = s.frames.get(e.kind === "passage" ? e.lineMs : e.firstSeenMs);
-    if (!frame) continue;
-    const img = document.createElement("img");
-    img.src = URL.createObjectURL(frame);
-    img.alt = "evidence";
-    img.onclick = () => img.classList.toggle("big");
-    li.append(img);
-    saveEvidence({ eventId: e.eventId, bib: e.kind === "passage" ? e.bib : null, atSec: at, savedAt: Date.now(), frame }).then(
-      showEvidenceCount,
-      (error: Error) => logError(`Evidence not saved: ${error.message}`),
-    );
+const sizeOf = (source: HTMLVideoElement | HTMLImageElement) =>
+  source instanceof HTMLVideoElement ? [source.videoWidth, source.videoHeight] : [source.naturalWidth, source.naturalHeight];
+
+/** The zone only, at full resolution. */
+function grab(source: HTMLVideoElement | HTMLImageElement): Promise<ImageBitmap> | null {
+  const [vw, vh] = sizeOf(source);
+  // Hardware zoom already changes the frame; only digital zoom changes the crop.
+  const r = zoneRect(vw!, vh!, camera?.zoom ? 1 : digitalZoom);
+  return r.w && r.h ? createImageBitmap(source, r.x, r.y, r.w, r.h) : null;
+}
+
+const small = new OffscreenCanvas(384, 81);
+const smallContext = small.getContext("2d", { willReadFrequently: true })!;
+function thumbnail(zone: ImageBitmap): Thumb {
+  const w = 384, h = Math.max(1, Math.round((w * zone.height) / zone.width));
+  if (small.height !== h) small.height = h;
+  smallContext.drawImage(zone, 0, 0, w, h);
+  const rgba = smallContext.getImageData(0, 0, w, h).data;
+  const data = new Uint8Array(w * h);
+  for (let p = 0; p < data.length; p++) data[p] = (rgba[p * 4]! * 3 + rgba[p * 4 + 1]! * 6 + rgba[p * 4 + 2]!) / 10;
+  return { data, w, h };
+}
+
+function freeFrames(s: Session): void {
+  const keep = s.strategy.retained();
+  for (const [seq, bitmap] of s.frames) {
+    if (keep.has(seq) || seq === s.working) continue;
+    bitmap.close();
+    s.frames.delete(seq);
   }
 }
 
-/** One frame: crop the zone only, recognize, track. */
-async function processFrame(s: Session, source: HTMLVideoElement | HTMLImageElement, nowMs: number): Promise<FrameResult | null> {
-  const atSec = s.atSec;
-  const vw = source instanceof HTMLVideoElement ? source.videoWidth : source.naturalWidth;
-  const vh = source instanceof HTMLVideoElement ? source.videoHeight : source.naturalHeight;
-  // Hardware zoom already changes the frame; only digital zoom changes the crop.
-  const r = zoneRect(vw, vh, camera?.zoom ? 1 : digitalZoom);
-  if (!r.w || !r.h) return null;
-  const zone = await createImageBitmap(source, r.x, r.y, r.w, r.h);
-  // Copied before the bitmap is handed to the worker; encoded only if the frame turns out to matter.
-  const scale = Math.min(1, 960 / r.w);
-  const copy = new OffscreenCanvas(Math.round(r.w * scale), Math.round(r.h * scale));
-  copy.getContext("2d")!.drawImage(zone, 0, 0, copy.width, copy.height);
-  const result = await s.recognizer!.recognize(zone);
-  if (s.stopped) return null;
-  const minConfidence = Number($("conf").value);
-  if (result.reads.some((x) => x.confidence >= minConfidence && isBibText(x.text))) {
-    s.frames.set(nowMs, await copy.convertToBlob({ type: "image/jpeg", quality: 0.8 }));
-    for (const at of s.frames.keys()) if (nowMs - at > 30_000) s.frames.delete(at);
+/** Capture side: never waits for OCR. `tMs` is when the picture was taken. */
+async function capture(s: Session, source: HTMLVideoElement, tMs: number): Promise<void> {
+  if (s.stopped || s.finishing || s.capturing) return;
+  s.capturing = true;
+  try {
+    const zone = await grab(source);
+    if (!zone) return;
+    if (s.stopped || s.finishing) return zone.close();
+    const seq = ++s.seq;
+    s.frames.set(seq, zone);
+    s.captured.set(tMs, performance.now());
+    if (s.captured.size > 4000) s.captured.delete(s.captured.keys().next().value!);
+    s.strategy.capture({ seq, tMs, thumb: thumbnail(zone) });
+    freeFrames(s);
+  } finally {
+    s.capturing = false;
   }
-  samples.push({ ...result, atSec: atSec(nowMs) });
-  if (samples.length > 5000) samples.shift();
+}
+
+function drawBoxes(reads: OcrRead[]): void {
   $<HTMLDivElement>("boxes").replaceChildren(
-    ...result.reads.map((read) => {
+    ...reads.filter((r) => r.text).map((read) => {
       const d = document.createElement("div");
       d.style.cssText = `left:${10 + read.box.x * 80}%;top:${35 + read.box.y * 30}%;width:${read.box.w * 80}%;height:${read.box.h * 30}%`;
       d.textContent = `${read.text} ${read.confidence.toFixed(2)}`;
       return d;
     }),
   );
-  record(s, s.tracker.update(result.reads, nowMs));
-  return result;
 }
 
-const confirmDelays = () => events.flatMap((e) => (e.kind === "passage" ? [e.confirmedMs - e.firstSeenMs] : []));
+async function keepPicture(s: Session, frame: ImageBitmap, tMs: number): Promise<void> {
+  const scale = Math.min(1, 960 / frame.width);
+  const copy = new OffscreenCanvas(Math.round(frame.width * scale), Math.round(frame.height * scale));
+  copy.getContext("2d")!.drawImage(frame, 0, 0, copy.width, copy.height);
+  s.pictures.set(tMs, await copy.convertToBlob({ type: "image/jpeg", quality: 0.8 }));
+  for (const at of s.pictures.keys()) if (tMs - at > 30_000) s.pictures.delete(at);
+}
 
-function report() {
-  const q = (list: number[], p: number) => (list.length ? Math.round([...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * p))]!) : 0);
-  const total = samples.map((x) => x.detMs + x.recMs);
-  const seconds = (performance.now() - startedAt) / 1000;
+function record(s: Session, list: TrackerEvent[], flushed = false): void {
+  const listed = new Set(s.config.startList);
+  for (const event of list) {
+    const tMs = event.kind === "passage" ? event.lineMs : event.firstSeenMs;
+    const capturedAt = s.captured.get(event.firstSeenMs);
+    const entry: Logged = {
+      event,
+      atSec: s.atSec(tMs),
+      // Stepped runs stop the source for OCR: a delay would mean nothing there.
+      delayMs: flushed || event.kind !== "passage" || capturedAt === undefined || (s.config.stepped && !s.live) ? null : performance.now() - capturedAt,
+      listed: event.kind === "passage" && listed.size ? listed.has(event.bib) : null,
+    };
+    s.events.push(entry);
+    const li = document.createElement("li");
+    li.className = event.kind;
+    li.textContent =
+      event.kind === "passage"
+        ? `${entry.atSec.toFixed(2)}s  BIB ${event.bib}  conf ${event.confidence.toFixed(2)}  reads ${event.reads}${entry.listed === false ? "  [not in start list]" : ""}${event.repeat ? "  (repeat)" : ""}${event.maybePartOf ? `  (check: may be part of ${event.maybePartOf})` : ""}`
+        : `${entry.atSec.toFixed(2)}s  not confirmed: ${event.reason} (${event.candidates.map((c) => `${c.text}x${c.reads}`).join(", ")})`;
+    $<HTMLOListElement>("log").prepend(li);
+    if (event.kind === "passage") {
+      $<HTMLOutputElement>("lastBib").textContent = event.bib;
+      $<HTMLSpanElement>("lastInfo").textContent = `confidence ${(event.confidence * 100).toFixed(0)}%, ${event.reads} reads${event.repeat ? ", repeat" : ""}`;
+    }
+    const frame = s.pictures.get(tMs);
+    if (!frame) continue;
+    const img = document.createElement("img");
+    img.src = URL.createObjectURL(frame);
+    img.alt = "evidence";
+    img.onclick = () => img.classList.toggle("big");
+    li.append(img);
+    saveEvidence({ eventId: event.eventId, bib: event.kind === "passage" ? event.bib : null, atSec: entry.atSec, savedAt: Date.now(), frame }).then(
+      showEvidenceCount,
+      (error: Error) => logError(`Evidence not saved: ${error.message}`),
+    );
+  }
+}
+
+/** OCR side: works through whatever the strategy asks for, one job at a time. */
+function pump(s: Session): Promise<void> {
+  s.pumping ??= (async () => {
+    while (!s.stopped && s.recognizer && !s.recognizer.busy) {
+      const job = s.strategy.take();
+      if (!job) break;
+      const frame = s.frames.get(job.frame.seq);
+      let result: FrameResult | null = null;
+      s.working = job.frame.seq;
+      try {
+        if (!frame) throw new Error("frame was released too early");
+        result = await s.recognizer.run(await createImageBitmap(frame), job.kind, job.kind === "read" ? job.boxes : undefined);
+        s.failures = 0;
+      } catch (e) {
+        if (s.stopped) return;
+        const message = (e as Error).message;
+        logError(`Recognition failed: ${message}`);
+        if (++s.failures >= 5) {
+          status(`Recognition stopped after ${s.failures} failures: ${message}`);
+          s.stop();
+          return;
+        }
+      }
+      if (s.stopped) return;
+      s.backend = s.recognizer.backend;
+      // A failed job still has to be handed back, or the strategy would wait for it.
+      const events = s.strategy.done(job, { boxes: result?.found ?? [], reads: result?.reads ?? [] });
+      if (result) {
+        s.samples.push({ atSec: s.atSec(job.frame.tMs), kind: job.kind, reads: result.reads, detMs: result.detMs, recMs: result.recMs });
+        if (s.samples.length > 5000) s.samples.shift();
+        if (job.kind !== "detect") drawBoxes(result.reads);
+        if (frame && result.reads.some((x) => x.confidence >= s.config.minConfidence && isBibText(x.text))) await keepPicture(s, frame, job.frame.tMs);
+        if (s.stopped) return;
+      }
+      record(s, events);
+      s.working = null;
+      freeFrames(s);
+      showStats(s);
+    }
+  })().finally(() => (s.pumping = null));
+  return s.pumping;
+}
+
+const quantile = (list: number[], p: number) => (list.length ? Math.round([...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * p))]!) : 0);
+
+function report(s: Session) {
+  const whole = s.samples.filter((x) => x.kind === "full");
+  const passages = s.events.filter((e) => e.event.kind === "passage");
+  const median = (list: number[]) => quantile(list, 0.5);
+  const det = median(s.samples.filter((x) => x.detMs).map((x) => x.detMs));
+  const rec = median(s.samples.filter((x) => x.recMs).map((x) => x.recMs));
+  const delays = passages.flatMap((e) => (e.delayMs === null ? [] : [e.delayMs]));
+  const seconds = ((s.endedAt ?? performance.now()) - s.startedAt) / 1000;
   return {
     device: navigator.userAgent,
-    backend: session?.recognizer?.backend,
-    models: $<HTMLSelectElement>("models").value,
-    detMaxSide: Number($<HTMLSelectElement>("side").value),
-    frames: samples.length,
-    dropped,
-    ocrFps: seconds > 0 ? Number((samples.length / seconds).toFixed(1)) : 0,
-    frameMsMedian: q(total, 0.5),
-    frameMsP95: q(total, 0.95),
-    detMsMedian: q(samples.map((x) => x.detMs), 0.5),
-    recMsMedian: q(samples.map((x) => x.recMs), 0.5),
-    // Video time from the first read of a plate to its confirmation.
-    confirmMsMedian: q(confirmDelays(), 0.5),
-    confirmMsP95: q(confirmDelays(), 0.95),
-    passages: events.filter((e) => e.kind === "passage").length,
-    repeats: events.filter((e) => e.kind === "passage" && e.repeat).length,
-    unconfirmed: events.filter((e) => e.kind === "unconfirmed").length,
+    ...s.config,
+    backend: s.backend,
+    seconds: Number(seconds.toFixed(1)),
+    frames: s.samples.length,
+    captured: s.strategy.stats.captured,
+    used: s.strategy.stats.used,
+    dropped: s.strategy.stats.dropped,
+    peakBuffered: s.strategy.stats.peakBuffered,
+    // Camera pictures that reached OCR, per second (D's extra recognitions are not new pictures).
+    ocrFps: seconds > 0 ? Number((s.strategy.stats.used / seconds).toFixed(1)) : 0,
+    // Whole-zone jobs; strategy D has none, so its detector and recognizer medians are added.
+    frameMsMedian: whole.length ? median(whole.map((x) => x.detMs + x.recMs)) : det + rec,
+    frameMsP95: quantile((whole.length ? whole : s.samples).map((x) => x.detMs + x.recMs), 0.95),
+    detMsMedian: det,
+    recMsMedian: rec,
+    // From capturing the first read of a plate to deciding, including any time spent in a queue.
+    confirmMsMedian: quantile(delays, 0.5),
+    confirmMsP95: quantile(delays, 0.95),
+    passages: passages.length,
+    repeats: passages.filter((e) => e.event.kind === "passage" && e.event.repeat).length,
+    unconfirmed: s.events.length - passages.length,
     // Main thread only; the models live in the worker and are not included.
     heapMB: Math.round(((performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) / 1e6),
   };
 }
 
-function showStats(): void {
-  const r = report();
-  $<HTMLPreElement>("stats").textContent = `frames ${r.frames} | dropped ${r.dropped} | OCR ${r.ocrFps} fps | frame median ${r.frameMsMedian} ms, p95 ${r.frameMsP95} ms (det ${r.detMsMedian} / rec ${r.recMsMedian})\npassages ${r.passages} | repeats ${r.repeats} | unconfirmed ${r.unconfirmed} | confirm delay median ${r.confirmMsMedian} ms, p95 ${r.confirmMsP95} ms`;
+const exported = (s: Session) => ({
+  ...report(s),
+  events: s.events.map((e) => ({ ...e.event, atSec: e.atSec, delayMs: e.delayMs, listed: e.listed })),
+  reads: s.samples,
+});
+
+function showStats(s: Session): void {
+  const r = report(s);
+  $<HTMLPreElement>("stats").textContent =
+    `captured ${r.captured} | read ${r.used} | discarded ${r.dropped} | waiting ${s.frames.size} | OCR ${r.ocrFps} fps | frame median ${r.frameMsMedian} ms, p95 ${r.frameMsP95} ms (det ${r.detMsMedian} / rec ${r.recMsMedian})\n` +
+    `passages ${r.passages} | repeats ${r.repeats} | unconfirmed ${r.unconfirmed} | decision delay median ${r.confirmMsMedian} ms, p95 ${r.confirmMsP95} ms`;
 }
 
-function showComparison(): void {
+function showComparison(s: Session): void {
   if (!manifest) return;
-  const seen = events.flatMap((e) => (e.kind === "passage" && !e.repeat ? [{ bib: e.bib, atSec: e.atSec }] : []));
-  const c = compareToManifest(manifest, seen, liveRun ? Infinity : 1);
+  const seen = s.events.flatMap((e) => (e.event.kind === "passage" ? [{ bib: e.event.bib, atSec: e.atSec }] : []));
+  const c = compareToManifest(manifest, seen, s.live ? Infinity : 1);
   const pct = (v: number | null) => (v === null ? "-" : `${Math.round(v * 100)}%`);
   const el = $<HTMLPreElement>("compare");
   el.hidden = false;
-  el.textContent = `${liveRun ? "Camera run: matched by number only, not by time\n" : ""}precision ${pct(c.precision)} | recall ${pct(c.recall)}\nExpected ${manifest.passages.length}: matched ${c.matched.length}, missed ${c.missed.map((m) => m.bib).join(",") || "none"}, unexpected ${c.unexpected.map((u) => `${u.bib}@${u.atSec.toFixed(1)}s`).join(",") || "none"}`;
+  el.textContent = `${s.live ? "Camera run: matched by number only, not by time\n" : ""}precision ${pct(c.precision)} | recall ${pct(c.recall)} | duplicates ${c.duplicates}\nExpected ${manifest.passages.length}: matched ${c.matched.length}, missed ${c.missed.map((m) => m.bib).join(",") || "none"}, unexpected ${c.unexpected.map((u) => `${u.bib}@${u.atSec.toFixed(1)}s`).join(",") || "none"}`;
 }
 
-/** Live camera and real-time replay: frames that arrive while OCR is busy are dropped, never queued. */
-function runLive(s: Session, video: HTMLVideoElement, clockMs: () => number): void {
-  let last = -Infinity;
-  let inFlight = false;
-  let failures = 0;
-  const tick = () => {
-    if (s.stopped || video.ended) return;
+/** No more frames: read what is still queued, then decide every plate. */
+async function finish(s: Session): Promise<void> {
+  if (s.stopped || s.finishing) return;
+  s.finishing = true;
+  s.release.splice(0).forEach((c) => c());
+  s.strategy.end();
+  appendStatus("Reading what is still waiting... (Stop again to abandon it)");
+  while (s.capturing && !s.stopped) await new Promise((r) => setTimeout(r, 20));
+  do await pump(s);
+  while (!s.stopped && s.recognizer?.busy);
+  if (s.stopped) return;
+  record(s, s.strategy.flush(), true);
+  s.endedAt = performance.now();
+  showStats(s);
+  showComparison(s);
+  appendStatus(`Done. ${s.events.filter((e) => e.event.kind === "passage").length} passages.`);
+  document.body.dataset.done = "true";
+  s.recognizer?.stop();
+}
+
+/** Calls `capture` for video frames and lets OCR run beside it. */
+function follow(s: Session, video: HTMLVideoElement, timeOf: (m: VideoFrameCallbackMetadata, now: number) => number): void {
+  // Strategy A looks at every frame and keeps one; the others sample at a fixed rate to bound memory.
+  const interval = s.config.strategy === "latest" ? 0 : 1000 / CAPTURE_FPS;
+  let dueMs = -Infinity;
+  const tick = (now: number, meta: VideoFrameCallbackMetadata) => {
+    if (s.stopped || s.finishing || video.ended) return;
     video.requestVideoFrameCallback(tick);
-    const now = clockMs();
-    if (now - last < 1000 / Number($("fps").value)) return;
-    if (inFlight || s.recognizer!.busy) return void dropped++;
-    last = now;
-    inFlight = true;
-    processFrame(s, video, now).finally(() => (inFlight = false)).then(
-      () => {
-        failures = 0;
-        showStats();
-      },
-      (e: Error) => {
-        if (s.stopped) return;
-        status(`Recognition failed: ${e.message}`);
-        logError(`Recognition failed: ${e.message}`);
-        if (++failures >= 5) {
-          status(`Recognition stopped after ${failures} failures: ${e.message}`);
-          s.stop();
-        }
-      },
-    );
+    const tMs = timeOf(meta, now);
+    if (tMs < dueMs - 4) return;
+    dueMs = Math.max(dueMs + interval, tMs);
+    void capture(s, video, tMs)
+      .then(() => pump(s))
+      .catch((e: Error) => !s.stopped && logError(e.message));
   };
   video.requestVideoFrameCallback(tick);
 }
@@ -264,47 +445,61 @@ function runLive(s: Session, video: HTMLVideoElement, clockMs: () => number): vo
 async function startCamera(): Promise<void> {
   const s = await newSession();
   const opened = await openRearCamera();
-  if (s.stopped) return opened.stop();
+  if (s.stopped || s.finishing) return opened.stop();
   camera = opened;
-  s.cleanup.push(() => {
+  s.release.push(() => {
     opened.stop();
     camera = null;
   });
+  opened.stream.getVideoTracks()[0]!.addEventListener("ended", () => {
+    logError("The camera stopped (another app or the system took it).");
+    void finish(s);
+  });
   const video = Object.assign(document.createElement("video"), { muted: true, playsInline: true, autoplay: true, srcObject: opened.stream });
+  s.release.push(() => video.remove());
   await video.play();
-  digitalZoom = 1;
+  if (s.stopped || s.finishing) return void video.remove();
   const zoom = $("zoom");
   Object.assign(zoom, opened.zoom ? { min: String(opened.zoom.min), max: String(opened.zoom.max), step: String(opened.zoom.step), value: String(opened.zoom.min) } : { min: "1", max: "4", step: "0.1", value: "1" });
   $<HTMLSpanElement>("zoomKind").textContent = opened.zoom ? "camera zoom" : "digital (adds no resolution)";
   show(video, video.videoWidth, video.videoHeight);
   video.addEventListener("resize", () => show(video, video.videoWidth, video.videoHeight)); // rotation
-  s.cleanup.push(keepAwake((held) => appendStatus(held ? "Screen wake lock held" : "Screen wake lock NOT held")));
+  s.release.push(keepAwake((held) => appendStatus(held ? "Screen wake lock held" : "Screen wake lock NOT held")));
   appendStatus(`Camera ${video.videoWidth}x${video.videoHeight} @ ${opened.settings.frameRate ?? "?"} fps`);
-  startedAt = performance.now();
-  const origin = startedAt;
-  s.live = liveRun = true;
+  const origin = (s.startedAt = performance.now());
+  s.live = true;
   s.atSec = (ms) => (ms - origin) / 1000;
-  runLive(s, video, () => performance.now());
+  follow(s, video, (meta, now) => meta.captureTime ?? now);
 }
 
 async function startFile(file: File): Promise<void> {
   const s = await newSession();
   const url = URL.createObjectURL(file);
-  s.cleanup.push(() => URL.revokeObjectURL(url));
   if (file.type.startsWith("image/")) {
     const img = new Image();
     img.src = url;
     await img.decode();
+    if (s.stopped) return URL.revokeObjectURL(url);
     show(img, img.naturalWidth, img.naturalHeight);
-    startedAt = performance.now();
-    const result = await processFrame(s, img, 0);
-    showStats();
+    const result = await s.recognizer!.run((await grab(img))!);
+    if (s.stopped) return;
+    URL.revokeObjectURL(url);
+    s.samples.push({ atSec: 0, kind: "full", reads: result.reads, detMs: result.detMs, recMs: result.recMs });
+    s.endedAt = performance.now();
+    drawBoxes(result.reads);
+    showStats(s);
     // One still picture has no temporal verification: report the raw candidates.
-    appendStatus(`Image reads: ${result?.reads.map((r) => `${r.text} (${r.confidence.toFixed(2)})${isBibText(r.text) ? "" : " - not a number"}`).join(", ") || "none"}`);
+    appendStatus(`Image reads: ${result.reads.map((r) => `${r.text} (${r.confidence.toFixed(2)})${isBibText(r.text) ? "" : " - not a number"}`).join(", ") || "none"}`);
     document.body.dataset.done = "true";
+    s.recognizer!.stop();
     return;
   }
   const video = Object.assign(document.createElement("video"), { muted: true, playsInline: true, preload: "auto", src: url });
+  s.release.push(() => {
+    video.onended = null;
+    video.pause();
+    URL.revokeObjectURL(url);
+  });
   await new Promise((resolve, reject) => {
     video.onloadeddata = resolve;
     video.onerror = () => reject(new Error("This browser cannot play the video"));
@@ -320,55 +515,58 @@ async function startFile(file: File): Promise<void> {
       video.currentTime = 0;
     });
   }
+  if (s.stopped || s.finishing) return;
+  video.onerror = null;
   show(video, video.videoWidth, video.videoHeight);
-  startedAt = performance.now();
-  const done = () => {
-    record(s, s.tracker.flush(video.duration * 1000));
-    showComparison();
-    appendStatus(`Video done. ${events.filter((e) => e.kind === "passage").length} passages.`);
-    document.body.dataset.done = "true";
-  };
-  if ($("stepped").checked) {
-    // Repeatable: every step of 1/fps is processed, nothing is dropped.
-    const step = 1 / Number($("fps").value);
-    for (let t = step / 2; t < video.duration && !s.stopped; t += step) {
+  s.startedAt = performance.now();
+  if (s.config.stepped) {
+    // Repeatable: every step of 1/fps is offered and OCR finishes before the next one (no speed limit).
+    const step = 1 / s.config.ocrFps;
+    for (let t = step / 2; t < video.duration && !s.stopped && !s.finishing; t += step) {
       await new Promise((resolve) => {
         video.onseeked = resolve;
         video.currentTime = t;
       });
-      await processFrame(s, video, t * 1000);
-      showStats();
+      await capture(s, video, t * 1000);
+      await pump(s);
     }
-    if (!s.stopped) done();
+    await finish(s);
   } else {
     // Times come from the video clock, so the manifest matches in both modes.
-    video.onended = done;
+    video.onended = () => void finish(s);
     await video.play();
-    runLive(s, video, () => video.currentTime * 1000);
+    follow(s, video, (meta) => meta.mediaTime * 1000);
   }
 }
 
-const guard = (p: Promise<unknown>) =>
-  p.catch((e: Error) => {
-    if (e.message === "cancelled") return;
+const guard = (start: () => Promise<void>) => {
+  const run = start();
+  // Set synchronously by start(): a failure of a replaced run must not stop its successor.
+  const mine = session;
+  run.catch((e: Error) => {
+    if (e.message === "cancelled" || session !== mine) return;
     status(`Error: ${e.message}`);
     logError(e.message);
+    session?.stop();
   });
+};
 window.addEventListener("error", (e) => logError(e.message));
 window.addEventListener("unhandledrejection", (e) => logError(String(e.reason?.message ?? e.reason)));
 $("clearEvidence").onclick = () => void clearEvidence().then(showEvidenceCount);
 void showEvidenceCount();
-$("camera").onclick = () => void guard(startCamera());
+$("camera").onclick = () => guard(startCamera);
 $("file").onchange = () => {
   const f = $("file").files?.[0];
-  if (f) void guard(startFile(f));
+  if (f) guard(() => startFile(f));
   $("file").value = "";
 };
 $("stop").onclick = () => {
-  if (session) record(session, session.tracker.flush(session.live ? performance.now() : Number.MAX_SAFE_INTEGER));
-  showComparison();
-  stop();
-  status("Stopped.");
+  const s = session;
+  if (!s || s.stopped || s.endedAt !== null) return void s?.stop();
+  if (s.finishing || !s.recognizer) {
+    s.stop();
+    status("Stopped.");
+  } else void finish(s);
 };
 $("zoom").oninput = () => {
   const value = Number($("zoom").value);
@@ -381,15 +579,16 @@ $("zoom").oninput = () => {
 $("manifest").onchange = async () => {
   try {
     manifest = JSON.parse(await $("manifest").files![0]!.text()) as Manifest;
-    showComparison();
+    if (last?.endedAt) showComparison(last);
   } catch {
     status("The expected-passages file is not valid JSON.");
   }
 };
 $("export").onclick = () => {
-  const blob = new Blob([JSON.stringify({ at: new Date().toISOString(), ...report(), events }, null, 2)], { type: "application/json" });
+  if (!last) return void status("Nothing to export yet.");
+  const blob = new Blob([JSON.stringify({ at: new Date().toISOString(), ...exported(last) }, null, 2)], { type: "application/json" });
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `vision-report-${Date.now()}.json` });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
-(window as unknown as { visionReport: () => unknown }).visionReport = () => ({ ...report(), events, reads: samples.map((x) => ({ atSec: x.atSec, reads: x.reads })) });
+(window as unknown as { visionReport: () => unknown }).visionReport = () => last && exported(last);

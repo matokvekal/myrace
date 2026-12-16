@@ -132,3 +132,48 @@ describe("expected manifest", () => {
     expect(compareToManifest(manifest, []).precision).toBeNull();
   });
 });
+
+describe("tracker: riders close together", () => {
+  const three = (bib: string, x = 0.4) => Array.from({ length: 3 }, () => [read(bib, x)]);
+  it("does not swallow a rider whose bib was once misread on the plate before", () => {
+    const t = new PassageTracker();
+    const events = [...run(t, [[read("149")], ...three("148")]), ...run(t, three("149"), 700)];
+    expect(passages([...events, ...t.flush(3000)])).toEqual(["148", "149"]);
+  });
+  it("a partial number cannot keep a confirmed plate alive for ever", () => {
+    const t = new PassageTracker();
+    const events = [...run(t, three("122")), ...run(t, Array.from({ length: 30 }, () => [read("12")]), 450)];
+    expect(passages([...events, ...t.flush(9000)])).toEqual(["122", "12"]);
+  });
+  it("a rider who stays, is hidden briefly and returns is a repeat, not a new passage", () => {
+    const t = new PassageTracker();
+    run(t, Array.from({ length: 200 }, () => [read("5")]));
+    run(t, Array.from({ length: 14 }, () => []), 30_000);
+    const back = run(t, three("5"), 32_200);
+    expect(back).toMatchObject([{ bib: "5", repeat: true }]);
+  });
+  it("without a start list, a number cut by the zone edge is not registered", () => {
+    const t = new PassageTracker();
+    const events = run(t, Array.from({ length: 5 }, () => [{ ...read("12"), box: { x: 0.94, y: 0.4, w: 0.06, h: 0.2 } }]));
+    expect([...events, ...t.flush(3000)]).toEqual([]);
+  });
+  it("still confirms on a device that needs two seconds per frame", () => {
+    const t = new PassageTracker();
+    expect(passages(run(t, [[], [], ...three("8")], 0, 2000))).toEqual(["8"]);
+  });
+  it("can confirm a listed bib from two sure reads, only when asked to", () => {
+    const two = [[read("34", 0.4, 0.99)], [read("34", 0.4, 0.99)]];
+    const strict = new PassageTracker({ ...DEFAULT_TRACKER, startList: new Set(["34"]) });
+    expect(passages([...run(strict, two), ...strict.flush(1000)])).toEqual([]);
+    const quick = new PassageTracker({ ...DEFAULT_TRACKER, startList: new Set(["34"]), quickConfidence: 0.97 });
+    expect(passages(run(quick, two))).toEqual(["34"]);
+  });
+});
+
+describe("duplicates in the score", () => {
+  it("counts a second report of the same passage against precision", () => {
+    const manifest = { passages: [{ bib: "3", fromSec: 1, toSec: 2 }] };
+    const c = compareToManifest(manifest, [{ bib: "3", atSec: 1.2 }, { bib: "3", atSec: 1.8 }]);
+    expect([c.precision, c.recall, c.duplicates]).toEqual([0.5, 1, 1]);
+  });
+});
