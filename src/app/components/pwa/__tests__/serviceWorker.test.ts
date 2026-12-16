@@ -74,7 +74,7 @@ beforeEach(() => {
 
 describe("service worker: account data", () => {
   it("never answers /api/* or /socket.io/* (the browser goes to the network)", async () => {
-    store.set("commissire-v6", new Map([[`${ORIGIN}/api/v1/me`, new Response('{"email":"other@x"}')]]));
+    store.set("commissire-v7", new Map([[`${ORIGIN}/api/v1/me`, new Response('{"email":"other@x"}')]]));
     expect(await dispatchFetch(`${ORIGIN}/api/v1/me`)).toBeNull();
     expect(await dispatchFetch(`${ORIGIN}/api/v1/races`)).toBeNull();
     expect(await dispatchFetch(`${ORIGIN}/socket.io/?EIO=4&transport=polling`)).toBeNull();
@@ -84,7 +84,7 @@ describe("service worker: account data", () => {
     const r = await dispatchFetch(`${ORIGIN}/assets/index-abc.js`);
     expect(await r!.text()).toBe("net");
     await new Promise((res) => setTimeout(res, 0));
-    expect(store.get("commissire-v6")!.has(`${ORIGIN}/assets/index-abc.js`)).toBe(true);
+    expect(store.get("commissire-v7")!.has(`${ORIGIN}/assets/index-abc.js`)).toBe(true);
   });
 
   it("activates at once and drops the previous cache's API responses, keeping its static files", async () => {
@@ -99,7 +99,7 @@ describe("service worker: account data", () => {
     listeners.activate({ waitUntil: (p: Promise<unknown>) => (done = p) });
     await done;
     expect(store.has("commissire-v5")).toBe(false);
-    const v3 = [...store.get("commissire-v6")!.keys()];
+    const v3 = [...store.get("commissire-v7")!.keys()];
     expect(v3).toContain(`${ORIGIN}/assets/old-chunk.js`);
     expect(v3.some((u) => u.includes("/api/"))).toBe(false);
   });
