@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { ENTITLEMENTS, entitlementDefaults, entitlementError } from "../../src/shared/entitlements";
 import { DEFAULT_VISION_MODE, isVisionMode, modeCanRegister } from "../../src/shared/vision/modes";
-import { allowanceFrom, cameraSlotAvailable, NO_VISION, requireVision, visionForRace } from "../src/vision/gate";
+import { allowanceFrom, cameraSlotAvailable, NO_VISION, requireVision, requireVisionUser, visionForRace, visionForUser } from "../src/vision/gate";
 
 /** A Db whose answers are scripted by the SQL text. */
 const fakeDb = (race: { accountId: string | null } | null, stored: Record<string, unknown>) => ({
@@ -46,6 +46,19 @@ describe("VISION gate", () => {
     expect(await requireVision(fakeDb({ accountId: "a1" }, { "vision.enabled": true, "vision.maxCameras": 2 }), "r")).toEqual({ enabled: true, maxCameras: 2 });
     env.VISION_ENABLED = false; // master switch off: nobody has it, whatever the customer's value
     expect(await visionForRace(fakeDb({ accountId: "a1" }, { "vision.enabled": true, "vision.maxCameras": 2 }), "r")).toEqual(NO_VISION);
+  });
+  it("private beta: an enabled customer's ordinary user can never activate VISION; a platform administrator can", async () => {
+    const env = (await import("../src/config/env")).env as { VISION_ENABLED: boolean };
+    env.VISION_ENABLED = true;
+    // `one` answers the race lookup first, then the platform_admins lookup
+    const dbFor = (admin: boolean) => {
+      let n = 0;
+      return { one: async () => (n++ === 0 ? { accountId: "a1" } : admin ? { 1: 1 } : null), query: async () => [{ key: "vision.enabled", value: true }, { key: "vision.maxCameras", value: 2 }] } as never;
+    };
+    await expect(requireVisionUser(dbFor(false), "r", "u")).rejects.toMatchObject({ status: 404 });
+    expect(await visionForUser(dbFor(false), "r", "u")).toEqual(NO_VISION);
+    expect(await requireVisionUser(dbFor(true), "r", "u")).toEqual({ enabled: true, maxCameras: 2 });
+    env.VISION_ENABLED = false;
   });
   it("limits cameras that are live at once", () => {
     expect(cameraSlotAvailable(0, 0)).toBe(false);

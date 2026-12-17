@@ -49,6 +49,7 @@ export const REQUIRED_TABLES = [
   "race_reports", "race_report_versions", "race_report_final", // 020
   "platform_admins", "account_entitlements", // 023
   "legal_acceptances", // 024
+  "vision_race_settings", "vision_cameras", "vision_observations", // 025
 ];
 
 /**

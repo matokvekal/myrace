@@ -33,7 +33,8 @@ describe("race delete keeps every row (no cascades, no hard delete)", () => {
     );
     // race_hidden (010) is per-user list bookkeeping, not race data: kept when a race is deleted.
     // audit_logs (012) is the non-race audit trail ("raceUuid" optional context): kept too.
-    expect(tables.map((t) => t.table_name).sort()).toEqual([...RACE_TABLES, "race_hidden", "audit_logs", "legal_acceptances"].sort());
+    // vision_* (025) are camera-beta observations, never race data: kept when a race is deleted, like the audit trail.
+    expect(tables.map((t) => t.table_name).sort()).toEqual([...RACE_TABLES, "race_hidden", "audit_logs", "legal_acceptances", "vision_race_settings", "vision_cameras", "vision_observations"].sort());
   });
 
   it("deleting a finished race hides it for that user only and keeps every row", async () => {
