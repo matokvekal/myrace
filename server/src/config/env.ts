@@ -102,6 +102,8 @@ const schema = z.object({
   // Legal acceptance (024): off until the owner approves the documents. On = users are asked to
   // accept the current Terms and Privacy Policy, and publishing a race needs the organizer's confirmation.
   LEGAL_ACCEPTANCE_ENABLED: bool,
+  // VISION (camera beta): master switch. Off = the feature does not exist for anyone, whatever the customer's entitlement.
+  VISION_ENABLED: bool,
   // TV Connect: pair a smart TV with a published race (in-memory sessions, one API process).
   TV_CONNECT_ENABLED: bool,
   TV_MAX_SESSIONS: z.coerce.number().int().positive().default(1000),

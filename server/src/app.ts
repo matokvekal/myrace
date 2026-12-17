@@ -21,6 +21,7 @@ import { reportsRouter } from "./races/reports.js";
 import { trialLinksRouter, trialRouter } from "./races/trialAccess.js";
 import { mediaRouter, screenRouter, studioRouter } from "./studio/routes.js";
 import { adminRouter } from "./admin/routes.js";
+import { visionRouter } from "./vision/routes.js";
 import { tvRouter } from "./tv/routes.js";
 
 export function createApp() {
@@ -84,6 +85,7 @@ export function createApp() {
   app.use("/api/v1/account-invitations", accountInvitationsRouter);
   // Quick Trial Access (014): open a trial link without an account; owners manage links per race.
   app.use("/api/v1/trial", trialRouter);
+  app.use("/api/v1/races/:raceUuid/vision", visionRouter); // VISION beta: off unless the master switch and the customer entitlement are on
   app.use("/api/v1/races/:raceUuid", trialLinksRouter);
   app.use("/api/v1/races/:raceUuid", membersRouter);
   app.use("/api/v1/races/:raceUuid", judgesRouter);
