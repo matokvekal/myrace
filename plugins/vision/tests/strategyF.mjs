@@ -34,7 +34,18 @@ const variants = [
   ["F9 F6 + v6 tiny for uncertain", "v5-mobile-en", 1536, LOOSE, "v6-tiny", { ...none, tiles: 2, angles: [-20, 20], secondBelow: 0.8 }],
 ];
 const quick = process.argv.includes("--quick");
-const use = quick ? variants.filter((v) => /^(A  |F1|F4|F6)/.test(v[0])) : variants;
+// --hires: the fair control for tiles. Two tiles run the detector on twice the pixels, so a SINGLE pass at about twice the side
+// (3072) has the same detector pixels. Same recogniser, thresholds and frames. Writes hires.md, never results.md.
+const hires = process.argv.includes("--hires");
+const hiresSet = [
+  ["A  single pass 1536", "v5-mobile-en", 1536, null, null, none],
+  ["H1 single pass 2048", "v5-mobile-en", 2048, null, null, none],
+  ["H2 single pass 2560", "v5-mobile-en", 2560, null, null, none],
+  ["H3 single pass 3072", "v5-mobile-en", 3072, null, null, none],
+  ["F3 two tiles at 1536", "v5-mobile-en", 1536, null, null, { ...none, tiles: 2 }],
+  ["F3b two tiles at 2048", "v5-mobile-en", 2048, null, null, { ...none, tiles: 2 }],
+];
+const use = hires ? hiresSet : quick ? variants.filter((v) => /^(A  |F1|F4|F6)/.test(v[0])) : variants;
 
 // One (video, file) pair per marked frame.
 const frames = new Map();
@@ -60,7 +71,7 @@ try {
     await page.goto(`${harness.url}footage.html`);
     await page.waitForFunction(() => document.body.dataset.ready === "true");
     await page.evaluate(([m, s, d, a]) => window.openOcrF(m, s, d, a), [model, side, db, alt]);
-    let right = 0, wrong = 0, none_ = 0, stray = 0, ms = 0, rescued = 0, passes = 0, sure = 0;
+    let strict = 0, right = 0, wrong = 0, none_ = 0, stray = 0, ms = 0, rescued = 0, passes = 0, sure = 0;
     const perPlate = [];
     for (const f of frames.values()) {
       const res = await page.evaluate(([j, o]) => window.readFrameF(j, o), [jpeg(f), options]);
@@ -69,23 +80,23 @@ try {
       for (const r of f.riders) {
         const here = numbers.filter((n) => onPlate(n, r, f.size));
         const hit = here.some((n) => n.text === r.bib), bad = here.some((n) => n.text !== r.bib);
-        if (r.sure) { sure++; if (hit) right++; else if (bad) wrong++; else none_++; }
+        if (r.sure) { sure++; if (hit && !bad) strict++; if (hit) right++; else if (bad) wrong++; else none_++; }
         perPlate.push(`${f.video}:${r.id}:${r.sure ? (hit ? "ok" : bad ? "WRONG" : "-") : "review"}`);
       }
       stray += numbers.filter((n) => !f.riders.some((r) => onPlate(n, r, f.size))).length;
     }
     await page.close();
     const n = frames.size;
-    rows.push({ name, right, wrong, none: none_, sure, stray, msPerFrame: Math.round(ms / n), passes: Math.round((passes / n) * 10) / 10, rescued, perPlate });
+    rows.push({ name, strict, right, wrong, none: none_, sure, stray, msPerFrame: Math.round(ms / n), passes: Math.round((passes / n) * 10) / 10, rescued, perPlate });
     console.log(`${name}: right ${right}/${sure}, wrong ${wrong}, stray ${stray}, ${Math.round(ms / n)} ms/frame`);
   }
 } finally { await browser.close(); harness.stop(); }
 
 const table = (head, body) => [head, head.map(() => "---"), ...body].map((r) => `| ${r.join(" | ")} |`).join("\n");
-writeFileSync(join(out, "results.md"), [
+writeFileSync(join(out, hires ? "hires.md" : "results.md"), [
   "# Strategy F: localisation and preprocessing against replacing the recogniser", "",
   `${frames.size} hand-chosen frames (whole OCR band, no crop), ${rows[0].sure} verified plates. Counts, not percentages. Timing: this PC, WASM.`, "",
-  table(["variant", "right", "wrong number", "no read", "stray confident numbers", "ms per frame", "detector passes", "rescued by 2nd recogniser"],
-    rows.map((r) => [r.name, `${r.right}/${r.sure}`, r.wrong, r.none, r.stray, r.msPerFrame, r.passes, r.rescued])), "",
+  table(["variant", "right (a wrong read on the plate may also exist)", "right and no wrong read there", "wrong number", "no read", "stray confident numbers", "ms per frame", "detector passes", "rescued by 2nd recogniser"],
+    rows.map((r) => [r.name, `${r.right}/${r.sure}`, `${r.strict}/${r.sure}`, r.wrong, r.none, r.stray, r.msPerFrame, r.passes, r.rescued])), "",
   "## Per plate", "", table(["variant", ...rows[0].perPlate.map((p) => p.split(":").slice(0, 2).join(":"))], rows.map((r) => [r.name, ...r.perPlate.map((p) => p.split(":")[2])])),
 ].join("\n") + "\n");

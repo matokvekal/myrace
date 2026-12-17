@@ -254,3 +254,6 @@ and every switch named in the phone matrix. It found number errors in these docs
 detail in `bench/real.ts` (set explicitly now; results unchanged on re-run), and a regex that misclassified unknown
 plates of more than one digit (fixed). Per-crop speed figures in section 1 come from an earlier `tests/recognizers.mjs --only speed` run on this PC; that report was not regenerated in the final
 run (`node tests/recognizers.mjs --only speed` repeats it). Not independently run: the phone itself.
+
+> **Caveats added after independent QA of Section 10:** the winning variant was chosen from 12 on the same 21 plates (the 9 to 12 gain is 3 plates, none lost); the two-tile run also doubles detector pixels and compute and the control at a higher single detector size was not run; the pipeline baseline was recorded with `maxBoxes 24` against 40 for F. Read "localisation beats swapping the OCR model" as suggestive only. Details and the per-rider registration analysis: `FOLLOWUP-STRATEGY-F.md`.
+> **Update (fair control):** a single detector pass at 3072 px read 12 of 21 plates with no wrong number at about the same cost as two tiles (12, one wrong). On this sample the Strategy F tiling gain is a resolution effect, not better localisation. See `FOLLOWUP-STRATEGY-F.md` section 9.

@@ -82,3 +82,5 @@ the zone edge are ignored, an occluded digit is not detectable). Always load the
 
 Delete `plugins/vision/`. Nothing else refers to it. On a test phone, clear the site data of the harness address
 (cached models and evidence pictures).
+
+Product requirements (tracks A and B): `docs/VISION-REQUIREMENTS.md`. Strategy F QA and follow-up: `docs/results/FOLLOWUP-STRATEGY-F.md`.
