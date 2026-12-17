@@ -6,7 +6,7 @@ import { createStrategy as createBaseline } from "../baseline/strategies";
 import { keepAwake, openRearCamera, type CameraHandle } from "../camera/cameraSource";
 import { zoneRect } from "../camera/zone";
 import { LiveScene } from "../crossing/live";
-import { clearCrossings, exportCrossings, limits as evidenceLimits, saveCrossing, updateCrossing, usage as evidenceUsage } from "../evidence/crossingEvidence";
+import { clearCrossings, exportCrossings, getCrossingPhoto, limits as evidenceLimits, saveCrossing, updateCrossing, usage as evidenceUsage } from "../evidence/crossingEvidence";
 import { clearEvidence, countEvidence, saveEvidence } from "../evidence/evidenceStore";
 import { createStrategy, STRATEGIES, TUNING, type Strategy, type StrategyId } from "../pipeline/strategies";
 import type { Job, Thumb } from "../pipeline/types";
@@ -15,6 +15,7 @@ import { MODEL_SETS, type ModelSetId } from "../recognition/models";
 import { DEFAULT_TRACKER, type TrackerEvent, type TrackerOptions } from "../tracking/passageTracker";
 import { startObjects, type ObjectClient } from "../workers/objects";
 import { startRecognizer, type Recognizer } from "../workers/recognizer";
+import { ObservationQueue, answerEvidence, sendHeartbeat, type FetchLike, type Link, type WireObservation } from "../sync/visionClient";
 import { beep } from "./beep";
 import { createOverlay, renderRows } from "./overlay";
 import { compareToManifest, readManifest, type Comparison, type Manifest } from "./compare";
@@ -38,7 +39,12 @@ const camera0 = (() => {
     get position(): string { return localStorage.getItem("vision.cameraPosition") ?? ""; },
   };
 })();
-for (const [id, set] of Object.entries(MODEL_SETS)) $<HTMLSelectElement>("models").add(new Option(set.label, id));
+for (const [id, set] of Object.entries(MODEL_SETS)) {
+  $<HTMLSelectElement>("models").add(new Option(set.label, id));
+  $<HTMLSelectElement>("modelB").add(new Option(set.label, id));
+}
+// Field-trial pair: Model A = PP-OCRv5 mobile (default), Model B = PP-OCRv6 tiny (choose it to compare). Both stay freely selectable.
+$<HTMLSelectElement>("models").value = "v5-mobile-en";
 type RunId = StrategyId | "baseline";
 $<HTMLSelectElement>("strategy").add(new Option("Baseline A (frozen, before the fixes)", "baseline"));
 for (const [id, label] of Object.entries(STRATEGIES)) $<HTMLSelectElement>("strategy").add(new Option(label, id));
@@ -55,6 +61,8 @@ interface Logged {
   listed: boolean | null;
 }
 
+interface Lane { modelId: ModelSetId; recognizer: Recognizer; strategy: Strategy; scene: LiveScene; pumping: Promise<void> | null; working: number | null; failures: number }
+
 interface Session {
   /** Aborted: nothing may touch the page any more. */
   stopped: boolean;
@@ -63,6 +71,8 @@ interface Session {
   config: ReturnType<typeof readConfig>;
   backend: string;
   recognizer: Recognizer | null;
+  /** Model B on the SAME captured frames (comparison lane). Never ahead of capture and never in front of model A. */
+  lane2: Lane | null;
   /** Rider/bicycle detector (own worker), null when switched off. */
   objects: ObjectClient | null;
   sessionId: string;
@@ -122,6 +132,7 @@ function readConfig() {
   return {
     strategy: $<HTMLSelectElement>("strategy").value as RunId,
     models: $<HTMLSelectElement>("models").value as ModelSetId,
+    modelB: $<HTMLSelectElement>("modelB").value as ModelSetId | "off",
     charset: $<HTMLSelectElement>("charset").value as "full" | "digits",
     localizer: $<HTMLSelectElement>("localizer").value as "off" | "tiles" | "tiles-tilt",
     objects: $<HTMLSelectElement>("objects").value as "off" | "yolox-nano" | "yolox-tiny",
@@ -181,6 +192,7 @@ async function newSession(): Promise<Session> {
     config,
     backend: "not loaded",
     recognizer: null,
+    lane2: null,
     objects: null,
     sessionId: Date.now().toString(36),
     camera: { id: camera0.id, name: camera0.name, role: camera0.role, position: camera0.position },
@@ -221,6 +233,7 @@ async function newSession(): Promise<Session> {
       cancel();
       cancelObjects();
       s.recognizer?.stop();
+      s.lane2?.recognizer.stop();
       s.objects?.stop();
       s.release.splice(0).forEach((c) => c());
       s.frames.forEach((b) => b.close());
@@ -257,6 +270,16 @@ async function newSession(): Promise<Session> {
   s.recognizer = recognizer;
   s.objects = await objectsStarting;
   if (s.stopped) { s.objects?.stop(); throw new Error("cancelled"); }
+  if (config.modelB !== "off" && config.modelB !== config.models) {
+    // Model B: its own worker and its own strategy and scene, fed the identical frames and detector output. A failure here
+    // only switches the comparison off; model A and capture carry on.
+    try {
+      const second = await startRecognizer({ assetsUrl: new URL(import.meta.env.BASE_URL, location.href).href, modelSet: config.modelB, backend: config.requestedBackend, detMaxSide: config.detMaxSide, maxBoxes: 12, charset: config.charset, localizer: config.localizer }, () => {});
+      if (s.stopped) { second.stop(); throw new Error("cancelled"); }
+      const scene2 = new LiveScene(overlay.line);
+      s.lane2 = { modelId: config.modelB, recognizer: second, strategy: config.strategy === "baseline" ? createBaseline("latest", tracker) : createStrategy(config.strategy, tracker), scene: scene2, pumping: null, working: null, failures: 0 };
+    } catch (e) { if (!s.stopped) logError(`Model B unavailable (model A continues): ${(e as Error).message}`); }
+  }
   s.backend = recognizer.backend;
   s.startedAt = performance.now();
   status(`Ready: ${recognizer.backend}, models loaded in ${Math.round(recognizer.loadMs)} ms${s.objects ? `, rider detector ${Math.round(s.objects.loadMs)} ms` : ", rider detector off"}, isolated=${crossOriginIsolated}`);
@@ -297,9 +320,9 @@ function thumbnail(zone: ImageBitmap): Thumb {
 }
 
 function freeFrames(s: Session): void {
-  const keep = s.strategy.retained();
+  const keep = new Set([...s.strategy.retained(), ...(s.lane2?.strategy.retained() ?? [])]);
   for (const [seq, bitmap] of s.frames) {
-    if (keep.has(seq) || seq === s.working) continue;
+    if (keep.has(seq) || seq === s.working || seq === s.lane2?.working) continue;
     bitmap.close();
     s.frames.delete(seq);
     s.zones.delete(seq);
@@ -321,8 +344,11 @@ async function capture(s: Session, source: HTMLVideoElement, tMs: number): Promi
     s.zones.set(seq, { x: zr.x / vw!, y: zr.y / vh!, w: zr.w / vw!, h: zr.h / vh! });
     s.captured.set(tMs, performance.now());
     if (s.captured.size > 4000) s.captured.delete(s.captured.keys().next().value!);
-    s.strategy.capture({ seq, tMs, thumb: thumbnail(zone) });
+    const thumb = thumbnail(zone);
+    s.strategy.capture({ seq, tMs, thumb });
+    s.lane2?.strategy.capture({ seq, tMs, thumb });
     freeFrames(s);
+    void pumpLane2(s);
   } finally {
     s.capturing = false;
   }
@@ -424,9 +450,40 @@ function pump(s: Session): Promise<void> {
       s.working = null;
       freeFrames(s);
       showStats(s);
+      void pumpLane2(s);
     }
   })().finally(() => (s.pumping = null));
   return s.pumping;
+}
+
+/** Model B: runs only while model A is idle, one job at a time; capture never waits for it. */
+function pumpLane2(s: Session): Promise<void> {
+  const l = s.lane2;
+  if (!l || l.pumping) return l?.pumping ?? Promise.resolve();
+  l.pumping = (async () => {
+    while (!s.stopped && s.lane2 === l && !l.recognizer.busy && !s.recognizer?.busy) {
+      const job = l.strategy.take();
+      if (!job) break;
+      const frame = s.frames.get(job.frame.seq);
+      let result: FrameResult | null = null;
+      l.working = job.frame.seq;
+      try {
+        if (!frame) throw new Error("frame was released too early");
+        result = await l.recognizer.run(await createImageBitmap(frame), job.kind, job.kind === "read" ? job.boxes : undefined);
+        l.failures = 0;
+      } catch (e) {
+        if (s.stopped) return;
+        if (++l.failures >= 5) { logError(`Model B stopped after repeated failures: ${(e as Error).message}`); l.recognizer.stop(); s.lane2 = null; return; }
+      }
+      const events = l.strategy.done(job, { boxes: result?.found ?? [], reads: result?.reads ?? [] });
+      const zone = s.zones.get(job.frame.seq);
+      if (result && job.kind !== "detect" && zone) l.scene.plate(job.frame.tMs, zone, result.reads);
+      for (const e of events) if (e.kind === "passage" && registered(s, e)) { const owner = l.scene.validate(e.bib, e.lineMs); if (owner !== null) void updateEvidence(s, owner); }
+      l.working = null;
+      freeFrames(s);
+    }
+  })().finally(() => { l.pumping = null; });
+  return l.pumping;
 }
 
 /** What would be registered. Baseline A registered repeats too, and is shown as it was. */
@@ -525,6 +582,10 @@ async function finish(s: Session): Promise<void> {
   while (!s.stopped && s.recognizer?.busy);
   if (s.stopped) return;
   record(s, s.strategy.flush(), true);
+  if (s.lane2) {
+    await s.lane2.pumping?.catch(() => {});
+    for (const e of s.lane2.strategy.flush()) if (e.kind === "passage") { const o = s.lane2.scene.validate(e.bib, e.lineMs); if (o !== null) void updateEvidence(s, o); }
+  }
   await flushEvidence(s);
   s.endedAt = performance.now();
   showStats(s);
@@ -570,7 +631,7 @@ function saveCrossingEvidence(s: Session, c: { trackId: number; crossing: { tMs:
     createdAt: Date.now(), crossingMs: c.crossing.tMs, crossingAtWall: wall, uncertaintyMs: c.crossing.uncertaintyMs, estimated: !!c.crossing.estimated,
     riderBox: c.box, crossingFrame: near && Math.abs(near.tMs - c.crossing.tMs) < 2000 ? near.blob : null, crossingFrameAtMs: near?.tMs ?? null,
     bib: null, confidence: null, models: {},
-  }).then(() => { void updateEvidence(s, c.trackId); return refreshEvidenceUsage(); }, (e: Error) => logError(`Crossing evidence not saved: ${e.message}`));
+  }).then(() => { void updateEvidence(s, c.trackId); queueObservation(s, c.trackId); return refreshEvidenceUsage(); }, (e: Error) => logError(`Crossing evidence not saved: ${e.message}`));
 }
 
 /** Adds the number result and the best number picture to a crossing's record; never touches its time. */
@@ -579,17 +640,73 @@ async function updateEvidence(s: Session, trackId: number): Promise<void> {
   if (!id || !d) return;
   const best = d.best;
   const top = d.votes[0];
+  queueObservation(s, trackId);
   await updateCrossing(id, {
     bib: d.bib ?? null, // only the validated number; a tentative one stays under models
     confidence: best?.confidence ?? null,
-    models: { [modelKey(s)]: { bib: top?.[0] ?? null, confidence: best?.confidence ?? 0, reads: d.votes.reduce((n, [, v]) => n + v, 0) } },
+    models: modelResults(s, trackId),
   }).catch((e: Error) => logError(`Evidence update failed: ${e.message}`));
+}
+/** Per model, separately: what each read on this rider. Same frames, same tracks. */
+function modelResults(s: Session, trackId: number): Record<string, { bib: string | null; confidence: number; reads: number }> {
+  const one = (scene: LiveScene, model: string) => {
+    const d = scene.detail(trackId);
+    return d ? { [`${model}/${s.config.strategy}`]: { bib: d.bib ?? d.votes[0]?.[0] ?? null, confidence: d.best?.confidence ?? 0, reads: d.votes.reduce((n, [, v]) => n + v, 0) } } : {};
+  };
+  return { ...one(s.scene, s.config.models), ...(s.lane2 ? one(s.lane2.scene, s.lane2.modelId) : {}) };
 }
 async function flushEvidence(s: Session): Promise<void> {
   for (const trackId of s.evidence.keys()) await updateEvidence(s, trackId);
   void refreshEvidenceUsage();
 }
 function clockWall(s: Session, ms: number): number { return s.live ? Date.now() - (performance.now() - ms) : Date.now() - (performance.now() - s.startedAt) + ms; }
+// ---- Link to the COMMISSAIRE server (VISION beta): observations, heartbeat, evidence requests -------------------------
+const queue = new ObservationQueue(localStorage);
+const evidenceIds = new Map<string, string>(); // observation id -> local evidence record id
+const link = (): Link | null => {
+  const baseUrl = ($("linkUrl").value.trim() || "").replace(/\/+$/, ""), raceUuid = $("linkRace").value.trim(), token = sessionStorage.getItem("vision.token") ?? "";
+  return baseUrl && /^[0-9a-f-]{36}$/i.test(raceUuid) && token ? { baseUrl, raceUuid, token } : null;
+};
+const doFetch: FetchLike = (url, init) => fetch(url, { ...init, cache: "no-store" }) as never;
+/** One observation per crossing and camera. Original capture time; what each model read; confidence reasons are kept locally. */
+function queueObservation(s: Session, trackId: number): void {
+  const id = s.evidence.get(trackId);
+  const c = s.scene.rows().find((r) => r.trackId === trackId);
+  if (!id || !c || c.crossedMs === null) return;
+  const models = modelResults(s, trackId);
+  const wire: WireObservation = {
+    id: observationUuid(id), cameraId: s.camera.id, trackId, capturedAt: Math.round(clockWall(s, c.crossedMs)), uncertaintyMs: Math.round(c.uncertaintyMs ?? 0), estimated: !!c.estimated, wave: null,
+    reads: Object.entries(models).map(([key, m]) => ({ model: modelIdOf(key), strategy: key.split("/")[1] as never, bib: m.bib, confidence: Math.min(1, Math.max(0, m.confidence)), reads: m.reads })),
+    confidence: null, hasEvidence: true,
+  };
+  evidenceIds.set(wire.id, id);
+  queue.put(wire);
+}
+const MODEL_IDS: Record<string, string> = { "v5-mobile-en": "ppocrv5-mobile", "v6-tiny": "ppocrv6-tiny", "digits-crnn": "digits-crnn" };
+const modelIdOf = (key: string) => MODEL_IDS[key.split("/")[0]!] ?? key.split("/")[0]!.toLowerCase().replace(/[^a-z0-9.-]/g, "-");
+/** Stable uuid-shaped id from the local evidence id, so a retry or a re-read of the same crossing replaces, never duplicates. */
+function observationUuid(localId: string): string {
+  let h = 2166136261; const bytes: number[] = [];
+  for (let i = 0; i < 16; i++) { for (const ch of `${localId}:${i}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; bytes.push(h & 255); }
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40; bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const x = bytes.map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
+}
+async function syncOnce(): Promise<void> {
+  const l = link();
+  if (!l) { $<HTMLElement>("linkState").textContent = "not linked"; return; }
+  const s = session;
+  const hb = await sendHeartbeat(l, {
+    cameraId: camera0.id, name: camera0.name, role: camera0.role, position: camera0.position, evidenceCamera: $("linkEvidence").checked,
+    models: s ? [MODEL_IDS[s.config.models] ?? s.config.models, ...(s.lane2 ? [MODEL_IDS[s.lane2.modelId] ?? s.lane2.modelId] : [])] : [],
+    health: { fps: s ? Number(s.det.done.length > 1 ? (s.det.done.length - 1) / Math.max(0.1, (s.det.done[s.det.done.length - 1]! - s.det.done[0]!) / 1000) : 0) : 0, pendingFrames: s ? s.frames.size : 0, skippedFrames: s?.det.skipped ?? 0, offlineQueue: queue.length },
+  }, doFetch);
+  const sent = hb.ok ? await queue.flush(l, doFetch) : 0;
+  if (hb.ok && hb.evidenceRequests.length) await answerEvidence(l, camera0.id, hb.evidenceRequests, async (obsId) => { const id = evidenceIds.get(obsId); return id ? (await getCrossingPhoto(id))?.photo ?? null : null; }, doFetch);
+  $<HTMLElement>("linkState").textContent = hb.ok ? `linked (${hb.mode ?? "?"}), queue ${queue.length}${sent ? `, sent ${sent}` : ""}` : hb.limit ? "camera limit reached for this licence" : hb.status === 0 ? `offline, queue ${queue.length}` : hb.status === 404 ? "VISION is not available for this race or account" : `refused (${hb.status})`;
+}
+setInterval(() => void syncOnce().catch(() => {}), 10_000);
+
 const refreshEvidenceUsage = () =>
   evidenceUsage().then((u) => ($<HTMLSpanElement>("evUsage").textContent = `${u.count} crossings, ${(u.bytes / 1e6).toFixed(1)} MB`), () => {});
 
@@ -613,7 +730,9 @@ async function detect(s: Session, source: HTMLVideoElement | HTMLImageElement, t
     const picture = await createImageBitmap(source, { resizeWidth: Math.max(1, Math.round(vw! * k)), resizeHeight: Math.max(1, Math.round(vh! * k)), resizeQuality: "low" });
     const r = await o.run(picture);
     if (s.stopped) return;
-    s.scene.detections(tMs, r.riders.map((b) => ({ box: b, score: b.score })), r.bikes.map((b) => ({ box: b, score: b.score })));
+    const riders = r.riders.map((b) => ({ box: b, score: b.score })), bikes = r.bikes.map((b) => ({ box: b, score: b.score }));
+    s.scene.detections(tMs, riders, bikes);
+    s.lane2?.scene.detections(tMs, riders, bikes); // identical input: identical track ids, so results line up per rider
     const now = performance.now();
     s.det.done.push(now); s.det.infer.push(r.ms); s.det.latency.push(now - wall);
     if (s.det.done.length > 60) { s.det.done.shift(); s.det.infer.shift(); s.det.latency.shift(); }
@@ -875,6 +994,13 @@ $("evExport").onclick = async () => {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 };
+$("linkUrl").value = localStorage.getItem("vision.linkUrl") ?? "";
+$("linkRace").value = localStorage.getItem("vision.raceId") ?? "";
+$("linkEvidence").checked = localStorage.getItem("vision.evidenceCamera") === "1";
+$("linkUrl").onchange = () => localStorage.setItem("vision.linkUrl", $("linkUrl").value.trim());
+$("linkRace").onchange = () => localStorage.setItem("vision.raceId", $("linkRace").value.trim());
+$("linkEvidence").onchange = () => localStorage.setItem("vision.evidenceCamera", $("linkEvidence").checked ? "1" : "0");
+$("linkToken").onchange = () => sessionStorage.setItem("vision.token", $("linkToken").value.trim()); // this tab only, never stored on disk
 $("evClear").onclick = () => void clearCrossings().then(refreshEvidenceUsage);
 void refreshEvidenceUsage();
 $("beepOn").checked = beep.enabled;

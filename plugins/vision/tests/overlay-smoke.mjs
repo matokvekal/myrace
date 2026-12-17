@@ -26,6 +26,7 @@ try {
   await page.goto(harness.url);
   await page.selectOption("#models", "v5-mobile-en");
   await page.selectOption("#backend", "wasm");
+  if (arg("model-b", "off") !== "off") await page.selectOption("#modelB", arg("model-b"));
   await page.selectOption("#strategy", "rolling");
   await page.fill("#startList", arg("start-list", ""));
   await page.setInputFiles("#file", video);

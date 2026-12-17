@@ -24,6 +24,8 @@ export interface Row {
   /** Capture time the front reached the line (ms, capture clock), or null. */
   crossedMs: number | null;
   uncertaintyMs: number | null;
+  /** The crossing time was extrapolated (first seen at or past the line). */
+  estimated: boolean;
   /** Crossing position by time (1 = first); null until it crossed. */
   position: number | null;
   /** Cannot be told apart from another crossing (time intervals overlap). */
@@ -226,7 +228,7 @@ export class LiveScene {
 
   private row(e: Entry, placed: { position: number; tied: boolean } | null): Row {
     const state: RowState = e.crossing && e.bib ? "registered" : e.crossing ? "crossed" : "recognised";
-    return { key: e.key, trackId: e.trackId, bib: e.bib, crossedMs: e.crossing?.tMs ?? null, uncertaintyMs: e.crossing?.uncertaintyMs ?? null, position: placed?.position ?? null, tied: placed ? placed.tied : false, recognisedMs: e.recognisedMs, state, note: e.note };
+    return { key: e.key, trackId: e.trackId, bib: e.bib, crossedMs: e.crossing?.tMs ?? null, uncertaintyMs: e.crossing?.uncertaintyMs ?? null, estimated: !!e.crossing?.estimated, position: placed?.position ?? null, tied: placed ? placed.tied : false, recognisedMs: e.recognisedMs, state, note: e.note };
   }
 
   /** Crossed riders in crossing order (time only), then riders recognised but not yet across. */

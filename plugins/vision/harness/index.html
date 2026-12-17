@@ -45,6 +45,7 @@
   <div class="row">
     <select id="strategy" title="How camera frames reach OCR"></select>
     <select id="models"></select>
+    <label>Model B <select id="modelB" title="Second model on the same frames, for comparison. Model A is the Models selection."><option value="off">off</option></select></label>
     <select id="charset" title="Numeric-only allows nothing but digits"><option value="full">all characters</option><option value="digits">numeric only</option></select>
     <select id="localizer" title="Strategy F: look for plates in halves of the picture (2x slower) and also tilted (6x slower). Experimental."><option value="off">plates: standard</option><option value="tiles">plates: F tiles (2 views)</option><option value="tiles-tilt">plates: F tiles + tilt (6 views)</option></select>
     <select id="confirm" title="Quick: two very sure reads of a listed bib are enough"><option value="standard">confirm: 3 reads</option><option value="quick">confirm: quick</option></select>
@@ -74,6 +75,14 @@
     <label>Role <select id="camRole" title="Strategy G: a front camera sees the approach, tracks to the line and reads on the way; a rear camera sees riders at or after the line, keeps tracking and reads afterwards. The crossing time is never changed by a late number."><option value="front">front: approach + line</option><option value="rear">rear: line + after</option></select></label>
     <label>Position <input id="camPos" size="14" placeholder="e.g. finish, left side" /></label>
     <small id="camId"></small>
+  </div>
+  <div class="row" id="linkRow">
+    <b>COMMISSAIRE link (VISION beta)</b>
+    <label>Server <input id="linkUrl" size="26" placeholder="https://api…" /></label>
+    <label>Race id <input id="linkRace" size="36" /></label>
+    <label>Token <input id="linkToken" type="password" size="14" placeholder="kept for this tab only" /></label>
+    <label><input id="linkEvidence" type="checkbox" /> evidence camera</label>
+    <span id="linkState">not linked</span>
   </div>
   <div class="row" id="evidenceRow">
     <b>Crossing evidence</b> <span id="evUsage"></span>
