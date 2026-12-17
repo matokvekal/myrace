@@ -177,8 +177,8 @@ try {
     await page.setInputFiles("#manifest", join(out, "crossings.manifest.json"));
     await page.setChecked("#stepped", stepped);
     const report = await run(join(out, "crossings.webm"));
-    // Every passage counts, repeats too: a second report of one rider is a wrong result.
-    const passages = report.events.filter((e) => e.kind === "passage");
+    // Everything the harness registered counts: a second report of one rider is a wrong result.
+    const passages = report.events.filter((e) => e.kind === "passage" && e.registered);
     const open_ = [...passages];
     const found = manifest.passages.filter((p) => {
       const i = open_.findIndex((e) => e.bib === p.bib && e.atSec >= p.fromSec - 1 && e.atSec <= p.toSec + 1);

@@ -59,6 +59,24 @@ for (const [name, sha256] of Object.entries(models)) {
   await writeFile(join(dir, "inference.onnx"), files.get("inference.onnx"));
 }
 
+// Rider / bicycle detectors (YOLOX, Apache-2.0, Megvii's release), used by the footage measurements.
+const YOLOX = {
+  "yolox-nano": ["yolox_nano", "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d"],
+  "yolox-tiny": ["yolox_tiny", "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7"],
+};
+for (const [name, [file, sha256]] of Object.entries(YOLOX)) {
+  const target = join(assets, "models", name, "inference.onnx");
+  if (await exists(target)) continue;
+  console.log(`downloading ${name}`);
+  const res = await fetch(`https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/${file}.onnx`);
+  if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
+  const bytes = Buffer.from(await res.arrayBuffer());
+  const got = createHash("sha256").update(bytes).digest("hex");
+  if (got !== sha256) throw new Error(`${name}: checksum mismatch (${got})`);
+  await mkdir(dirname(target), { recursive: true });
+  await writeFile(target, bytes);
+}
+
 const dist = join(root, "node_modules/onnxruntime-web/dist");
 await mkdir(join(assets, "ort"), { recursive: true });
 for (const f of await readdir(dist)) if (/^ort-wasm.*\.(wasm|mjs)$/.test(f)) await copyFile(join(dist, f), join(assets, "ort", f));

@@ -2,8 +2,8 @@
 import { ctcDecode } from "./ctc";
 import { dbBoxes, type DbOptions } from "./dbPostprocess";
 import type { Box, FrameResult, OcrRead, RecognitionEngine } from "./engine";
-import { detectorSize, toTensorData } from "./tensors";
-import { MODEL_SETS, type ModelSetId } from "./models";
+import { detectorSize, toGrayTensor, toTensorData } from "./tensors";
+import { MODEL_SETS, type ModelSetId, type RecModel } from "./models";
 
 type Ort = typeof import("onnxruntime-web/wasm");
 
@@ -16,6 +16,12 @@ export interface PaddleConfig {
   maxBoxes: number;
   /** "digits" reads each crop with only digits allowed. */
   charset?: "full" | "digits";
+  /** WASM threads (measurements only); default: up to 4 when the page is isolated. */
+  threads?: number;
+  /** Strategy F experiments: loosen the text detector's thresholds. */
+  db?: Partial<DbOptions>;
+  /** Strategy F plate localisation in front of the recogniser (worker applies it). */
+  localizer?: "off" | "tiles" | "tiles-tilt";
 }
 
 const CACHE = "vision-models-v2";
@@ -44,20 +50,23 @@ export async function createPaddleEngine(cfg: PaddleConfig): Promise<Recognition
   const ort = (backend === "webgpu" ? await import("onnxruntime-web/webgpu") : await import("onnxruntime-web/wasm")) as unknown as Ort;
   ort.env.wasm.wasmPaths = `${cfg.assetsUrl}ort/`;
   // Threads need cross-origin isolation (COOP/COEP). Without it ONNX Runtime stays single-threaded.
-  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(cfg.threads ?? 4, navigator.hardwareConcurrency || 1) : 1;
 
   const session = async (name: string) =>
     ort.InferenceSession.create(await load(`${cfg.assetsUrl}models/${name}/inference.onnx`), { executionProviders: [backend], logSeverityLevel: 3 });
   const det = await session(set.det.name);
   const rec = await session(set.rec.name);
   const dict = JSON.parse(new TextDecoder().decode(await load(`${cfg.assetsUrl}models/${set.rec.name}/dict.json`))) as string[];
-  const dbOptions: DbOptions = { ...set.det.db, minSize: 4 };
+  const dbOptions: DbOptions = { ...set.det.db, minSize: 4, ...cfg.db };
 
+  const gray = (set.rec as RecModel).gray;
   const canvas = new OffscreenCanvas(32, 32);
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-  const pixels = (src: ImageBitmap, sx: number, sy: number, sw: number, sh: number, w: number, h: number) => {
+  // Resizing a canvas resets its context, so the smoothing quality has to be set after it.
+  const pixels = (src: ImageBitmap, sx: number, sy: number, sw: number, sh: number, w: number, h: number, quality: ImageSmoothingQuality = "low") => {
     canvas.width = w;
     canvas.height = h;
+    ctx.imageSmoothingQuality = quality;
     ctx.drawImage(src, sx, sy, sw, sh, 0, 0, w, h);
     return ctx.getImageData(0, 0, w, h).data;
   };
@@ -65,7 +74,7 @@ export async function createPaddleEngine(cfg: PaddleConfig): Promise<Recognition
   async function detect(zone: ImageBitmap) {
     const t0 = performance.now();
     const size = detectorSize(zone.width, zone.height, cfg.detMaxSide);
-    const data = toTensorData(pixels(zone, 0, 0, zone.width, zone.height, size.width, size.height), size.width, size.height, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]);
+    const data = toTensorData(pixels(zone, 0, 0, zone.width, zone.height, size.width, size.height, "low"), size.width, size.height, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]);
     const detOut = await det.run({ [det.inputNames[0]!]: new ort.Tensor("float32", data, [1, 3, size.height, size.width]) });
     const map = detOut[det.outputNames[0]!]!;
     const all = dbBoxes(map.data as Float32Array, size.width, size.height, dbOptions);
@@ -85,10 +94,12 @@ export async function createPaddleEngine(cfg: PaddleConfig): Promise<Recognition
     for (const box of boxes) {
       // Crop from the zone at full resolution, not from the downscaled detector input.
       const sx = box.x * zone.width, sy = box.y * zone.height, sw = box.w * zone.width, sh = box.h * zone.height;
-      const width = Math.min(320, Math.max(16, Math.ceil((REC_HEIGHT * sw) / sh)));
+      const [height, fullWidth, channels] = gray ? [gray.height, gray.width, 1] : [REC_HEIGHT, 320, 3];
+      const width = Math.min(fullWidth, Math.max(16, Math.ceil((height * sw) / sh)));
       // Fixed tensor width: a new width per box would recompile WebGPU shaders on every frame.
-      const input = toTensorData(pixels(zone, sx, sy, sw, sh, width, REC_HEIGHT), width, REC_HEIGHT, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5], 320);
-      const out = await rec.run({ [rec.inputNames[0]!]: new ort.Tensor("float32", input, [1, 3, REC_HEIGHT, 320]) });
+      const rgba = pixels(zone, sx, sy, sw, sh, width, height, gray ? "high" : "low");
+      const input = gray ? toGrayTensor(rgba, width, height, fullWidth) : toTensorData(rgba, width, height, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5], fullWidth);
+      const out = await rec.run({ [rec.inputNames[0]!]: new ort.Tensor("float32", input, [1, channels, height, fullWidth]) });
       const logits = out[rec.outputNames[0]!]!;
       const [, steps, classes] = logits.dims as [number, number, number];
       const probs = logits.data as Float32Array;

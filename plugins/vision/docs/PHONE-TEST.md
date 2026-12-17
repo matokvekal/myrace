@@ -1,53 +1,94 @@
 # Test VISION on a smartphone (Android Chrome)
 
-PC and phone on the same Wi-Fi. Allow about 20 minutes.
+PC and phone on the same Wi-Fi. About 30 minutes. Nothing here touches any race.
 
-## 1. PC
+## 1. PC (PowerShell)
 
 ```
 cd E:\DEV2026\commissaire\race-pwa-vision\plugins\vision
+npm run assets
 $env:VISION_PORT='5190'; npm run harness
 ```
 
-This is the VISION worktree, not the main project folder. It must print an **https** address: the camera does not
-open over http. Port 5190 is used because an old harness may still hold 5180.
+- This is the VISION worktree, not the main project folder.
+- `npm run assets` only downloads what is missing. It makes the certificate once, valid 30 days
+  (the current one ends 2027-01-15). If the PC's address changed, delete `.cert` and run it again.
+- The harness must print an **https** address: a phone browser gives no camera over http.
+- The numbers-only model is not downloaded: `python training/data.py` then `python training/train_digits.py`
+  makes it (about 20 minutes on this PC). On this PC it is already there.
+
+**Windows blocks the phone by default here:** the Wi-Fi is set to "Public". For the test, either set it to
+Private (Settings > Network & Internet > Wi-Fi > the network > Private), or allow Node.js in Windows Defender
+Firewall for public networks. Put it back afterwards. The harness serves this plugin folder except `footage/`, `datasets/` and `reports/` (denied), but while it
+runs anyone on the same network can open it, so stop it (Ctrl+C) when you finish.
 
 ## 2. Phone
 
-1. Chrome: `https://<PC Wi-Fi address>:5190/` (the address Vite prints under "Network"; 192.168.10.21 on
-   2026-12-16).
+1. Chrome: `https://<PC Wi-Fi address>:5190/` (the "Network" address Vite prints; 192.168.10.21 on 2026-12-17).
 2. The certificate is self-made: **Advanced > Proceed**.
-3. Page does not load: the PC's Wi-Fi is set to "Public" in Windows, which blocks incoming connections. Either set
-   that network to Private, or allow Node.js in Windows Firewall for public networks while testing.
-4. Press **Camera** and allow access. The status must say `Screen wake lock held`. The first load fetches about
-   20 MB from the PC.
+3. **Camera**, then allow. The status must say `Screen wake lock held`. The first load fetches about 20 MB.
 
 ## 3. Monitor experiment
 
-1. Get a clip with known numbers on the PC, full screen, not looping:
-   `plugins\vision\reports\bench\crossings.webm` (eight synthetic riders: 9 27 148 1305 61 502 73 2048), made by
-   `node tests/bench.mjs`; or any cycling race video.
-2. Phone on a stand, landscape, plates passing through the green rectangle. If the monitor flickers or shows
-   bands, change the distance or lower its brightness.
-3. Type the clip's numbers in **Start list bibs**.
-4. Press **Camera**, play the clip once, press **Stop**, and wait for "Done" (queued frames are read first).
-5. **Export report** and send the file back.
-6. Optional: load `crossings.manifest.json` with **Expected** to see precision, recall and duplicates.
+The clip and its list of riders are made on the PC by `node tests/bench.mjs` (already there on this PC):
+`plugins\vision\reports\bench\crossings.webm` and `crossings.manifest.json`. It shows eight drawn riders:
+9 27 148 1305 61 502 73 2048. Your own race videos (the footage folder) can be played the same way.
+
+1. Copy `crossings.manifest.json` to the phone (mail or cable).
+2. Phone on a stand, landscape, the monitor's plates passing inside the green rectangle. Flicker or bands on the
+   screen: change the distance or lower the monitor's brightness.
+3. Type the clip's numbers in **Start list bibs**. Load the manifest with **Expected**.
+4. Press **Camera**, play the clip **once**, press **Stop**, wait for "Done" (queued frames are read first).
+5. **Export report**. The file is in the phone's Downloads, named `vision-report-<strategy>-<time>.json`.
+
+A camera run shares no clock with the film, so passages are matched **by number only**: the report says
+`"matchedBy": "number only"`. It measures what was read, not when. Playing the clip twice makes every rider of
+the second round look like a duplicate.
+
+## Test matrix (about 12 runs, each: Camera, play the clip once, Stop, wait for "Done", Export report)
+
+All switches are on the harness top bar and take effect on the next Camera press. Change one thing per run; write
+the run number in the file name or your notes. Defaults: det 1536, wasm, 3 reads.
+
+| run | strategy | models | det | backend | what it tells you |
+|---|---|---|---|---|---|
+| 1 | Baseline A | v6 tiny | 1536 | wasm | the original design on your phone |
+| 2 | A latest | v6 tiny | 1536 | wasm | reference run |
+| 3 | A latest | v6 tiny | 960 | wasm | cheaper detection |
+| 4 | B burst | v6 tiny | 960 | wasm | recall of a short burst |
+| 5 | C rolling | v6 tiny | 960 | wasm | recall with delayed reading (watch heat and delay) |
+| 6 | D tracks | v6 tiny | 960 | wasm | one best frame per rider |
+| 7 | C rolling | v5 mobile | 960 | wasm | best reader on the real footage, slowest |
+| 8 | C rolling | Dedicated numeric | 960 | wasm | fastest reader; weakest on real plates so far |
+| 9 | best of 4 to 8 | best | 960 | webgpu / auto | does the GPU help on this phone |
+| 10 | best | best | 1536 | best | resolution |
+| 11 | best | best | best | best | confirm: quick |
+| 12 | best | best | best | best | numeric only (charset) |
+| 13 | A latest, then C rolling | v5 mobile | 960 | wasm | plates: **F tiles** (two views per frame, about 2x the work): does it read more, and can the phone afford it |
+| 14 | C rolling | v5 mobile | 960 | wasm | plates: **F tiles + tilt** (six views): tilted handlebar plates, expect a large delay |
+
+Use the PC runs in `RESEARCH-REPORT.md` as the expectation: on real footage the rolling buffer found about 60% more
+than the latest frame when OCR was slow, and cost 4 to 40 s of decision delay.
 
 ## What to compare, one change at a time
 
+Start from the defaults (strategy "A: latest frame only", det 1536, wasm, v6 tiny, 3 reads).
+
 | Setting | Try | Why |
 |---|---|---|
-| strategy | A, B, C, D | the point of the test: which finds most riders on your phone |
-| det | 1536, then 960 | 960 is about 3x faster on the PC and missed fewer riders there |
-| backend | wasm, then auto | auto uses WebGPU if it answers, else falls back to wasm and says so |
-| models | v6 tiny, then v5 mobile | speed against accuracy |
-| charset | all, then numeric only | numeric only may invent numbers from lettering |
-| confirm | 3 reads, then quick | quick registers sooner, with more risk |
-| zoom | camera zoom if offered | digital zoom adds no detail |
-| orientation | landscape, then portrait | portrait costs about 3x more per frame (untimed on a phone) |
+| det | 960, then 1536 | on the PC 960 was about 2.5 times faster to detect and, on the synthetic scenes only, found more riders (not so on real footage) |
+| strategy | Baseline A, A, B, C, D | the point of the test: which finds most riders on your phone |
+| models | v6 tiny, v5 mobile, Dedicated numeric | reading accuracy and speed |
+| backend | wasm, then auto | auto uses WebGPU if it answers, else falls back and says so |
+| plates | standard, F tiles, F tiles + tilt | Strategy F plate localisation (experimental); applies to strategies A, B, C, not D |
+| confirm | 3 reads, then quick | registers sooner, with more risk |
+| zoom / orientation | camera zoom, portrait | digital zoom adds no detail; portrait costs about 3x more per frame |
 
-## Please report
+## Please send back
 
-Phone model; the two stats lines; numbers that passed and numbers listed; wrong or repeated numbers; anything
-under **Processing errors**; wake lock and heat after 10 minutes; the exported reports.
+- Every exported report (each contains the settings, the phone's browser string, timings, what was read, what
+  was registered, missed and duplicated, and any processing errors).
+- Phone model, and whether it became hot or slowed after 10 minutes.
+- Anything odd you saw that a file cannot show (camera refocusing, screen turning off, app switching).
+
+Pictures of each passage stay on the phone only (**Delete evidence frames** removes them).

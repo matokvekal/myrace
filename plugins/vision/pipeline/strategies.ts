@@ -44,6 +44,12 @@ export const TUNING = {
   /** Sampling while nothing moves: a standing plate must still be seen. */
   idleMs: 500,
   burstQueue: 24,
+  /** B: least time between sampled frames when the queue is a third / two thirds full. */
+  busyGapMs: 150,
+  fullGapMs: 240,
+  /** C: an unnamed plate is read again from the buffer this long after it was last seen. */
+  lookBackMs: 600,
+  lookBackFrames: 6,
   rollingFrames: 48,
   eventMaxMs: 2500,
   framesPerEvent: 8,
@@ -58,7 +64,9 @@ export const TUNING = {
 
 /** A bounded FIFO that, when full, thins the most crowded moment instead of losing the start or the end. */
 export function boundedPush(queue: Captured[], frame: Captured, limit: number): number {
-  queue.push(frame);
+  let place = queue.length;
+  while (place > 0 && queue[place - 1]!.tMs > frame.tMs) place--;
+  queue.splice(place, 0, frame);
   if (queue.length <= limit) return 0;
   let at = 1, gap = Infinity;
   for (let i = 1; i < queue.length - 1; i++) {
@@ -144,7 +152,10 @@ class Burst extends Base {
   private queue: Captured[] = [];
   private queuedMs = -Infinity;
   protected accept(frame: Captured): void {
-    if (!this.moving(frame) && frame.tMs - this.queuedMs < TUNING.idleMs) return;
+    // Adaptive: every frame while something moves and OCR keeps up; thinner as the queue fills.
+    const fill = this.queue.length / TUNING.burstQueue;
+    const gap = !this.moving(frame) ? TUNING.idleMs : fill < 1 / 3 ? 0 : fill < 2 / 3 ? TUNING.busyGapMs : TUNING.fullGapMs;
+    if (frame.tMs - this.queuedMs < gap) return;
     this.queuedMs = frame.tMs;
     this.stats.dropped += boundedPush(this.queue, frame, TUNING.burstQueue);
   }
@@ -166,6 +177,7 @@ class Rolling extends Base {
   private idleMs = -Infinity;
   /** A picture is read once: the same pixels twice would count as two reads. */
   private readonly picked = new Set<number>();
+  private readonly lookedBack = new Set<string>();
 
   private pick(frame: Captured): void {
     if (this.picked.has(frame.seq)) return;
@@ -205,7 +217,22 @@ class Rolling extends Base {
     }
   }
 
+  /** A plate that was read but not named: go back to the buffer for its other frames. */
+  private lookBack(): void {
+    const nextMs = this.queue[0]?.tMs ?? (this.event.length && !this.ended ? -Infinity : Infinity);
+    for (const plate of this.tracker.pending()) {
+      if (this.lookedBack.has(plate.eventId) || nextMs - plate.lastSeenMs < TUNING.lookBackMs) continue;
+      this.lookedBack.add(plate.eventId);
+      this.ring
+        .filter((f) => !this.picked.has(f.seq) && f.tMs >= plate.firstSeenMs - 300 && f.tMs <= plate.lastSeenMs + 300)
+        .sort((a, b) => sharpness(b.thumb) - sharpness(a.thumb))
+        .slice(0, TUNING.lookBackFrames)
+        .forEach((f) => this.pick(f));
+    }
+  }
+
   take(): Job | null {
+    this.lookBack();
     const frame = this.queue.shift();
     if (!frame) return null;
     this.stats.used++;
@@ -216,7 +243,8 @@ class Rolling extends Base {
     this.close();
   }
   retained(): Set<number> {
-    return new Set([...this.queue, ...this.event, ...this.ring.slice(-3)].map((f) => f.seq));
+    // The whole buffer is kept: what it holds can still be read.
+    return new Set([...this.queue, ...this.event, ...this.ring].map((f) => f.seq));
   }
 }
 
@@ -329,7 +357,11 @@ class Tracks extends Base {
     const gone = Math.min(6000, Math.max(GONE_MS, 2 * this.pace));
     this.plates = this.plates.filter((p) => {
       if (nowMs !== Infinity && nowMs - p.seenMs <= gone) return true;
-      if (p.bib) return false;
+      if (p.bib) {
+        // Its last sightings may be another rider who took the place just before leaving: read them.
+        if (p.unread.length) this.departed.push(p);
+        return false;
+      }
       // Keep only as many crops as could still decide it.
       p.unread.splice(Math.max(0, this.o.minReads + 2 - p.tried));
       if (p.unread.length) this.departed.push(p);
@@ -375,7 +407,7 @@ class Tracks extends Base {
     for (const e of events) {
       if (e.kind !== "passage") continue;
       const last = this.lastByBib.get(e.bib);
-      e.repeat = last !== undefined && e.firstSeenMs - last < this.o.repeatMs;
+      e.repeat = last !== undefined && Math.abs(e.firstSeenMs - last) < this.o.repeatMs;
       plate.bib = e.bib;
       this.lastByBib.set(e.bib, plate.seenMs);
     }
@@ -404,7 +436,7 @@ class Tracks extends Base {
         const sighting = { frame: job.frame, box, score: box.h * sharpness(job.frame.thumb, box) };
         if (p.bib) {
           this.lastByBib.set(p.bib, tMs);
-          if (tMs - p.verifiedMs >= TUNING.verifyMs) p.unread = [sighting];
+          if (tMs - p.verifiedMs >= TUNING.verifyMs) p.unread = [sighting, ...p.unread].slice(0, 2);
           continue;
         }
         p.unread.push(sighting);
@@ -420,19 +452,23 @@ class Tracks extends Base {
     const tMs = sighting.frame.tMs;
     if (plate.bib) {
       plate.verifiedMs = tMs;
-      if (!number || plate.bib.includes(number)) {
+      // A shorter number that is itself on the start list is another rider, not a cut-off view of this one.
+      if (!number || number === plate.bib || (plate.bib.includes(number) && !this.o.startList?.has(number))) {
         if (number) plate.doubt = null;
       } else if (!plate.doubt || plate.doubt.read.text !== number) {
         // Once may be a misread: look again at the next sighting.
         plate.doubt = { read: read!, tMs };
         plate.verifiedMs = -Infinity;
-      } else if (this.plates.includes(plate)) {
+      } else if (this.plates.includes(plate) || this.departed.includes(plate)) {
         // Another number, twice, where a named plate was: another rider. Start over with them.
-        this.plates.splice(this.plates.indexOf(plate), 1);
+        if (this.plates.includes(plate)) this.plates.splice(this.plates.indexOf(plate), 1);
+        else this.departed.splice(this.departed.indexOf(plate), 1);
         const next = this.create(sighting.box, plate.seenMs);
         next.tried = 2;
         this.finished.push(...this.vote(next, plate.doubt.read, plate.doubt.tMs), ...this.vote(next, read!, tMs));
       }
+      const gone = this.departed.indexOf(plate);
+      if (gone >= 0 && !plate.unread.length) this.departed.splice(gone, 1);
       return this.finished.splice(0);
     }
     plate.tried++;

@@ -5,6 +5,8 @@ production build, and it records nothing in any race.
 
 - [Test on a phone](docs/PHONE-TEST.md)
 - [Results, limitations, regression](docs/RESULTS.md)
+- [Consolidated research report (models, strategies, real footage, limits, QA)](docs/results/RESEARCH-REPORT.md)
+- [Real footage, numeric model and crossing order: comparative report](docs/results/real-footage.md)
 
 ## Run
 
@@ -20,6 +22,17 @@ node tests/angles.mjs         # angled plates: stills + four moving clips (--v5 
 node tests/browser-smoke.mjs --video <clip> --manifest <json> [--realtime] [--reads 2]
 node tests/bench.mjs --variants "latest;burst:strategy=burst"   # real time, in the browser
 npm run evaluate       # every strategy on the recorded dataset (see docs/STRATEGIES.md)
+node tests/recognizers.mjs    # reading models on held-out synthetic crops (accuracy, speed); --set <folder> for real crops
+
+# Real footage (private, git-ignored: footage/, datasets/, reports/). Put clips anywhere, describe them in
+# footage/videos.json, hand-mark footage/truth/<id>.json, then:
+node tests/footage.mjs --frames                         # frames out of the videos (originals untouched)
+node tests/footage.mjs --ocr v6-tiny:1536               # also v6-tiny:960, v5-mobile-en:1536, digits-crnn:1536
+node tests/footage.mjs --objects yolox-tiny             # bicycles and riders (also yolox-nano)
+node tests/oracle.mjs                                   # can each model read the hand-picked best frame?
+node ../../node_modules/vite-node/vite-node.mjs bench/real.ts   # replay: recognition, strategies, crossing order
+
+# Numeric model (strategy E): python training/data.py --sheet; python training/train_digits.py (needs torch, onnx)
 ```
 
 ## Layout
@@ -30,7 +43,11 @@ npm run evaluate       # every strategy on the recorded dataset (see docs/STRATE
 | `recognition/`, `workers/` | PaddleOCR on ONNX Runtime Web, in a Web Worker; engines sit behind `RecognitionEngine` |
 | `pipeline/` | frame strategies: capture is separate from OCR, frames keep their capture time |
 | `tracking/` | many frames to one passage; unconfirmed numbers are never registered |
-| `bench/` | the shared synthetic dataset and the offline replay |
+| `recognition/plateLocalizer.ts` | Strategy F (experimental): plate localisation views in front of the recogniser; `tests/strategyF.mjs` measures it |
+| `bench/` | the shared synthetic dataset, the offline replay, and the real-footage replay (`real.ts`) |
+| `crossing/` | finish-line crossing: bicycle tracks, front point, order, number association (no OCR in the order) |
+| `baseline/` | Baseline A, frozen copy of tag `vision-baseline-a`, selectable in the harness |
+| `training/` | the numeric model: synthetic data with train/val/test fonts, training, ONNX export |
 | `evidence/` | one zone picture per passage, on the device only (database `vision-evidence`, newest 300) |
 | `harness/` | the test page: image, video file or live camera through the same pipeline |
 

@@ -31,28 +31,30 @@ replays it for each strategy on a virtual clock. Same pixels and same OCR result
 - "2x / 4x PC time" multiply the measured times of this PC (i7-4770, WASM): detector 160 ms, 15 ms per crop.
   They are **assumptions**, not phone measurements.
 
-## Results: v6 tiny, detector 1536 (`reports/dataset/strategies-v6-1536.md`)
+## Results after the review fixes (`reports/dataset/fixed.md`, 2026-12-17)
 
-| speed | A latest | B burst | C rolling | D tracks |
+Same 8 synthetic scenarios, same recordings. "baseline" = Baseline A frozen in `baseline/` (identical to tag
+`vision-baseline-a`); the other rows use the fixed tracker and strategies. v6 tiny, detector 1536, found of 55:
+
+| speed | baseline = A latest | B burst | C rolling | D tracks |
 |---|---|---|---|---|
-| half PC time | 49/55 | 50/55 | 47/55 | 49/55 |
-| PC | 47/55 | 50/55 | 47/55 | 50/55 |
-| 2x PC time | **14/55** | 50/55 | 47/55 | 49/55 |
-| 4x PC time | **0/55** | 50/55 | 47/55 | 45/55 |
-| precision, PC | 96% | 96% | 98% | 93% |
-| duplicates, PC | 0 | 0 | 0 | 2 |
-| decision delay median / p95, PC | 0.8 / 1.5 s | 3.0 / 6.0 s | 2.8 / 3.2 s | 2.5 / 6.2 s |
-| decision delay p95, 4x | - | 20.8 s | 15.3 s | 14.6 s |
+| half PC time | 49 | 50 | 50 | 49 |
+| PC | 47 | 50 | 50 | 50 |
+| 2x PC time | **14** | 49 | 50 | 49 |
+| 4x PC time | **0** | 49 | 50 | 45 |
+| precision, PC | 96% | 96% | 96% | 96% |
+| duplicates, PC | 0 | 0 | 0 | 0 (2 held back as repeats) |
+| decision delay median / p95, PC | 0.8 / 1.5 s | 2.7 / 5.5 s | 3.8 / 6.5 s | 2.5 / 6.2 s |
+| decision delay p95, 4x | - | 20.4 s | 20.2 s | 15.5 s |
 
 - **Real-time reading is the fragile design.** A loses almost everything once the device is twice as slow as this
-  PC, because a plate is not seen three times. B, C and D keep their recall and pay in delay.
-- **Overlapping plates fail in every strategy** (0 or 1 of 6). In that scenario half the plates cover each other
-  for their whole time on screen and are drawn without edges, so the detector sees one white shape: a worst case.
-- The other seven scenarios at PC speed: B found 49 of 49, D 49 of 49 (two reported twice), C 47, A 47.
-- **B is the best of the four on this data.** D matches its recall at PC speed but reports riders twice.
-- Numeric-only changed little (+1 found for A); quick confirmation added up to 2 found with no more wrong
-  numbers here. Neither is enough evidence to change the default.
-- A simulated shaking, noisy camera changed results by at most one passage.
+  PC. B, C and D keep their recall and pay in delay (and in a backlog that runs on after the video ends).
+- **Overlapping plates fail in every strategy** (0 or 1 of 6): a worst case, plates covering each other all the time.
+- The review fixes removed D's 2 duplicates (they are now held back as repeats) and raised C from 47 to 50.
+- The numeric model (`digits-1536`, same file) found 49 at PC speed in every strategy and 20/20 in the 20-rider
+  scene. Synthetic only: on real footage it was the weakest ([results/real-footage.md](results/real-footage.md)).
+- Detector 960 and v5 mobile: see `reports/dataset/fixed.md` (all engines, all speeds, all options).
+- A simulated shaking camera changed results by at most one passage.
 
 ### In a real browser (one run each, the 8-rider video, this PC)
 
@@ -65,14 +67,19 @@ replays it for each strategy on a virtual clock. Same pixels and same OCR result
 ## Known faults left in the strategies (from the review)
 
 - With bib 12 and then 122 at the same spot, only 122 is registered; 12 is listed as "also read" for checking.
-- D: a rider whose number is contained in the previous one (12 after 122), in the same place, is not recognized.
-- D: a follower who takes a named plate's place and leaves within about 1 s is lost without an entry.
-- D: repeats. Its duplicates on this data are one rider followed as two plates.
+- On real footage the plate-in-bike-box rule mixes numbers in a bunch (see results/real-footage.md).
+- (Fixed 2026-12-17: D's contained-number and follower cases, and D's duplicates.)
 
 ## Not measured yet
 
-- Detector 960 and the v5 model across strategies: the recording was stopped when the PC ran out of memory.
-  Resume with `npm run evaluate -- --engines v6-1536,v6-960,v5-1536` (finished recordings are reused).
 - Any phone: speed, heat, memory with 30+ held frames, WebGPU.
 - Longer races. A bounded queue on a slow phone with continuous traffic will start thinning frames; these
   scenarios last under 15 s each.
+
+## Strategy F: plate localisation and preprocessing (experimental, not a frame strategy)
+
+Not a way of choosing frames but a replacement for "detect text once, read it": the detector runs on halves of the
+band and optionally on tilted views, and the unchanged recogniser reads everything (`recognition/plateLocalizer.ts`,
+harness switch "plates"). It combines with A, B and C. Measured against replacing the recogniser in
+`results/RESEARCH-REPORT.md` section 10: better localisation helps reading more than a different model does, but the
+simple version doubles the cost and did not produce more confirmed registrations on the real clips.

@@ -15,7 +15,7 @@ const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
   return i < 0 ? fallback : process.argv[i + 1];
 };
-const ENGINES = { "v6-1536": ["v6-tiny", 1536], "v6-960": ["v6-tiny", 960], "v5-1536": ["v5-mobile-en", 1536], "v5-960": ["v5-mobile-en", 960] };
+const ENGINES = { "v6-1536": ["v6-tiny", 1536], "v6-960": ["v6-tiny", 960], "v5-1536": ["v5-mobile-en", 1536], "v5-960": ["v5-mobile-en", 960], "digits-1536": ["digits-crnn", 1536] };
 const engines = arg("engines", "v6-1536,v6-960,v5-1536").split(",");
 const out = join(root, "reports/dataset");
 mkdirSync(out, { recursive: true });

@@ -2,6 +2,7 @@
  * Test harness: image, recorded video and live camera go through the SAME pipeline: zone crop -> frame
  * strategy -> OCR worker -> tracker. It records nothing in any race.
  */
+import { createStrategy as createBaseline } from "../baseline/strategies";
 import { keepAwake, openRearCamera, type CameraHandle } from "../camera/cameraSource";
 import { zoneRect } from "../camera/zone";
 import { clearEvidence, countEvidence, saveEvidence } from "../evidence/evidenceStore";
@@ -11,12 +12,15 @@ import { isBibText, type FrameResult, type OcrRead } from "../recognition/engine
 import { MODEL_SETS, type ModelSetId } from "../recognition/models";
 import { DEFAULT_TRACKER, type TrackerEvent, type TrackerOptions } from "../tracking/passageTracker";
 import { startRecognizer, type Recognizer } from "../workers/recognizer";
-import { compareToManifest, type Manifest } from "./compare";
+import { compareToManifest, readManifest, type Comparison, type Manifest } from "./compare";
 
 const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as unknown as T;
 const stage = $<HTMLDivElement>("stage");
 for (const [id, set] of Object.entries(MODEL_SETS)) $<HTMLSelectElement>("models").add(new Option(set.label, id));
+type RunId = StrategyId | "baseline";
+$<HTMLSelectElement>("strategy").add(new Option("Baseline A (frozen, before the fixes)", "baseline"));
 for (const [id, label] of Object.entries(STRATEGIES)) $<HTMLSelectElement>("strategy").add(new Option(label, id));
+$<HTMLSelectElement>("strategy").value = "latest";
 
 /** Capture rate of the buffering strategies: what the offline benchmark uses, and it bounds memory. */
 const CAPTURE_FPS = 12;
@@ -49,7 +53,12 @@ interface Session {
   pictures: Map<number, Blob>;
   events: Logged[];
   samples: { atSec: number; kind: Job["kind"]; reads: OcrRead[]; detMs: number; recMs: number }[];
+  samplesDropped: number;
   live: boolean;
+  /** Set only when every queued frame was read and every plate decided. */
+  completed: boolean;
+  source: { kind: string; name: string | null; width: number; height: number };
+  errors: string[];
   /** Wall-clock time of each capture, so that queueing is counted even after a video has stopped. */
   captured: Map<number, number>;
   startedAt: number;
@@ -73,9 +82,10 @@ const startList = () => $("startList").value.split(/[^0-9]+/).filter(isBibText);
 
 function readConfig() {
   return {
-    strategy: $<HTMLSelectElement>("strategy").value as StrategyId,
+    strategy: $<HTMLSelectElement>("strategy").value as RunId,
     models: $<HTMLSelectElement>("models").value as ModelSetId,
     charset: $<HTMLSelectElement>("charset").value as "full" | "digits",
+    localizer: $<HTMLSelectElement>("localizer").value as "off" | "tiles" | "tiles-tilt",
     confirm: $<HTMLSelectElement>("confirm").value,
     requestedBackend: $<HTMLSelectElement>("backend").value as "auto" | "wasm" | "webgpu",
     detMaxSide: Number($<HTMLSelectElement>("side").value),
@@ -88,6 +98,7 @@ function readConfig() {
 }
 
 function logError(message: string): void {
+  last?.errors.push(message);
   const li = document.createElement("li");
   li.textContent = `${new Date().toLocaleTimeString()}  ${message}`;
   $<HTMLOListElement>("errors").prepend(li);
@@ -128,7 +139,10 @@ async function newSession(): Promise<Session> {
     config,
     backend: "not loaded",
     recognizer: null,
-    strategy: createStrategy(config.strategy, tracker),
+    strategy: config.strategy === "baseline" ? createBaseline("latest", tracker) : createStrategy(config.strategy, tracker),
+    completed: false,
+    source: { kind: "none", name: null, width: 0, height: 0 },
+    errors: [],
     frames: new Map(),
     working: null,
     seq: 0,
@@ -138,6 +152,7 @@ async function newSession(): Promise<Session> {
     pictures: new Map(),
     events: [],
     samples: [],
+    samplesDropped: 0,
     live: false,
     startedAt: performance.now(),
     endedAt: null,
@@ -167,6 +182,7 @@ async function newSession(): Promise<Session> {
       detMaxSide: config.detMaxSide,
       maxBoxes: 12,
       charset: config.charset,
+      localizer: config.localizer,
     },
     (stop) => (cancel = stop),
   ).catch((e: Error) => {
@@ -274,15 +290,16 @@ function record(s: Session, list: TrackerEvent[], flushed = false): void {
       delayMs: flushed || event.kind !== "passage" || capturedAt === undefined || (s.config.stepped && !s.live) ? null : performance.now() - capturedAt,
       listed: event.kind === "passage" && listed.size ? listed.has(event.bib) : null,
     };
+    const held = event.kind === "passage" && !registered(s, event);
     s.events.push(entry);
     const li = document.createElement("li");
     li.className = event.kind;
     li.textContent =
       event.kind === "passage"
-        ? `${entry.atSec.toFixed(2)}s  BIB ${event.bib}  conf ${event.confidence.toFixed(2)}  reads ${event.reads}${entry.listed === false ? "  [not in start list]" : ""}${event.repeat ? "  (repeat)" : ""}${event.maybePartOf ? `  (check: may be part of ${event.maybePartOf})` : ""}`
+        ? `${entry.atSec.toFixed(2)}s  BIB ${event.bib}  conf ${event.confidence.toFixed(2)}  reads ${event.reads}${entry.listed === false ? "  [not in start list]" : ""}${held ? "  (same passage seen again: not registered)" : event.repeat ? "  (repeat)" : ""}${event.maybePartOf ? `  (check: may be part of ${event.maybePartOf})` : ""}`
         : `${entry.atSec.toFixed(2)}s  not confirmed: ${event.reason} (${event.candidates.map((c) => `${c.text}x${c.reads}`).join(", ")})`;
     $<HTMLOListElement>("log").prepend(li);
-    if (event.kind === "passage") {
+    if (event.kind === "passage" && !held) {
       $<HTMLOutputElement>("lastBib").textContent = event.bib;
       $<HTMLSpanElement>("lastInfo").textContent = `confidence ${(event.confidence * 100).toFixed(0)}%, ${event.reads} reads${event.repeat ? ", repeat" : ""}`;
     }
@@ -329,7 +346,7 @@ function pump(s: Session): Promise<void> {
       const events = s.strategy.done(job, { boxes: result?.found ?? [], reads: result?.reads ?? [] });
       if (result) {
         s.samples.push({ atSec: s.atSec(job.frame.tMs), kind: job.kind, reads: result.reads, detMs: result.detMs, recMs: result.recMs });
-        if (s.samples.length > 5000) s.samples.shift();
+        if (s.samples.length > 5000) { s.samples.shift(); s.samplesDropped++; }
         if (job.kind !== "detect") drawBoxes(result.reads);
         if (frame && result.reads.some((x) => x.confidence >= s.config.minConfidence && isBibText(x.text))) await keepPicture(s, frame, job.frame.tMs);
         if (s.stopped) return;
@@ -343,11 +360,15 @@ function pump(s: Session): Promise<void> {
   return s.pumping;
 }
 
+/** What would be registered. Baseline A registered repeats too, and is shown as it was. */
+const registered = (s: Session, e: TrackerEvent) => e.kind === "passage" && (!e.repeat || s.config.strategy === "baseline");
+
 const quantile = (list: number[], p: number) => (list.length ? Math.round([...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * p))]!) : 0);
 
 function report(s: Session) {
   const whole = s.samples.filter((x) => x.kind === "full");
-  const passages = s.events.filter((e) => e.event.kind === "passage");
+  const passages = s.events.filter((e) => registered(s, e.event));
+  const unconfirmed = s.events.filter((e) => e.event.kind === "unconfirmed").length;
   const median = (list: number[]) => quantile(list, 0.5);
   const det = median(s.samples.filter((x) => x.detMs).map((x) => x.detMs));
   const rec = median(s.samples.filter((x) => x.recMs).map((x) => x.recMs));
@@ -371,19 +392,34 @@ function report(s: Session) {
     detMsMedian: det,
     recMsMedian: rec,
     // From capturing the first read of a plate to deciding, including any time spent in a queue.
-    confirmMsMedian: quantile(delays, 0.5),
-    confirmMsP95: quantile(delays, 0.95),
+    confirmMsMedian: delays.length ? quantile(delays, 0.5) : null,
+    confirmMsP95: delays.length ? quantile(delays, 0.95) : null,
     passages: passages.length,
-    repeats: passages.filter((e) => e.event.kind === "passage" && e.event.repeat).length,
-    unconfirmed: s.events.length - passages.length,
+    suppressedRepeats: s.events.length - passages.length - unconfirmed,
+    unconfirmed,
     // Main thread only; the models live in the worker and are not included.
     heapMB: Math.round(((performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) / 1e6),
   };
 }
 
+/** Null without an expected-passages file. */
+function comparison(s: Session): (Comparison & { matchedBy: "number and time" | "number only" }) | null {
+  if (!manifest) return null;
+  const seen = s.events.flatMap((e) => (e.event.kind === "passage" && registered(s, e.event) ? [{ bib: e.event.bib, atSec: e.atSec }] : []));
+  return { matchedBy: s.live ? "number only" : "number and time", ...compareToManifest(manifest, seen, s.live ? Infinity : 1) };
+}
+
 const exported = (s: Session) => ({
+  format: "vision-report/2",
+  complete: s.completed,
+  source: s.source,
   ...report(s),
-  events: s.events.map((e) => ({ ...e.event, atSec: e.atSec, delayMs: e.delayMs, listed: e.listed })),
+  expected: manifest,
+  comparison: comparison(s),
+  errors: s.errors,
+  events: s.events.map((e) => ({ ...e.event, registered: registered(s, e.event), atSec: e.atSec, delayMs: e.delayMs, listed: e.listed })),
+  // Only the last 5000 OCR results are kept.
+  readsTruncated: s.samplesDropped > 0,
   reads: s.samples,
 });
 
@@ -391,17 +427,16 @@ function showStats(s: Session): void {
   const r = report(s);
   $<HTMLPreElement>("stats").textContent =
     `captured ${r.captured} | read ${r.used} | discarded ${r.dropped} | waiting ${s.frames.size} | OCR ${r.ocrFps} fps | frame median ${r.frameMsMedian} ms, p95 ${r.frameMsP95} ms (det ${r.detMsMedian} / rec ${r.recMsMedian})\n` +
-    `passages ${r.passages} | repeats ${r.repeats} | unconfirmed ${r.unconfirmed} | decision delay median ${r.confirmMsMedian} ms, p95 ${r.confirmMsP95} ms`;
+    `passages ${r.passages} | same passage seen again ${r.suppressedRepeats} | unconfirmed ${r.unconfirmed} | decision delay median ${r.confirmMsMedian} ms, p95 ${r.confirmMsP95} ms`;
 }
 
 function showComparison(s: Session): void {
-  if (!manifest) return;
-  const seen = s.events.flatMap((e) => (e.event.kind === "passage" ? [{ bib: e.event.bib, atSec: e.atSec }] : []));
-  const c = compareToManifest(manifest, seen, s.live ? Infinity : 1);
+  const c = comparison(s);
+  if (!c) return;
   const pct = (v: number | null) => (v === null ? "-" : `${Math.round(v * 100)}%`);
   const el = $<HTMLPreElement>("compare");
   el.hidden = false;
-  el.textContent = `${s.live ? "Camera run: matched by number only, not by time\n" : ""}precision ${pct(c.precision)} | recall ${pct(c.recall)} | duplicates ${c.duplicates}\nExpected ${manifest.passages.length}: matched ${c.matched.length}, missed ${c.missed.map((m) => m.bib).join(",") || "none"}, unexpected ${c.unexpected.map((u) => `${u.bib}@${u.atSec.toFixed(1)}s`).join(",") || "none"}`;
+  el.textContent = `${c.matchedBy === "number only" ? "Camera run: matched by number only, not by time\n" : ""}precision ${pct(c.precision)} | recall ${pct(c.recall)} | duplicates ${c.duplicates}\nExpected ${manifest!.passages.length}: matched ${c.matched.length}, missed ${c.missed.map((m) => m.bib).join(",") || "none"}, unexpected ${c.unexpected.map((u) => `${u.bib}@${u.atSec.toFixed(1)}s`).join(",") || "none"}`;
 }
 
 /** No more frames: read what is still queued, then decide every plate. */
@@ -419,7 +454,8 @@ async function finish(s: Session): Promise<void> {
   s.endedAt = performance.now();
   showStats(s);
   showComparison(s);
-  appendStatus(`Done. ${s.events.filter((e) => e.event.kind === "passage").length} passages.`);
+  s.completed = true;
+  appendStatus(`Done. ${s.events.filter((e) => registered(s, e.event)).length} passages.`);
   document.body.dataset.done = "true";
   s.recognizer?.stop();
 }
@@ -427,7 +463,7 @@ async function finish(s: Session): Promise<void> {
 /** Calls `capture` for video frames and lets OCR run beside it. */
 function follow(s: Session, video: HTMLVideoElement, timeOf: (m: VideoFrameCallbackMetadata, now: number) => number): void {
   // Strategy A looks at every frame and keeps one; the others sample at a fixed rate to bound memory.
-  const interval = s.config.strategy === "latest" ? 0 : 1000 / CAPTURE_FPS;
+  const interval = s.config.strategy === "latest" || s.config.strategy === "baseline" ? 0 : 1000 / CAPTURE_FPS;
   let dueMs = -Infinity;
   const tick = (now: number, meta: VideoFrameCallbackMetadata) => {
     if (s.stopped || s.finishing || video.ended) return;
@@ -468,6 +504,7 @@ async function startCamera(): Promise<void> {
   appendStatus(`Camera ${video.videoWidth}x${video.videoHeight} @ ${opened.settings.frameRate ?? "?"} fps`);
   const origin = (s.startedAt = performance.now());
   s.live = true;
+  s.source = { kind: "camera", name: null, width: video.videoWidth, height: video.videoHeight };
   s.atSec = (ms) => (ms - origin) / 1000;
   follow(s, video, (meta, now) => meta.captureTime ?? now);
 }
@@ -481,11 +518,13 @@ async function startFile(file: File): Promise<void> {
     await img.decode();
     if (s.stopped) return URL.revokeObjectURL(url);
     show(img, img.naturalWidth, img.naturalHeight);
+    s.source = { kind: "image", name: file.name, width: img.naturalWidth, height: img.naturalHeight };
     const result = await s.recognizer!.run((await grab(img))!);
     if (s.stopped) return;
     URL.revokeObjectURL(url);
     s.samples.push({ atSec: 0, kind: "full", reads: result.reads, detMs: result.detMs, recMs: result.recMs });
     s.endedAt = performance.now();
+    s.completed = true;
     drawBoxes(result.reads);
     showStats(s);
     // One still picture has no temporal verification: report the raw candidates.
@@ -517,6 +556,7 @@ async function startFile(file: File): Promise<void> {
   }
   if (s.stopped || s.finishing) return;
   video.onerror = null;
+  s.source = { kind: "video", name: file.name, width: video.videoWidth, height: video.videoHeight };
   show(video, video.videoWidth, video.videoHeight);
   s.startedAt = performance.now();
   if (s.config.stepped) {
@@ -578,17 +618,22 @@ $("zoom").oninput = () => {
 };
 $("manifest").onchange = async () => {
   try {
-    manifest = JSON.parse(await $("manifest").files![0]!.text()) as Manifest;
+    manifest = readManifest(await $("manifest").files![0]!.text());
     if (last?.endedAt) showComparison(last);
-  } catch {
-    status("The expected-passages file is not valid JSON.");
+  } catch (e) {
+    manifest = null;
+    status(`The expected-passages file cannot be used: ${(e as Error).message}`);
   }
 };
 $("export").onclick = () => {
   if (!last) return void status("Nothing to export yet.");
   const blob = new Blob([JSON.stringify({ at: new Date().toISOString(), ...exported(last) }, null, 2)], { type: "application/json" });
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `vision-report-${Date.now()}.json` });
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `vision-report-${last.config.strategy}-${new Date().toISOString().replace(/[:.]/g, "-")}.json` });
+  // Some mobile browsers only download from a link that is in the page, and need a while to start.
+  document.body.append(a);
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+  status(last.completed ? "Report saved to Downloads." : "Report saved to Downloads (run not finished: marked incomplete).");
 };
 (window as unknown as { visionReport: () => unknown }).visionReport = () => last && exported(last);

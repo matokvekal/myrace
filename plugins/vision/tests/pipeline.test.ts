@@ -93,3 +93,51 @@ describe("tracker: a second number on one plate", () => {
     expect(events.at(-1)).toMatchObject({ kind: "passage", bib: "12", maybePartOf: "122" });
   });
 });
+
+describe("tracker: fixes from the second review", () => {
+  const at = (text: string, x: number, y: number): OcrRead => ({ text, confidence: 0.95, box: { x, y, w: 0.06, h: 0.1 } });
+  const list = new Set(["12", "122", "7", "8"]);
+
+  it("gives a longer number arriving behind a moving plate its own passage", () => {
+    const t = new PassageTracker({ ...DEFAULT_TRACKER, startList: list });
+    const events = [0, 1, 2, 3].flatMap((i) => t.update([at("12", 0.3, 0.3 + i * 0.12)], i * 100));
+    // Rider 122 appears where rider 12 first was, while 12 is still moving away.
+    for (let i = 4; i < 8; i++) events.push(...t.update([at("122", 0.3, 0.3 + (i - 4) * 0.12)], i * 100));
+    events.push(...t.flush(9000));
+    expect(events.flatMap((e) => (e.kind === "passage" ? [e.bib] : [])).sort()).toEqual(["12", "122"]);
+  });
+  it("does not let one read take the neighbour's plate", () => {
+    const t = new PassageTracker({ ...DEFAULT_TRACKER, startList: list });
+    const events = [0, 1, 2, 3].flatMap((i) => t.update([at("7", 0.30 + i * 0.05, 0.4), at("8", 0.42 + i * 0.05, 0.4)], i * 100));
+    expect(events.flatMap((e) => (e.kind === "passage" ? [e.bib] : [])).sort()).toEqual(["7", "8"]);
+  });
+  it("accepts an older picture read later without moving the passage back in time", () => {
+    const t = new PassageTracker({ ...DEFAULT_TRACKER, startList: list });
+    const events = [1000, 1200, 800].flatMap((tMs) => t.update([at("7", 0.4, 0.4)], tMs));
+    expect(events).toMatchObject([{ kind: "passage", bib: "7", firstSeenMs: 800 }]);
+  });
+});
+
+describe("retrospective reading (rolling)", () => {
+  it("goes back to the buffer for a plate it could not name", () => {
+    const s = createStrategy("rolling", { ...DEFAULT_TRACKER, startList: new Set(["7"]) }, "t");
+    const events: TrackerEvent[] = [];
+    let reads = 0;
+    const pump = () => {
+      for (let job = s.take(); job; job = s.take()) {
+        // The plate is readable in frames 4..11 only, and only every second picture that is asked for succeeds.
+        const there = job.frame.seq >= 4 && job.frame.seq <= 11;
+        const ok = there && reads++ % 2 === 0;
+        events.push(...s.done(job, { boxes: [], reads: ok ? [read("7")] : [] }));
+      }
+    };
+    for (let i = 0; i < 40; i++) {
+      s.capture({ seq: i, tMs: i * 100, thumb: thumb(i < 16 && i % 2 ? 200 : 20) });
+      pump();
+    }
+    s.end();
+    pump();
+    events.push(...s.flush());
+    expect(events.flatMap((e) => (e.kind === "passage" && !e.repeat ? [e.bib] : []))).toEqual(["7"]);
+  });
+});

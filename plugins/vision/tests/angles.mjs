@@ -135,8 +135,8 @@ try {
     await page.setChecked("#stepped", true);
     const report = await run(clip);
     const compare = await page.textContent("#compare");
-    results.clips.push({ name, compare, passages: report.passages, repeats: report.repeats, unconfirmed: report.unconfirmed, confirmMsMedian: report.confirmMsMedian, frameMsMedian: report.frameMsMedian });
-    console.log(`  ${name}: ${compare.replace(/\n/g, " | ")} | repeats ${report.repeats} | unconfirmed ${report.unconfirmed} | confirm ${report.confirmMsMedian} ms`);
+    results.clips.push({ name, compare, passages: report.passages, repeats: report.suppressedRepeats, unconfirmed: report.unconfirmed, confirmMsMedian: report.confirmMsMedian, frameMsMedian: report.frameMsMedian });
+    console.log(`  ${name}: ${compare.replace(/\n/g, " | ")} | repeats held back ${report.suppressedRepeats} | unconfirmed ${report.unconfirmed} | confirm ${report.confirmMsMedian} ms`);
   }
   writeFileSync(join(out, `results-${models}.json`), JSON.stringify(results, null, 2));
 } catch (e) {

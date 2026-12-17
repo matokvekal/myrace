@@ -4,6 +4,7 @@
  * faster devices can be asked about. Capture never waits for OCR.
  */
 import { compareToManifest, type Comparison } from "../harness/compare";
+import { createStrategy as createBaseline } from "../baseline/strategies";
 import { createStrategy, type StrategyId } from "../pipeline/strategies";
 import type { Job, JobResult } from "../pipeline/types";
 import type { Box, OcrRead } from "../recognition/engine";
@@ -14,8 +15,13 @@ export interface CachedRead { box: Box; text: string; confidence: number; digits
 export interface CachedFrame { thumb: Uint8Array; reads: CachedRead[] }
 export interface Profile { detMs: number; recMs: number }
 
+/** "baseline" is the frozen Baseline A (latest-frame policy and tracker before the QA fixes). */
+export type RunId = StrategyId | "baseline";
+
 export interface Outcome {
   comparison: Comparison;
+  /** Same number seen again within the repeat window: listed, not registered (the baseline registers them). */
+  suppressedRepeats: number;
   /** Capture of a plate's first read -> decision, ms. */
   delays: number[];
   detectCalls: number;
@@ -27,7 +33,7 @@ export interface Outcome {
 }
 
 export interface SimOptions {
-  strategy: StrategyId;
+  strategy: RunId;
   profile: Profile;
   fps: number;
   thumb: { w: number; h: number };
@@ -35,11 +41,13 @@ export interface SimOptions {
   /** Sensor noise and a one-pixel shake in the motion thumbnails: nothing ever looks perfectly still. */
   shaky?: boolean;
   tracker?: Partial<TrackerOptions>;
+  /** Told about every piece of OCR work: which captured frames were actually looked at. */
+  onJob?: (job: Job) => void;
 }
 
 export function simulate(scenario: Scenario, frames: CachedFrame[], o: SimOptions): Outcome {
   const options: TrackerOptions = { ...DEFAULT_TRACKER, startList: new Set(scenario.plates.map((p) => p.bib)), ...o.tracker };
-  const strategy = createStrategy(o.strategy, options, "sim");
+  const strategy = o.strategy === "baseline" ? createBaseline("latest", options, "sim") : createStrategy(o.strategy, options, "sim");
   const events: (TrackerEvent & { decidedMs: number })[] = [];
   let detectCalls = 0, boxesRecognized = 0;
   let running: { job: Job; endsMs: number } | null = null;
@@ -54,6 +62,7 @@ export function simulate(scenario: Scenario, frames: CachedFrame[], o: SimOption
   const start = (nowMs: number) => {
     const job = running ? null : strategy.take();
     if (!job) return;
+    o.onJob?.(job);
     let cost = 0;
     if (job.kind !== "read") { cost += o.profile.detMs; detectCalls++; }
     const n = job.kind === "full" ? frames[job.frame.seq]!.reads.length : job.kind === "read" ? job.boxes.length : 0;
@@ -97,9 +106,11 @@ export function simulate(scenario: Scenario, frames: CachedFrame[], o: SimOption
   }
   events.push(...strategy.flush().map((e) => ({ ...e, decidedMs: now })));
 
-  const passages = events.flatMap((e) => (e.kind === "passage" ? [e] : []));
+  const all = events.flatMap((e) => (e.kind === "passage" ? [e] : []));
+  const passages = o.strategy === "baseline" ? all : all.filter((e) => !e.repeat);
   const manifest = { passages: scenario.plates.map((p) => ({ bib: p.bib, fromSec: p.enter, toSec: p.leave })) };
   return {
+    suppressedRepeats: all.length - passages.length,
     comparison: compareToManifest(manifest, passages.map((p) => ({ bib: p.bib, atSec: p.lineMs / 1000 })), 0.7),
     delays: passages.map((p) => p.decidedMs - p.firstSeenMs),
     detectCalls,

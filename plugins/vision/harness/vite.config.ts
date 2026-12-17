@@ -20,7 +20,7 @@ export default defineConfig({
   // No single-page fallback: a missing model must be a 404, not this page.
   appType: "mpa",
   publicDir: path.join(plugin, "assets"),
-  server: { host: "0.0.0.0", port: Number(process.env.VISION_PORT) || 5180, strictPort: true, https, headers, fs: { allow } },
+  server: { host: "0.0.0.0", port: Number(process.env.VISION_PORT) || 5180, strictPort: true, https, headers, fs: { allow, deny: ["**/footage/**", "**/datasets/**", "**/reports/**", "**/.env*", "**/*.pem", "**/*.crt", "**/.git/**"] } },
   worker: { format: "es" },
   optimizeDeps: { exclude: ["onnxruntime-web"] },
   build: { outDir: path.join(plugin, "reports/harness-build"), emptyOutDir: true, copyPublicDir: false },

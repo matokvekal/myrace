@@ -1,0 +1,121 @@
+#!/usr/bin/env node
+/**
+ * Number recognizers compared on fixed crops that no model trained on.
+ *   node tests/recognizers.mjs [--set datasets/digits/test] [--only accuracy|speed] [--label name]
+ * --set takes any folder with labels.json: { "items": [{ "file", "label", "condition" }] } ("" = not a number),
+ * so real, hand-labelled crops are measured the same way.
+ * Speed is a separate pass (warm-up excluded); it is THIS PC in Chromium WASM, not a phone.
+ */
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
+import { chromium } from "@playwright/test";
+import { root, startHarness } from "./harnessServer.mjs";
+
+const arg = (name, fallback) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i < 0 ? fallback : process.argv[i + 1];
+};
+const set = resolve(root, arg("set", "datasets/digits/test"));
+const only = arg("only", "");
+const label = arg("label", basename(set));
+const { items } = JSON.parse(readFileSync(join(set, "labels.json"), "utf8"));
+const png = (item) => readFileSync(join(set, item.file)).toString("base64");
+
+// [name, model set, which decoding of its output]
+const CANDIDATES = [
+  ["PP-OCRv6 tiny", "v6-tiny", "text"],
+  ["PP-OCRv6 tiny, numeric only", "v6-tiny", "digits"],
+  ["PP-OCRv5 mobile English", "v5-mobile-en", "text"],
+  ["PP-OCRv5 mobile English, numeric only", "v5-mobile-en", "digits"],
+  ["Dedicated numeric (digits-crnn)", "digits-crnn", "text"],
+];
+const REC_FILES = { "v6-tiny": "PP-OCRv6_tiny_rec", "v5-mobile-en": "en_PP-OCRv5_mobile_rec", "digits-crnn": "digits-crnn" };
+const sets = [...new Set(CANDIDATES.map((c) => c[1]))].filter((s) => existsSync(join(root, "assets/models", REC_FILES[s], "inference.onnx")));
+for (const c of CANDIDATES) if (!existsSync(join(root, "assets/models", REC_FILES[c[1]], "inference.onnx"))) console.warn(`WARNING: ${c[0]} skipped, model file missing`);
+const isBib = (t) => /^[1-9]\d{0,3}$/.test(t);
+const THRESHOLD = 0.8; // the tracker's own minimum for a vote
+
+const harness = await startHarness();
+const browser = await chromium.launch();
+const open = async () => {
+  const page = await browser.newPage();
+  page.on("pageerror", (e) => console.error(e.message));
+  await page.goto(`${harness.url}reco.html`);
+  await page.waitForFunction(() => document.body.dataset.ready === "true");
+  return page;
+};
+
+const accuracy = [], speed = [];
+try {
+  if (only !== "speed") {
+    for (const modelSet of sets) {
+      const page = await open();
+      const reads = [];
+      for (let i = 0; i < items.length; i += 200) reads.push(...(await page.evaluate(([m, list]) => window.visionAccuracy(m, list), [modelSet, items.slice(i, i + 200).map(png)])));
+      await page.close();
+      for (const [name, wanted, key] of CANDIDATES.filter((c) => c[1] === modelSet)) {
+        const rows = items.map((item, i) => ({
+          ...item,
+          read: reads[i][key === "text" ? "text" : "digits"],
+          confidence: reads[i][key === "text" ? "confidence" : "digitsConfidence"],
+        }));
+        accuracy.push({ name, modelSet: wanted, rows });
+      }
+      console.log(`accuracy done: ${modelSet}`);
+    }
+  }
+  if (only !== "accuracy") {
+    const sample = items.filter((x) => x.label).filter((_, i) => i % 7 === 0).slice(0, 100).map(png);
+    for (const modelSet of sets) {
+      for (const threads of [1, 4]) {
+        const page = await open();
+        const r = await page.evaluate(([m, t, list]) => window.visionSpeed(m, t, list, 300), [modelSet, threads, sample]);
+        speed.push({ modelSet, threads, ...r, mb: statSync(join(root, "assets/models", REC_FILES[modelSet], "inference.onnx")).size / 1e6 });
+        console.log(`speed ${modelSet} x${threads}: ${r.median.toFixed(1)} ms (p95 ${r.p95.toFixed(1)})`);
+        await page.close();
+      }
+    }
+  }
+} finally {
+  await browser.close();
+  harness.stop();
+}
+
+function score(rows) {
+  const numbers = rows.filter((r) => r.label), others = rows.filter((r) => !r.label);
+  const accepted = (r) => r.confidence >= THRESHOLD && isBib(r.read);
+  const right = numbers.filter((r) => accepted(r) && r.read === r.label).length;
+  const wrong = numbers.filter((r) => accepted(r) && r.read !== r.label);
+  const pct = (n, of) => (of ? `${((100 * n) / of).toFixed(1)}%` : "-");
+  return {
+    n: numbers.length,
+    exactAny: pct(numbers.filter((r) => r.read === r.label).length, numbers.length),
+    right: pct(right, numbers.length),
+    wrong: pct(wrong.length, numbers.length),
+    partial: pct(wrong.filter((r) => r.label.includes(r.read)).length, numbers.length),
+    noRead: pct(numbers.length - right - wrong.length, numbers.length),
+    negatives: others.length,
+    invented: pct(others.filter(accepted).length, others.length),
+  };
+}
+const table = (head, body) => [head, head.map(() => "---"), ...body].map((r) => `| ${r.join(" | ")} |`).join("\n");
+const lines = [`# Number recognizers on ${basename(set)} (${items.length} crops; generated by tests/recognizers.mjs)`];
+if (accuracy.length) {
+  lines.push("", `## Accuracy (a read counts at confidence >= ${THRESHOLD}, as in the tracker)`, "");
+  lines.push(table(["recognizer", "correct", "WRONG number", "of which partial", "no read", "invented on non-numbers", "exact at any confidence"],
+    accuracy.map((a) => { const s = score(a.rows); return [a.name, s.right, s.wrong, s.partial, s.noRead, s.invented, s.exactAny]; })));
+  const conditions = [...new Set(items.map((x) => x.condition))].filter((c) => c !== "negative");
+  lines.push("", "### Correct / WRONG by condition", "");
+  lines.push(table(["recognizer", ...conditions], accuracy.map((a) => [a.name, ...conditions.map((c) => { const s = score(a.rows.filter((r) => r.condition === c)); return `${s.right} / ${s.wrong}`; })])));
+  lines.push("", "### Correct by length", "");
+  lines.push(table(["recognizer", "1 digit", "2", "3", "4"], accuracy.map((a) => [a.name, ...[1, 2, 3, 4].map((n) => score(a.rows.filter((r) => r.label.length === n)).right)])));
+}
+if (speed.length) {
+  lines.push("", "## Speed: one crop, recognizer only (this PC, Chromium WASM; no phone measured)", "");
+  lines.push(table(["model", "threads", "median ms", "p95 ms", "model MB"], speed.map((s) => [s.label, s.threads, s.median.toFixed(1), s.p95.toFixed(1), s.mb.toFixed(1)])));
+}
+const out = join(root, "reports/recognizers");
+mkdirSync(out, { recursive: true });
+writeFileSync(join(out, `${label}${only ? `-${only}` : ""}.md`), lines.join("\n") + "\n");
+writeFileSync(join(out, `${label}${only ? `-${only}` : ""}.json`), JSON.stringify({ at: new Date().toISOString(), set: basename(set), threshold: THRESHOLD, accuracy, speed }));
+console.log(lines.join("\n"));

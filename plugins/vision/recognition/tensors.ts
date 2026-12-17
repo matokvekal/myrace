@@ -26,3 +26,15 @@ export function detectorSize(width: number, height: number, maxSide: number): { 
   const snap = (v: number) => Math.max(32, Math.round((v * scale) / 32) * 32);
   return { width: snap(width), height: snap(height) };
 }
+
+/** RGBA -> one luminance channel in -1..1, padded with 0: the input of the dedicated numeric model. */
+export function toGrayTensor(rgba: Uint8ClampedArray, width: number, height: number, outWidth: number): Float32Array {
+  const out = new Float32Array(height * outWidth);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      out[y * outWidth + x] = (rgba[i]! * 0.299 + rgba[i + 1]! * 0.587 + rgba[i + 2]! * 0.114) / 127.5 - 1;
+    }
+  }
+  return out;
+}

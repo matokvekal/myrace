@@ -34,9 +34,18 @@ That run scored repeats leniently; it reported no wrong number in real time.
 
 See [STRATEGIES.md](STRATEGIES.md).
 
+## Real race footage, numeric model, crossing order
+
+See [results/real-footage.md](results/real-footage.md): four phone clips, hand-made truth, best-frame test against
+the automatic pipeline, unrestricted against real time, crossing order and time. Short version: the engines read
+far fewer real plates than synthetic ones (best: v5 mobile, 11 of 21 plates on a hand-picked frame); the numeric
+model (`training/`, `tests/recognizers.mjs`) is best on synthetic crops and worst on real ones; the box corner
+gives crossing times within about one frame on the one usable clip; two-in-one-frame and group finishes are untested.
+
 ## Independent review
 
-Two full rounds and a check of the second round's fixes. Fixed: riders absorbed into a neighbour's plate,
+Two full rounds and a check of the second round's fixes, then a third review of the fixes and of the real-footage
+code (2026-12-17, findings below the list). Fixed: riders absorbed into a neighbour's plate,
 duplicates hidden from the precision figure, repeat passages after occlusion, report export after Stop, a missing
 model cached for good, start-up and stop races, and several faults in the strategies and the replay.
 
