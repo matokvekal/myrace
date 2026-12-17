@@ -39,7 +39,7 @@ export function Editor({ customer, onClose }: { customer: { id: string; name: st
           </label>
         ) : (
           <label key={d.key} className={styles.field} style={{ maxWidth: 360 }}>
-            {label} <em>({t("admin.notEnforced", "not enforced yet")})</em>
+            {label}{!d.enforced && <em> ({t("admin.notEnforced", "not enforced yet")})</em>}
             <input type="number" min={d.min} max={d.max} value={typeof draft[d.key] === "number" ? (draft[d.key] as number) : ""}
               onChange={(e) => setDraft({ ...draft, [d.key]: e.target.value === "" ? null : Number(e.target.value) })} />
           </label>

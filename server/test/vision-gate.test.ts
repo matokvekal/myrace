@@ -15,7 +15,8 @@ describe("VISION entitlements", () => {
     const d = entitlementDefaults();
     expect(d["vision.enabled"]).toBe(false);
     expect(d["vision.maxCameras"]).toBe(0);
-    expect(ENTITLEMENTS.filter((e) => e.key.startsWith("vision.")).every((e) => e.enforced)).toBe(true);
+    expect(ENTITLEMENTS.find((e) => e.key === "vision.enabled")!.enforced).toBe(true);
+    expect(ENTITLEMENTS.find((e) => e.key === "vision.maxCameras")!.enforced).toBe(false); // prepared; enforced with the phase 3 heartbeat route
   });
   it("validate their values", () => {
     expect(entitlementError("vision.enabled", true)).toBeNull();
@@ -40,7 +41,6 @@ describe("VISION gate", () => {
     await expect(requireVision(fakeDb({ accountId: "a1" }, {}), "r")).rejects.toMatchObject({ status: 404 });
   });
   it("is available to a customer an administrator enabled (when the master switch is on)", async () => {
-    process.env.VISION_ENABLED = "true";
     const env = (await import("../src/config/env")).env as { VISION_ENABLED: boolean };
     env.VISION_ENABLED = true;
     expect(await requireVision(fakeDb({ accountId: "a1" }, { "vision.enabled": true, "vision.maxCameras": 2 }), "r")).toEqual({ enabled: true, maxCameras: 2 });

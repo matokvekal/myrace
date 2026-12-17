@@ -22,9 +22,10 @@ export const ENTITLEMENTS: readonly EntitlementDef[] = [
   { key: "module.relay", kind: "boolean", label: "Relay race module", default: false, enforced: false },
   { key: "module.camera", kind: "boolean", label: "Camera module", default: false, enforced: false },
   // VISION (camera number recognition, field-trial beta): OFF for every customer until an administrator switches it on.
-  // Enforced on the server (server/src/vision/gate.ts). maxCameras = cameras that may send heartbeats at the same time.
+  // `vision.enabled` is enforced on the server (server/src/vision/gate.ts). `vision.maxCameras` (cameras live at the same time)
+  // is prepared and recorded; it becomes enforced when the camera heartbeat route (phase 3) uses it.
   { key: "vision.enabled", kind: "boolean", label: "VISION camera module (beta)", default: false, enforced: true },
-  { key: "vision.maxCameras", kind: "integer", label: "VISION max concurrent cameras (0 = none)", default: 0, min: 0, max: 100, enforced: true },
+  { key: "vision.maxCameras", kind: "integer", label: "VISION max concurrent cameras (0 = none)", default: 0, min: 0, max: 100, enforced: false },
   { key: "tvConnect", kind: "boolean", label: "TV Connect", default: true, enforced: false },
   { key: "images.upload", kind: "boolean", label: "Image upload", default: true, enforced: false },
   { key: "images.retentionDays", kind: "integer", label: "Image retention (days, empty = keep)", default: null, min: 1, max: 3650, enforced: false },

@@ -48,3 +48,7 @@ rc.43 = rc.42 + migration 023 now records itself in `schema_migrations` (without
        SELECT u.id FROM users u JOIN user_identities i ON i."userId"=u.id AND i.email=u.email AND i."emailVerified" WHERE u.email='<google email>';
 
    One row = ok. Then `cd <release>/server && node dist/admin/bootstrap-cli.js <google email>` prints `granted`. Open `/admin`.
+
+## VISION (camera beta)
+`vision.enabled` (default off, enforced on the server) and `vision.maxCameras` (default 0, recorded; enforced when the camera heartbeat route exists). The API also needs `VISION_ENABLED=true` (master switch, default off). A race's VISION access follows the account the race was created under, so enable it on the account that owns the beta race.
+

@@ -910,6 +910,8 @@
   "admin.ent.module.xc": "מודול מרוץ XC",
   "admin.ent.module.relay": "מודול מרוץ שליחים",
   "admin.ent.module.camera": "מודול מצלמה",
+  "admin.ent.vision.enabled": "VISION – זיהוי מספרים במצלמה (בטא)",
+  "admin.ent.vision.maxCameras": "VISION – מספר מצלמות פעילות במקביל (0 = אין)",
   "admin.ent.tvConnect": "חיבור טלוויזיה",
   "admin.ent.images.upload": "העלאת תמונות",
   "admin.ent.images.retentionDays": "שמירת תמונות (ימים, ריק = ללא הגבלה)",

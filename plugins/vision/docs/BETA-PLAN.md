@@ -1,6 +1,17 @@
 # COMMISSAIRE VISION BETA: implementation plan (field trial in about 2 to 3 weeks)
 
-Status 2026-12-17: **plan approved by the owner's instruction to build; slices 1 and 2 partly built in the plugin, the rest not started.**
+Status 2026-12-17: **owner approved the integration on an isolated branch `feature/vision-beta` (cut from main 21fcbba, in worktree `race-pwa-vision`), in five phases with independent QA after each. No merge, push or deploy without approval.**
+
+| Phase | Content | State |
+| --- | --- | --- |
+| 1 Administration and licensing | entitlements `vision.enabled` (default OFF) and `vision.maxCameras` (default 0) in the existing Admin Management catalog; env master switch `VISION_ENABLED` (default off); server gate (404 when off), access route `GET /races/:id/vision`; modes enum with COMMISSAIRE_ONLY default | built (commit 3a375e3), unit-tested with a fake database; **no database-level test run yet** (the Docker test database was not running); independent QA requested |
+| 2 Race integration | migration 025 (race mode, observations, additive), shadow observations kept apart from Actions, start list and waves reuse | not started |
+| 3 Camera operation | camera registry, heartbeat, two models, offline queue | plugin pieces exist (overlay, strategies, Strategy G); server and fleet not started |
+| 4 Confidence and evidence | engine built; icons, viewer, on-demand transfer | engine only |
+| 5 Field-trial readiness | reports, performance fixes, VISION-off regression | not started |
+
+**To enable for the owner only (no code or data change needed):** set `VISION_ENABLED=true` on the API, then in Admin Management open the owner's customer and set `vision.enabled` = on and `vision.maxCameras` = N. Everyone else stays at the default (off). **Rollback:** set `VISION_ENABLED=false` (or switch the entitlement off); phase 1 has no migration.
+
 Direction change: from an isolated research harness to an integrated, feature-gated BETA. The research harness is kept as it is.
 Not allowed without the owner's approval: merge, deploy, push. Trial mode: **COMMISSAIRE ONLY with cameras in shadow mode** (official results never change).
 
