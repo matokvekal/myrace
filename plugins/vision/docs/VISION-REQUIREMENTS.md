@@ -167,3 +167,36 @@ Exit gate for Track B: owner review of the research report, physical phone resul
   separate from training; crossing order and timing reported with uncertainty; OCR completion order never decides position.
 - Standing rules: no COMMISSAIRE CORE integration, no merge, no deploy, no cloud video or personal data upload without explicit
   approval, evaluation data never used for training.
+
+## 10. Field-trial BETA additions (2026-12-17; plan: `BETA-PLAN.md`)
+
+- **Integrated, feature-gated BETA** (not the isolated harness only). Trial mode: COMMISSAIRE ONLY with cameras in **shadow mode**: observations are stored apart from official data and never alter results. Admin: reuse Admin Management, owner-only at first, off for everyone else, camera licence limits prepared.
+- **Race context:** actual start list and race state; follow starts, stops and overlapping waves.
+- **Cameras:** independent front and rear phones, automatic names and IDs, editable positions, heartbeat, processing health, green/amber/red; offline operation and sync.
+- **Two models or strategies per camera** on identical captured frames, results separate per camera and model; capture is never slowed for the second model; deferred processing from locally stored frames when the phone is overloaded.
+- **Camera UX:** blue rider box, yellow plate box, green validated, recognised BIB above the rider, adjustable black-and-white line, live registration list, optional beep, camera source indicators, evidence images.
+- **Evidence for every detected crossing**: SUPERSEDED by section 11 (simplified, local-first, on demand).
+- **Strategy G (front and rear):** front cameras detect early, read during approach and track to the line; rear cameras detect riders at or near the line, keep the original crossing timestamp, keep tracking and reading after the line and join the number to the crossing afterwards. All cameras: recognition before, during and after the line, rolling buffer, crossing evidence and best number picture, independent of any other camera, no assumption that the approach is visible. A late number never changes the crossing timestamp. Front and rear accuracy evaluated separately and combined.
+- **Field-trial reports:** judges against cameras against models, front against rear, combined coverage against single cameras, comparison with imported official RFID results when available; missed riders, wrong numbers, duplicates, crossing order and time accuracy; detailed export; original timestamps independent of OCR time.
+- **Safety:** reuse race services and rules, modular and removable, experimental observations isolated from official registrations, no mandatory external AI server, real rider information and evidence protected, research harness preserved.
+- Not for the trial: CAMERA ONLY and HYBRID modes (built behind the gate after the trial).
+
+## 11. Evidence storage: local-first, on demand (owner, 2026-12-17; replaces every earlier upload design)
+
+- **One compressed crossing photo per passage**, kept on the designated **front evidence camera** phone. No separate images per model or for the number.
+- Each photo is tied to **race ID, crossing ID, BIB (once validated) and the original timestamp**; a late number fills the record and never changes the time.
+- **Local retention 7 days by default, configurable**; item and size limits with automatic cleanup (oldest first); IndexedDB. Storage-full or camera-unavailable never blocks race processing (best effort, errors logged only).
+- **No automatic upload. No permanent server-side image storage.** No image server, microservice or mandatory cloud.
+- **On demand:** an authorised judge clicks the confidence icon and asks for that crossing's photo; it is sent through the existing communication channel as a **temporary transfer** (not stored on the server). Camera offline, or photo cleaned up: show "Evidence currently unavailable".
+- Race-level permission is checked on every request; never in public results, spectator pages or TV Board; never preloaded into LIVE results.
+- Evidence operations never interfere with detection, registration or sync.
+- Built in the plugin: single photo, 7-day default, limits and cleanup, `getCrossingPhoto(id)` for on-demand retrieval, local ZIP export on the phone. **Not built:** the request/transfer channel, permission checks, Evidence Viewer (zoom, download, pending/unavailable states), admin switch (needs the server, S3+).
+
+## 12. Multi-dimensional confidence (owner, 2026-12-17)
+
+- Three independent dimensions, **BIB, CROSSING, POSITION**, each HIGH / MEDIUM / LOW / UNKNOWN (display adds VERY HIGH when a judge or two independent cameras confirm). A rider can be HIGH, HIGH and LOW.
+- Evidence combined: independent cameras, judge registrations, models, distinct pictures, continuous tracking, front-wheel crossing, proximity, occlusion and time separation. **Repeated OCR of one picture is one piece of evidence.** Independent of the OCR engine. Rules configurable and validated (`confidence/engine.ts`, `validateRules`); defaults are **starting values, not yet validated on real race data**.
+- Policy (`decide`): intermediate laps count every confirmed crossing whatever the order; final finish flags uncertain order (and number) for the judge. **Never** counts an unconfirmed crossing and **never** assigns DNF.
+- All source observations, reasons, timestamps and photo links are kept; judges can review and correct. Confidence statistics (per level, and how often each level was right: `calibrate`) go into the post-race comparison reports.
+- UI: compact Harvey-ball icon (empty = unknown, quarter low, half medium, three-quarter high, full very high) beside the BIB and beside the position, no new columns; shape plus text label, works in light and dark; only in the authorised VISION judging interface. Click opens the explanation, crossing confidence, cameras, judge confirmations and the evidence viewer.
+- Built in the plugin: engine, policy, calibration, icon SVG, 16 tests. **Not built:** judging-interface integration, the viewer, report integration, validation on real data.

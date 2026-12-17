@@ -57,6 +57,7 @@ try {
     const problems = [];
     page.on("pageerror", (e) => problems.push(e.message));
     await page.goto(harness.url);
+    await page.selectOption("#objects", "off"); // this test is about the camera path and number reading
     await page.click("#camera");
     await page.waitForFunction(() => document.querySelectorAll("#log li.passage").length >= 3, null, { timeout: 60_000 }).catch(() => problems.push("no three passages in 60 s"));
     await page.waitForTimeout(2000);

@@ -83,3 +83,7 @@ band and optionally on tilted views, and the unchanged recogniser reads everythi
 harness switch "plates"). It combines with A, B and C. Measured against replacing the recogniser in
 `results/RESEARCH-REPORT.md` section 10: better localisation helps reading more than a different model does, but the
 simple version doubles the cost and did not produce more confirmed registrations on the real clips.
+
+## Strategy G: front and rear camera workflows (camera role, not a frame strategy)
+
+Works with any of A to F as the frame strategy; it defines what a *camera* does with them. Front: detect early, read while approaching, track to the line. Rear: detect riders at or near the line, keep the original crossing timestamp, keep tracking and reading after the line, join the number afterwards. Both: rolling buffer, crossing evidence plus best number picture, no dependence on another camera, no assumption that the approach is visible (a rider first seen at or just past the line gets an *estimated* crossing time with a wide uncertainty, `findLateCrossing`). A late number fills the crossing record and never changes its time (`tests/live.test.ts`). Role is selected per camera in the harness. Accuracy per role and combined is a field-trial report item (BETA-PLAN S8); no real front/rear data has been measured yet.

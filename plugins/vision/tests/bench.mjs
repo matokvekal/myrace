@@ -138,6 +138,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1000, height: 900 } });
   const open = async (variant) => {
     await page.goto(harness.url);
+    await page.selectOption("#objects", "off"); // rider detector off: these runs measure number reading only
     await page.selectOption("#backend", "wasm");
     for (const [id, value] of variant.settings) {
       const tag = await page.$eval(`#${id}`, (e) => (e.tagName === "SELECT" ? "select" : e.type));

@@ -92,3 +92,18 @@ Start from the defaults (strategy "A: latest frame only", det 1536, wasm, v6 tin
 - Anything odd you saw that a file cannot show (camera refocusing, screen turning off, app switching).
 
 Pictures of each passage stay on the phone only (**Delete evidence frames** removes them).
+
+## Overlay, line, registration list and evidence (added 2026-12-17)
+
+New on the harness page (reload it once; the old controls are unchanged):
+
+1. **Riders** select: `detector: nano` (default) finds riders and bicycles on the whole picture in its own worker; `off` gives the old number-reading-only behaviour (use it for timing benchmarks).
+2. **Debug overlay** switch: blue = rider (bicycle plus rider), yellow = number plate read, green = number validated; the number is shown above the rider (`?123` = read but not yet validated, `#7` = no number yet, a tick = crossed). Off hides boxes, labels and the stats line; the black-and-white line stays.
+3. **Line:** drag the two white handles; `Line |` / `Line —` presets; **Flip direction** swaps the side riders come from (the white arrow points where they go). The line is remembered on the phone.
+4. **Registrations** list under the picture: newest crossing first, `#` = crossing order by time, `crossed at` with uncertainty, the two dots show *number validated* and *crossed the line*. REGISTERED = both; CROSSED · no BIB = crossed, number not (yet) read; BIB read · not crossed = recognised, still before the line. Order comes only from crossing times, never from when OCR finished.
+5. **Beep:** tick *Beep*, tap **Test beep** once (browsers keep sound locked until a tap), set the volume. One short tone per newly registered rider; none for repeats.
+6. **Camera** name, role (front or rear, Strategy G) and position: type once; the phone keeps them. The unique id is shown beside them.
+7. **Crossing evidence:** every detected crossing is photographed and kept on the phone (also when no number was read). Limits (photos, MB, days) are editable; **Export evidence (ZIP)** gives a manifest and pictures; **Delete crossing evidence** clears them. Nothing is uploaded. The ZIP contains real rider photographs: keep it private.
+8. The top-left box on the picture shows detector FPS, inference and latency, skipped frames, OCR FPS and latency, and pending frames.
+
+Please note in your report: phone model, the rider detector choice, whether the line crossings matched what you saw, and whether the beep and list agreed with the riders who really crossed.

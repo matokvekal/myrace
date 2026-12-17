@@ -5,17 +5,39 @@
 import { createStrategy as createBaseline } from "../baseline/strategies";
 import { keepAwake, openRearCamera, type CameraHandle } from "../camera/cameraSource";
 import { zoneRect } from "../camera/zone";
+import { LiveScene } from "../crossing/live";
+import { clearCrossings, exportCrossings, limits as evidenceLimits, saveCrossing, updateCrossing, usage as evidenceUsage } from "../evidence/crossingEvidence";
 import { clearEvidence, countEvidence, saveEvidence } from "../evidence/evidenceStore";
 import { createStrategy, STRATEGIES, TUNING, type Strategy, type StrategyId } from "../pipeline/strategies";
 import type { Job, Thumb } from "../pipeline/types";
 import { isBibText, type FrameResult, type OcrRead } from "../recognition/engine";
 import { MODEL_SETS, type ModelSetId } from "../recognition/models";
 import { DEFAULT_TRACKER, type TrackerEvent, type TrackerOptions } from "../tracking/passageTracker";
+import { startObjects, type ObjectClient } from "../workers/objects";
 import { startRecognizer, type Recognizer } from "../workers/recognizer";
+import { beep } from "./beep";
+import { createOverlay, renderRows } from "./overlay";
 import { compareToManifest, readManifest, type Comparison, type Manifest } from "./compare";
+
+const overlay = createOverlay(
+  { world: document.getElementById("world")!, canvas: document.getElementById("overlay") as HTMLCanvasElement, handleA: document.getElementById("hA")!, handleB: document.getElementById("hB")!, hud: document.getElementById("hud")! },
+  (line) => (session ?? last)?.scene.setLine(line),
+);
 
 const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as unknown as T;
 const stage = $<HTMLDivElement>("stage");
+
+/** This phone as a camera: a stable unique id, an automatic name, an editable name, role and position. */
+const camera0 = (() => {
+  let id = localStorage.getItem("vision.cameraId");
+  if (!id) localStorage.setItem("vision.cameraId", (id = crypto.randomUUID()));
+  return {
+    id,
+    get name(): string { return localStorage.getItem("vision.cameraName") || `Camera ${id!.slice(0, 4).toUpperCase()}`; },
+    get role(): "front" | "rear" { return localStorage.getItem("vision.cameraRole") === "rear" ? "rear" : "front"; },
+    get position(): string { return localStorage.getItem("vision.cameraPosition") ?? ""; },
+  };
+})();
 for (const [id, set] of Object.entries(MODEL_SETS)) $<HTMLSelectElement>("models").add(new Option(set.label, id));
 type RunId = StrategyId | "baseline";
 $<HTMLSelectElement>("strategy").add(new Option("Baseline A (frozen, before the fixes)", "baseline"));
@@ -41,6 +63,22 @@ interface Session {
   config: ReturnType<typeof readConfig>;
   backend: string;
   recognizer: Recognizer | null;
+  /** Rider/bicycle detector (own worker), null when switched off. */
+  objects: ObjectClient | null;
+  sessionId: string;
+  camera: { id: string; name: string; role: "front" | "rear"; position: string };
+  /** Small recent pictures of the whole view, for crossing evidence. Encoded off the main thread, never queued. */
+  ring: { tMs: number; blob: Blob }[];
+  ringBusy: boolean;
+  ringLastMs: number;
+  evidence: Map<number, string>;
+  /** What the overlay shows: real detections, tracks, plate reads, crossings. */
+  scene: LiveScene;
+  /** The scanned zone of each queued picture, in picture coordinates, to place reads on the picture. */
+  zones: Map<number, { x: number; y: number; w: number; h: number }>;
+  det: { done: number[]; infer: number[]; latency: number[]; skipped: number; lastMs: number; errors: number };
+  ocrDone: number[];
+  ocrLatency: number[];
   strategy: Strategy;
   /** Pixels of the frames the strategy still wants. */
   frames: Map<number, ImageBitmap>;
@@ -86,6 +124,7 @@ function readConfig() {
     models: $<HTMLSelectElement>("models").value as ModelSetId,
     charset: $<HTMLSelectElement>("charset").value as "full" | "digits",
     localizer: $<HTMLSelectElement>("localizer").value as "off" | "tiles" | "tiles-tilt",
+    objects: $<HTMLSelectElement>("objects").value as "off" | "yolox-nano" | "yolox-tiny",
     confirm: $<HTMLSelectElement>("confirm").value,
     requestedBackend: $<HTMLSelectElement>("backend").value as "auto" | "wasm" | "webgpu",
     detMaxSide: Number($<HTMLSelectElement>("side").value),
@@ -119,6 +158,8 @@ async function newSession(): Promise<Session> {
   $<HTMLOutputElement>("lastBib").textContent = "-";
   $<HTMLSpanElement>("lastInfo").textContent = "no BIB recognised yet";
   $<HTMLPreElement>("stats").textContent = "";
+  $<HTMLElement>("regList").replaceChildren();
+  delete $<HTMLElement>("regList").dataset.sig;
   $<HTMLPreElement>("compare").hidden = true;
   digitalZoom = 1;
   $("zoom").value = "1";
@@ -133,12 +174,25 @@ async function newSession(): Promise<Session> {
     quickConfidence: config.confirm === "quick" ? 0.97 : undefined,
   };
   let cancel = () => {};
+  let cancelObjects = () => {};
   const s: Session = {
     stopped: false,
     finishing: false,
     config,
     backend: "not loaded",
     recognizer: null,
+    objects: null,
+    sessionId: Date.now().toString(36),
+    camera: { id: camera0.id, name: camera0.name, role: camera0.role, position: camera0.position },
+    ring: [],
+    ringBusy: false,
+    ringLastMs: -Infinity,
+    evidence: new Map(),
+    scene: new LiveScene(overlay.line),
+    zones: new Map(),
+    det: { done: [], infer: [], latency: [], skipped: 0, lastMs: -Infinity, errors: 0 },
+    ocrDone: [],
+    ocrLatency: [],
     strategy: config.strategy === "baseline" ? createBaseline("latest", tracker) : createStrategy(config.strategy, tracker),
     completed: false,
     source: { kind: "none", name: null, width: 0, height: 0 },
@@ -163,17 +217,25 @@ async function newSession(): Promise<Session> {
       if (s.stopped) return;
       s.stopped = true;
       s.endedAt ??= performance.now();
+      void flushEvidence(s);
       cancel();
+      cancelObjects();
       s.recognizer?.stop();
+      s.objects?.stop();
       s.release.splice(0).forEach((c) => c());
       s.frames.forEach((b) => b.close());
       s.frames.clear();
       stage.querySelectorAll("video, img").forEach((e) => e.remove());
-      $<HTMLDivElement>("boxes").replaceChildren();
     },
   };
   session = last = s;
+  s.scene.onRegistered = () => beep.play("ok");
+  s.scene.onCrossed = (c) => saveCrossingEvidence(s, c);
   status("Loading models...");
+  const objectsStarting = config.objects === "off" ? Promise.resolve(null) : startObjects(new URL(import.meta.env.BASE_URL, location.href).href, config.objects, (stop) => (cancelObjects = stop)).catch((e: Error) => {
+    if (!s.stopped) logError(`Rider detector unavailable (number reading continues): ${e.message}`);
+    return null;
+  });
   const recognizer = await startRecognizer(
     {
       assetsUrl: new URL(import.meta.env.BASE_URL, location.href).href,
@@ -193,9 +255,11 @@ async function newSession(): Promise<Session> {
     throw new Error("cancelled");
   }
   s.recognizer = recognizer;
+  s.objects = await objectsStarting;
+  if (s.stopped) { s.objects?.stop(); throw new Error("cancelled"); }
   s.backend = recognizer.backend;
   s.startedAt = performance.now();
-  status(`Ready: ${recognizer.backend}, models loaded in ${Math.round(recognizer.loadMs)} ms, isolated=${crossOriginIsolated}`);
+  status(`Ready: ${recognizer.backend}, models loaded in ${Math.round(recognizer.loadMs)} ms${s.objects ? `, rider detector ${Math.round(s.objects.loadMs)} ms` : ", rider detector off"}, isolated=${crossOriginIsolated}`);
   return s;
 }
 
@@ -206,6 +270,7 @@ function show(el: HTMLVideoElement | HTMLImageElement, width: number, height: nu
   stage.style.width = `min(100%, calc(70vh * ${width / height}))`;
   if (!el.parentElement) stage.prepend(el);
   el.style.transform = `scale(${digitalZoom})`;
+  $("world").style.transform = `scale(${digitalZoom})`;
 }
 
 const sizeOf = (source: HTMLVideoElement | HTMLImageElement) =>
@@ -237,6 +302,7 @@ function freeFrames(s: Session): void {
     if (keep.has(seq) || seq === s.working) continue;
     bitmap.close();
     s.frames.delete(seq);
+    s.zones.delete(seq);
   }
 }
 
@@ -250,6 +316,9 @@ async function capture(s: Session, source: HTMLVideoElement, tMs: number): Promi
     if (s.stopped || s.finishing) return zone.close();
     const seq = ++s.seq;
     s.frames.set(seq, zone);
+    const [vw, vh] = sizeOf(source);
+    const zr = zoneRect(vw!, vh!, camera?.zoom ? 1 : digitalZoom);
+    s.zones.set(seq, { x: zr.x / vw!, y: zr.y / vh!, w: zr.w / vw!, h: zr.h / vh! });
     s.captured.set(tMs, performance.now());
     if (s.captured.size > 4000) s.captured.delete(s.captured.keys().next().value!);
     s.strategy.capture({ seq, tMs, thumb: thumbnail(zone) });
@@ -257,17 +326,6 @@ async function capture(s: Session, source: HTMLVideoElement, tMs: number): Promi
   } finally {
     s.capturing = false;
   }
-}
-
-function drawBoxes(reads: OcrRead[]): void {
-  $<HTMLDivElement>("boxes").replaceChildren(
-    ...reads.filter((r) => r.text).map((read) => {
-      const d = document.createElement("div");
-      d.style.cssText = `left:${10 + read.box.x * 80}%;top:${35 + read.box.y * 30}%;width:${read.box.w * 80}%;height:${read.box.h * 30}%`;
-      d.textContent = `${read.text} ${read.confidence.toFixed(2)}`;
-      return d;
-    }),
-  );
 }
 
 async function keepPicture(s: Session, frame: ImageBitmap, tMs: number): Promise<void> {
@@ -291,6 +349,10 @@ function record(s: Session, list: TrackerEvent[], flushed = false): void {
       listed: event.kind === "passage" && listed.size ? listed.has(event.bib) : null,
     };
     const held = event.kind === "passage" && !registered(s, event);
+    if (event.kind === "passage" && !held) {
+      const owner = s.scene.validate(event.bib, event.lineMs);
+      if (owner !== null) void updateEvidence(s, owner);
+    }
     s.events.push(entry);
     const li = document.createElement("li");
     li.className = event.kind;
@@ -347,7 +409,14 @@ function pump(s: Session): Promise<void> {
       if (result) {
         s.samples.push({ atSec: s.atSec(job.frame.tMs), kind: job.kind, reads: result.reads, detMs: result.detMs, recMs: result.recMs });
         if (s.samples.length > 5000) { s.samples.shift(); s.samplesDropped++; }
-        if (job.kind !== "detect") drawBoxes(result.reads);
+        const zone = s.zones.get(job.frame.seq);
+        const wall = s.captured.get(job.frame.tMs);
+        if (job.kind !== "detect") {
+          if (zone) s.scene.plate(job.frame.tMs, zone, result.reads);
+          s.ocrDone.push(performance.now());
+          if (wall !== undefined) s.ocrLatency.push(performance.now() - wall);
+          if (s.ocrDone.length > 60) { s.ocrDone.shift(); s.ocrLatency.shift(); }
+        }
         if (frame && result.reads.some((x) => x.confidence >= s.config.minConfidence && isBibText(x.text))) await keepPicture(s, frame, job.frame.tMs);
         if (s.stopped) return;
       }
@@ -417,6 +486,11 @@ const exported = (s: Session) => ({
   expected: manifest,
   comparison: comparison(s),
   errors: s.errors,
+  camera: s.camera,
+  crossingLine: overlay.line,
+  detector: { model: s.config.objects, ...detectorStats(s) },
+  /** Registration list as shown: crossing order by capture time, with the number when validated. */
+  registrations: s.scene.rows(),
   events: s.events.map((e) => ({ ...e.event, registered: registered(s, e.event), atSec: e.atSec, delayMs: e.delayMs, listed: e.listed })),
   // Only the last 5000 OCR results are kept.
   readsTruncated: s.samplesDropped > 0,
@@ -451,6 +525,7 @@ async function finish(s: Session): Promise<void> {
   while (!s.stopped && s.recognizer?.busy);
   if (s.stopped) return;
   record(s, s.strategy.flush(), true);
+  await flushEvidence(s);
   s.endedAt = performance.now();
   showStats(s);
   showComparison(s);
@@ -458,6 +533,93 @@ async function finish(s: Session): Promise<void> {
   appendStatus(`Done. ${s.events.filter((e) => registered(s, e.event)).length} passages.`);
   document.body.dataset.done = "true";
   s.recognizer?.stop();
+  s.objects?.stop();
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const modelKey = (s: Session) => `${s.config.models}${s.config.localizer !== "off" ? "+F" : ""}${s.config.charset === "digits" ? "+digits" : ""}/${s.config.strategy}`;
+
+/** A small picture of the whole view every ~250 ms, encoded asynchronously; a busy encoder skips the moment (never a queue). */
+function ringAdd(s: Session, source: HTMLVideoElement | HTMLImageElement, tMs: number): void {
+  if (s.stopped || s.ringBusy || tMs - s.ringLastMs < 250) return;
+  s.ringBusy = true;
+  s.ringLastMs = tMs;
+  const [vw, vh] = sizeOf(source);
+  const k = Math.min(1, 960 / Math.max(vw!, vh!));
+  void (async () => {
+    try {
+      const bmp = await createImageBitmap(source, { resizeWidth: Math.max(1, Math.round(vw! * k)), resizeHeight: Math.max(1, Math.round(vh! * k)), resizeQuality: "low" });
+      const c = new OffscreenCanvas(bmp.width, bmp.height);
+      c.getContext("2d")!.drawImage(bmp, 0, 0);
+      bmp.close();
+      s.ring.push({ tMs, blob: await c.convertToBlob({ type: "image/jpeg", quality: 0.8 }) });
+      while (s.ring.length && tMs - s.ring[0]!.tMs > 6000) s.ring.shift();
+    } catch { /* evidence is best effort: never disturbs the run */ } finally { s.ringBusy = false; }
+  })();
+}
+
+/** Every detected crossing gets its photograph, even if its number is never read or a judge already registered the rider. */
+function saveCrossingEvidence(s: Session, c: { trackId: number; crossing: { tMs: number; uncertaintyMs: number; estimated?: boolean }; box: { x: number; y: number; w: number; h: number } }): void {
+  const near = s.ring.reduce<{ tMs: number; blob: Blob } | null>((best, r) => (!best || Math.abs(r.tMs - c.crossing.tMs) < Math.abs(best.tMs - c.crossing.tMs) ? r : best), null);
+  const id = `${s.sessionId}-${s.camera.id.slice(0, 8)}-${c.trackId}`;
+  s.evidence.set(c.trackId, id);
+  const wall = clockWall(s, c.crossing.tMs);
+  saveCrossing({
+    id, raceId: localStorage.getItem("vision.raceId") ?? "", sessionId: s.sessionId, cameraId: s.camera.id, cameraName: s.camera.name, cameraRole: s.camera.role, trackId: c.trackId,
+    createdAt: Date.now(), crossingMs: c.crossing.tMs, crossingAtWall: wall, uncertaintyMs: c.crossing.uncertaintyMs, estimated: !!c.crossing.estimated,
+    riderBox: c.box, crossingFrame: near && Math.abs(near.tMs - c.crossing.tMs) < 2000 ? near.blob : null, crossingFrameAtMs: near?.tMs ?? null,
+    bib: null, confidence: null, models: {},
+  }).then(() => { void updateEvidence(s, c.trackId); return refreshEvidenceUsage(); }, (e: Error) => logError(`Crossing evidence not saved: ${e.message}`));
+}
+
+/** Adds the number result and the best number picture to a crossing's record; never touches its time. */
+async function updateEvidence(s: Session, trackId: number): Promise<void> {
+  const id = s.evidence.get(trackId), d = s.scene.detail(trackId);
+  if (!id || !d) return;
+  const best = d.best;
+  const top = d.votes[0];
+  await updateCrossing(id, {
+    bib: d.bib ?? null, // only the validated number; a tentative one stays under models
+    confidence: best?.confidence ?? null,
+    models: { [modelKey(s)]: { bib: top?.[0] ?? null, confidence: best?.confidence ?? 0, reads: d.votes.reduce((n, [, v]) => n + v, 0) } },
+  }).catch((e: Error) => logError(`Evidence update failed: ${e.message}`));
+}
+async function flushEvidence(s: Session): Promise<void> {
+  for (const trackId of s.evidence.keys()) await updateEvidence(s, trackId);
+  void refreshEvidenceUsage();
+}
+function clockWall(s: Session, ms: number): number { return s.live ? Date.now() - (performance.now() - ms) : Date.now() - (performance.now() - s.startedAt) + ms; }
+const refreshEvidenceUsage = () =>
+  evidenceUsage().then((u) => ($<HTMLSpanElement>("evUsage").textContent = `${u.count} crossings, ${(u.bytes / 1e6).toFixed(1)} MB`), () => {});
+
+/**
+ * Rider/bicycle detection on the WHOLE picture, in its own worker and at its own pace: a busy detector skips the frame
+ * (counted), it never queues and never holds up number reading. `tMs` is the capture time, the same clock OCR uses.
+ */
+async function detect(s: Session, source: HTMLVideoElement | HTMLImageElement, tMs: number, wait = false): Promise<void> {
+  const o = s.objects;
+  if (!o || s.stopped) return;
+  if (!wait && tMs - s.det.lastMs < 60) return; // at most ~16 per second
+  if (o.busy) {
+    if (!wait) return void s.det.skipped++;
+    while (o.busy && !s.stopped) await sleep(10);
+  }
+  s.det.lastMs = tMs;
+  const wall = performance.now();
+  try {
+    const [vw, vh] = sizeOf(source);
+    const k = Math.min(1, 640 / Math.max(vw!, vh!));
+    const picture = await createImageBitmap(source, { resizeWidth: Math.max(1, Math.round(vw! * k)), resizeHeight: Math.max(1, Math.round(vh! * k)), resizeQuality: "low" });
+    const r = await o.run(picture);
+    if (s.stopped) return;
+    s.scene.detections(tMs, r.riders.map((b) => ({ box: b, score: b.score })), r.bikes.map((b) => ({ box: b, score: b.score })));
+    const now = performance.now();
+    s.det.done.push(now); s.det.infer.push(r.ms); s.det.latency.push(now - wall);
+    if (s.det.done.length > 60) { s.det.done.shift(); s.det.infer.shift(); s.det.latency.shift(); }
+  } catch (e) {
+    if (!s.stopped && s.det.errors++ < 3) logError(`Rider detection failed: ${(e as Error).message}`);
+  }
 }
 
 /** Calls `capture` for video frames and lets OCR run beside it. */
@@ -471,6 +633,8 @@ function follow(s: Session, video: HTMLVideoElement, timeOf: (m: VideoFrameCallb
     const tMs = timeOf(meta, now);
     if (tMs < dueMs - 4) return;
     dueMs = Math.max(dueMs + interval, tMs);
+    void detect(s, video, tMs);
+    ringAdd(s, video, tMs);
     void capture(s, video, tMs)
       .then(() => pump(s))
       .catch((e: Error) => !s.stopped && logError(e.message));
@@ -519,13 +683,16 @@ async function startFile(file: File): Promise<void> {
     if (s.stopped) return URL.revokeObjectURL(url);
     show(img, img.naturalWidth, img.naturalHeight);
     s.source = { kind: "image", name: file.name, width: img.naturalWidth, height: img.naturalHeight };
+    await detect(s, img, 0, true);
     const result = await s.recognizer!.run((await grab(img))!);
     if (s.stopped) return;
+    const [iw, ih] = sizeOf(img);
+    const still = zoneRect(iw!, ih!, digitalZoom);
+    s.scene.plate(0, { x: still.x / iw!, y: still.y / ih!, w: still.w / iw!, h: still.h / ih! }, result.reads);
     URL.revokeObjectURL(url);
     s.samples.push({ atSec: 0, kind: "full", reads: result.reads, detMs: result.detMs, recMs: result.recMs });
     s.endedAt = performance.now();
     s.completed = true;
-    drawBoxes(result.reads);
     showStats(s);
     // One still picture has no temporal verification: report the raw candidates.
     appendStatus(`Image reads: ${result.reads.map((r) => `${r.text} (${r.confidence.toFixed(2)})${isBibText(r.text) ? "" : " - not a number"}`).join(", ") || "none"}`);
@@ -567,6 +734,8 @@ async function startFile(file: File): Promise<void> {
         video.onseeked = resolve;
         video.currentTime = t;
       });
+      await detect(s, video, t * 1000, true);
+      ringAdd(s, video, t * 1000);
       await capture(s, video, t * 1000);
       await pump(s);
     }
@@ -594,9 +763,10 @@ window.addEventListener("error", (e) => logError(e.message));
 window.addEventListener("unhandledrejection", (e) => logError(String(e.reason?.message ?? e.reason)));
 $("clearEvidence").onclick = () => void clearEvidence().then(showEvidenceCount);
 void showEvidenceCount();
-$("camera").onclick = () => guard(startCamera);
+$("camera").onclick = () => { beep.unlock(); guard(startCamera); };
 $("file").onchange = () => {
   const f = $("file").files?.[0];
+  beep.unlock();
   if (f) guard(() => startFile(f));
   $("file").value = "";
 };
@@ -614,6 +784,7 @@ $("zoom").oninput = () => {
   else {
     digitalZoom = value;
     stage.querySelectorAll<HTMLElement>("video, img").forEach((e) => (e.style.transform = `scale(${value})`));
+    $("world").style.transform = `scale(${value})`;
   }
 };
 $("manifest").onchange = async () => {
@@ -636,4 +807,80 @@ $("export").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
   status(last.completed ? "Report saved to Downloads." : "Report saved to Downloads (run not finished: marked incomplete).");
 };
+
+// ---- Overlay, crossing line, registration list, beep ----
+function rate(times: number[]): number {
+  const span = (times.at(-1) ?? 0) - (times[0] ?? 0);
+  return times.length > 1 && span > 0 ? Number(((times.length - 1) / (span / 1000)).toFixed(1)) : 0;
+}
+function detectorStats(s: Session) {
+  return { fps: rate(s.det.done), inferMsMedian: quantile(s.det.infer, 0.5), latencyMsMedian: quantile(s.det.latency, 0.5), latencyMsP95: quantile(s.det.latency, 0.95), skippedFrames: s.det.skipped };
+}
+function clockText(s: Session): (ms: number) => string {
+  if (s.live) {
+    return (ms) => {
+      const d = new Date(Date.now() - (performance.now() - ms));
+      return `${d.toLocaleTimeString([], { hour12: false })}.${String(d.getMilliseconds()).padStart(3, "0")}`;
+    };
+  }
+  return (ms) => `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(3).padStart(6, "0")}`;
+}
+function hudText(s: Session): string {
+  const d = detectorStats(s);
+  const det = s.objects ? `DET ${d.fps} fps | infer ${d.inferMsMedian} ms | latency ${d.latencyMsMedian} ms | skipped ${d.skippedFrames}` : "DET off";
+  const ocr = `OCR ${rate(s.ocrDone)} fps | latency ${quantile(s.ocrLatency, 0.5)} ms | pending ${s.frames.size}`;
+  return `${det}\n${ocr}\nriders ${s.scene.drawn().riders.length}`;
+}
+let nextDraw = 0, nextBeepText = 0;
+function loop(now: number): void {
+  requestAnimationFrame(loop);
+  if (now < nextDraw) return;
+  nextDraw = now + 66;
+  const s = session ?? last;
+  overlay.draw(s?.scene ?? null, s ? hudText(s) : "no session");
+  if (s) {
+    const rows = s.scene.rows();
+    renderRows($("regList"), rows, clockText(s));
+    const n = (state: string) => rows.filter((r) => r.state === state).length;
+    $<HTMLSpanElement>("regCount").textContent = `${n("registered")} registered | ${n("crossed")} crossed without a number | ${n("recognised")} number read, not crossed`;
+  }
+  if (now > nextBeepText) { nextBeepText = now + 500; $<HTMLSpanElement>("beepState").textContent = `sound: ${beep.state()}`; }
+}
+requestAnimationFrame(loop);
+$("debug").onchange = () => {
+  overlay.setDebug($("debug").checked);
+  $("zone").hidden = !$("debug").checked;
+};
+$("lineVertical").onclick = () => overlay.preset("vertical");
+$("lineHorizontal").onclick = () => overlay.preset("horizontal");
+$("lineFlip").onclick = () => overlay.flip();
+$("camName").value = camera0.name;
+$("camRole").value = camera0.role;
+$("camPos").value = camera0.position;
+$<HTMLElement>("camId").textContent = `id ${camera0.id.slice(0, 8)}`;
+$("camName").onchange = () => localStorage.setItem("vision.cameraName", $("camName").value.trim());
+$("camRole").onchange = () => localStorage.setItem("vision.cameraRole", $("camRole").value);
+$("camPos").onchange = () => localStorage.setItem("vision.cameraPosition", $("camPos").value.trim());
+{
+  const l = evidenceLimits.get();
+  $("evMax").value = String(l.maxItems);
+  $("evMB").value = String(Math.round(l.maxBytes / 1e6));
+  $("evDays").value = String(l.retentionDays);
+  const save = () => evidenceLimits.set({ maxItems: Math.max(10, Number($("evMax").value) || 500), maxBytes: Math.max(10, Number($("evMB").value) || 200) * 1e6, retentionDays: Math.max(0, Number($("evDays").value) || 0) });
+  for (const id of ["evMax", "evMB", "evDays"]) $(id).onchange = save;
+}
+$("evExport").onclick = async () => {
+  const blob = await exportCrossings();
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `vision-evidence-${camera0.name.replace(/\W+/g, "_")}-${new Date().toISOString().replace(/[:.]/g, "-")}.zip` });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+};
+$("evClear").onclick = () => void clearCrossings().then(refreshEvidenceUsage);
+void refreshEvidenceUsage();
+$("beepOn").checked = beep.enabled;
+$("beepVol").value = String(beep.volume);
+$("beepOn").onchange = () => { beep.enabled = $("beepOn").checked; beep.save(); };
+$("beepVol").oninput = () => { beep.volume = Number($("beepVol").value); beep.save(); };
+$("beepTest").onclick = () => { beep.unlock(); setTimeout(() => beep.play("ok"), 60); };
+overlay.setDebug(true);
 (window as unknown as { visionReport: () => unknown }).visionReport = () => last && exported(last);

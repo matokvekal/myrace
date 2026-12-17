@@ -32,6 +32,7 @@ try {
 
   const open = async (models) => {
     await page.goto(url);
+    await page.selectOption("#objects", "off"); // rider detector off: these runs measure number reading only
     await page.selectOption("#models", models);
     await page.selectOption("#side", arg("side", "1536"));
     await page.selectOption("#backend", arg("backend", "wasm"));

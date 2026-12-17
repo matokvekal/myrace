@@ -24,6 +24,8 @@ export interface Crossing {
   uncertaintyMs: number;
   beforeMs: number;
   afterMs: number;
+  /** True when the rider was first seen already at or just past the line (rear camera, late sighting): the time is extrapolated backwards. */
+  estimated?: boolean;
 }
 
 export interface Placed extends Crossing {
@@ -101,4 +103,28 @@ export function finishOrder(crossings: Crossing[]): Placed[] {
     position: i + 1,
     tiedWith: sorted.filter((o) => o !== c && Math.abs(o.tMs - c.tMs) < o.uncertaintyMs + c.uncertaintyMs).map((o) => o.trackId),
   }));
+}
+
+/**
+ * A rider first SEEN at or just beyond the line (a rear-facing camera, or no view of the approach): there was no sighting
+ * before the line, so findCrossing finds nothing. The crossing time is extrapolated backwards from the speed over the first
+ * sightings and is marked `estimated` with a wide uncertainty. Refuses when the rider was already far past the line, when
+ * it was not moving away, or when the extrapolation would reach back more than `maxBackMs`. It is a time, never a number.
+ */
+export function findLateCrossing(track: Track, line: Line, options: CrossingOptions = DEFAULT_CROSSING, maxBackMs = 600, nearWidths = 1.2): Crossing | null {
+  const seen = track.seen;
+  if (seen.length < 3) return null;
+  const first = seen[0]!, last = seen[seen.length - 1]!;
+  const direction = last.box.x + last.box.w / 2 - (first.box.x + first.box.w / 2);
+  const distance = seen.map((o) => beyond(line, frontPoint(o, direction, options)));
+  const width = seen.reduce((s, o) => s + o.box.w, 0) / seen.length;
+  const d0 = distance[0]!;
+  if (d0 < 0 || d0 > nearWidths * width) return null;
+  const k = Math.min(seen.length - 1, 4);
+  const rate = (distance[k]! - d0) / (seen[k]!.tMs - first.tMs || 1);
+  if (!(rate > 0) || distance[seen.length - 1]! - d0 < options.minTravel * width) return null;
+  const back = d0 / rate;
+  if (back > maxBackMs) return null;
+  const gap = seen[1]!.tMs - first.tMs;
+  return { trackId: track.id, tMs: first.tMs - back, uncertaintyMs: Math.min(1000, Math.max(250, back * 0.5 + gap)), beforeMs: first.tMs - back, afterMs: first.tMs, estimated: true };
 }

@@ -15,8 +15,19 @@
     #stage > video, #stage > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
     #zone { position: absolute; left: 10%; width: 80%; top: 35%; height: 30%; border: 2px solid #22c55e; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35); pointer-events: none; }
     #zone::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed #22c55e; }
-    #boxes { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-    #boxes div { position: absolute; border: 1px solid #facc15; color: #facc15; font-size: 12px; white-space: nowrap; }
+    #world { position: absolute; inset: 0; z-index: 2; transform-origin: center; touch-action: none; }
+    #overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .handle { position: absolute; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; background: #fff; border: 5px solid #000; box-shadow: 0 0 0 2px #fff; touch-action: none; cursor: grab; z-index: 3; }
+    #hud { position: absolute; left: 0; top: 0; z-index: 4; font: 12px/1.3 ui-monospace, monospace; background: rgba(0,0,0,.65); color: #e5e7eb; padding: 3px 6px; pointer-events: none; white-space: pre; }
+    #regs { margin: 6px 0; }
+    .reg { display: grid; grid-template-columns: 2.4em 4.2em 1fr 1.7fr; gap: 6px; align-items: center; padding: 6px 8px; border-bottom: 1px solid #333; font-size: 14px; }
+    .reg b { font-size: 20px; }
+    .reg.head { color: #9ca3af; font-size: 12px; position: sticky; top: 0; background: #111; }
+    .reg.ok { background: #052e16; border-left: 5px solid #22c55e; } .reg.warn { background: #3a2a05; border-left: 5px solid #f59e0b; } .reg.wait { background: #0b1b33; border-left: 5px solid #3b82f6; }
+    .reg small { display: block; color: #9ca3af; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #6b7280; margin-right: 3px; vertical-align: middle; } .dot.on { background: #22c55e; border-color: #22c55e; }
+    #regList { max-height: 40vh; overflow: auto; }
+    .legend span { display: inline-block; padding: 1px 8px; margin-right: 4px; border-radius: 3px; font-weight: 700; color: #000; }
     #lastBib { font-size: 48px; font-weight: 800; color: #4ade80; min-width: 2ch; }
     #log img { display: block; height: 48px; max-width: 100%; }
     #log img.big { height: auto; width: 100%; }
@@ -45,6 +56,12 @@
     <label><input id="stepped" type="checkbox" /> every frame step (video)</label>
   </div>
   <div class="row">
+    <label>Riders <select id="objects" title="Detects riders and bicycles on the whole picture (YOLOX, own worker). Off leaves only the number reading."><option value="yolox-nano">detector: nano</option><option value="yolox-tiny">detector: tiny (slower)</option><option value="off">detector: off</option></select></label>
+    <label><input id="debug" type="checkbox" checked /> Debug overlay</label>
+    <button id="lineVertical">Line |</button><button id="lineHorizontal">Line &mdash;</button><button id="lineFlip" title="Swap the side riders come from">Flip direction</button>
+    <label><input id="beepOn" type="checkbox" checked /> Beep</label><input id="beepVol" type="range" min="0" max="1" step="0.1" value="0.5" style="width:80px" title="Beep volume" /><button id="beepTest">Test beep</button><span id="beepState"></span>
+  </div>
+  <div class="row">
     <label>Zoom <input id="zoom" type="range" min="1" max="4" step="0.1" value="1" /> <span id="zoomKind">digital (adds no resolution)</span></label>
   </div>
   <div class="row">
@@ -52,8 +69,24 @@
     <label>Expected <input id="manifest" type="file" accept="application/json" /></label>
     <button id="export">Export report</button>
   </div>
+  <div class="row" id="cameraRow">
+    <label>Camera <input id="camName" size="12" title="Automatic name, editable" /></label>
+    <label>Role <select id="camRole" title="Strategy G: a front camera sees the approach, tracks to the line and reads on the way; a rear camera sees riders at or after the line, keeps tracking and reads afterwards. The crossing time is never changed by a late number."><option value="front">front: approach + line</option><option value="rear">rear: line + after</option></select></label>
+    <label>Position <input id="camPos" size="14" placeholder="e.g. finish, left side" /></label>
+    <small id="camId"></small>
+  </div>
+  <div class="row" id="evidenceRow">
+    <b>Crossing evidence</b> <span id="evUsage"></span>
+    <label>keep <input id="evMax" type="number" min="10" step="50" style="width:70px" /> photos</label>
+    <label><input id="evMB" type="number" min="10" step="50" style="width:70px" /> MB</label>
+    <label><input id="evDays" type="number" min="0" style="width:56px" /> days (0 = no age limit)</label>
+    <button id="evExport">Export evidence (ZIP)</button><button id="evClear">Delete crossing evidence</button>
+    <small>Stored on this phone only. Upload is off.</small>
+  </div>
   <div class="row" id="last"><span>Last BIB</span> <output id="lastBib">-</output> <span id="lastInfo">no BIB recognised yet</span></div>
-  <div id="stage" hidden><div id="boxes"></div><div id="zone"></div></div>
+  <div class="row legend"><span style="background:#3b82f6">rider</span><span style="background:#facc15">plate</span><span style="background:#22c55e">number validated</span> <small>Drag the two white handles to move the line; riders cross towards the arrow.</small></div>
+  <div id="stage" hidden><div id="world"><canvas id="overlay"></canvas><div class="handle" id="hA"></div><div class="handle" id="hB"></div></div><div id="zone"></div><div id="hud"></div></div>
+  <div id="regs"><div class="row"><b>Registrations</b> <span id="regCount"></span></div><div id="regList"></div></div>
   <pre id="status">Choose a source.</pre>
   <pre id="stats"></pre>
   <pre id="compare" hidden></pre>
