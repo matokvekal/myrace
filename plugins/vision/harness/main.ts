@@ -623,7 +623,7 @@ function ringAdd(s: Session, source: HTMLVideoElement | HTMLImageElement, tMs: n
 /** Every detected crossing gets its photograph, even if its number is never read or a judge already registered the rider. */
 function saveCrossingEvidence(s: Session, c: { trackId: number; crossing: { tMs: number; uncertaintyMs: number; estimated?: boolean }; box: { x: number; y: number; w: number; h: number } }): void {
   const near = s.ring.reduce<{ tMs: number; blob: Blob } | null>((best, r) => (!best || Math.abs(r.tMs - c.crossing.tMs) < Math.abs(best.tMs - c.crossing.tMs) ? r : best), null);
-  const id = `${s.sessionId}-${s.camera.id.slice(0, 8)}-${c.trackId}`;
+  const id = crypto.randomUUID(); // also the observation id: stored with the photo, so it survives a reload
   s.evidence.set(c.trackId, id);
   const wall = clockWall(s, c.crossing.tMs);
   saveCrossing({
@@ -662,7 +662,6 @@ async function flushEvidence(s: Session): Promise<void> {
 function clockWall(s: Session, ms: number): number { return s.live ? Date.now() - (performance.now() - ms) : Date.now() - (performance.now() - s.startedAt) + ms; }
 // ---- Link to the COMMISSAIRE server (VISION beta): observations, heartbeat, evidence requests -------------------------
 const queue = new ObservationQueue(localStorage);
-const evidenceIds = new Map<string, string>(); // observation id -> local evidence record id
 const link = (): Link | null => {
   const baseUrl = ($("linkUrl").value.trim() || "").replace(/\/+$/, ""), raceUuid = $("linkRace").value.trim(), token = sessionStorage.getItem("vision.token") ?? "";
   return baseUrl && /^[0-9a-f-]{36}$/i.test(raceUuid) && token ? { baseUrl, raceUuid, token } : null;
@@ -675,23 +674,14 @@ function queueObservation(s: Session, trackId: number): void {
   if (!id || !c || c.crossedMs === null) return;
   const models = modelResults(s, trackId);
   const wire: WireObservation = {
-    id: observationUuid(id), cameraId: s.camera.id, trackId, capturedAt: Math.round(clockWall(s, c.crossedMs)), uncertaintyMs: Math.round(c.uncertaintyMs ?? 0), estimated: !!c.estimated, wave: null,
+    id, cameraId: s.camera.id, trackId, capturedAt: Math.round(clockWall(s, c.crossedMs)), uncertaintyMs: Math.round(c.uncertaintyMs ?? 0), estimated: !!c.estimated, wave: null,
     reads: Object.entries(models).map(([key, m]) => ({ model: modelIdOf(key), strategy: key.split("/")[1] as never, bib: m.bib, confidence: Math.min(1, Math.max(0, m.confidence)), reads: m.reads })),
-    confidence: null, hasEvidence: true,
+    confidence: null, hasEvidence: $("linkEvidence").checked, // a photo exists only on the designated evidence camera
   };
-  evidenceIds.set(wire.id, id);
   queue.put(wire);
 }
 const MODEL_IDS: Record<string, string> = { "v5-mobile-en": "ppocrv5-mobile", "v6-tiny": "ppocrv6-tiny", "digits-crnn": "digits-crnn" };
 const modelIdOf = (key: string) => MODEL_IDS[key.split("/")[0]!] ?? key.split("/")[0]!.toLowerCase().replace(/[^a-z0-9.-]/g, "-");
-/** Stable uuid-shaped id from the local evidence id, so a retry or a re-read of the same crossing replaces, never duplicates. */
-function observationUuid(localId: string): string {
-  let h = 2166136261; const bytes: number[] = [];
-  for (let i = 0; i < 16; i++) { for (const ch of `${localId}:${i}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; bytes.push(h & 255); }
-  bytes[6] = (bytes[6]! & 0x0f) | 0x40; bytes[8] = (bytes[8]! & 0x3f) | 0x80;
-  const x = bytes.map((b) => b.toString(16).padStart(2, "0")).join("");
-  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
-}
 async function syncOnce(): Promise<void> {
   const l = link();
   if (!l) { $<HTMLElement>("linkState").textContent = "not linked"; return; }
@@ -702,7 +692,7 @@ async function syncOnce(): Promise<void> {
     health: { fps: s ? Number(s.det.done.length > 1 ? (s.det.done.length - 1) / Math.max(0.1, (s.det.done[s.det.done.length - 1]! - s.det.done[0]!) / 1000) : 0) : 0, pendingFrames: s ? s.frames.size : 0, skippedFrames: s?.det.skipped ?? 0, offlineQueue: queue.length },
   }, doFetch);
   const sent = hb.ok ? await queue.flush(l, doFetch) : 0;
-  if (hb.ok && hb.evidenceRequests.length) await answerEvidence(l, camera0.id, hb.evidenceRequests, async (obsId) => { const id = evidenceIds.get(obsId); return id ? (await getCrossingPhoto(id))?.photo ?? null : null; }, doFetch);
+  if (hb.ok && hb.evidenceRequests.length) await answerEvidence(l, camera0.id, hb.evidenceRequests, async (obsId) => (await getCrossingPhoto(obsId))?.photo ?? null, doFetch);
   $<HTMLElement>("linkState").textContent = hb.ok ? `linked (${hb.mode ?? "?"}), queue ${queue.length}${sent ? `, sent ${sent}` : ""}` : hb.limit ? "camera limit reached for this licence" : hb.status === 0 ? `offline, queue ${queue.length}` : hb.status === 404 ? "VISION is not available for this race or account" : `refused (${hb.status})`;
 }
 setInterval(() => void syncOnce().catch(() => {}), 10_000);

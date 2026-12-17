@@ -16,6 +16,8 @@ export interface WireObservation {
 /** Offline queue: observations wait here until the server has them. Capped, oldest dropped (and counted) beyond the cap. */
 export class ObservationQueue {
   dropped = 0;
+  /** Observations the server refused for their content; set aside, not retried. */
+  rejected = 0;
   constructor(private storage: Storage2, private key = "vision.observationQueue", private cap = 2000) {}
   private read(): WireObservation[] { try { return JSON.parse(this.storage.getItem(this.key) ?? "[]"); } catch { return []; } }
   private write(list: WireObservation[]): void { try { this.storage.setItem(this.key, JSON.stringify(list)); } catch { /* full storage: keep what is in memory only */ } }
@@ -36,7 +38,22 @@ export class ObservationQueue {
       const part = list.slice(0, batch);
       try {
         const r = await doFetch(`${link.baseUrl}/api/v1/races/${link.raceUuid}/vision/observations`, { method: "POST", headers: headers(link), body: JSON.stringify({ observations: part }) });
-        if (!r.ok) return sent; // 4xx/5xx: keep and retry later (a permanent 4xx would loop; the caller backs off)
+        if (!r.ok) {
+          // Server trouble, sign-in or rate limit: keep everything and try later. A refusal of the CONTENT (400/422) must not block
+          // the rest: send the items one by one and set aside only the ones the server will never accept.
+          if (r.status !== 400 && r.status !== 422) return sent;
+          if (part.length === 1) { this.rejected++; this.write(this.read().filter((x) => x.id !== part[0]!.id)); continue; }
+          let progressed = false;
+          for (const o of part) {
+            const one = await doFetch(`${link.baseUrl}/api/v1/races/${link.raceUuid}/vision/observations`, { method: "POST", headers: headers(link), body: JSON.stringify({ observations: [o] }) }).catch(() => null);
+            if (!one) return sent;
+            if (one.ok) { sent++; progressed = true; this.write(this.read().filter((x) => x.id !== o.id)); }
+            else if (one.status === 400 || one.status === 422) { this.rejected++; progressed = true; this.write(this.read().filter((x) => x.id !== o.id)); }
+            else return sent;
+          }
+          if (!progressed) return sent;
+          continue;
+        }
       } catch { return sent; }
       const ids = new Set(part.map((x) => x.id));
       this.write(this.read().filter((x) => !ids.has(x.id)));

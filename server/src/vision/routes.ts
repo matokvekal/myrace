@@ -75,7 +75,7 @@ visionRouter.post("/observations", route(async (req, res) => {
 }));
 visionRouter.get("/observations", route(async (req, res) => {
   const { raceUuid } = await access(req);
-  res.json({ observations: await listObservations(db, raceUuid) });
+  res.json({ observations: await listObservations(db, raceUuid, Number(req.query.limit) || 2000) });
 }));
 
 // ---- Evidence: temporary, in-memory, judge-only -------------------------------------------------------------------
@@ -85,7 +85,7 @@ visionRouter.post("/evidence/requests", route(async (req, res) => {
   const obs = await db.one<{ cameraId: string; hasEvidence: boolean }>(`SELECT "cameraId", "hasEvidence" FROM vision_observations WHERE id = $1 AND "raceUuid" = $2`, [observationId, raceUuid]);
   if (!obs) throw new ApiError(404, "not_found", "Not found");
   const cam = (await listCameras(db, raceUuid)).find((c) => c.cameraId === obs.cameraId);
-  if (!obs.hasEvidence || !cam || cam.status === "red") { res.json({ state: "unavailable", message: "Evidence currently unavailable" }); return; }
+  if (!obs.hasEvidence || !cam || !cam.evidenceCamera || cam.status === "red") { res.json({ state: "unavailable", message: "Evidence currently unavailable" }); return; }
   const r = evidenceBroker.request(raceUuid, observationId, obs.cameraId, userId);
   if ("error" in r) throw new ApiError(429, "busy", "Too many evidence requests are open; try again in a moment");
   res.status(202).json(r);
@@ -99,8 +99,9 @@ visionRouter.get("/evidence/requests/:id", route(async (req, res) => {
 }));
 /** The camera answers a request: the JPEG, or 204-style "unavailable" with ?unavailable=1. */
 visionRouter.post("/evidence/requests/:id", express.raw({ type: ["image/jpeg", "application/octet-stream"], limit: MAX_IMAGE_BYTES }), route(async (req, res) => {
-  const { raceUuid } = await access(req);
+  const { raceUuid, userId } = await access(req);
   const cameraId = z.string().uuid().parse(req.query.cameraId);
+  if (!(await db.one(`SELECT 1 FROM vision_cameras WHERE "raceUuid" = $1 AND "cameraId" = $2 AND "userId" = $3`, [raceUuid, cameraId, userId]))) throw new ApiError(404, "not_found", "Not found");
   const body = Buffer.isBuffer(req.body) && req.body.length ? (req.body as Buffer) : null;
   const ok = evidenceBroker.fulfil(raceUuid, cameraId, String(req.params.id), req.query.unavailable ? null : body);
   if (!ok) throw new ApiError(404, "not_found", "No such open request");

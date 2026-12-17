@@ -53,4 +53,26 @@ describe("field-trial comparison", () => {
     expect(csv.split("\r\n")[0]).toContain("order agreement");
     expect(csv).toContain("all cameras combined");
   });
+
+  it("an observation belongs to one official crossing only, even when riders are closer than the window", () => {
+    const bunch: Reference[] = [{ bib: "1", tMs: 1000 }, { bib: "2", tMs: 1800 }];
+    const one: Obs[] = [o("x", "c", "front", 1500, "2")];
+    const f = figures("f", bunch, one, bibOfModel(null));
+    expect(f).toMatchObject({ detected: 1, missed: 1, extra: 0 }); // not "detected 2"
+    expect(f.bibRight).toBe(1); // matched to the nearer rider (2), whose number it read
+  });
+  it("a missing model entry is not counted as a wrong read", () => {
+    // Matching is by nearest time, so order agreement can only drop when two sightings are the same distance away; it is reported, not trusted alone.
+    const onlyA: Obs = { ...o("z", "c", "front", 1000, "1"), reads: [{ model: "A", bib: "1", confidence: 0.9 }] };
+    const rep = compare("judges", ref, [onlyA], ["A", "B"]);
+    expect(rep.modelPair).toMatchObject({ bothRight: 0, onlyA: 0, onlyB: 0, neither: 0 }); // B never ran: not compared
+  });
+  it("p95 is nearest rank and a leading = in a label cannot become a formula", () => {
+    const many: Obs[] = Array.from({ length: 20 }, (_, i) => o(String(i), "c", "front", 1000 + i * 10, "1"));
+    const f = figures("p", [{ bib: "1", tMs: 1000 }], many, bibOfModel(null), { windowMs: 5000, minReadConfidence: 0.5 });
+    expect(f.timeP95Ms).toBe(0);
+    const rep = compare("=cmd", ref, [], ["A", "B"]);
+    expect(toCsv(rep)).toContain("'=cmd");
+  });
 });
+

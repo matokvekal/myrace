@@ -35,18 +35,21 @@ export interface Figures {
   orderAgreement: number | null;
 }
 
-const pct = (xs: number[], p: number) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * s.length))]!; };
+const pct = (xs: number[], p: number) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.max(0, Math.ceil(p * s.length) - 1))]!; }; // nearest rank
 const median = (xs: number[]) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2; };
 
 /** For one source (a set of observations and a way to read a number from each): the figures against the reference. */
 export function figures(label: string, ref: Reference[], obs: Obs[], bibOf: (o: Obs) => string | null, opt: Options = DEFAULTS): Figures {
-  const pairs = ref.map((r) => ({ r, near: obs.filter((o) => Math.abs(o.tMs - r.tMs) <= opt.windowMs).sort((a, b) => Math.abs(a.tMs - r.tMs) - Math.abs(b.tMs - r.tMs)) }));
-  const used = new Set(pairs.flatMap((p) => p.near.map((o) => o.id)));
+  // One-to-one, nearest first: an observation belongs to at most ONE official crossing (a bunch is closer together than the window).
+  const candidates = ref.flatMap((r, ri) => obs.map((o) => ({ ri, o, d: Math.abs(o.tMs - r.tMs) }))).filter((c) => c.d <= opt.windowMs).sort((x, y) => x.d - y.d);
+  const owner = new Map<string, number>();
+  const per: Obs[][] = ref.map(() => []);
+  for (const c of candidates) { if (owner.has(c.o.id)) continue; owner.set(c.o.id, c.ri); per[c.ri]!.push(c.o); }
+  const pairs = ref.map((r, i) => ({ r, near: per[i]! }));
   const seen = pairs.filter((p) => p.near.length);
   let right = 0, wrong = 0, none = 0;
   const err: number[] = [];
   for (const p of seen) {
-    // any near observation that read the right number counts; otherwise the nearest one decides wrong / none
     const reads = p.near.map(bibOf);
     if (reads.includes(p.r.bib)) right++; else if (reads.some((b) => b !== null)) wrong++; else none++;
     err.push(p.near[0]!.tMs - p.r.tMs);
@@ -56,8 +59,8 @@ export function figures(label: string, ref: Reference[], obs: Obs[], bibOf: (o: 
   for (let i = 0; i < ordered.length; i++) for (let j = i + 1; j < ordered.length; j++) { total++; if (Math.sign(ordered[i]!.ref - ordered[j]!.ref) === Math.sign(ordered[i]!.obs - ordered[j]!.obs)) agree++; }
   return {
     label, reference: ref.length, detected: seen.length, missed: ref.length - seen.length,
-    extra: obs.filter((o) => !used.has(o.id)).length,
-    duplicates: pairs.filter((p) => new Set(p.near.map((o) => o.cameraId)).size < p.near.length).length,
+    extra: obs.filter((o) => !owner.has(o.id)).length,
+    duplicates: pairs.filter((p) => p.near.length > 1 && new Set(p.near.map((o) => o.cameraId)).size < p.near.length).length,
     bibRight: right, bibWrong: wrong, bibNone: none,
     timeMedianMs: median(err.map((e) => Math.abs(e))), timeP95Ms: pct(err.map((e) => Math.abs(e)), 0.95),
     orderAgreement: total ? agree / total : null,
@@ -93,7 +96,8 @@ export function compare(referenceName: string, ref: Reference[], obs: Obs[], mod
     const A = bibOfModel(a, opt.minReadConfidence), B = bibOfModel(b, opt.minReadConfidence);
     let bothRight = 0, onlyA = 0, onlyB = 0, neither = 0, bothRead = 0, same = 0;
     for (const r of ref) {
-      const near = obs.filter((o) => Math.abs(o.tMs - r.tMs) <= opt.windowMs);
+      // only observations where BOTH models ran: a stopped lane is not "wrong"
+      const near = obs.filter((o) => Math.abs(o.tMs - r.tMs) <= opt.windowMs && o.reads.some((x) => x.model === a) && o.reads.some((x) => x.model === b));
       if (!near.length) continue;
       const ra = near.some((o) => A(o) === r.bib), rb = near.some((o) => B(o) === r.bib);
       if (ra && rb) bothRight++; else if (ra) onlyA++; else if (rb) onlyB++; else neither++;
@@ -111,7 +115,7 @@ export function compare(referenceName: string, ref: Reference[], obs: Obs[], mod
 }
 
 const fmt = (v: number | null, d = 0) => (v === null ? "" : d ? v.toFixed(d) : String(Math.round(v)));
-const cell = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+const cell = (raw: string) => { const s = /^[=+@-]/.test(raw) ? `'${raw}` : raw; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }; // a leading = + @ - would be a formula in a spreadsheet
 /** CSV for spreadsheets: one row per source. Contains bib numbers only through counts, no names. */
 export function toCsv(r: Report): string {
   const head = ["reference", "source", "official crossings", "detected", "missed", "extra detections", "duplicates", "bib right", "bib wrong", "bib not read", "time error median ms", "time error p95 ms", "order agreement"];

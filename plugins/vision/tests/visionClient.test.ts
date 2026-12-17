@@ -37,6 +37,29 @@ describe("offline queue", () => {
   });
 });
 
+describe("queue and refusals", () => {
+  it("one observation the server refuses for its content does not block the others", async () => {
+    const q = new ObservationQueue(mem());
+    q.put(ob("good1")); q.put(ob("bad")); q.put(ob("good2"));
+    const f: FetchLike = async (_u, i) => {
+      const ids = (JSON.parse(String(i.body)).observations as WireObservation[]).map((x) => x.id);
+      return ids.includes("bad") ? { ok: false, status: 400, json: async () => ({}) } : { ok: true, status: 201, json: async () => ({}) };
+    };
+    expect(await q.flush(link, f)).toBe(2);
+    expect(q.length).toBe(0);
+    expect(q.rejected).toBe(1);
+  });
+  it("server trouble keeps everything; a later, fuller read replaces the earlier one", async () => {
+    const q = new ObservationQueue(mem());
+    q.put(ob("a"));
+    expect(await q.flush(link, async () => ({ ok: false, status: 503, json: async () => ({}) }))).toBe(0);
+    q.put({ ...ob("a"), reads: [{ model: "m", bib: "12", confidence: 0.9, reads: 3 }] });
+    const bodies: string[] = [];
+    await q.flush(link, async (_u, i) => { bodies.push(String(i.body)); return { ok: true, status: 201, json: async () => ({}) }; });
+    expect(JSON.parse(bodies[0]!).observations[0].reads[0].bib).toBe("12");
+  });
+});
+
 describe("heartbeat and evidence", () => {
   const hb = { cameraId: "c", name: "n", role: "front" as const, position: "", evidenceCamera: true, models: [], health: {} };
   it("reports the licence limit and the open evidence requests, and never throws offline", async () => {

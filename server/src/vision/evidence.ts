@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 export const TTL_MS = 10 * 60_000;
 export const MAX_IMAGE_BYTES = 1_500_000;
 export const MAX_PER_RACE = 30;
+export const MAX_TOTAL_BYTES = 40_000_000;
 export type EvidenceState = "pending" | "ready" | "unavailable" | "expired";
 interface Entry { id: string; raceUuid: string; observationId: string; cameraId: string; requestedBy: string; state: EvidenceState; image: Buffer | null; contentType: string; expiresAt: number }
 
@@ -43,6 +44,7 @@ export class EvidenceBroker {
     const e = this.entries.get(id);
     if (!e || e.raceUuid !== raceUuid || e.cameraId !== cameraId || e.state !== "pending") return false;
     if (image && image.length > MAX_IMAGE_BYTES) return false;
+    if (image && [...this.entries.values()].reduce((n, x) => n + (x.image?.length ?? 0), 0) + image.length > MAX_TOTAL_BYTES) return false;
     e.state = image ? "ready" : "unavailable";
     e.image = image;
     return true;
