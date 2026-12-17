@@ -69,7 +69,8 @@ describe("shadow observations never touch the race", () => {
     const photo = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
     expect((await api().post(`${base()}/evidence/requests/${req.body.id}?cameraId=${A}`).set(auth(admin.token)).set("content-type", "image/jpeg").send(photo)).status).toBe(200);
     const got = await api().get(`${base()}/evidence/requests/${req.body.id}`).set(auth(admin.token));
-    expect(got.headers["content-type"]).toMatch(/image\/jpeg/);
+    expect(got.body).toMatchObject({ state: "ready", contentType: "image/jpeg" });
+    expect(Buffer.from(got.body.image, "base64").equals(photo)).toBe(true);
     expect(got.headers["cache-control"]).toMatch(/no-store/);
     await db.query(`UPDATE vision_cameras SET "lastSeenAt" = now() - interval '5 minutes' WHERE "cameraId" = $1`, [A]);
     const offline = await api().post(`${base()}/evidence/requests`).set(auth(admin.token)).send({ observationId: obsId });

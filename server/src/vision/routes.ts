@@ -94,7 +94,8 @@ visionRouter.get("/evidence/requests/:id", route(async (req, res) => {
   const { raceUuid } = await access(req);
   const s = evidenceBroker.status(raceUuid, String(req.params.id));
   if (s.state !== "ready") { res.json({ state: s.state === "expired" ? "unavailable" : s.state }); return; }
-  res.set("Cache-Control", "no-store").type(s.contentType!).send(s.image);
+  // JSON with the picture inline: it goes through the same authenticated client as every other call, never cached, never stored.
+  res.set("Cache-Control", "no-store").json({ state: "ready", contentType: s.contentType, image: s.image!.toString("base64") });
 }));
 /** The camera answers a request: the JPEG, or 204-style "unavailable" with ?unavailable=1. */
 visionRouter.post("/evidence/requests/:id", express.raw({ type: ["image/jpeg", "application/octet-stream"], limit: MAX_IMAGE_BYTES }), route(async (req, res) => {
