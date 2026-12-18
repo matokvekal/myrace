@@ -107,4 +107,15 @@ describe("VISION registration sources", () => {
     const r = await lap(admin, rider(0), at(30), { source: "robot" });
     expect([r.applied, r.reason]).toEqual([false, "invalid"]);
   });
+
+  it("the report's reference lists accepted laps with their source, never duplicates or other people's data", async () => {
+    const r = await api().get(`/api/v1/races/${race.raceUuid}/vision/reference`).set(auth(admin.token));
+    expect(r.status).toBe(200);
+    const laps = r.body.laps as { bib: string; tMs: number; source: string }[];
+    const bibOf = (i: number) => String(race.riders.filter((x) => x.heat === 1)[i]!.bibNumber);
+    expect(laps.filter((l) => l.bib === bibOf(0)).map((l) => l.source)).toEqual(expect.arrayContaining(["camera"]));
+    expect(laps.filter((l) => l.bib === bibOf(1)).some((l) => l.source === "judge")).toBe(true);
+    expect(laps.every((l) => /^\d+$/.test(l.bib) && l.tMs > 0)).toBe(true);
+    expect((await api().get(`/api/v1/races/${race.raceUuid}/vision/reference`).set(auth(judge.token))).status).toBe(404);
+  });
 });

@@ -71,3 +71,8 @@ Two phones with detector plus OCR plus second model may overload (mitigation: de
 ## 5. Needed from the owner
 
 Race date and venue; number of phones, models and Android versions; whether front and rear phones will both film the same line; the two models to compare; the RFID export format; where uploaded evidence may be stored (if anywhere); the consent and signage approach; approval of the Terms/Privacy text (B-15); approval to start S3 on the main application branch (it touches the server and shared code).
+
+## 6. Status 2026-12-18 (branch `feature/vision-beta`, nothing pushed, merged or deployed)
+
+Done and tested: CAMERA button and modal on LIVE, camera page in an iframe (postMessage), HYBRID/COMMISSAIRE ONLY/CAMERA ONLY enforced on the server (`server/src/vision/policy.ts`), camera crossings through the normal `recordLap`/`AddLap` with `source:"camera"`, one passage = one lap across judges and cameras, evidence camera designation, race-menu VISION entry with aggregate health, VISION page (mode, cameras, crossings with confidence, evidence viewer, comparison report, CSV), local beta stack script, DB tests (registration, access, shadow), browser e2e on the real stack.
+Not done: physical phone validation, real-footage BIB reading in the embedded page, production packaging of the camera page and models, wave-lifecycle auto-stop of the camera, independent QA review of the last slice, full root regression with VISION off.

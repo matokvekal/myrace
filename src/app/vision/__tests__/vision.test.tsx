@@ -10,8 +10,9 @@ vi.mock("../../services/live/liveClient", () => ({
   api: vi.fn(async (method: string, path: string) => {
     calls.push(`${method} ${path}`);
     if (path.endsWith("/vision")) return { enabled: true, maxCameras: 2, mode: "COMMISSAIRE_ONLY" };
+    if (path.endsWith("/reference")) return { laps: [{ bib: "12", tMs: 1100, source: "judge" }] };
     if (path.endsWith("/cameras")) return { cameras: [{ cameraId: "c1", name: "Front 1", role: "front", status: "green" }] };
-    if (path.endsWith("/observations")) return { observations: [ob("o1", "c1", 1000, "12"), ob("o2", "c1", 9000, "13")] };
+    if (path.includes("/observations")) return { observations: [ob("o1", "c1", 1000, "12"), ob("o2", "c1", 9000, "13")] };
     if (method === "POST" && path.endsWith("/evidence/requests")) return evidenceState === "ready" ? { id: "q", state: "pending" } : { state: "unavailable", message: "Evidence currently unavailable" };
     if (path.includes("/evidence/requests/q")) return { state: "ready", contentType: "image/jpeg", image: btoa("jpg") };
     return {};
@@ -71,5 +72,20 @@ describe("VISION judging page", () => {
     fireEvent.click((await screen.findAllByRole("button", { name: /Confidence details for crossing 1/ }))[0]!);
     fireEvent.click(await screen.findByRole("button", { name: /Show photo/ }));
     expect(await screen.findByTestId("evidence-unavailable")).toBeTruthy();
+  });
+});
+
+describe("comparison report", () => {
+  it("states what it compares with, never assumes the judges are right, and exports CSV without formulas", async () => {
+    const { buildReport } = await import("../VisionReport");
+    const { toCsv } = await import("../../../../plugins/vision/reports-lib/compare");
+    const obs = [ob("o1", "c1", 1000, "12"), ob("o2", "c1", 9000, "99")];
+    const groups = groupCrossings(obs);
+    const cams = [{ cameraId: "c1", name: "=EVIL", role: "front", status: "green" as const }];
+    const r = buildReport(obs, cams, [{ bib: "12", tMs: 1100, source: "judge" }, { bib: "13", tMs: 20000, source: "judge" }, { bib: "5", tMs: 1100, source: "camera" }], groups, "judge");
+    expect(r.reference).toMatch(/not verified ground truth/);
+    expect(r.rows.combined).toMatchObject({ reference: 2, detected: 1, missed: 1, extra: 1, bibRight: 1 }); // camera laps are not the judges' reference
+    expect(r.rows.models.map((m) => m.label)).toEqual(["model ppocrv5-mobile", "model ppocrv6-tiny"]);
+    expect(toCsv(r).startsWith("\ufeff")).toBe(true);
   });
 });

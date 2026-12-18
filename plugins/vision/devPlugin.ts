@@ -19,6 +19,15 @@ export function visionDev(): Plugin {
     apply: "serve",
     config: () => ({ optimizeDeps: { exclude: ["onnxruntime-web"] }, worker: { format: "es" as const } }),
     configureServer(server) {
+      // VISION_ISOLATE=1 (set by the beta stack): cross-origin isolation, so the recognition engine can use WASM threads. The app
+      // then loads only what allows it ("credentialless" lets third-party images through). Off by default: nothing else changes.
+      if (process.env.VISION_ISOLATE === "1") {
+        server.middlewares.use((_req, res, next) => {
+          res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+          res.setHeader("Cross-Origin-Embedder-Policy", "credentialless");
+          next();
+        });
+      }
       server.middlewares.use(async (req, res, next) => {
         const url = decodeURIComponent((req.url ?? "").split("?")[0]!);
         if (url === "/vision-camera.html") {

@@ -107,3 +107,17 @@ New on the harness page (reload it once; the old controls are unchanged):
 8. The top-left box on the picture shows detector FPS, inference and latency, skipped frames, OCR FPS and latency, and pending frames.
 
 Please note in your report: phone model, the rider detector choice, whether the line crossings matched what you saw, and whether the beep and list agreed with the riders who really crossed.
+
+## Testing VISION inside the real app (private beta, added 2026-12-18)
+
+This is the integrated flow: the CAMERA button on LIVE, the race-menu VISION entry, HYBRID registration. Nothing below has been run on a physical phone yet; it was verified in desktop Chromium with a fake camera (see `docs/results/real-footage.md` for what real footage showed).
+
+1. On the PC, in `server/`: `npm run vision:stack`. It starts its own PostgreSQL (port 55441, git-ignored data), the API (`VISION_ENABLED=1`) and the app over HTTPS. It prints **App (phone)** with the PC's Wi-Fi address (override with `VISION_LAN_IP=<address>`). Phone and PC must be on the same Wi-Fi; allow the ports 3443 in the Windows firewall for private networks.
+2. Phone browser: open that address. The certificate is self-signed: accept the warning once (camera access needs HTTPS).
+3. Sign in as the owner account. The password is in `server/.pgdata/vision-beta/login.txt` on the PC. The seeded race "VISION beta test" has riders 3, 5, 7, 12, 21, 120, 122, 1021 (wave 1) and 201 to 206 (wave 2), 5 laps.
+4. Race menu, VISION: choose the mode (HYBRID is the default). Start wave 1 (Race, Check-In, GO), open LIVE.
+5. Tap the camera icon beside the plug icon. Allow the camera. The rear camera opens at once and is named CAM1. The gear sets the name, the position (four quadrants), the models (PP-OCRv5 Mobile default, PP-OCRv6 Tiny) and an optional second model.
+6. Point at the course or a monitor. Registered crossings add laps to the rider cards (source shown as a camera in the action log). Register the same rider by hand on another device: still one lap.
+7. Race menu, VISION: cameras and their health, the comparison report, **Export CSV**, and (owner only) a request for a crossing photo from the camera that holds the evidence role.
+
+Known: the embedded page runs the recognition engine single-threaded unless the stack's isolation headers are active (they are, in `vision:stack`); phone speed and heat are unmeasured. With the lab-default detector size (960) on a real clip, riders were tracked but numbers were rarely read; a detector size of 1536 did not become ready within two minutes on the PC. Report both with the phone model.

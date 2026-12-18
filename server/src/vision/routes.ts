@@ -67,6 +67,22 @@ visionRouter.post("/cameras/heartbeat", route(async (req, res) => {
   res.json({ serverTime: Date.now(), evidenceCameraId: cameras.find((c) => c.evidenceCamera)?.cameraId ?? null, maxCameras: allowance.maxCameras, mode: await modeOf(raceUuid), cameras, evidenceRequests: evidenceBroker.pendingFor(raceUuid, String(req.body.cameraId)) });
 }));
 
+/**
+ * The race's accepted laps (not undone) with who registered them: the reference of the comparison report. Read only.
+ * `source` is "camera" for a lap a camera registered, "judge" for a tapped, spoken or typed one. Numbers and times only, no names.
+ */
+visionRouter.get("/reference", route(async (req, res) => {
+  const { raceUuid } = await access(req);
+  const rows = await db.query<{ bib: number | null; at: number; source: string }>(
+    `SELECT r."bibNumber" AS bib, (extract(epoch FROM e."eventAt") * 1000)::bigint AS at,
+            CASE WHEN e.payload->>'source' = 'camera' THEN 'camera' ELSE 'judge' END AS source
+     FROM race_events e JOIN riders r ON r."raceUuid" = e."raceUuid" AND r.uuid::text = e.payload->>'riderUuid'
+     WHERE e."raceUuid" = $1 AND e.type = 'AddLap' AND e.applied AND COALESCE(e.payload->>'recovered', 'false') <> 'true'
+       AND NOT EXISTS (SELECT 1 FROM race_events u WHERE u."raceUuid" = e."raceUuid" AND u.type = 'Undo' AND u.applied AND u.payload->>'targetActionId' = e."actionId"::text)
+     ORDER BY e."eventAt" LIMIT 20000`, [raceUuid]);
+  res.json({ laps: rows.filter((r) => r.bib !== null).map((r) => ({ bib: String(r.bib), tMs: Number(r.at), source: r.source })) });
+}));
+
 visionRouter.post("/observations", route(async (req, res) => {
   const { raceUuid } = await access(req);
   const { observations } = observationsBody.parse(req.body);

@@ -97,6 +97,7 @@ try {
   await cross(String(A), t0, "c-" + A);
   await page.waitForTimeout(1500);
   check("a validated camera crossing registers a lap through the race engine (HYBRID)", await lapsOf(A) === 1);
+  check("the camera screen counts the registered crossing", (await frame.locator("#eReg").innerText()) === "1", await frame.locator("#eReg").innerText());
   const ev = (await api("GET", `/races/${raceUuid}/history?riderUuid=${(await riderByBib(A)).uuid}`, undefined, token)).body.events.find((e) => e.type === "AddLap");
   check("the accepted lap keeps its source (camera) and the camera's capture time", ev?.payload?.source === "camera" && Math.abs(new Date(ev.eventAt).getTime() - t0) < 3000, JSON.stringify(ev?.payload));
   await cross(String(A), t0 + 700, "c-2-" + A);
@@ -122,6 +123,19 @@ try {
   await page.waitForTimeout(1500);
   check("COMMISSAIRE ONLY: a camera crossing leaves the official result unchanged", await lapsOf(B) === 0);
   await api("PUT", `/races/${raceUuid}/vision/mode`, { mode: "HYBRID" }, token);
+  // VISION entry in the race menu, and the VISION control page
+  check("the race menu has a VISION entry with a health indicator (shape + text, not colour alone)", await page.getByTestId("race-nav-vision").count() === 1 && (await page.getByTestId("vision-health").getAttribute("aria-label"))?.startsWith("Cameras"));
+  await page.goto(`${APP}/race/${raceUuid}/vision`);
+  await page.getByTestId("vision-report").waitFor({ timeout: 20_000 });
+  await shot("4-vision-page");
+  check("VISION page: mode control with the three modes", await page.locator('input[name="vision-mode"]').count() === 3);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("vision-csv").click()]);
+  check("report exports CSV", /\.csv$/.test(download.suggestedFilename()));
+  await page.getByRole("radio", { name: /CAMERA ONLY/ }).click();
+  await page.waitForTimeout(800);
+  check("the mode is saved on the server", (await api("GET", `/races/${raceUuid}/vision`, undefined, token)).body.mode === "CAMERA_ONLY");
+  await api("PUT", `/races/${raceUuid}/vision/mode`, { mode: "HYBRID" }, token);
+
   console.log(problems.length ? "page errors: " + problems.join(" | ") : "no page errors");
   check("no page errors in the app", problems.filter((m) => !/ResizeObserver/.test(m)).length === 0);
 } catch (e) {

@@ -9,7 +9,7 @@ import useCategoryStore from "@/stores/categoryStore";
 import { getDefaultLiveWave } from "../../[id]/schedule/Schedule";
 import { useRaceFinalized } from "@/utils/raceLock";
 
-export type RaceMode = "setup" | "race" | "live" | "results" | "board" | "team" | "report";
+export type RaceMode = "setup" | "race" | "live" | "results" | "board" | "team" | "report" | "vision";
 
 export function useRaceModeNav() {
   const navigate = useNavigate();
@@ -22,7 +22,8 @@ export function useRaceModeNav() {
   const onBoardRoute = path.endsWith("/board");
   const onTeamRoute = path.endsWith("/team");
   const onReportRoute = path.endsWith("/report");
-  const offRacePage = onLiveRoute || onResultsRoute || onBoardRoute || onTeamRoute || onReportRoute;
+  const onVisionRoute = path.endsWith("/vision");
+  const offRacePage = onLiveRoute || onResultsRoute || onBoardRoute || onTeamRoute || onReportRoute || onVisionRoute;
 
   const isRaceMode = useUIStore((s) => s.raceModeRace === raceUuid);
   const setRaceModeRace = useUIStore((s) => s.setRaceModeRace);
@@ -31,7 +32,7 @@ export function useRaceModeNav() {
   // A finished race has no Race or Live mode left (see utils/raceLock.ts).
   const finalized = useRaceFinalized(raceUuid);
 
-  const mode: RaceMode = onResultsRoute ? "results" : onBoardRoute ? "board" : onTeamRoute ? "team" : onReportRoute ? "report" : onLiveRoute ? "live" : isRaceMode ? "race" : "setup";
+  const mode: RaceMode = onResultsRoute ? "results" : onBoardRoute ? "board" : onTeamRoute ? "team" : onReportRoute ? "report" : onVisionRoute ? "vision" : onLiveRoute ? "live" : isRaceMode ? "race" : "setup";
 
   const goSetup = () => {
     if (offRacePage) navigate(`/race/${raceUuid}`);
@@ -65,6 +66,9 @@ export function useRaceModeNav() {
   const goReport = () => {
     if (!onReportRoute) navigate(`/race/${raceUuid}/report`);
   };
+  const goVision = () => {
+    if (!onVisionRoute) navigate(`/race/${raceUuid}/vision`);
+  };
   const goAllRaces = () => navigate("/main");
 
   const go: Record<RaceMode, () => void> = {
@@ -75,6 +79,7 @@ export function useRaceModeNav() {
     board: goBoard,
     team: goTeam,
     report: goReport,
+    vision: goVision,
   };
 
   return { raceUuid, mode, finalized, go, goAllRaces };

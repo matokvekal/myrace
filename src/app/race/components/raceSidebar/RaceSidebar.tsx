@@ -5,13 +5,15 @@
  */
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CalendarDays, ChevronDown, House, Flag, Radio, Timer, Trophy, X, LayoutDashboard, Users, FileText } from "lucide-react";
+import { CalendarDays, ChevronDown, House, Flag, Radio, Timer, Trophy, X, LayoutDashboard, Users, FileText, Camera } from "lucide-react";
 import RaceSetupSettings, { useRaceSetupSummary } from "@/components/raceSetup/RaceSetupSettings";
 import LiveCardsStylePicker from "@/components/raceSetup/LiveCardsStylePicker";
 import StartLayoutPicker from "@/components/raceSetup/StartLayoutPicker";
 import { useAppearance } from "@/stores/appearanceStore";
 import { useRaceModeNav, type RaceMode } from "./useRaceModeNav";
 import { isJudgeOnly, readLiveAccess } from "@/services/live/liveBridge";
+import { useVisionAccess } from "../../../vision/useVisionAccess";
+import { HEALTH_TEXT } from "../../../vision/health";
 import styles from "./raceSidebar.module.css";
 
 // Team (share the race, members, invitations) needs the Commissaire server.
@@ -25,13 +27,16 @@ const isViewerOnly = (raceUuid: string): boolean => {
 export function useModeItems() {
   const { t } = useTranslation();
   const { finalized, mode, raceUuid } = useRaceModeNav();
-  const all: { key: RaceMode; label: string; icon: React.ReactNode }[] = [
+  // VISION (private beta): only when the server says this user may use it in this race. Otherwise there is no entry at all.
+  const vision = useVisionAccess(raceUuid);
+  const all: { key: RaceMode; label: string; icon: React.ReactNode; badge?: React.ReactNode }[] = [
     { key: "setup", label: t("phase.setup", "Race"), icon: <Flag aria-hidden="true" /> },
     { key: "race", label: t("phase.race", "Schedule"), icon: <CalendarDays aria-hidden="true" /> },
     { key: "live", label: t("phase.live", "Live"), icon: <Radio aria-hidden="true" /> },
     { key: "results", label: t("phase.results", "Results"), icon: <Trophy aria-hidden="true" /> },
     { key: "board", label: t("phase.board", "Board"), icon: <LayoutDashboard aria-hidden="true" /> },
     ...(serverConfigured ? [{ key: "team" as const, label: t("live.teamTitle", "Team"), icon: <Users aria-hidden="true" /> }] : []),
+    ...(vision.enabled ? [{ key: "vision" as const, label: "VISION", icon: <Camera aria-hidden="true" />, badge: <span data-testid="vision-health" data-health={vision.health} role="img" aria-label={HEALTH_TEXT[vision.health].label} title={HEALTH_TEXT[vision.health].label} style={{ marginInlineStart: 8, fontWeight: 700, color: vision.health === "green" ? "#16a34a" : vision.health === "amber" ? "#d97706" : "#dc2626" }}>{HEALTH_TEXT[vision.health].symbol}</span> }] : []),
     // Officials' reports; a viewer of a shared race has nothing to write there.
     ...(isViewerOnly(raceUuid) ? [] : [{ key: "report" as const, label: t("raceReport.menu", "Report"), icon: <FileText aria-hidden="true" /> }]),
   ];
@@ -126,7 +131,7 @@ const RaceSidebar: React.FC<{
                 }}
               >
                 <span className={`${styles.navIcon} ${styles[`icon_${it.key}`]}`}>{it.icon}</span>
-                <span>{it.label}</span>
+                <span>{it.label}</span>{(it as { badge?: React.ReactNode }).badge}
               </button>
             );
           })}

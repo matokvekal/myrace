@@ -90,7 +90,10 @@ const start = (label, cmd, a, cwd, env) => {
   return p;
 };
 for (const k of ["COMMISSAIRE_DATABASE_URL", "DATABASE_CA_CERT_FILE", "DATABASE_CA_CERT", "DATABASE_TLS_SERVERNAME", "TEST_DATABASE_ALLOW_REMOTE"]) delete process.env[k];
-const lan = Object.values(networkInterfaces()).flat().find((n) => n && n.family === "IPv4" && !n.internal)?.address ?? "localhost";
+// The address a phone on the same Wi-Fi can reach: a real adapter (Wi-Fi / Ethernet), never a virtual one (Hyper-V, VirtualBox, WSL, Docker).
+const real = Object.entries(networkInterfaces()).filter(([name]) => !/vethernet|virtualbox|vmware|wsl|docker|hyper-v|loopback|vbox|host-only|bluetooth/i.test(name.replace(/[^\x20-\x7e]/g, ""))).flatMap(([name, list]) => (list ?? []).filter((n) => n.family === "IPv4" && !n.internal).map((n) => ({ name, address: n.address })));
+const wifi = real.find((n) => /wi-?fi|wlan|wireless/i.test(n.name));
+const lan = process.env.VISION_LAN_IP ?? wifi?.address ?? real.find((n) => /^(192\.168\.(?!56\.|99\.)|10\.)/.test(n.address))?.address ?? real[0]?.address ?? "localhost";
 start("api", "node", ["dist/server.js"], serverDir, {
   NODE_ENV: "test", COMMISSAIRE_SKIP_DOTENV: "1", DATABASE_URL: url(DB), JWT_ACCESS_SECRET: randomBytes(24).toString("hex"), MAIL_TRANSPORT: "log", SMS_ENABLED: "false",
   APP_URL: `https://${lan}:${APP_PORT}`, CORS_ORIGINS: `https://${lan}:${APP_PORT},https://localhost:${APP_PORT}`, AUTH_RATE_LIMIT: "100000", PORT: String(API_PORT), HOST: "127.0.0.1", LOG_LEVEL: "info", VISION_ENABLED: "1",
@@ -126,7 +129,7 @@ if (!existsSync(loginFile)) {
 const certKey = join(rootDir, "plugins", "vision", ".cert", "key.pem");
 if (!existsSync(certKey)) console.warn("No plugins/vision/.cert: the app will use plain http (a phone camera needs https). See plugins/vision/docs/PHONE-TEST.md.");
 start("app", "npx", ["vite", "--host", "0.0.0.0", "--strictPort"], rootDir, {
-  VISION_HTTPS: "1", VISION_APP_PORT: String(APP_PORT), VITE_SERVER_URL: "/", DEV_API_PROXY: `http://127.0.0.1:${API_PORT}`,
+  VISION_HTTPS: "1", VISION_ISOLATE: process.env.VISION_ISOLATE ?? "1", VISION_APP_PORT: String(APP_PORT), VITE_SERVER_URL: "/", DEV_API_PROXY: `http://127.0.0.1:${API_PORT}`,
 });
 const portOpen = (port) => new Promise((ok) => { const c = net.connect(port, "127.0.0.1"); c.once("connect", () => { c.destroy(); ok(true); }); c.once("error", () => ok(false)); });
 for (let i = 0; i < 90 && !(await portOpen(APP_PORT)); i++) await new Promise((r) => setTimeout(r, 1000));
