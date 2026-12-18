@@ -1,0 +1,157 @@
+/*
+ * MODERN START (Screen 04): Metallic Plates, Next Start Hero, Start Rail. Used at a start line in daylight: solid
+ * ink, targets of at least 48px, logical properties so Hebrew mirrors. Tokens: main/modern/tokens.module.css,
+ * applied by the race page. The countdown dock, error window and wave banner keep their markup and are restyled here.
+ */
+.root { display: flex; flex-direction: column; gap: 10px; padding-block: 2px; font-family: var(--m-body); color: var(--m-ink); }
+.root button { font-family: var(--m-body); }
+.root h4 { margin: 0; }
+
+.btn {
+  flex: 1;
+  min-height: 54px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font: 700 20px/1.1 var(--m-head);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  box-shadow: var(--m-sheen);
+  cursor: pointer;
+}
+.root .btn { font-family: var(--m-head); }
+.btn svg { width: 18px; height: 18px; flex: none; }
+.go { background: var(--m-blue); color: var(--m-blue-ink); }
+.alt { background: var(--m-silver); color: var(--m-silver-ink); border-color: var(--m-line); }
+.stop { background: var(--m-surface); color: #a80f24; border: 2px solid #a80f24; }
+.yes { background: #a80f24; color: #ffffff; }
+.blocked, .btn:disabled { background: transparent; color: var(--m-ink-2); border: 2px dashed var(--m-line); box-shadow: none; }
+.btn:disabled { cursor: not-allowed; }
+
+:global([data-theme="dark"]) .stop, :global([data-theme="night"]) .stop { color: #ff8a96; border-color: #ff8a96; }
+
+.buttons { display: grid; grid-template-columns: 3fr 2fr; gap: 8px; }
+
+.cats { margin: 0; padding: 0; list-style: none; max-height: 140px; overflow-y: auto; font-size: 15px; font-weight: 700; }
+.cats li { display: flex; align-items: center; gap: 8px; padding-block: 2px; }
+.dot { width: 11px; height: 11px; flex: none; border-radius: 50%; }
+
+.warnings { display: flex; flex-direction: column; gap: 6px; }
+.warn {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 2px;
+  padding-inline: 12px 4px;
+  border-radius: 10px;
+  background: var(--m-gold);
+  color: var(--m-gold-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.warn svg { width: 18px; height: 18px; flex: none; }
+.warn span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.root .fix { min-width: 64px; min-height: 44px; border: 0; border-radius: 8px; background: #171200; color: #ffffff; font-size: 13px; font-weight: 800; text-transform: uppercase; cursor: pointer; }
+
+.confirm { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 2px solid #a80f24; border-radius: 12px; background: var(--m-surface); color: var(--m-ink); font-size: 15px; font-weight: 700; }
+.confirmButtons { display: flex; gap: 8px; }
+.done { font-size: 15px; font-weight: 700; }
+.bigTime { font: 700 34px/1 var(--m-head); font-variant-numeric: tabular-nums; }
+
+@container (max-width: 340px) {
+  .buttons .btn { padding: 0 6px; font-size: 17px; gap: 5px; }
+}
+.hero .buttons .btn { font-size: 20px; }
+.hero .buttons .go { font-size: 32px; }
+
+/* ── A: Metallic Plates ── */
+.plate { flex: none; overflow: hidden; border: 1px solid var(--m-line); border-radius: 14px; background: var(--m-surface); box-shadow: var(--m-shadow); }
+.plate[data-next] { border: 3px solid var(--m-accent); }
+.plateHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 14px; background: var(--m-silver); color: var(--m-silver-ink); box-shadow: var(--m-sheen); }
+.plateHead > span { display: flex; flex-direction: column; align-items: flex-end; font-size: 12px; font-weight: 800; line-height: 1.6; text-transform: uppercase; text-align: end; }
+.plate[data-view="countdown"] .plateHead { background: var(--m-gold); color: var(--m-gold-ink); }
+.plate[data-view="running"] .plateHead { background: #066032; color: #ffffff; }
+.inner { display: flex; flex-direction: column; gap: 9px; padding: 10px 12px 12px; }
+
+/* ── B: Next Start Hero ── */
+.hero { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; background: var(--m-blue); color: #ffffff; box-shadow: var(--m-shadow); }
+.eyebrow { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
+.heroTime { font: 700 76px/0.9 var(--m-head); font-variant-numeric: tabular-nums; }
+.hero .buttons { grid-template-columns: 1fr; }
+.hero .go { min-height: 76px; background: var(--m-gold); color: var(--m-gold-ink); font-size: 32px; }
+.hero .go svg { width: 26px; height: 26px; }
+.hero .alt { background: transparent; color: #ffffff; border-color: #ffffff; box-shadow: none; }
+.hero .blocked, .hero .btn:disabled { background: transparent; color: #ffffff; border: 2px dashed #ffffff; }
+.queueTitle { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--m-ink-2); }
+.rowBlock { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.row {
+  width: 100%;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 8px;
+  padding-inline: 12px 8px;
+  border: 1px solid var(--m-line);
+  border-radius: 12px;
+  background: var(--m-silver);
+  color: var(--m-silver-ink);
+  box-shadow: var(--m-sheen);
+  text-align: start;
+}
+button.row { cursor: pointer; }
+.rowBlock[data-view="running"] .row { border-inline-start: 8px solid #128a47; }
+.rowBlock[data-view="countdown"] .row { border-inline-start: 8px solid #d97706; }
+.rowTime { flex: none; min-width: 66px; font: 700 28px/1 var(--m-head); font-variant-numeric: tabular-nums; }
+.rowMain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rowMain strong { font-size: 14px; overflow-wrap: anywhere; }
+.rowMain small { font-size: 13px; font-weight: 600; }
+.rowMain em { font-style: normal; font-weight: 800; }
+.row .btn { flex: none; min-height: 48px; font-size: 17px; }
+.chevron { font-size: 26px; line-height: 1; }
+:global(html[dir="rtl"]) .chevron { transform: scaleX(-1); }
+
+/* ── C: Start Rail ── */
+.rail { position: relative; display: flex; flex-direction: column; gap: 12px; padding-inline-start: 34px; }
+.rail::before { content: ""; position: absolute; inset-block: 6px; inset-inline-start: 11px; width: 4px; border-radius: 2px; background: var(--m-line); }
+.station { position: relative; }
+.node { position: absolute; top: 4px; inset-inline-start: -34px; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border: 3px solid var(--m-line); border-radius: 50%; background: var(--m-surface); color: var(--m-ink); font-size: 13px; font-weight: 800; }
+.station[data-next] .node { border-color: var(--m-accent); background: var(--m-accent); color: var(--m-on-accent); }
+.station[data-view="countdown"] .node { border-color: #d97706; background: #d97706; color: #171200; }
+.station[data-view="running"] .node { border-color: #128a47; background: #128a47; color: #ffffff; }
+.station[data-view="finished"] .node { border-color: var(--m-ink-2); background: var(--m-ink-2); color: var(--m-surface); }
+.railTitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.railTitle span { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--m-ink-2); }
+.railCard { margin-top: 6px; display: flex; flex-direction: column; gap: 9px; padding: 10px 12px 12px; border: 1px solid var(--m-line); border-radius: 12px; background: var(--m-surface); box-shadow: var(--m-shadow); }
+.station[data-next] .railCard { border: 3px solid var(--m-accent); }
+.station[data-view="running"] .railCard { border-inline-start: 8px solid #128a47; }
+
+/* Wide sheets (tablet, desktop): plates sit side by side. */
+.root { container-type: inline-size; }
+.plates { display: flex; flex-direction: column; gap: 10px; }
+@container (min-width: 760px) {
+  .plates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+
+/* ── Countdown dock, error window and wave banner (same markup as Classic) ── */
+.root [data-part="countdown"] { background: #0b0f17; color: #ffffff; }
+.root [data-part="countdown"] [data-part="countdown-num"] { font-family: var(--m-head); font-size: clamp(64px, 16vh, 120px); }
+.root [data-part="countdown"] [data-part="countdown-group"] { font: 700 18px var(--m-head); text-transform: uppercase; letter-spacing: 0.08em; color: #ffe79c; }
+.root [data-part="countdown"] button { min-height: 54px; border-radius: 12px; font: 700 18px var(--m-head); text-transform: uppercase; }
+.root [data-part="countdown-start"] { background: #5dffb0; color: #002b16; border: 0; }
+.root [data-part="countdown-pause"] { background: #1c2430; color: #ffffff; border: 1px solid #6d7b8f; }
+.root [data-part="countdown-cancel"] { background: transparent; color: #ff8a96; border: 2px solid #ff8a96; }
+
+.root [data-part="error-window"] { background: var(--m-surface); color: var(--m-ink); border: 1px solid var(--m-line); border-radius: 16px; }
+.root [data-part="error-window"] > div:first-child { background: #a80f24; font: 700 22px var(--m-head); text-transform: uppercase; }
+.root [data-part="error-window"] button { min-width: 44px; min-height: 44px; }
+.root [data-part="error-window"] [data-part="error-line"] { color: var(--m-ink); font-size: 15px; font-weight: 700; }
+
+.root [data-testid="other-wave-banner"] { margin: 0; border: 0; border-radius: 10px; background: var(--m-gold); color: var(--m-gold-ink); font-size: 14px; font-weight: 700; }
+.root [data-testid="other-wave-banner"] button { min-height: 44px; border-radius: 8px; background: #171200; color: #ffffff; }

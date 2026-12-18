@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Race Page B - Run Sheet - Race mode</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&amp;family=Inter:wght@500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary": "#ffffff",
+            "surface-container-high": "#ebe7e7",
+            "inverse-surface": "#313030",
+            "primary-fixed-dim": "#82cfff",
+            "tertiary-fixed": "#ffd9de",
+            "on-error": "#ffffff",
+            "on-primary-fixed-variant": "#004c6b",
+            "on-primary-container": "#003e58",
+            "surface-container-low": "#f6f3f2",
+            "tertiary": "#bc004f",
+            "on-primary-fixed": "#001e2d",
+            "inverse-primary": "#82cfff",
+            "secondary-fixed": "#ffe170",
+            "outline": "#6e7881",
+            "on-background": "#1c1b1b",
+            "inverse-on-surface": "#f3f0ef",
+            "primary": "#00658d",
+            "primary-container": "#00aeef",
+            "tertiary-container": "#ff7696",
+            "error": "#ba1a1a",
+            "outline-variant": "#bdc8d1",
+            "surface-variant": "#e5e2e1",
+            "on-secondary-fixed": "#221b00",
+            "on-error-container": "#93000a",
+            "surface-container-lowest": "#ffffff",
+            "surface-dim": "#dcd9d9",
+            "error-container": "#ffdad6",
+            "surface": "#fcf8f8",
+            "primary-fixed": "#c6e7ff",
+            "background": "#fcf8f8",
+            "on-tertiary-container": "#76002f",
+            "surface-container-highest": "#e5e2e1",
+            "secondary-fixed-dim": "#e9c400",
+            "surface-bright": "#fcf8f8",
+            "on-tertiary-fixed-variant": "#90003b",
+            "secondary-container": "#fdd400",
+            "on-tertiary": "#ffffff",
+            "tertiary-fixed-dim": "#ffb2bf",
+            "on-surface": "#1c1b1b",
+            "on-secondary-container": "#6f5c00",
+            "secondary": "#705d00",
+            "on-secondary-fixed-variant": "#544600",
+            "on-secondary": "#ffffff",
+            "surface-tint": "#00658d",
+            "on-tertiary-fixed": "#3f0016",
+            "surface-container": "#f0edec",
+            "on-surface-variant": "#3e4850"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "margin": "1.5rem",
+            "gutter": "1rem",
+            "space-lg": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "body-lg": ["Inter"],
+            "display-lg": ["Barlow Condensed"],
+            "headline-sm": ["Barlow Condensed"],
+            "headline-md": ["Barlow Condensed"],
+            "race-name": ["Inter"],
+            "display-lg-mobile": ["Barlow Condensed"],
+            "body-md": ["Inter"],
+            "label-lg": ["Inter"],
+            "headline-lg": ["Barlow Condensed"],
+            "label-sm": ["Inter"],
+            "label-md": ["Inter"],
+            "headline-lg-mobile": ["Barlow Condensed"]
+          },
+          "fontSize": {
+            "body-lg": ["18px", { "lineHeight": "26px", "fontWeight": "500" }],
+            "display-lg": ["56px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-sm": ["20px", { "lineHeight": "24px", "letterSpacing": "0em", "fontWeight": "700" }],
+            "headline-md": ["26px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "race-name": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "display-lg-mobile": ["40px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "label-lg": ["14px", { "lineHeight": "18px", "letterSpacing": "0.04em", "fontWeight": "700" }],
+            "headline-lg": ["36px", { "lineHeight": "38px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "label-sm": ["12px", { "lineHeight": "14px", "letterSpacing": "0.06em", "fontWeight": "700" }],
+            "label-md": ["13px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "700" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "30px", "letterSpacing": "-0.015em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      background-color: #f2f4f7;
+      font-family: 'Inter', sans-serif;
+      color: #0a0a0a;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .metallic-blue {
+      background: linear-gradient(155deg, #00347a 0%, #005796 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 12px rgba(0, 26, 61, 0.18);
+    }
+
+    .metallic-gold {
+      background: linear-gradient(135deg, #e8bc45 0%, #ffe79c 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 2px 6px rgba(10, 10, 10, 0.1);
+    }
+
+    .metallic-silver {
+      background: linear-gradient(155deg, #dce3ec 0%, #fdfeff 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 3px 10px rgba(10, 10, 10, 0.08);
+    }
+
+    .podium-stripe {
+      height: 4px;
+      background: linear-gradient(90deg, #ffd600 0%, #ffd600 33.33%, #00aeef 33.33%, #00aeef 66.66%, #d81b60 66.66%, #d81b60 100%);
+    }
+
+    .checkin-stripes {
+      background-color: #ffffff;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        #ffdad6,
+        #ffdad6 8px,
+        #ffffff 8px,
+        #ffffff 16px
+      );
+    }
+
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 600, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="min-h-screen bg-[#f2f4f7] flex justify-center">
+<div class="w-full max-w-[390px] min-h-screen bg-[#f2f4f7] flex flex-col pb-8">
+<!-- 1. Top App Bar -->
+<header class="sticky top-0 z-40 bg-surface border-b-2 border-on-surface px-3 py-2 flex items-center justify-between gap-2 min-h-[56px]">
+<div class="flex items-center gap-2 min-w-0">
+<button aria-label="Open menu" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border-2 border-on-surface bg-surface-container-lowest text-on-surface active:bg-surface-container" type="button">
+<span class="material-symbols-outlined text-[22px]">menu</span>
+</button>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<h1 class="font-headline-sm text-headline-sm uppercase tracking-tight text-on-surface truncate leading-none">
+              Carmel Forest XC Cup
+            </h1>
+</div>
+<div class="mt-0.5 flex items-center">
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-primary-fixed text-on-primary-fixed border border-on-surface font-label-sm text-label-sm uppercase leading-none">
+              Schedule
+            </span>
+</div>
+</div>
+</div>
+<button class="min-h-[44px] px-3 rounded-lg bg-on-surface text-on-primary font-label-sm text-label-sm uppercase tracking-wide whitespace-nowrap flex items-center justify-center active:opacity-85" type="button">
+        Invite Judges
+      </button>
+</header>
+<!-- Main Content -->
+<main class="px-3 pt-3 flex flex-col gap-3">
+<!-- 2. Collapsed Warning Banner -->
+<section>
+<button aria-expanded="false" class="w-full min-h-[48px] px-3.5 py-2.5 rounded-[14px] metallic-gold border-2 border-on-surface flex items-center justify-between text-on-surface active:scale-[0.99] transition-transform" id="warning-banner-btn" type="button">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[22px] text-on-surface" style="font-variation-settings: 'FILL' 1;">warning</span>
+<span class="font-label-lg text-label-lg uppercase tracking-wide text-on-surface">2 bib problems</span>
+</div>
+<span class="material-symbols-outlined text-[24px] text-on-surface transition-transform duration-150" id="warning-chevron">expand_more</span>
+</button>
+<div class="hidden mt-1.5 rounded-[14px] bg-surface-container-lowest border-2 border-on-surface p-3 text-on-surface" id="warning-details">
+<p class="font-label-md text-label-md uppercase text-on-surface">Bib #114 (Elite Men) — Duplicate transponder detected</p>
+<p class="font-label-md text-label-md uppercase text-on-surface mt-1">Bib #208 (Masters Men 40-49) — Unassigned chip</p>
+</div>
+</section>
+<!-- 3. Toolbar Line -->
+<div class="flex items-center justify-between px-1 py-0.5">
+<div class="flex items-center gap-1.5 text-on-surface">
+<span class="material-symbols-outlined text-[20px]">schedule</span>
+<span class="font-headline-sm text-headline-sm uppercase tracking-wide">10:42</span>
+</div>
+<span class="font-label-lg text-label-lg text-on-surface">04/12/2026</span>
+</div>
+<!-- 4. Card 1: Wave 1 (RUNNING - Deep Blue Metallic) -->
+<article class="rounded-[16px] metallic-blue border-2 border-on-surface overflow-hidden text-on-primary">
+<div class="podium-stripe w-full"></div>
+<div class="p-3.5 flex flex-col gap-3">
+<!-- Top Row with Leading-Edge Start Time Block -->
+<div class="flex items-stretch gap-3">
+<div class="rounded-[12px] bg-[#002459] border border-white/30 px-3 py-2 flex flex-col items-center justify-center shrink-0 min-w-[76px]">
+<span class="font-headline-lg-mobile text-headline-lg-mobile uppercase leading-none text-on-primary">08:00</span>
+</div>
+<div class="flex-1 flex flex-col justify-between min-w-0">
+<div class="flex items-center justify-between gap-2">
+<h2 class="font-headline-md text-headline-md uppercase leading-none text-on-primary">Wave 1</h2>
+<span class="px-2.5 py-1 rounded-full bg-[#19e36b] text-on-surface border border-on-surface font-label-sm text-label-sm uppercase tracking-wider leading-none shrink-0">
+                  RUNNING
+                </span>
+</div>
+<div class="flex items-center gap-2 mt-1.5">
+<span class="font-label-lg text-label-lg text-on-primary">38/40 riding</span>
+</div>
+</div>
+</div>
+<!-- Compact Start & Category Rows -->
+<div class="rounded-[12px] bg-[#002863]/80 border border-white/20 divide-y divide-white/20">
+<!-- Start 1 -->
+<div class="p-2.5">
+<div class="font-label-md text-label-md uppercase text-primary-fixed tracking-wide mb-1.5">
+                Start 1 · 08:00 · 25 riders
+              </div>
+<div class="flex flex-col gap-1.5">
+<div class="flex items-center justify-between text-on-primary">
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-[#00aeef] border border-white shrink-0"></span>
+<span class="font-body-md text-body-md font-semibold">Elite Men</span>
+</div>
+<span class="font-label-lg text-label-lg">15 | 08:00</span>
+</div>
+<div class="flex items-center justify-between text-on-primary">
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-[#d81b60] border border-white shrink-0"></span>
+<span class="font-body-md text-body-md font-semibold">Elite Women</span>
+</div>
+<span class="font-label-lg text-label-lg">10 | 08:00</span>
+</div>
+</div>
+</div>
+<!-- Start 2 -->
+<div class="p-2.5">
+<div class="font-label-md text-label-md uppercase text-primary-fixed tracking-wide mb-1.5">
+                Start 2 · 08:15 · 15 riders
+              </div>
+<div class="flex items-center justify-between text-on-primary">
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-[#ffd600] border border-white shrink-0"></span>
+<span class="font-body-md text-body-md font-semibold">Masters Men 30-39</span>
+</div>
+<span class="font-label-lg text-label-lg">15 | 08:15</span>
+</div>
+</div>
+</div>
+<!-- Full-width Action Row -->
+<div class="grid grid-cols-12 gap-2 pt-0.5">
+<button class="col-span-3 min-h-[46px] rounded-[10px] bg-white/15 border-2 border-white text-on-primary font-label-lg text-label-lg uppercase flex items-center justify-center active:bg-white/25" type="button">
+              Start
+            </button>
+<button class="col-span-6 min-h-[46px] rounded-[10px] bg-[#19e36b] border-2 border-on-surface text-on-surface font-headline-sm text-headline-sm uppercase flex items-center justify-center gap-1.5 active:opacity-90" type="button">
+<span class="material-symbols-outlined text-[20px]">timer</span>
+              Live
+            </button>
+<button class="col-span-3 min-h-[46px] rounded-[10px] bg-[#002459] border-2 border-[#ff7696] text-[#ffd9de] font-label-lg text-label-lg uppercase flex items-center justify-center active:bg-[#ff7696]/20" type="button">
+              Finish
+            </button>
+</div>
+</div>
+</article>
+<!-- 5. Thin "Now 10:42" Divider -->
+<div class="flex items-center gap-2.5 px-1 py-0.5">
+<div class="h-[2px] flex-1 bg-on-surface"></div>
+<span class="px-2.5 py-0.5 rounded-full bg-on-surface text-on-primary font-label-sm text-label-sm uppercase tracking-wider">
+          Now 10:42
+        </span>
+<div class="h-[2px] flex-1 bg-on-surface"></div>
+</div>
+<!-- 6. Card 2: Wave 2 (NOT STARTED - Silver Metallic) -->
+<article class="rounded-[16px] metallic-silver border-2 border-on-surface overflow-hidden text-on-surface">
+<div class="podium-stripe w-full"></div>
+<div class="p-3.5 flex flex-col gap-3">
+<!-- Top Row with Leading-Edge Start Time Block -->
+<div class="flex items-stretch gap-3">
+<div class="rounded-[12px] bg-surface-container-lowest border-2 border-on-surface px-3 py-2 flex flex-col items-center justify-center shrink-0 min-w-[76px]">
+<span class="font-headline-lg-mobile text-headline-lg-mobile uppercase leading-none text-on-surface">11:00</span>
+</div>
+<div class="flex-1 flex flex-col justify-between min-w-0">
+<div class="flex items-center justify-between gap-2">
+<h2 class="font-headline-md text-headline-md uppercase leading-none text-on-surface">Wave 2</h2>
+<span class="px-2.5 py-1 rounded-full bg-[#0a56a8] text-on-primary border border-on-surface font-label-sm text-label-sm uppercase tracking-wider leading-none shrink-0">
+                  NOT STARTED
+                </span>
+</div>
+<div class="flex items-center gap-2 mt-1.5">
+<span class="font-label-lg text-label-lg text-on-surface">42 riders</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-lowest border border-on-surface font-label-sm text-label-sm text-on-surface">
+                  30/42
+                </span>
+</div>
+</div>
+</div>
+<!-- Compact Start & Category Rows -->
+<div class="rounded-[12px] bg-surface-container-lowest/90 border-2 border-on-surface p-2.5">
+<div class="font-label-md text-label-md uppercase text-primary tracking-wide mb-1.5">
+              Start 1 · 11:00 · 42 riders
+            </div>
+<div class="flex flex-col gap-1.5">
+<div class="flex items-center justify-between text-on-surface">
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-[#00658d] border border-on-surface shrink-0"></span>
+<span class="font-body-md text-body-md font-semibold">Masters Men 40-49</span>
+</div>
+<span class="font-label-lg text-label-lg">24 | 11:00</span>
+</div>
+<div class="flex items-center justify-between text-on-surface">
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-[#bc004f] border border-on-surface shrink-0"></span>
+<span class="font-body-md text-body-md font-semibold">Masters Women 40-49</span>
+</div>
+<span class="font-label-lg text-label-lg">18 | 11:00</span>
+</div>
+</div>
+</div>
+<!-- Full-width Action Row -->
+<div class="flex items-center gap-2 pt-0.5">
+<button class="flex-1 min-h-[46px] rounded-[10px] checkin-stripes border-2 border-on-surface text-on-surface font-headline-sm text-headline-sm uppercase flex items-center justify-center active:opacity-85" type="button">
+              Check-In
+            </button>
+<button class="min-w-[68px] min-h-[46px] px-3 rounded-[10px] bg-[#a33a00] border-2 border-on-surface text-on-primary font-headline-sm text-headline-sm uppercase flex items-center justify-center gap-1 active:opacity-90" type="button">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">warning</span>
+              3
+            </button>
+</div>
+</div>
+</article>
+<!-- 7. Card 3: Wave 3 (FINISHED - Silver Metallic) -->
+<article class="rounded-[16px] metallic-silver border-2 border-on-surface overflow-hidden text-on-surface">
+<div class="podium-stripe w-full"></div>
+<div class="p-3.5 flex flex-col gap-3">
+<!-- Top Row with Leading-Edge Start Time Block -->
+<div class="flex items-stretch gap-3">
+<div class="rounded-[12px] bg-surface-container-lowest border-2 border-on-surface px-3 py-2 flex flex-col items-center justify-center shrink-0 min-w-[76px]">
+<span class="font-headline-lg-mobile text-headline-lg-mobile uppercase leading-none text-on-surface">13:00</span>
+</div>
+<div class="flex-1 flex flex-col justify-between min-w-0">
+<div class="flex items-center justify-between gap-2">
+<h2 class="font-headline-md text-headline-md uppercase leading-none text-on-surface">Wave 3</h2>
+<span class="px-2.5 py-1 rounded-full bg-[#3a4658] text-on-primary border border-on-surface font-label-sm text-label-sm uppercase tracking-wider leading-none shrink-0">
+                  FINISHED
+                </span>
+</div>
+<div class="flex items-center gap-2 mt-1.5">
+<span class="font-label-lg text-label-lg text-on-surface">20 riders</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#19e36b]/25 border border-on-surface font-label-sm text-label-sm text-on-surface">
+<span class="material-symbols-outlined text-[16px]">check_circle</span>
+                  Approved
+                </span>
+</div>
+</div>
+</div>
+<!-- Full-width Action Row -->
+<div class="grid grid-cols-2 gap-2 pt-0.5">
+<button class="min-h-[46px] rounded-[10px] bg-surface-container-lowest border-2 border-on-surface text-on-surface font-headline-sm text-headline-sm uppercase flex items-center justify-center active:bg-surface-container" type="button">
+              Results
+            </button>
+<button class="min-h-[46px] rounded-[10px] bg-on-surface border-2 border-on-surface text-on-primary font-headline-sm text-headline-sm uppercase flex items-center justify-center active:opacity-85" type="button">
+              Board
+            </button>
+</div>
+</div>
+</article>
+</main>
+</div>
+<script>
+    const warningBtn = document.getElementById('warning-banner-btn');
+    const warningDetails = document.getElementById('warning-details');
+    const warningChevron = document.getElementById('warning-chevron');
+
+    warningBtn.addEventListener('click', () => {
+      const isExpanded = warningBtn.getAttribute('aria-expanded') === 'true';
+      warningBtn.setAttribute('aria-expanded', String(!isExpanded));
+      warningDetails.classList.toggle('hidden');
+      warningChevron.style.transform = isExpanded ? 'rotate(0deg)' : 'rotate(180deg)';
+    });
+  </script>
+</body></html>

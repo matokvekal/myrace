@@ -1,0 +1,147 @@
+/*
+ * The shared MODERN design layer (screens 06-11 and app-wide windows). Active only while <html data-design="modern">
+ * (components/design/DesignLayer): the Modern appearance, outside LIVE, Race TV and Broadcast Studio. Same values as
+ * tokens.module.css. The per-screen rules are generated into each stylesheet by scripts/modern-skin.cjs.
+ */
+html[data-design="modern"] {
+  --m-bg: #f2f4f7;
+  --m-surface: #ffffff;
+  --m-surface-2: #e8ecf1;
+  --m-ink: #0b0f17;
+  --m-ink-2: #28313f;
+  --m-line: #8b97a8;
+  --m-line-soft: #bcc5d2;
+  --m-accent: #004f7a;
+  --m-on-accent: #ffffff;
+  --m-blue: linear-gradient(135deg, #00347a 0%, #005796 50%, #00296b 100%);
+  --m-blue-ink: #ffffff;
+  --m-gold: linear-gradient(135deg, #e8bc45 0%, #ffe79c 50%, #d9a82a 100%);
+  --m-gold-ink: #171200;
+  --m-silver: linear-gradient(135deg, #dce3ec 0%, #fdfeff 48%, #c8d1de 100%);
+  --m-silver-ink: #0b0f17;
+  --m-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  --m-shadow: 0 6px 16px -6px rgba(15, 30, 60, 0.35);
+  --m-head: "Barlow Condensed", "Heebo Variable", "Arial Narrow", sans-serif;
+  --m-body: "Inter Variable", "Heebo Variable", system-ui, sans-serif;
+}
+
+html[data-design="modern"][data-theme="dark"],
+html[data-design="modern"][data-theme="night"] {
+  --m-bg: #080b10;
+  --m-surface: #121821;
+  --m-surface-2: #1c2430;
+  --m-ink: #ffffff;
+  --m-ink-2: #d5dde8;
+  --m-line: #6d7b8f;
+  --m-line-soft: #36414f;
+  --m-accent: #7ccfff;
+  --m-on-accent: #00131f;
+  --m-silver: linear-gradient(135deg, #1b2330 0%, #2a3443 48%, #161d28 100%);
+  --m-silver-ink: #ffffff;
+  --m-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --m-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.7);
+}
+
+/* Sun: flat solid colour, black lines. */
+html[data-design="modern"][data-theme="contrast"] {
+  --m-bg: #ffffff;
+  --m-surface: #ffffff;
+  --m-surface-2: #ffffff;
+  --m-ink: #000000;
+  --m-ink-2: #000000;
+  --m-line: #000000;
+  --m-line-soft: #000000;
+  --m-accent: #00375c;
+  --m-blue: #00296b;
+  --m-gold: #ffd633;
+  --m-gold-ink: #000000;
+  --m-silver: #ffffff;
+  --m-silver-ink: #000000;
+  --m-sheen: 0 0 0 transparent;
+  --m-shadow: 0 0 0 transparent;
+}
+
+/* The app's own shared variables, read by many screens, take the Modern values. */
+html[data-design="modern"][data-design] {
+  --brand: var(--m-accent);
+  --brand-strong: var(--m-accent);
+  --bg-body: var(--m-bg);
+  --bg-card: var(--m-surface);
+  --bg-card-2: var(--m-surface);
+  --bg-surface: var(--m-surface-2);
+  --bg-surface-3: var(--m-surface-2);
+  --surface-1: var(--m-surface);
+  --surface-2: var(--m-surface-2);
+  --surface-3: var(--m-surface-2);
+  --surface-subtle: var(--m-surface-2);
+  --main-background: var(--m-bg);
+  --text-primary: var(--m-ink);
+  --text-secondary: var(--m-ink-2);
+  --text-muted: var(--m-ink-2);
+  --border-card: var(--m-line-soft);
+  --border-subtle: var(--m-line-soft);
+  --border-soft: var(--m-line-soft);
+  --border-inner: var(--m-line-soft);
+  --header-bg: var(--m-surface);
+  --header-bg-2: var(--m-surface);
+  --drawer-bg: var(--m-surface);
+  --drawer-bg-2: var(--m-surface-2);
+  --drawer-border: var(--m-line-soft);
+}
+
+html[data-design="modern"] body {
+  background: var(--m-bg);
+  color: var(--m-ink);
+  font-family: var(--m-body);
+}
+
+html[data-design="modern"] :where(h1, h2, h3) {
+  font-family: var(--m-head);
+  letter-spacing: 0.01em;
+}
+
+html[data-design="modern"] :where(button, input, select, textarea) {
+  font-family: inherit;
+}
+
+html[data-design="modern"] :focus-visible {
+  outline: 3px solid var(--m-accent);
+  outline-offset: 2px;
+}
+
+/* ── The shared race top bar (BOARD, RESULTS, standings, team) ── */
+html[data-design="modern"] [data-part="topbar"] {
+  background: var(--m-surface);
+  border-bottom: 2px solid var(--m-line);
+  color: var(--m-ink);
+}
+
+html[data-design="modern"] [data-part="race-name"] {
+  font: 700 21px/1.1 var(--m-head);
+  text-transform: uppercase;
+  color: var(--m-ink);
+}
+
+/* ── Public pages (landing, contact): the same night stage, in Modern blue and gold. ── */
+html[data-design="modern"] .arcadeTheme {
+  --gx-bg: #05122e;
+  --gx-bg-2: #002b66;
+  --gx-card: #0a2050;
+  --gx-card-2: #123068;
+  --gx-ink: #000a1f;
+  --gx-blue: #7ccfff;
+  --gx-blue-deep: #3aa6e6;
+  --gx-pink: #ff8fc8;
+  --gx-amber: #f4cb45;
+  --gx-cream: #ffffff;
+  --gx-text: #ffffff;
+  --gx-dim: #d5dde8;
+  --gx-line: rgba(124, 207, 255, 0.22);
+  --gx-display: var(--m-head);
+  --font-mono: var(--m-body);
+  background-image: linear-gradient(180deg, #003a82 0%, #05122e 55%);
+}
+
+html[data-design="modern"] .arcadeTheme::after {
+  display: none;
+}

@@ -25,7 +25,7 @@ export function InstallPrompt() {
       <img src="/pwa-192.png" alt="" className={styles.icon} />
 
       <div className={styles.text}>
-        <div className={styles.title}>Install Commissire</div>
+        <div className={styles.title}>Install Commissaire</div>
         {isIosSafari ? (
           <div className={styles.sub}>
             Tap <Share size={14} className={styles.inlineIcon} aria-label="Share" /> then{' '}

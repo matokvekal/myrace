@@ -1,274 +1,61 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Suspense, lazy } from "react";
+import { useModernViews } from "./useModernViews";
 import styles from "./main.module.css";
+import tokens from "./modern/tokens.module.css";
 import AddRace from "./addRace/AddRace";
 import HeaderMain from "./components/headerMain/HeaderMain";
-import EmptyRaces from "./components/emptyRaces/EmptyRaces";
-import RaceCard from "./components/raceCard/RaceCard";
-import RaceTile from "./components/raceTile/RaceTile";
+import CreateRaceGate from "./components/createRaceGate/CreateRaceGate";
+import RaceFilterModal from "./components/raceFilter/RaceFilterModal";
 import DownloadRace from "./components/downloadRace/DownloadRace";
-import CloudRacesSection from "@/components/cloud/CloudRacesSection";
-import Button from "@/components/ui/Button";
-import useRaceStore from "@/stores/racesStore";
-import { initIndexedDB } from "@/stores/indexDb/indexedDbHelper";
-import { seedDemoRace, DEMO_RACE_UUID } from "@/utils/demoSeed";
-import {
-  ArrowLeft,
-  ArrowUpDown,
-  Download,
-  Heart,
-  Plus,
-  Search
-} from "lucide-react";
+import ClassicHome from "./classic/ClassicHome";
+import { useRaceList } from "./useRaceList";
+import { useAppearance } from "@/stores/appearanceStore";
 
-type SortKey = "date" | "status";
-const STATUS_ORDER: Record<string, number> = {
-  running: 0,
-  upcoming: 1,
-  finished: 2
-};
+// The signed-in account's races from the server, every visit, with a visible state.
+const AccountSync = lazy(() => import("../live/AccountSync"));
+const serverConfigured = !!import.meta.env.VITE_SERVER_URL;
 
+/**
+ * My Races. One model (useRaceList) and one set of dialogs for both appearances; switching Classic / Modern only
+ * swaps the presentation, so it never touches race data.
+ */
 const MainPage = () => {
-  const navigate = useNavigate();
-  const [addNewRace, setAddNewRace] = useState(false);
-  const [showDownload, setShowDownload] = useState(false);
-  const [showAll, setShowAll] = useState(false);
-  const [search, setSearch] = useState("");
-  const [sortBy, setSortBy] = useState<SortKey>("date");
-  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
-  const [riderCounts, setRiderCounts] = useState<Record<string, number>>({});
-  const [loaded, setLoaded] = useState(false);
-  const [loadingDemo, setLoadingDemo] = useState(false);
-  const { races, getRaces, updateRace } = useRaceStore();
-
-  useEffect(() => {
-    getRaces().then(() => setLoaded(true));
-  }, [getRaces]);
-
-  useEffect(() => {
-    if (!loaded || races.length === 0) return;
-    initIndexedDB().then((db) =>
-      db.getAll("riders").then((all) => {
-        const counts: Record<string, number> = {};
-        for (const rider of all) {
-          counts[rider.raceUuid] = (counts[rider.raceUuid] ?? 0) + 1;
-        }
-        setRiderCounts(counts);
-        db.close();
-      })
-    );
-  }, [loaded, races.length]);
-
-  const handleToggleFavorite = (uuid: string) => {
-    const race = races.find((r) => r.uuid === uuid);
-    if (race) updateRace({ ...race, isFavorite: !race.isFavorite });
-  };
-
-  const handleLoadDemo = async () => {
-    setLoadingDemo(true);
-    try {
-      await seedDemoRace();
-      navigate(`/race/${DEMO_RACE_UUID}`);
-    } finally {
-      setLoadingDemo(false);
-    }
-  };
-
-  const isEmpty = loaded && races.length === 0;
-
-  // Sorted newest-first
-  const myRaces = [...races].sort((a, b) => b.id - a.id);
-
-  // Filtered + sorted for "See All" list
-  const allFiltered = races
-    .filter((r) => {
-      if (showFavoritesOnly && !r.isFavorite) return false;
-      return r.name.toLowerCase().includes(search.toLowerCase());
-    })
-    .sort((a, b) =>
-      sortBy === "date"
-        ? b.id - a.id
-        : (STATUS_ORDER[a.status ?? "upcoming"] ?? 1) -
-          (STATUS_ORDER[b.status ?? "upcoming"] ?? 1)
-    );
+  const model = useRaceList();
+  const wanted = useAppearance((s) => s.appearance) === "modern";
+  const { views, failed } = useModernViews(wanted);
+  // Modern that can't be downloaded (first visit without a connection) leaves Classic on screen.
+  const modern = wanted && !failed;
+  const { addNewRace, setAddNewRace, gate, setGate, syncThenCreate, showFilter, setShowFilter, showDownload, setShowDownload } = model;
 
   if (addNewRace) {
     return <AddRace setAddNewwRace={setAddNewRace} />;
   }
 
   return (
-    <div className={styles.main}>
-      <HeaderMain />
-
-      {isEmpty ? (
-        <>
-          {/* invited users land here with no local races yet */}
-          <CloudRacesSection />
-          <EmptyRaces
-            onCreateRace={() => setAddNewRace(true)}
-            onLoadDemo={handleLoadDemo}
-            loadingDemo={loadingDemo}
-          />
-        </>
-      ) : showAll ? (
-        /* ── Full list view ── */
-        <div className={styles.content}>
-          <div className={styles.toolbar}>
-            <div className={styles.toolbarTop}>
-              <button className={styles.backBtn} onClick={() => setShowAll(false)}>
-                <ArrowLeft width={16} height={16} />
-                My Races
-              </button>
-              <Button
-                variant="success"
-                size="md"
-                className={styles.addBtn}
-                onClick={() => setAddNewRace(true)}
-              >
-                <Plus width={15} height={15} />
-                Add
-              </Button>
-            </div>
-
-            <div className={styles.searchWrap}>
-              <Search className={styles.searchIcon} aria-hidden="true" />
-              <input
-                className={styles.search}
-                placeholder="Search races..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-
-            <div className={styles.toolbarActions}>
-              <div className={styles.toolbarLeft}>
-                <Button
-                  variant="secondary"
-                  size="md"
-                  className={styles.iconBtn}
-                  onClick={() => setSortBy(sortBy === "date" ? "status" : "date")}
-                >
-                  <ArrowUpDown className={styles.iconGlyph} aria-hidden="true" />
-                  <span>{sortBy === "date" ? "Date" : "Status"}</span>
-                </Button>
-                <Button
-                  variant="icon"
-                  size="md"
-                  iconOnly
-                  className={`${styles.iconBtn} ${showFavoritesOnly ? styles.heartActive : ""}`}
-                  onClick={() => setShowFavoritesOnly((v) => !v)}
-                  aria-label="Show favorites"
-                >
-                  <Heart
-                    className={styles.heartIcon}
-                    aria-hidden="true"
-                    fill={showFavoritesOnly ? "currentColor" : "none"}
-                  />
-                </Button>
-              </div>
-              <Button
-                variant="primary"
-                size="md"
-                className={styles.downloadBtn}
-                onClick={() => setShowDownload(true)}
-              >
-                <Download className={styles.iconGlyph} aria-hidden="true" />
-                Download
-              </Button>
-            </div>
+    <div className={modern ? `${styles.main} ${tokens.theme}` : styles.main} data-appearance={modern ? "modern" : "classic"}>
+      <HeaderMain raceCount={model.races.length} onCreateRace={() => void model.requestCreate()} />
+      <CreateRaceGate state={gate} onRetry={() => void syncThenCreate()} onCancel={() => setGate(null)} />
+      {serverConfigured && (
+        <Suspense fallback={null}>
+          <div style={{ padding: "8px 16px 0", display: "flex", flexDirection: "column", gap: 8 }}>
+            <AccountSync />
           </div>
-
-          <div className={styles.list}>
-            {allFiltered.map((race) => (
-              <RaceCard
-                key={race.uuid}
-                id={race.id}
-                uuid={race.uuid}
-                name={race.name}
-                time={race.time}
-                date={race.date}
-                image={race.image}
-                location={race.location}
-                ridersCount={riderCounts[race.uuid] ?? 0}
-                status={race.status}
-                curentHeat={race.heat}
-                isFavorite={race.isFavorite}
-                onToggleFavorite={handleToggleFavorite}
-              />
-            ))}
-          </div>
-        </div>
-      ) : (
-        /* ── Home / App Store view ── */
-        <div className={styles.home}>
-
-          {/* My Races section */}
-          <div className={styles.section}>
-            <div className={styles.sectionHeader}>
-              <div className={styles.sectionLeft}>
-                <span className={styles.sectionTitle}>My Races</span>
-                <span className={styles.sectionCount}>{races.length}</span>
-              </div>
-              <div className={styles.sectionActions}>
-                <button className={styles.seeAllBtn} onClick={() => setShowAll(true)}>
-                  See All
-                </button>
-                <button className={styles.addTileBtn} onClick={() => setAddNewRace(true)}>
-                  <Plus width={13} height={13} />
-                  Add
-                </button>
-              </div>
-            </div>
-
-            <div className={styles.tileRow}>
-              {myRaces.map((race) => (
-                <RaceTile
-                  key={race.uuid}
-                  id={race.id}
-                  uuid={race.uuid}
-                  name={race.name}
-                  time={race.time}
-                  date={race.date}
-                  image={race.image}
-                  location={race.location}
-                  ridersCount={riderCounts[race.uuid] ?? 0}
-                  status={race.status}
-                  curentHeat={race.heat}
-                  isFavorite={race.isFavorite}
-                  onToggleFavorite={handleToggleFavorite}
-                />
-              ))}
-            </div>
-          </div>
-
-          {/* Shared cloud races (renders nothing when cloud is off) */}
-          <CloudRacesSection />
-
-          {/* Discover / Download section */}
-          <div className={styles.section}>
-            <div className={styles.sectionHeader}>
-              <div className={styles.sectionLeft}>
-                <span className={styles.sectionTitle}>Other Bike Races</span>
-              </div>
-            </div>
-
-            <div className={styles.discoverCard} onClick={() => setShowDownload(true)}>
-              <Download width={22} height={22} className={styles.discoverIcon} />
-              <div className={styles.discoverText}>
-                <div className={styles.discoverTitle}>Download a Race</div>
-                <div className={styles.discoverSub}>Get race data from the server</div>
-              </div>
-            </div>
-          </div>
-
-        </div>
+        </Suspense>
       )}
+
+      {modern ? (
+        views && <views.Home model={model} />
+      ) : (
+        <ClassicHome model={model} />
+      )}
+
+      {showFilter && <RaceFilterModal filter={model.dashFilter} years={model.dashYears} onChange={model.applyFilter} onClose={() => setShowFilter(false)} />}
 
       {showDownload && (
         <DownloadRace
           onClose={() => setShowDownload(false)}
           onSuccess={() => {
-            getRaces();
+            model.getRaces();
             setShowDownload(false);
           }}
         />

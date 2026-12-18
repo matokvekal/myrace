@@ -1,0 +1,22 @@
+[Unit]
+Description=Commissaire isolated TEST API
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=commissaire-test
+Group=commissaire-test
+WorkingDirectory=/opt/commissaire-test/current/server
+EnvironmentFile=/etc/commissaire-test/test.env
+ExecStart=/usr/bin/node /opt/commissaire-test/current/server/dist/server.js
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/commissaire-test
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,5 @@
+.check { display: flex; align-items: flex-start; gap: 10px; margin: 10px 0; font-size: 0.85rem; line-height: 1.45; text-align: start; cursor: pointer; }
+.check input { width: 20px; height: 20px; flex: 0 0 auto; margin-top: 1px; }
+.check a { color: inherit; text-decoration: underline; }
+.actions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.error { color: #b42318; font-size: 0.85rem; }

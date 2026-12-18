@@ -1,0 +1,13 @@
+/* Circular design icons, about 32 px: a dark disc so the artwork reads on any bar, a thin border, a bright ring when selected. */
+.design-icons { display: inline-flex; align-items: center; gap: 6px; }
+.design-icon {
+  width: 32px; height: 32px; padding: 0; flex: none; display: grid; place-items: center; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #2a3342, #0c1119 75%); border: 1.5px solid rgba(255, 255, 255, 0.28);
+  cursor: pointer; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.design-icon img { display: block; width: 22px; height: 22px; pointer-events: none; }
+.design-icon:hover { border-color: rgba(255, 255, 255, 0.6); }
+.design-icon[aria-pressed="true"] {
+  border-color: #ffd000; box-shadow: 0 0 0 2px rgba(255, 208, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.design-icon:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }

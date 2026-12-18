@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>COMMISSAIRE — Races</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "outline-variant": "#bdc8d1",
+            "tertiary": "#bc004f",
+            "on-tertiary-fixed-variant": "#90003b",
+            "on-primary-fixed-variant": "#004c6b",
+            "inverse-surface": "#313030",
+            "primary": "#00658d",
+            "tertiary-fixed": "#ffd9de",
+            "primary-fixed": "#c6e7ff",
+            "surface-dim": "#dcd9d9",
+            "on-tertiary": "#ffffff",
+            "on-secondary-container": "#6f5c00",
+            "secondary-fixed-dim": "#e9c400",
+            "on-primary": "#ffffff",
+            "on-background": "#1c1b1b",
+            "surface-container": "#f0edec",
+            "on-error": "#ffffff",
+            "tertiary-container": "#ff7696",
+            "surface": "#fcf8f8",
+            "on-primary-fixed": "#001e2d",
+            "outline": "#6e7881",
+            "surface-container-low": "#f6f3f2",
+            "primary-fixed-dim": "#82cfff",
+            "surface-container-highest": "#e5e2e1",
+            "on-error-container": "#93000a",
+            "surface-tint": "#00658d",
+            "inverse-primary": "#82cfff",
+            "surface-container-lowest": "#ffffff",
+            "on-tertiary-fixed": "#3f0016",
+            "error": "#ba1a1a",
+            "error-container": "#ffdad6",
+            "on-secondary-fixed": "#221b00",
+            "surface-bright": "#fcf8f8",
+            "secondary-fixed": "#ffe170",
+            "background": "#fcf8f8",
+            "on-primary-container": "#003e58",
+            "secondary": "#705d00",
+            "on-surface-variant": "#3e4850",
+            "surface-container-high": "#ebe7e7",
+            "on-secondary-fixed-variant": "#544600",
+            "on-secondary": "#ffffff",
+            "secondary-container": "#fdd400",
+            "surface-variant": "#e5e2e1",
+            "tertiary-fixed-dim": "#ffb2bf",
+            "primary-container": "#00aeef",
+            "inverse-on-surface": "#f3f0ef",
+            "on-surface": "#1c1b1b",
+            "on-tertiary-container": "#76002f"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "margin": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-xl": "2rem",
+            "gutter": "1rem",
+            "space-sm": "0.5rem",
+            "space-md": "1rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "race-name": ["Inter"],
+            "headline-sm": ["Barlow Condensed"],
+            "display-lg-mobile": ["Barlow Condensed"],
+            "headline-lg-mobile": ["Barlow Condensed"],
+            "headline-md": ["Barlow Condensed"],
+            "body-lg": ["Inter"],
+            "label-md": ["Inter"],
+            "label-lg": ["Inter"],
+            "headline-lg": ["Barlow Condensed"],
+            "body-md": ["Inter"],
+            "display-lg": ["Barlow Condensed"],
+            "label-sm": ["Inter"]
+          },
+          "fontSize": {
+            "race-name": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "headline-sm": ["20px", { "lineHeight": "24px", "letterSpacing": "0em", "fontWeight": "700" }],
+            "display-lg-mobile": ["40px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "30px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "headline-md": ["26px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "body-lg": ["18px", { "lineHeight": "26px", "fontWeight": "500" }],
+            "label-md": ["13px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "700" }],
+            "label-lg": ["14px", { "lineHeight": "18px", "letterSpacing": "0.04em", "fontWeight": "700" }],
+            "headline-lg": ["36px", { "lineHeight": "38px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "display-lg": ["56px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-sm": ["12px", { "lineHeight": "14px", "letterSpacing": "0.06em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    @keyframes pulse-fast {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .live-pulse {
+      animation: pulse-fast 1.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md antialiased selection:bg-primary-container selection:text-on-primary-fixed">
+<!-- Mobile Viewport Shell (390px) -->
+<div class="max-w-[390px] mx-auto min-h-screen bg-surface relative pb-24">
+<!-- TopAppBar -->
+<header class="sticky top-0 z-40 bg-surface/95 backdrop-blur-md border-b border-surface-container-highest px-4 pt-3 pb-3">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-3">
+<button aria-label="Menu" class="w-10 h-10 -ml-2 flex items-center justify-center text-on-surface hover:bg-surface-container-low rounded-full transition-colors" id="menu-btn" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="menu">menu</span>
+</button>
+<div class="flex flex-col">
+<span class="font-headline-lg-mobile text-[22px] font-bold tracking-[0.14em] text-on-surface uppercase leading-none">COMMISSAIRE</span>
+<span class="text-[10px] font-medium tracking-[0.12em] text-on-surface-variant uppercase mt-1 leading-none">Race Control · 133 Events</span>
+</div>
+</div>
+<div class="flex items-center gap-1">
+<button aria-label="Add race" class="w-10 h-10 flex items-center justify-center text-on-surface hover:bg-surface-container-low rounded-full transition-colors" type="button">
+<span class="material-symbols-outlined text-[21px]" data-icon="add">add</span>
+</button>
+<button aria-label="User profile" class="w-9 h-9 rounded-full bg-on-surface text-surface flex items-center justify-center text-[11px] font-bold tracking-wider" type="button">
+            CC
+          </button>
+</div>
+</div>
+<!-- Sleek Search & Filter Bar -->
+<div class="mt-3 flex items-center gap-2">
+<div class="relative flex-1">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" data-icon="search">search</span>
+<input class="w-full h-10 pl-9 pr-3 bg-surface-container-low border-0 rounded-lg text-[13px] font-medium text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:ring-1 focus:ring-on-surface/30" id="race-search" placeholder="Search races, locations, dates..." type="search"/>
+</div>
+<button aria-pressed="false" class="h-10 px-3 bg-surface-container-low text-on-surface rounded-lg text-[11px] font-semibold uppercase tracking-[0.08em] flex items-center gap-1.5 hover:bg-surface-container transition-colors" id="fav-toggle" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="favorite" id="fav-toggle-icon">favorite</span>
+<span>Saved</span>
+</button>
+<button aria-label="Filter" class="w-10 h-10 bg-surface-container-low text-on-surface rounded-lg flex items-center justify-center hover:bg-surface-container transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="tune">tune</span>
+</button>
+</div>
+</header>
+<!-- Slide-over NavigationDrawer -->
+<div class="fixed inset-0 bg-on-surface/40 backdrop-blur-xs z-50 hidden" id="drawer-backdrop"></div>
+<aside class="fixed top-0 left-0 h-full w-80 max-w-[85vw] z-50 -translate-x-full transition-transform duration-200 bg-surface flex flex-col p-6 gap-4 shadow-2xl" id="nav-drawer">
+<div class="flex items-center justify-between pb-4 border-b border-surface-container-highest">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-on-surface text-surface flex items-center justify-center text-xs font-bold tracking-wider">CC</div>
+<div>
+<div class="text-[15px] font-bold text-on-surface tracking-tight">Chief Commissaire</div>
+<div class="text-[11px] font-medium text-on-surface-variant uppercase tracking-[0.08em]">UCI / National Official</div>
+</div>
+</div>
+<button aria-label="Close menu" class="w-10 h-10 flex items-center justify-center text-on-surface hover:bg-surface-container-low rounded-full" id="close-drawer-btn" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="close">close</span>
+</button>
+</div>
+<nav class="flex flex-col gap-1 mt-2">
+<a class="bg-on-surface text-surface font-semibold rounded-lg px-4 py-3 flex items-center gap-3 text-[13px] uppercase tracking-[0.08em]" href="#">
+<span class="material-symbols-outlined text-[18px]" data-icon="flag">flag</span>
+<span>Start Line</span>
+</a>
+<a class="text-on-surface px-4 py-3 flex items-center gap-3 hover:bg-surface-container-low rounded-lg text-[13px] font-medium uppercase tracking-[0.08em]" href="#">
+<span class="material-symbols-outlined text-[18px]" data-icon="timer">timer</span>
+<span>Live Timing</span>
+</a>
+<a class="text-on-surface px-4 py-3 flex items-center gap-3 hover:bg-surface-container-low rounded-lg text-[13px] font-medium uppercase tracking-[0.08em]" href="#">
+<span class="material-symbols-outlined text-[18px]" data-icon="mail">mail</span>
+<span>Messages</span>
+</a>
+<a class="text-on-surface px-4 py-3 flex items-center gap-3 hover:bg-surface-container-low rounded-lg text-[13px] font-medium uppercase tracking-[0.08em]" href="#">
+<span class="material-symbols-outlined text-[18px]" data-icon="badge">badge</span>
+<span>Officials</span>
+</a>
+</nav>
+</aside>
+<!-- Main Content -->
+<main class="px-4 pt-5 space-y-8">
+<!-- LIVE NOW: Signature Dark Hero Showcase -->
+<section aria-label="Live race">
+<article class="relative overflow-hidden rounded-xl bg-[#181818] text-surface p-6 shadow-sm cursor-pointer group">
+<!-- Subtle top accent line -->
+<div class="absolute top-0 left-0 right-0 h-[2px] bg-primary-container"></div>
+<div class="flex items-center justify-between mb-6">
+<div class="inline-flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-primary-container live-pulse"></span>
+<span class="text-[11px] font-bold uppercase tracking-[0.16em] text-primary-container">LIVE NOW</span>
+</div>
+<button aria-label="Toggle favourite" class="fav-btn w-9 h-9 -mr-2 -mt-1 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors" data-fav="true" type="button">
+<span class="material-symbols-outlined text-[20px] text-tertiary-container" data-icon="favorite" style="font-variation-settings: 'FILL' 1;">favorite</span>
+</button>
+</div>
+<h1 class="font-display-lg-mobile text-[34px] leading-[1.02] font-bold uppercase tracking-tight text-white mb-3">
+            Carmel Forest XC Cup · Round 3
+          </h1>
+<div class="flex items-center justify-between pt-4 border-t border-white/10">
+<div class="text-[13px] font-medium text-white/80 tracking-wide">
+<span class="text-white font-semibold">186 Riders</span>
+<span class="mx-1.5 text-white/40">·</span>
+<span>Carmel Forest</span>
+</div>
+<span class="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary-container group-hover:translate-x-0.5 transition-transform">
+              Open →
+            </span>
+</div>
+</article>
+</section>
+<!-- UPCOMING RACES: Seasonal Drops / Events -->
+<section aria-label="Upcoming races">
+<div class="flex items-baseline justify-between mb-3.5 px-0.5">
+<h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-on-surface-variant">Upcoming Drops</h2>
+<span class="text-[11px] font-medium uppercase tracking-[0.1em] text-on-surface-variant">3 Scheduled</span>
+</div>
+<div class="space-y-3">
+<!-- Drop 1: 12 DEC (Hebrew RTL) -->
+<article class="bg-surface-container-low rounded-xl p-5 hover:bg-surface-container transition-colors">
+<div class="flex items-center justify-between mb-3">
+<span class="inline-block bg-surface-container-lowest text-on-surface px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-[0.14em]">12 DEC</span>
+<button aria-label="Toggle favourite" class="fav-btn w-8 h-8 -mr-1.5 -mt-1 flex items-center justify-center text-on-surface-variant hover:text-on-surface rounded-full transition-colors" data-fav="false" type="button">
+<span class="material-symbols-outlined text-[19px]" data-icon="favorite">favorite</span>
+</button>
+</div>
+<h3 class="font-race-name text-[19px] font-bold text-on-surface text-right leading-snug mb-1" dir="rtl">מרוץ הרי ירושלים</h3>
+<div class="flex items-center justify-between text-[12px] text-on-surface-variant mt-2">
+<span>142 Riders</span>
+<span dir="rtl">הרי ירושלים · 08:00</span>
+</div>
+</article>
+<!-- Drop 2: 19 DEC -->
+<article class="bg-surface-container-low rounded-xl p-5 hover:bg-surface-container transition-colors">
+<div class="flex items-center justify-between mb-3">
+<span class="inline-block bg-surface-container-lowest text-on-surface px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-[0.14em]">19 DEC</span>
+<button aria-label="Toggle favourite" class="fav-btn w-8 h-8 -mr-1.5 -mt-1 flex items-center justify-center text-on-surface-variant hover:text-on-surface rounded-full transition-colors" data-fav="false" type="button">
+<span class="material-symbols-outlined text-[19px]" data-icon="favorite">favorite</span>
+</button>
+</div>
+<h3 class="font-race-name text-[19px] font-bold text-on-surface leading-snug mb-1">Negev Gravel 120</h3>
+<div class="flex items-center justify-between text-[12px] text-on-surface-variant mt-2">
+<span>Mitzpe Ramon · 06:30</span>
+<span class="font-medium text-on-surface">96 Riders</span>
+</div>
+</article>
+<!-- Drop 3: 09 JAN -->
+<article class="bg-surface-container-low rounded-xl p-5 hover:bg-surface-container transition-colors">
+<div class="flex items-center justify-between mb-3">
+<span class="inline-block bg-surface-container-lowest text-on-surface px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-[0.14em]">09 JAN</span>
+<button aria-label="Toggle favourite" class="fav-btn w-8 h-8 -mr-1.5 -mt-1 flex items-center justify-center text-on-surface-variant hover:text-on-surface rounded-full transition-colors" data-fav="false" type="button">
+<span class="material-symbols-outlined text-[19px]" data-icon="favorite">favorite</span>
+</button>
+</div>
+<h3 class="font-race-name text-[19px] font-bold text-on-surface leading-snug mb-1">Galilee XCM Marathon</h3>
+<div class="flex items-center justify-between text-[12px] text-on-surface-variant mt-2">
+<span>Misgav · 07:00</span>
+<span>Registration Open</span>
+</div>
+</article>
+</div>
+</section>
+<!-- RACE ARCHIVE: Compact Catalog -->
+<section aria-label="Race Archive">
+<div class="flex items-baseline justify-between mb-3 px-0.5">
+<h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-on-surface-variant">Race Archive · 128</h2>
+</div>
+<div class="bg-surface-container-lowest rounded-xl divide-y divide-surface-container-highest/70 px-4">
+<!-- Row 1 -->
+<article class="py-3.5 flex items-center justify-between gap-3">
+<div class="min-w-0 flex-1">
+<h3 class="text-[14px] font-semibold text-on-surface truncate">Sharon Winter Criterium</h3>
+</div>
+<div class="flex items-center gap-3 shrink-0">
+<span class="text-[11px] font-medium text-on-surface-variant">28 Nov</span>
+<button aria-label="Toggle favourite" class="fav-btn text-on-surface-variant hover:text-on-surface" data-fav="false" type="button">
+<span class="material-symbols-outlined text-[17px]" data-icon="favorite">favorite</span>
+</button>
+</div>
+</article>
+<!-- Row 2 (Hebrew RTL, Favourite) -->
+<article class="py-3.5 flex items-center justify-between gap-3">
+<div class="min-w-0 flex-1">
+<h3 class="text-[14px] font-semibold text-on-surface truncate text-right" dir="rtl">אליפות הגליל XCO</h3>
+</div>
+<div class="flex items-center gap-3 shrink-0">
+<span class="text-[11px] font-medium text-on-surface-variant">21 Nov</span>
+<button aria-label="Toggle favourite" class="fav-btn text-tertiary" data-fav="true" type="button">
+<span class="material-symbols-outlined text-[17px]" data-icon="favorite" style="font-variation-settings: 'FILL' 1;">favorite</span>
+</button>
+</div>
+</article>
+<!-- Row 3 -->
+<article class="py-3.5 flex items-center justify-between gap-3">
+<div class="min-w-0 flex-1">
+<h3 class="text-[14px] font-semibold text-on-surface truncate">Eilat Desert Epic</h3>
+</div>
+<div class="flex items-center gap-3 shrink-0">
+<span class="text-[11px] font-medium text-on-surface-variant">14 Nov</span>
+<button aria-label="Toggle favourite" class="fav-btn text-on-surface-variant hover:text-on-surface" data-fav="false" type="button">
+<span class="material-symbols-outlined text-[17px]" data-icon="favorite">favorite</span>
+</button>
+</div>
+</article>
+</div>
+<button class="mt-3 w-full h-11 bg-surface-container-low hover:bg-surface-container text-on-surface rounded-xl text-[11px] font-bold uppercase tracking-[0.14em] transition-colors" type="button">
+          View Full Archive
+        </button>
+</section>
+</main>
+<!-- BottomNavBar (Minimal & Cohesive) -->
+<nav aria-label="Primary navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-40 bg-surface/95 backdrop-blur-md border-t border-surface-container-highest flex justify-around items-center px-3 py-2">
+<a class="flex flex-col items-center justify-center text-on-surface px-3 py-1 transition-colors" href="#">
+<span class="material-symbols-outlined text-[21px]" data-icon="directions_bike" style="font-variation-settings: 'FILL' 1;">directions_bike</span>
+<span class="text-[10px] font-bold uppercase tracking-[0.1em] mt-0.5">Races</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-on-surface px-3 py-1 transition-colors" href="#">
+<span class="material-symbols-outlined text-[21px]" data-icon="timer">timer</span>
+<span class="text-[10px] font-medium uppercase tracking-[0.1em] mt-0.5">Live</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-on-surface px-3 py-1 transition-colors" href="#">
+<span class="material-symbols-outlined text-[21px]" data-icon="mail">mail</span>
+<span class="text-[10px] font-medium uppercase tracking-[0.1em] mt-0.5">Messages</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-on-surface px-3 py-1 transition-colors" href="#">
+<span class="material-symbols-outlined text-[21px]" data-icon="person">person</span>
+<span class="text-[10px] font-medium uppercase tracking-[0.1em] mt-0.5">Profile</span>
+</a>
+</nav>
+</div>
+<script>
+    // Navigation Drawer toggle
+    const menuBtn = document.getElementById('menu-btn');
+    const closeDrawerBtn = document.getElementById('close-drawer-btn');
+    const navDrawer = document.getElementById('nav-drawer');
+    const drawerBackdrop = document.getElementById('drawer-backdrop');
+
+    function openDrawer() {
+      navDrawer.classList.remove('-translate-x-full');
+      drawerBackdrop.classList.remove('hidden');
+    }
+
+    function closeDrawer() {
+      navDrawer.classList.add('-translate-x-full');
+      drawerBackdrop.classList.add('hidden');
+    }
+
+    menuBtn.addEventListener('click', openDrawer);
+    closeDrawerBtn.addEventListener('click', closeDrawer);
+    drawerBackdrop.addEventListener('click', closeDrawer);
+
+    // Favourite heart toggles on race items
+    document.querySelectorAll('.fav-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isFav = btn.dataset.fav === 'true';
+        const icon = btn.querySelector('.material-symbols-outlined');
+        if (isFav) {
+          btn.dataset.fav = 'false';
+          icon.style.fontVariationSettings = "'FILL' 0";
+          icon.classList.remove('text-tertiary', 'text-tertiary-container');
+        } else {
+          btn.dataset.fav = 'true';
+          icon.style.fontVariationSettings = "'FILL' 1";
+          icon.classList.add(btn.closest('article').classList.contains('bg-[#181818]') ? 'text-tertiary-container' : 'text-tertiary');
+        }
+      });
+    });
+
+    // Saved / Favourites filter toggle
+    const favToggle = document.getElementById('fav-toggle');
+    const favToggleIcon = document.getElementById('fav-toggle-icon');
+    favToggle.addEventListener('click', () => {
+      const pressed = favToggle.getAttribute('aria-pressed') === 'true';
+      favToggle.setAttribute('aria-pressed', String(!pressed));
+      if (!pressed) {
+        favToggle.classList.remove('bg-surface-container-low', 'text-on-surface');
+        favToggle.classList.add('bg-on-surface', 'text-surface');
+        favToggleIcon.style.fontVariationSettings = "'FILL' 1";
+        favToggleIcon.classList.add('text-tertiary-container');
+      } else {
+        favToggle.classList.remove('bg-on-surface', 'text-surface');
+        favToggle.classList.add('bg-surface-container-low', 'text-on-surface');
+        favToggleIcon.style.fontVariationSettings = "'FILL' 0";
+        favToggleIcon.classList.remove('text-tertiary-container');
+      }
+    });
+  </script>
+</body></html>
