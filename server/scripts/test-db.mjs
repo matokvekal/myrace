@@ -32,7 +32,7 @@ if (!safe) {
   process.exit(2);
 }
 
-const run = (cmd, args, env = process.env) => spawnSync(cmd, args, { stdio: "inherit", cwd: serverDir, env, shell: process.platform === "win32" });
+const run = (cmd, args, env = process.env) => spawnSync(cmd, args, { stdio: "inherit", cwd: serverDir, env, shell: process.platform === "win32", windowsHide: true });
 
 if (process.env.TEST_DB_NO_DOCKER !== "1" && url === LOCAL_URL) {
   const up = run("docker", ["compose", "-f", composeFile, "up", "-d", "--wait"]);

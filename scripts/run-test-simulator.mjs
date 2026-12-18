@@ -70,6 +70,7 @@ const result = spawnSync("npx", ["playwright", "test", ...process.argv.slice(2)]
   env: childEnv,
   stdio: "inherit",
   shell: process.platform === "win32",
+  windowsHide: true,
 });
 if (result.error) {
   console.error(`Could not start Playwright: ${result.error.message}`);

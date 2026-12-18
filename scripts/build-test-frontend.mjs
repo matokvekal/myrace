@@ -27,7 +27,7 @@ Object.assign(env, {
 });
 
 function run(args, extraEnv = env) {
-  const result = spawnSync(process.execPath, args, { cwd: root, env: extraEnv, stdio: "inherit" });
+  const result = spawnSync(process.execPath, args, { cwd: root, env: extraEnv, stdio: "inherit", windowsHide: true });
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status ?? 1);
 }

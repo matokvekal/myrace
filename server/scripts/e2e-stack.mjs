@@ -65,7 +65,7 @@ if (!/_test$/.test(u.pathname.slice(1)) || !["127.0.0.1", "localhost", "::1"].in
 }
 
 const shell = process.platform === "win32";
-const run = (cmd, a, cwd) => spawnSync(cmd, a, { stdio: "inherit", cwd, shell });
+const run = (cmd, a, cwd) => spawnSync(cmd, a, { stdio: "inherit", cwd, shell, windowsHide: true });
 
 if (process.env.TEST_DB_NO_DOCKER !== "1" && run("docker", ["compose", "-f", composeFile, "up", "-d", "--wait"], serverDir).status !== 0) {
   console.error("Could not start the test database (is Docker running?).");
@@ -97,7 +97,7 @@ if (!args.has("--no-build") && run("npm", ["run", "build"], serverDir).status !=
 const children = [];
 const start = (label, cmd, a, cwd, env) => {
   const log = createWriteStream(join(logDir, `${label}.log`));
-  const p = spawn(cmd, a, { cwd, env: { ...process.env, ...env }, shell, stdio: ["ignore", "pipe", "pipe"] });
+  const p = spawn(cmd, a, { cwd, env: { ...process.env, ...env }, shell, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
   p.stdout.pipe(log);
   p.stderr.pipe(log);
   p.on("exit", (code) => {

@@ -79,10 +79,10 @@ if (!hasSchema) {
 await db.end();
 
 // ---- 2. API ----
-if (!args.has("--no-build") && spawnSync("npm", ["run", "build"], { cwd: serverDir, stdio: "inherit", shell: sh }).status !== 0) process.exit(1);
+if (!args.has("--no-build") && spawnSync("npm", ["run", "build"], { cwd: serverDir, stdio: "inherit", shell: sh, windowsHide: true }).status !== 0) process.exit(1);
 const start = (label, cmd, a, cwd, env) => {
   const log = createWriteStream(join(logDir, `${label}.log`));
-  const p = spawn(cmd, a, { cwd, env: { ...process.env, ...env }, shell: sh, stdio: ["ignore", "pipe", "pipe"] });
+  const p = spawn(cmd, a, { cwd, env: { ...process.env, ...env }, shell: sh, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
   p.stdout.pipe(log); p.stderr.pipe(log);
   p.on("exit", (code) => { console.log(`${label} exited (${code})`); if (!stopping) stop(1); });
   children.push(p);
