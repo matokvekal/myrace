@@ -4,7 +4,10 @@
  */
 export const EMBED = new URLSearchParams(location.search).has("embed");
 /** The models and detector files: next to the page for the lab, under /vision-assets/ for the app (never inside the app's public/). */
-export const ASSETS_BASE = new URLSearchParams(location.search).get("assets") ?? import.meta.env.BASE_URL;
+// The page is same-origin with the app, so a link must never point it at another place: only the API's ticket path (or the dev server's).
+const requested = new URLSearchParams(location.search).get("assets");
+const allowed = (p: string) => /^\/api\/v1\/vision\/assets\/[A-Za-z0-9_.-]+\/$/.test(p) || (import.meta.env.DEV && p === "/vision-assets/");
+export const ASSETS_BASE = requested !== null && allowed(requested) ? requested : import.meta.env.BASE_URL;
 
 export interface CrossingMessage {
   id: string; trackId: number; bib: string;

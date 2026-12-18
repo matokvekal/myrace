@@ -32,9 +32,9 @@ export function createApp() {
   app.use(helmet());
   app.use(cors({ origin: env.CORS_ORIGINS.length ? env.CORS_ORIGINS : true, credentials: true }));
   app.use(express.json({ limit: "10mb" })); // a published start list with course maps
-  // A TV session token is in its URL: keep it out of the logs.
+  // A TV session token and a VISION model ticket are in their URLs: keep it out of the logs.
   const hideTvToken = (r: { url?: string }) => {
-    if (r.url) r.url = r.url.replace(/(\/tv\/sessions\/)[^/?]+/, "$1-");
+    if (r.url) r.url = r.url.replace(/(\/tv\/sessions\/)[^/?]+/, "$1-").replace(/(\/vision\/assets\/)[^/?]+/, "$1-");
     return r;
   };
   app.use(pinoHttp({ logger, autoLogging: env.NODE_ENV !== "test", serializers: { req: hideTvToken } }));

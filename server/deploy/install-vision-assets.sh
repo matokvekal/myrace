@@ -13,12 +13,15 @@ set -euo pipefail
 archive=${1:-}; sums=${2:-}; base=${3:-}
 [[ -f "$archive" && -f "$sums" && -n "$base" ]] || { echo "usage: install-vision-assets.sh <archive> <SHA256SUMS> <base dir>" >&2; exit 1; }
 
-want=$(grep -F "$(basename "$archive")" "$sums" | cut -d' ' -f1)
+want=$(awk -v n="$(basename "$archive")" '$2 == n { print $1 }' "$sums" | head -1)
 got=$(sha256sum < "$archive" | cut -d' ' -f1)
 [[ -n "$want" && "$want" == "$got" ]] || { echo "checksum of $(basename "$archive") does not match $sums" >&2; exit 1; }
 
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-tar -C "$tmp" -xzf - < "$archive"
+# Refuse anything but plain files and directories BEFORE extracting (a link could redirect a later entry).
+if tar -tvzf - < "$archive" | grep -qv '^[-d]'; then echo "archive contains links or special files" >&2; exit 1; fi
+if tar -tzf - < "$archive" | grep -qE '(^/|(^|/)\.\.(/|$))'; then echo "archive has unsafe paths" >&2; exit 1; fi
+tar -C "$tmp" --no-same-owner -xzf - < "$archive"
 dir="$tmp/vision-assets"
 [[ -f "$dir/manifest.json" ]] || { echo "no manifest.json in the archive" >&2; exit 1; }
 if [[ -n "$(find "$tmp" ! -type f ! -type d -print -quit)" ]]; then echo "archive contains links or special files" >&2; exit 1; fi
@@ -26,6 +29,7 @@ version=$(sed -n 's/.*"version": *"\([0-9a-f]*\)".*/\1/p' "$dir/manifest.json" |
 [[ "$version" =~ ^[0-9a-f]{12}$ ]] || { echo "bad version in manifest" >&2; exit 1; }
 
 # Every listed file must exist and match its checksum (also for an installed copy that is being reused).
+if grep -o '"[^"]*": "[0-9a-f]\{64\}"' "$dir/manifest.json" | grep -qE '"(/|[^"]*\.\.)'; then echo "unsafe path in manifest" >&2; exit 1; fi
 verify() { (cd "$1" && grep -o '"[^"]*": "[0-9a-f]\{64\}"' manifest.json | sed 's/"\(.*\)": "\(.*\)"/\2  \1/' | sha256sum -c --quiet -); }
 verify "$dir"
 

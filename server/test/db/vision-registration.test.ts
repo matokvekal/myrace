@@ -85,6 +85,12 @@ describe("VISION registration sources", () => {
     expect(await laps(rider(5))).toBe(1);
   });
 
+  it("a camera lap flagged as recovered is refused (it would skip the duplicate check)", async () => {
+    const r = await lap(admin, rider(6), at(12), { source: "camera", recovered: true, enteredAt: new Date().toISOString() });
+    expect([r.applied, r.reason]).toEqual([false, "forbidden"]);
+    expect(await laps(rider(6))).toBe(0);
+  });
+
   it("the mode cannot be set by a judge, and an unknown mode is refused", async () => {
     expect((await setMode("HYBRID", judge)).status).toBeGreaterThanOrEqual(403);
     expect((await setMode("NOPE")).status).toBe(400);

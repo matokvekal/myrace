@@ -38,7 +38,7 @@ export async function registrationPolicy(d: Db, raceUuid: string): Promise<Regis
 
 /** The reason when this AddLap is refused by the policy, or null. `forbidden` is an existing reason (no schema change). */
 export async function lapRefusedByPolicy(d: Db, policy: RegistrationPolicy, userId: string, payload: { source?: "camera"; recovered?: true }): Promise<"forbidden" | null> {
-  if (payload.source === "camera") return policy.camera && (await isPlatformAdmin(d, userId)) ? null : "forbidden";
+  if (payload.source === "camera") return !payload.recovered && policy.camera && (await isPlatformAdmin(d, userId)) ? null : "forbidden";
   if (payload.recovered) return null;
   return policy.manual ? null : "forbidden";
 }
