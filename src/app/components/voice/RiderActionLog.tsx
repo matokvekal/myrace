@@ -9,7 +9,7 @@ interface RiderAction {
   id: string;
   rider: RiderProps;
   timestamp: number;
-  source: 'click' | 'voice' | 'keypad';
+  source: 'click' | 'voice' | 'keypad' | 'camera';
   categoryColor: string;
   statusChange?: 'DNF' | 'DSQ' | 'DNS' | 'FINISH';
 }
@@ -258,7 +258,7 @@ export function RiderActionLog({ actions, isOpen, onToggle, onCancel }: RiderAct
                         <div className={styles.meta}>
                           <span data-lv="muted" className={styles.time}>{formatTime(action.timestamp)}</span>
                           <span className={`${styles.source} ${styles[action.source]}`}>
-                            {action.source === 'voice' ? '🎤' : action.source === 'keypad' ? '🔢' : '👆'}
+                            {action.source === 'voice' ? '🎤' : action.source === 'keypad' ? '🔢' : action.source === 'camera' ? '📷' : '👆'}
                           </span>
                         </div>
                         {!isOut && !isFinished && (lastLapTime || sinceArrive) && (

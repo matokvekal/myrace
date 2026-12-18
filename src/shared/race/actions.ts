@@ -104,7 +104,7 @@ export type NewRider = Pick<SharedRider, "uuid" | Exclude<RiderIdentityField, "b
 
 export interface ActionPayloads {
   /** recovered: a missed passage entered afterwards (RECAP), at its estimated time; enteredAt = when it was entered. */
-  AddLap: { riderUuid: RiderUuid; recovered?: true; enteredAt?: string };
+  AddLap: { riderUuid: RiderUuid; recovered?: true; enteredAt?: string; /** VISION: registered by a camera; the server checks the race's mode. Absent = a judge. */ source?: "camera" };
   Undo: { targetActionId: ActionId };
   RiderFinished: { riderUuid: RiderUuid };
   LapCountCorrection: { riderUuid: RiderUuid; laps: number };

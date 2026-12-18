@@ -411,6 +411,8 @@ export const auth = {
 };
 
 export const isSignedIn = () => !!session;
+/** VISION: the server address and current access token for the embedded camera page (same origin, kept in memory there only). */
+export const visionAccess = (): { baseUrl: string; token: string } | null => (session ? { baseUrl: SERVER || location.origin, token: session.accessToken } : null);
 /** Quick Trial Access: the signed-in user is a temporary trial judge (one race, no account features). */
 export const isTrialUser = () => !!session?.user.trial;
 

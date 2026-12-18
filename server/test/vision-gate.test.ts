@@ -16,7 +16,7 @@ describe("VISION entitlements", () => {
     expect(d["vision.enabled"]).toBe(false);
     expect(d["vision.maxCameras"]).toBe(0);
     expect(ENTITLEMENTS.find((e) => e.key === "vision.enabled")!.enforced).toBe(true);
-    expect(ENTITLEMENTS.find((e) => e.key === "vision.maxCameras")!.enforced).toBe(false); // prepared; enforced with the phase 3 heartbeat route
+    expect(ENTITLEMENTS.find((e) => e.key === "vision.maxCameras")!.enforced).toBe(true); // enforced by the camera heartbeat route
   });
   it("validate their values", () => {
     expect(entitlementError("vision.enabled", true)).toBeNull();
@@ -68,11 +68,17 @@ describe("VISION gate", () => {
 });
 
 describe("VISION modes", () => {
-  it("default to COMMISSAIRE ONLY, where cameras never register", () => {
-    expect(DEFAULT_VISION_MODE).toBe("COMMISSAIRE_ONLY");
+  it("default to HYBRID; COMMISSAIRE ONLY is the mode where cameras never register", () => {
+    expect(DEFAULT_VISION_MODE).toBe("HYBRID");
     expect(modeCanRegister("COMMISSAIRE_ONLY")).toBe(false);
     expect(modeCanRegister("HYBRID") && modeCanRegister("CAMERA_ONLY")).toBe(true);
     expect(isVisionMode("HYBRID")).toBe(true);
     expect(isVisionMode("camera")).toBe(false);
+  });
+  it("decide which sources a race accepts", async () => {
+    const { policyFor } = await import("../src/vision/policy");
+    expect(policyFor("HYBRID")).toMatchObject({ camera: true, manual: true });
+    expect(policyFor("COMMISSAIRE_ONLY")).toMatchObject({ camera: false, manual: true });
+    expect(policyFor("CAMERA_ONLY")).toMatchObject({ camera: true, manual: false });
   });
 });

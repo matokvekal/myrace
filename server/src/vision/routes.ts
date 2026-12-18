@@ -50,7 +50,6 @@ visionRouter.put("/mode", route(async (req, res) => {
   if (!canManageRace({ ...m, trial: m.trialUntil !== null })) throw new ApiError(403, "forbidden", "Only the race owner or an admin can change the VISION mode");
   const { mode } = z.object({ mode: z.string() }).parse(req.body);
   if (!isVisionMode(mode)) throw new ApiError(400, "invalid", "Unknown mode");
-  if (mode !== DEFAULT_VISION_MODE) throw new ApiError(409, "not_available_in_beta", "Only COMMISSAIRE_ONLY (shadow mode) is available in this beta");
   await db.query(
     `INSERT INTO vision_race_settings ("raceUuid", mode, "updatedBy") VALUES ($1, $2, $3)
      ON CONFLICT ("raceUuid") DO UPDATE SET mode = EXCLUDED.mode, "updatedBy" = EXCLUDED."updatedBy", "updatedAt" = now()`, [raceUuid, mode, userId]);
@@ -65,7 +64,7 @@ visionRouter.get("/cameras", route(async (req, res) => {
 visionRouter.post("/cameras/heartbeat", route(async (req, res) => {
   const { raceUuid, userId, allowance } = await access(req);
   const cameras = await heartbeat(db, raceUuid, userId, allowance.maxCameras, heartbeatBody.parse(req.body));
-  res.json({ maxCameras: allowance.maxCameras, mode: await modeOf(raceUuid), cameras, evidenceRequests: evidenceBroker.pendingFor(raceUuid, String(req.body.cameraId)) });
+  res.json({ serverTime: Date.now(), evidenceCameraId: cameras.find((c) => c.evidenceCamera)?.cameraId ?? null, maxCameras: allowance.maxCameras, mode: await modeOf(raceUuid), cameras, evidenceRequests: evidenceBroker.pendingFor(raceUuid, String(req.body.cameraId)) });
 }));
 
 visionRouter.post("/observations", route(async (req, res) => {

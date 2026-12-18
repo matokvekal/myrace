@@ -23,6 +23,7 @@ import type { RaceState } from "../../../src/shared/race/state.js";
 import { loadMembership, raceNotFound } from "./access.js";
 import { AMENDED_IDS, loadMarks, loadState, saveChanges } from "./repo.js";
 import { invalidateChangedApprovals } from "./approvals.js";
+import { lapRefusedByPolicy, registrationPolicy, type RegistrationPolicy } from "../vision/policy.js";
 import { envelope, payloadError } from "./schemas.js";
 
 export interface ActionResult {
@@ -199,6 +200,7 @@ export async function processActions(raceUuid: string, userId: string, items: un
     if (!state || !m) throw raceNotFound();
     const official = await isOfficial(d, raceUuid);
     const out: ActionResult[] = [];
+    let visionPolicy: RegistrationPolicy | null = null; // VISION registration sources, read once per batch and only when a lap arrives
 
     for (const raw of items) {
       const env = envelope.safeParse(raw);
@@ -236,6 +238,11 @@ export async function processActions(raceUuid: string, userId: string, items: un
       if (!reason) {
         const auth = authorizeAction(m.access, a, state, targets);
         if (!auth.ok) reason = auth.reason;
+      }
+      // VISION: which sources may register a lap in this race (camera / judge), enforced here and not only in the app.
+      if (!reason && a.type === "AddLap") {
+        visionPolicy ??= await registrationPolicy(d, raceUuid);
+        reason = await lapRefusedByPolicy(d, visionPolicy, userId, a.payload);
       }
 
       const heat = reason === "invalid" ? null : actionHeat(state, a);

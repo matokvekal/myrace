@@ -11,7 +11,7 @@ const put = (values: unknown) => api().put(`/api/v1/admin/customers/${account}/e
 
 beforeAll(async () => {
   await startServer();
-  admin = await newUser("Beta Admin");
+  admin = await newUser("BetaAdmin");
   judge = await newUser("Judge");
   outsider = await newUser("Outsider");
   await db.query(`UPDATE user_identities SET "emailVerified" = true WHERE "userId" = $1`, [admin.id]);
@@ -34,7 +34,7 @@ describe("VISION access", () => {
   });
   it("an administrator enables it for a customer through Admin Management; only the administrator then has it", async () => {
     expect((await put({ "vision.enabled": true, "vision.maxCameras": 2 })).status).toBe(200);
-    expect((await vision(admin)).body).toMatchObject({ enabled: true, maxCameras: 2, mode: "COMMISSAIRE_ONLY" });
+    expect((await vision(admin)).body).toMatchObject({ enabled: true, maxCameras: 2, mode: "HYBRID" });
     expect((await vision(judge)).body).toEqual({ enabled: false }); // entitlement alone is not enough during the private beta
   });
   it("the master switch off removes it from everyone again, and switching the entitlement off does too", async () => {

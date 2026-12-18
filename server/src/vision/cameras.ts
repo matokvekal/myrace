@@ -47,8 +47,12 @@ export async function heartbeat(d: Db, raceUuid: string, userId: string, maxCame
     const others = await t.query<{ cameraId: string; ageMs: number }>(
       `SELECT "cameraId", (EXTRACT(EPOCH FROM (now() - "lastSeenAt")) * 1000)::bigint::int AS "ageMs" FROM vision_cameras WHERE "raceUuid" = $1 AND "cameraId" <> $2`, [raceUuid, b.cameraId]);
     if (!cameraSlotAvailable(others.filter((o) => countsAsLive(o.ageMs)).length, maxCameras)) throw new ApiError(409, "camera_limit", `This licence allows ${maxCameras} camera(s) at the same time`);
-    // One evidence camera per race, and it is a FRONT camera: marking this one clears the flag on the others.
-    const evidence = b.evidenceCamera && b.role === "front";
+    // One evidence camera per race, and it is a FRONT camera. The first live holder keeps it (two cameras asking never take it from
+    // each other on every heartbeat); when the holder has been silent it passes to the next front camera that asks.
+    const holder = await t.query<{ cameraId: string; ageMs: number }>(
+      `SELECT "cameraId", (EXTRACT(EPOCH FROM (now() - "lastSeenAt")) * 1000)::bigint::int AS "ageMs" FROM vision_cameras WHERE "raceUuid" = $1 AND "evidenceCamera" AND "cameraId" <> $2`, [raceUuid, b.cameraId]);
+    const taken = holder.some((h) => countsAsLive(h.ageMs));
+    const evidence = b.evidenceCamera && b.role === "front" && !taken;
     if (evidence) await t.query(`UPDATE vision_cameras SET "evidenceCamera" = false WHERE "raceUuid" = $1 AND "cameraId" <> $2`, [raceUuid, b.cameraId]);
     await t.query(
       `INSERT INTO vision_cameras ("raceUuid", "cameraId", "userId", name, role, position, "evidenceCamera", models, health)

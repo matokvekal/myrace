@@ -19,6 +19,7 @@ import { ObservationQueue, answerEvidence, sendHeartbeat, type FetchLike, type L
 import { beep } from "./beep";
 import { createOverlay, renderRows } from "./overlay";
 import { compareToManifest, readManifest, type Comparison, type Manifest } from "./compare";
+import { EMBED, ASSETS_BASE, embedHooks } from "./embedHooks";
 
 const overlay = createOverlay(
   { world: document.getElementById("world")!, canvas: document.getElementById("overlay") as HTMLCanvasElement, handleA: document.getElementById("hA")!, handleB: document.getElementById("hB")!, hud: document.getElementById("hud")! },
@@ -117,6 +118,8 @@ interface Session {
   stop(): void;
 }
 
+/** The start list the running tracker reads; the host may update it in place (a rider added, a new wave). */
+let liveStartList: Set<string> | null = null;
 let session: Session | null = null;
 /** Kept after Stop so it can still be exported. */
 let last: Session | null = null;
@@ -124,7 +127,7 @@ let manifest: Manifest | null = null;
 let digitalZoom = 1;
 let camera: CameraHandle | null = null;
 
-const status = (text: string) => ($<HTMLPreElement>("status").textContent = text);
+const status = (text: string) => { $<HTMLPreElement>("status").textContent = text; embedHooks.status?.(text); };
 const appendStatus = (text: string) => status(`${$<HTMLPreElement>("status").textContent}\n${text}`);
 const startList = () => $("startList").value.split(/[^0-9]+/).filter(isBibText);
 
@@ -149,6 +152,7 @@ function readConfig() {
 
 function logError(message: string): void {
   last?.errors.push(message);
+  embedHooks.error?.(message);
   const li = document.createElement("li");
   li.textContent = `${new Date().toLocaleTimeString()}  ${message}`;
   $<HTMLOListElement>("errors").prepend(li);
@@ -177,11 +181,12 @@ async function newSession(): Promise<Session> {
 
   const config = readConfig();
   TUNING.maxFps = config.ocrFps;
+  liveStartList = new Set(config.startList);
   const tracker: TrackerOptions = {
     ...DEFAULT_TRACKER,
     minReads: config.reads,
     minConfidence: config.minConfidence,
-    startList: new Set(config.startList),
+    startList: liveStartList,
     quickConfidence: config.confirm === "quick" ? 0.97 : undefined,
   };
   let cancel = () => {};
@@ -242,16 +247,16 @@ async function newSession(): Promise<Session> {
     },
   };
   session = last = s;
-  s.scene.onRegistered = () => beep.play("ok");
+  s.scene.onRegistered = (row) => { beep.play("ok"); try { embedHooks.registered?.(crossingMessage(s, row)); } catch { /* the host never disturbs recognition */ } };
   s.scene.onCrossed = (c) => saveCrossingEvidence(s, c);
   status("Loading models...");
-  const objectsStarting = config.objects === "off" ? Promise.resolve(null) : startObjects(new URL(import.meta.env.BASE_URL, location.href).href, config.objects, (stop) => (cancelObjects = stop)).catch((e: Error) => {
+  const objectsStarting = config.objects === "off" ? Promise.resolve(null) : startObjects(new URL(ASSETS_BASE, location.href).href, config.objects, (stop) => (cancelObjects = stop)).catch((e: Error) => {
     if (!s.stopped) logError(`Rider detector unavailable (number reading continues): ${e.message}`);
     return null;
   });
   const recognizer = await startRecognizer(
     {
-      assetsUrl: new URL(import.meta.env.BASE_URL, location.href).href,
+      assetsUrl: new URL(ASSETS_BASE, location.href).href,
       modelSet: config.models,
       backend: config.requestedBackend,
       detMaxSide: config.detMaxSide,
@@ -274,7 +279,7 @@ async function newSession(): Promise<Session> {
     // Model B: its own worker and its own strategy and scene, fed the identical frames and detector output. A failure here
     // only switches the comparison off; model A and capture carry on.
     try {
-      const second = await startRecognizer({ assetsUrl: new URL(import.meta.env.BASE_URL, location.href).href, modelSet: config.modelB, backend: config.requestedBackend, detMaxSide: config.detMaxSide, maxBoxes: 12, charset: config.charset, localizer: config.localizer }, () => {});
+      const second = await startRecognizer({ assetsUrl: new URL(ASSETS_BASE, location.href).href, modelSet: config.modelB, backend: config.requestedBackend, detMaxSide: config.detMaxSide, maxBoxes: 12, charset: config.charset, localizer: config.localizer }, () => {});
       if (s.stopped) { second.stop(); throw new Error("cancelled"); }
       const scene2 = new LiveScene(overlay.line);
       s.lane2 = { modelId: config.modelB, recognizer: second, strategy: config.strategy === "baseline" ? createBaseline("latest", tracker) : createStrategy(config.strategy, tracker), scene: scene2, pumping: null, working: null, failures: 0 };
@@ -662,6 +667,8 @@ async function flushEvidence(s: Session): Promise<void> {
 function clockWall(s: Session, ms: number): number { return s.live ? Date.now() - (performance.now() - ms) : Date.now() - (performance.now() - s.startedAt) + ms; }
 // ---- Link to the COMMISSAIRE server (VISION beta): observations, heartbeat, evidence requests -------------------------
 const queue = new ObservationQueue(localStorage);
+/** Set by the server in the heartbeat answer: is THIS camera the race's evidence camera? null = not known yet. */
+let designated: boolean | null = null;
 const link = (): Link | null => {
   const baseUrl = ($("linkUrl").value.trim() || "").replace(/\/+$/, ""), raceUuid = $("linkRace").value.trim(), token = sessionStorage.getItem("vision.token") ?? "";
   return baseUrl && /^[0-9a-f-]{36}$/i.test(raceUuid) && token ? { baseUrl, raceUuid, token } : null;
@@ -676,9 +683,18 @@ function queueObservation(s: Session, trackId: number): void {
   const wire: WireObservation = {
     id, cameraId: s.camera.id, trackId, capturedAt: Math.round(clockWall(s, c.crossedMs)), uncertaintyMs: Math.round(c.uncertaintyMs ?? 0), estimated: !!c.estimated, wave: null,
     reads: Object.entries(models).map(([key, m]) => ({ model: modelIdOf(key), strategy: key.split("/")[1] as never, bib: m.bib, confidence: Math.min(1, Math.max(0, m.confidence)), reads: m.reads })),
-    confidence: null, hasEvidence: $("linkEvidence").checked, // a photo exists only on the designated evidence camera
+    confidence: null, hasEvidence: designated ?? $("linkEvidence").checked, // a photo is requested only from the designated evidence camera
   };
   queue.put(wire);
+}
+/** What the host app needs to register this crossing: the original capture time, who saw it and which model read it. */
+function crossingMessage(s: Session, row: { trackId: number | null; bib: string | null; crossedMs: number | null; uncertaintyMs: number | null; estimated: boolean }) {
+  const d = row.trackId === null ? null : s.scene.detail(row.trackId);
+  return {
+    id: (row.trackId !== null ? s.evidence.get(row.trackId) : undefined) ?? `${s.camera.id}:${s.sessionId}:${row.trackId}`,
+    trackId: row.trackId ?? -1, bib: row.bib ?? "", atMs: Math.round(clockWall(s, row.crossedMs ?? performance.now())), uncertaintyMs: Math.round(row.uncertaintyMs ?? 0), estimated: row.estimated,
+    confidence: d?.best?.confidence ?? null, camera: { ...s.camera }, model: MODEL_IDS[s.config.models] ?? s.config.models,
+  };
 }
 const MODEL_IDS: Record<string, string> = { "v5-mobile-en": "ppocrv5-mobile", "v6-tiny": "ppocrv6-tiny", "digits-crnn": "digits-crnn" };
 const modelIdOf = (key: string) => MODEL_IDS[key.split("/")[0]!] ?? key.split("/")[0]!.toLowerCase().replace(/[^a-z0-9.-]/g, "-");
@@ -691,8 +707,10 @@ async function syncOnce(): Promise<void> {
     models: s ? [MODEL_IDS[s.config.models] ?? s.config.models, ...(s.lane2 ? [MODEL_IDS[s.lane2.modelId] ?? s.lane2.modelId] : [])] : [],
     health: { fps: s ? Number(s.det.done.length > 1 ? (s.det.done.length - 1) / Math.max(0.1, (s.det.done[s.det.done.length - 1]! - s.det.done[0]!) / 1000) : 0) : 0, pendingFrames: s ? s.frames.size : 0, skippedFrames: s?.det.skipped ?? 0, offlineQueue: queue.length },
   }, doFetch);
+  if (hb.ok) designated = hb.evidenceCameraId === camera0.id;
   const sent = hb.ok ? await queue.flush(l, doFetch) : 0;
   if (hb.ok && hb.evidenceRequests.length) await answerEvidence(l, camera0.id, hb.evidenceRequests, async (obsId) => (await getCrossingPhoto(obsId))?.photo ?? null, doFetch);
+  embedHooks.heartbeat?.({ ok: hb.ok, status: hb.status, limit: hb.limit, mode: hb.mode, cameras: hb.cameras, designated, queue: queue.length });
   $<HTMLElement>("linkState").textContent = hb.ok ? `linked (${hb.mode ?? "?"}), queue ${queue.length}${sent ? `, sent ${sent}` : ""}` : hb.limit ? "camera limit reached for this licence" : hb.status === 0 ? `offline, queue ${queue.length}` : hb.status === 404 ? "VISION is not available for this race or account" : `refused (${hb.status})`;
 }
 setInterval(() => void syncOnce().catch(() => {}), 10_000);
@@ -1000,3 +1018,23 @@ $("beepVol").oninput = () => { beep.volume = Number($("beepVol").value); beep.sa
 $("beepTest").onclick = () => { beep.unlock(); setTimeout(() => beep.play("ok"), 60); };
 overlay.setDebug(true);
 (window as unknown as { visionReport: () => unknown }).visionReport = () => last && exported(last);
+
+// ---- Embedded in COMMISSAIRE LIVE (the CAMERA modal): the same page and pipeline with the lab controls hidden. ----
+if (EMBED) {
+  void import("./embed").then((m) =>
+    m.initEmbed({
+      $, camera0, queue, beep, overlay,
+      start: () => { beep.unlock(); guard(startCamera); },
+      stop: () => { const s = session; if (s && !s.stopped) s.stop(); },
+      sync: () => syncOnce().catch(() => {}),
+      counts: () => {
+        const s = session ?? last;
+        const rows = s ? s.scene.rows() : [];
+        return { detected: rows.filter((r) => r.crossedMs !== null).length, registered: rows.filter((r) => r.state === "registered").length, running: !!s && !s.stopped && s.live };
+      },
+      setStartList: (bibs: string[]) => { $("startList").value = bibs.join(", "); if (liveStartList) { liveStartList.clear(); bibs.forEach((b) => liveStartList!.add(b)); } },
+      lastBib: () => $<HTMLOutputElement>("lastBib").textContent ?? "-",
+      health: () => { const s = session; return s ? { det: s.det.done.length, errors: s.errors.length, stopped: s.stopped } : null; },
+    }),
+  );
+}

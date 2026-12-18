@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:db": "node scripts/test-db.mjs",
+    "vision:stack": "node scripts/vision-beta-stack.mjs",
     "test:db:down": "docker compose -f ../docker-compose.test.yml down",
     "e2e:stack": "node scripts/e2e-stack.mjs"
   },

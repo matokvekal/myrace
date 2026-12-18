@@ -1,3 +1,4 @@
+import { manualLapBlocked } from "../../../../vision/mode";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { RiderProps } from "@/types/types";
@@ -93,8 +94,8 @@ export function rankingWrites(base: RiderProps[], ranked: RiderProps[], written:
   return ids;
 }
 
-/** Where a lap came from: a card tap (also Joker resolution), voice, or the Rapid Entry keypad. */
-export type LapSource = "click" | "voice" | "keypad";
+/** Where a lap came from: a card tap (also Joker resolution), voice, the Rapid Entry keypad, or a VISION camera. */
+export type LapSource = "click" | "voice" | "keypad" | "camera";
 
 export interface RecordLapOptions {
   /** No toasts — the caller shows the outcome itself (Rapid Entry history). */
@@ -108,7 +109,7 @@ export type LapOutcome =
   | { ok: true; actionId: string; lap: number; finished: boolean; liveActionId?: string }
   | {
       ok: false;
-      reason: "finished" | "ignoredWave" | "noPermission" | "doubleTap" | "tooSoon" | "refused";
+      reason: "finished" | "ignoredWave" | "noPermission" | "doubleTap" | "tooSoon" | "refused" | "cameraOnly";
       waitSeconds?: number;
     };
 
@@ -376,6 +377,11 @@ export function useLapRecording({
       say?.warn("No permission to mark laps");
       return { ok: false, reason: "noPermission" };
     }
+    // VISION CAMERA ONLY: cameras register, judges monitor and correct (the server refuses a judge's lap too).
+    if (source !== "camera" && manualLapBlocked(raceUuid)) {
+      say?.warn("Camera Only mode: laps come from the cameras. Use Results to correct.");
+      return { ok: false, reason: "cameraOnly" };
+    }
 
     const clickTime = atTime ?? new Date();
     const now = Date.now();
@@ -447,7 +453,7 @@ export function useLapRecording({
     const finalSorted = sorted.map((r) => (r.id === updatedRider.id ? updatedRider : r));
     lastActionRef.current = { riderId: rider.id, timestamp: now };
     // Shared race: the lap goes to the outbox at the tap's time (a Joker keeps its captured time).
-    if (liveActionId) void liveDispatch(raceUuid, "AddLap", { riderUuid: rider.uuid! }, { actionId: liveActionId, atMs: clickTime.getTime() });
+    if (liveActionId) void liveDispatch(raceUuid, "AddLap", { riderUuid: rider.uuid!, ...(source === "camera" ? { source: "camera" } : {}) }, { actionId: liveActionId, atMs: clickTime.getTime() });
     updateRider(updatedRider);
     updateAllRiders(finalSorted, rankingWrites(base, finalSorted, updatedRider));
     logAnalyticsEvent("lap_recorded", { source, race_uuid: raceUuid });

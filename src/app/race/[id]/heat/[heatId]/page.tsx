@@ -52,6 +52,7 @@ import { useRecapMode, RECAP_MIN_LAP_SECONDS } from "./useRecapMode";
 import { liveFilterOptions } from "./liveFilter";
 import FinishWaveModal from "./FinishWaveModal";
 import InputPlugins from "./InputPlugins";
+import CameraPlugin from "./CameraPlugin";
 import { Bike, X, ChevronDown, Flag, LayoutGrid, Grid3x3, Search } from "lucide-react";
 import RapidEntry from "./rapidEntry/RapidEntry";
 import { useLiveEntryMode, useModeSwipe, type LiveEntryMode } from "./rapidEntry/useLiveEntryMode";
@@ -368,6 +369,11 @@ const Heat: React.FC = () => {
   const handleRiderClick = (rider: RiderProps, source: 'click' | 'voice' = 'click', at?: Date) => {
     recordLap(rider, source, at);
   };
+
+  // VISION camera: a validated crossing registers through the SAME recordLap as a judge's tap (source "camera").
+  const isRacingNow = (r: RiderProps) =>
+    !["DNF", "DSQ", "DNS"].includes(r.status) && r.raceStatus !== "finished" && categories.find((c) => riderInCategory(r, c))?.status === "running";
+  const registerCameraLap = (rider: RiderProps, at: Date) => recordLap(rider, "camera", at, { quiet: true });
 
   const handleRevertLap = (rider: RiderProps) => {
     revertLap(rider);
@@ -1023,6 +1029,7 @@ const Heat: React.FC = () => {
           {entryMode === "keypad" && (
             <InputPlugins audio={{ active: false, isListening: false, heardCount: 0, onUseCards: () => setEntryMode("cards") }} />
           )}
+          {entryMode === "keypad" && <CameraPlugin raceUuid={raceUuid} isRacing={isRacingNow} register={registerCameraLap} />}
           {/* Reserved for future camera/video controls and connected CAM/MIC status (Cards and every keypad layout).
               Empty today, and an empty slot takes no room (liveCards.css). */}
           <div data-live-slot="devices" />
@@ -1341,6 +1348,7 @@ const Heat: React.FC = () => {
                     onShowHeard: () => setShowVoiceLog(true),
                   }}
                 />
+                <CameraPlugin raceUuid={raceUuid} isRacing={isRacingNow} register={registerCameraLap} />
             </div>
             {waveCategories.length > 0 && (
               waveAllFinished ? (

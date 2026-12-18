@@ -15,7 +15,7 @@ const A = randomUUID(), B = randomUUID();
 beforeAll(async () => {
   await startServer();
   (env as { VISION_ENABLED: boolean }).VISION_ENABLED = true;
-  admin = await newUser("Beta Admin");
+  admin = await newUser("BetaAdmin");
   await db.query(`UPDATE user_identities SET "emailVerified" = true WHERE "userId" = $1`, [admin.id]);
   await grantPlatformAdmin(db, admin.email);
   race = await publishRace(admin, 2, 3, 2);
@@ -36,10 +36,10 @@ describe("cameras and the licence", () => {
     await db.query(`UPDATE vision_cameras SET "lastSeenAt" = now() - interval '5 minutes' WHERE "cameraId" = $1`, [B]);
     expect((await beat(cam(randomUUID()))).status).toBe(200);
   });
-  it("lists health, and only COMMISSAIRE_ONLY can be selected", async () => {
+  it("lists health, and the three modes can be selected", async () => {
     const l = await api().get(`${base()}/cameras`).set(auth(admin.token));
     expect(l.body.cameras.find((c: { cameraId: string }) => c.cameraId === B).status).toBe("red");
-    expect((await api().put(`${base()}/mode`).set(auth(admin.token)).send({ mode: "HYBRID" })).status).toBe(409);
+    expect((await api().put(`${base()}/mode`).set(auth(admin.token)).send({ mode: "HYBRID" })).status).toBe(200);
     expect((await api().put(`${base()}/mode`).set(auth(admin.token)).send({ mode: "COMMISSAIRE_ONLY" })).status).toBe(200);
   });
 });

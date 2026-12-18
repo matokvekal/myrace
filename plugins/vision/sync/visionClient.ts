@@ -65,14 +65,14 @@ export class ObservationQueue {
 const headers = (l: Link) => ({ "content-type": "application/json", authorization: `Bearer ${l.token}` });
 
 export interface HeartbeatInput { cameraId: string; name: string; role: "front" | "rear"; position: string; evidenceCamera: boolean; models: string[]; health: Record<string, number | boolean | undefined> }
-export interface HeartbeatAnswer { ok: boolean; status: number; limit: boolean; evidenceRequests: { id: string; observationId: string }[]; mode: string | null }
+export interface HeartbeatAnswer { ok: boolean; status: number; limit: boolean; evidenceRequests: { id: string; observationId: string }[]; mode: string | null; evidenceCameraId: string | null; cameras: { cameraId: string; name: string; role: string; status: string }[] }
 
 export async function sendHeartbeat(link: Link, hb: HeartbeatInput, doFetch: FetchLike): Promise<HeartbeatAnswer> {
   try {
     const r = await doFetch(`${link.baseUrl}/api/v1/races/${link.raceUuid}/vision/cameras/heartbeat`, { method: "POST", headers: headers(link), body: JSON.stringify(hb) });
     const body = r.ok ? await r.json().catch(() => ({})) : await r.json().catch(() => ({}));
-    return { ok: r.ok, status: r.status, limit: r.status === 409 && (body?.error?.code ?? body?.code) === "camera_limit", evidenceRequests: r.ok ? body.evidenceRequests ?? [] : [], mode: r.ok ? body.mode ?? null : null };
-  } catch { return { ok: false, status: 0, limit: false, evidenceRequests: [], mode: null }; }
+    return { ok: r.ok, status: r.status, limit: r.status === 409 && (body?.error?.code ?? body?.code) === "camera_limit", evidenceRequests: r.ok ? body.evidenceRequests ?? [] : [], mode: r.ok ? body.mode ?? null : null, evidenceCameraId: r.ok ? body.evidenceCameraId ?? null : null, cameras: r.ok ? body.cameras ?? [] : [] };
+  } catch { return { ok: false, status: 0, limit: false, evidenceRequests: [], mode: null, evidenceCameraId: null, cameras: [] }; }
 }
 
 /** Answers the judges' evidence requests from what is stored on this phone. `unavailable` when the photo is gone. */
