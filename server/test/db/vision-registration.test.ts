@@ -25,7 +25,7 @@ beforeAll(async () => {
   judge = await newUser("Judge");
   await db.query(`UPDATE user_identities SET "emailVerified" = true WHERE "userId" = $1`, [admin.id]);
   await grantPlatformAdmin(db, admin.email);
-  race = await publishRace(admin, 2, 6, 5);
+  race = await publishRace(admin, 2, 7, 5);
   await addMember(admin, race.raceUuid, judge, ["counter"]);
   account = (await db.one<{ accountId: string }>(`SELECT "accountId" FROM races WHERE uuid = $1`, [race.raceUuid]))!.accountId;
   expect((await put({ "vision.enabled": true, "vision.maxCameras": 3 })).status).toBe(200);
