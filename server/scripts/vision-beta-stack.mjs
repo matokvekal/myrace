@@ -129,7 +129,7 @@ if (!existsSync(loginFile)) {
 const certKey = join(rootDir, "plugins", "vision", ".cert", "key.pem");
 if (!existsSync(certKey)) console.warn("No plugins/vision/.cert: the app will use plain http (a phone camera needs https). See plugins/vision/docs/PHONE-TEST.md.");
 start("app", "npx", ["vite", "--host", "0.0.0.0", "--strictPort"], rootDir, {
-  VISION_HTTPS: "1", VISION_ISOLATE: process.env.VISION_ISOLATE ?? "1", VISION_APP_PORT: String(APP_PORT), VITE_SERVER_URL: "/", DEV_API_PROXY: `http://127.0.0.1:${API_PORT}`,
+  VISION_HTTPS: "1", VISION_ISOLATE: process.env.VISION_ISOLATE ?? "1", VISION_QUICK_LOGIN_FILE: loginFile, VISION_QUICK_API: "http://127.0.0.1:4200/api/v1", VISION_APP_PORT: String(APP_PORT), VITE_SERVER_URL: "/", DEV_API_PROXY: `http://127.0.0.1:${API_PORT}`,
 });
 const portOpen = (port) => new Promise((ok) => { const c = net.connect(port, "127.0.0.1"); c.once("connect", () => { c.destroy(); ok(true); }); c.once("error", () => ok(false)); });
 for (let i = 0; i < 90 && !(await portOpen(APP_PORT)); i++) await new Promise((r) => setTimeout(r, 1000));
@@ -143,4 +143,4 @@ function stop(code = 0) {
 }
 process.on("SIGINT", () => stop(0));
 process.on("SIGTERM", () => stop(0));
-console.log(`\nVISION beta stack is up.\n  App (phone):  https://${lan}:${APP_PORT}/\n  App (this PC): https://localhost:${APP_PORT}/\n  Login:        see ${loginFile}\n  Logs:         ${logDir}\nCtrl+C stops the API, the app and (if this run started it) the database.`);
+console.log(`\nVISION beta stack is up.\n  App (phone):  https://${lan}:${APP_PORT}/\n  App (this PC): https://localhost:${APP_PORT}/\n  One-tap sign-in (phone): https://${lan}:${APP_PORT}/vision-login\n  Login:        see ${loginFile}\n  Logs:         ${logDir}\nCtrl+C stops the API, the app and (if this run started it) the database.`);

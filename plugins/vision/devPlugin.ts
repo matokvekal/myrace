@@ -28,6 +28,30 @@ export function visionDev(): Plugin {
           next();
         });
       }
+      // VISION_QUICK_LOGIN_FILE (set by the beta stack only): /vision-login signs this phone in as the stack's throwaway owner and opens
+      // the test race, so a field test needs no typing. The login is made here, on the PC, from the stack's own file; nothing of it is in
+      // the app. Anyone who can reach this dev server on the Wi-Fi can use it: it exists only for the local throwaway database.
+      const quickFile = process.env.VISION_QUICK_LOGIN_FILE, quickApi = process.env.VISION_QUICK_API;
+      if (quickFile && quickApi) {
+        server.middlewares.use(async (req, res, next) => {
+          if ((req.url ?? "").split("?")[0] !== "/vision-login") return next();
+          try {
+            const txt = readFileSync(quickFile, "utf8");
+            const email = /^email: (.*)$/m.exec(txt)![1]!.trim(), password = /^password: (.*)$/m.exec(txt)![1]!.trim();
+            const post = async (p: string, body: unknown, token?: string) => (await fetch(quickApi + p, { method: body ? "POST" : "GET", headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined })).json() as Promise<any>;
+            const auth = await post("/auth/login", { email, password, deviceId: "vision-quick-login" });
+            const races = await post("/races", undefined, auth.accessToken);
+            void races; const target = "/main";
+            const session = JSON.stringify({ accessToken: auth.accessToken, refreshToken: auth.refreshToken, user: auth.user });
+            res.setHeader("content-type", "text/html; charset=utf-8");
+            res.setHeader("cache-control", "no-store");
+            res.end(`<!doctype html><meta charset=utf-8><title>VISION sign-in</title><p>Signing in…</p><script>try{localStorage.setItem("commissaire.live.session",${JSON.stringify(session)});localStorage.setItem("commissaire.live.lastUserId",${JSON.stringify(String(auth.user.id))});}catch(e){document.body.textContent="Could not save the sign-in: "+e}location.replace(${JSON.stringify(target)});</script>`);
+          } catch (e) {
+            res.statusCode = 500;
+            res.end("Quick sign-in failed: " + (e as Error).message);
+          }
+        });
+      }
       server.middlewares.use(async (req, res, next) => {
         const url = decodeURIComponent((req.url ?? "").split("?")[0]!);
         if (url === "/vision-camera.html") {
