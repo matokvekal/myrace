@@ -499,3 +499,15 @@ The app stays on GitHub Pages. It uses the server only when it was built with
 local-only, as today. `deploy.yml` passes the repository variable
 `VITE_SERVER_URL` to the build, so the app goes live with the API only once
 that variable is set (and a frontend deploy is approved).
+
+## VISION private beta (camera BIB recognition) — optional, owner only
+
+Off by default (`VISION_ENABLED` unset). Full procedure, licences, compatibility and rollback: `plugins/vision/docs/PRODUCTION.md`.
+- Migration `025-vision-beta.sql` is additive: apply it by hand BEFORE `activate`, like every migration (backup first).
+- The WEB release contains the lazy camera page `vision-camera/` (code only). The models are NOT in either release: a separate
+  archive `vision-assets-<version>.tar.gz` + `vision-assets.SHA256SUMS` is attached to the GitHub release and installed with
+  `server/deploy/install-vision-assets.sh <archive> <sums> /opt/commissaire-vision` (versioned, checksum-verified, reused when
+  the version matches, `current` symlink = rollback pointer).
+- API environment: `VISION_ENABLED=true`, `VISION_ASSETS_DIR=/opt/commissaire-vision/current`. Downloads are ticket-gated and only
+  for a platform administrator; nothing is served from the web root. Nginx needs no change (`/api` already proxies).
+- Rollback: `VISION_ENABLED=false` + API restart (everything 404s), or re-point `current` at the previous version.
