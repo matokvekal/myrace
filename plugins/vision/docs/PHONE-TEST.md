@@ -120,4 +120,8 @@ This is the integrated flow: the CAMERA button on LIVE, the race-menu VISION ent
 6. Point at the course or a monitor. Registered crossings add laps to the rider cards (source shown as a camera in the action log). Register the same rider by hand on another device: still one lap.
 7. Race menu, VISION: cameras and their health, the comparison report, **Export CSV**, and (owner only) a request for a crossing photo from the camera that holds the evidence role.
 
-Known: the embedded page runs the recognition engine single-threaded unless the stack's isolation headers are active (they are, in `vision:stack`); phone speed and heat are unmeasured. With the lab-default detector size (960) on a real clip, riders were tracked but numbers were rarely read; a detector size of 1536 did not become ready within two minutes on the PC. Report both with the phone model.
+Known, measured on the PC (Chromium, fake camera playing a real race clip at 1280 wide, desktop CPU):
+- Detector size 960 (old default) cannot see plates at 720p: riders tracked, almost no numbers read. The default is now 1280.
+- At 1280 numbers are read, but OCR runs at only about 1.3 to 1.7 frames per second here, so a fast rider is rarely confirmed by 2 or 3 agreeing reads, and no lap was registered from the clip in real time. The lab results used stepped playback, not real time. A phone may be faster or slower: this is the main thing the phone test must measure. If nothing registers, lower "Reads to confirm" (gear, Advanced) to 1 and "Minimum confidence" to 0.8; riders not in the start list are never registered either way.
+- Starting the recognition engines can take longer than a minute on a busy device; the first-start limit is now 120 s and the camera retries a failed start up to three times by itself.
+- The seeded race now includes the numbers of the real clip (60, 63, 65, 172, 776, 779, 780) next to 3, 5, 7, 12, 21, 120, 122, 1021 (all numbers only, synthetic names).

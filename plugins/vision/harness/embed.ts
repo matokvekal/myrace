@@ -214,8 +214,15 @@ export function initEmbed(api: EmbedApi): void {
   embedHooks.heartbeat = (h) => { linkInfo = h; };
   embedHooks.registered = (c) => post({ type: "vision:crossing", crossing: c });
 
+  // A start that fails (models slow to load on a busy phone, camera briefly busy) is retried by itself, up to 3 times, before an error is shown.
+  let startFailures = 0, lastFailureAt = 0;
   function refresh(): void {
     const c = api.counts();
+    if (started && !c.running && /^Error|did not start|stopped after/.test(statusText) && Date.now() - lastFailureAt > 4000) {
+      lastFailureAt = Date.now();
+      if (startFailures < 3 && !/denied|NotAllowed|Permission/i.test(statusText)) { startFailures++; api.start(); return; }
+    }
+    if (c.running) startFailures = 0;
     let s: [string, string] = ["loading", "Loading models…"];
     if (!started) s = ["wait", "Waiting for the race…"];
     else if (c.running) s = ["live", "● Live"];
@@ -248,7 +255,7 @@ export function initEmbed(api: EmbedApi): void {
     $<HTMLSelectElement>("modelB").value = b in MODEL_SETS && b !== model ? b : "off";
     $<HTMLSelectElement>("strategy").value = localStorage.getItem("vision.adv.strategy") ?? "latest";
     $<HTMLSelectElement>("objects").value = localStorage.getItem("vision.adv.objects") ?? "yolox-nano";
-    $<HTMLSelectElement>("side").value = localStorage.getItem("vision.adv.side") ?? "960"; // a phone: smaller than the lab's 1536 unless chosen
+    $<HTMLSelectElement>("side").value = localStorage.getItem("vision.adv.side") ?? "1280"; // a phone sends 720p or more: 960 cannot see plates at that size; the lab used 1536
     $("fps").value = localStorage.getItem("vision.adv.fps") ?? "8";
     $("debug").checked = true; // boxes, plates, validated numbers and the line are the normal picture
     $("debug").dispatchEvent(new Event("change"));

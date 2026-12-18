@@ -113,7 +113,7 @@ if (!existsSync(loginFile)) {
   await d.query(`INSERT INTO platform_admins ("userId", "grantedBy") VALUES ($1, $1) ON CONFLICT ("userId") DO UPDATE SET "revokedAt" = NULL`, [reg.body.user.id]);
   const token = reg.body.accessToken;
   const cats = [{ uuid: randomUUID(), name: "Wave1 Elite", heat: 1, laps: 5, startTime: "10:00" }, { uuid: randomUUID(), name: "Wave2 Masters", heat: 2, laps: 5, startTime: "10:10" }];
-  const bibs = [[3, 5, 7, 12, 21, 120, 122, 1021], [201, 202, 203, 204, 205, 206]];
+  const bibs = [[3, 5, 7, 12, 21, 120, 122, 1021, 60, 63, 65, 172, 776, 779, 780], [201, 202, 203, 204, 205, 206]];
   const riders = bibs.flatMap((list, w) => list.map((b) => ({ uuid: randomUUID(), firstName: "Rider", lastName: String(b), bibNumber: b, category: cats[w].name, heat: w + 1 })));
   const pub = await api("/races/publish", { method: "POST", token, body: { race: { name: "VISION beta test", date: new Date().toISOString().slice(0, 10), phone: "000-0000000" }, categories: cats, riders } });
   if (pub.status !== 201) { console.error("could not create the test race", pub.status, pub.body); stop(1); }

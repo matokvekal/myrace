@@ -57,7 +57,7 @@ try {
   await page.waitForURL(/\/main/, { timeout: 20_000 });
   await page.waitForTimeout(4000); // the first sync downloads the race; a second visit shows its riders
   await page.goto(`${APP}/main`);
-  await page.getByText("14 riders").first().waitFor({ timeout: 40_000 }).catch(async (e) => { console.log("MAIN:", (await page.locator("body").innerText()).slice(0, 400), await page.evaluate(() => localStorage.getItem("commissaire.live.links"))); throw e; }); // the account sync brought the race and its riders
+  await page.getByText("21 riders").first().waitFor({ timeout: 40_000 }).catch(async (e) => { console.log("MAIN:", (await page.locator("body").innerText()).slice(0, 400), await page.evaluate(() => localStorage.getItem("commissaire.live.links"))); throw e; }); // the account sync brought the race and its riders
   await page.waitForTimeout(1500);
   await page.goto(`${APP}/race/${raceUuid}/heat/1`);
   await page.getByTestId("camera-btn").waitFor({ timeout: 20_000 }).catch(async (e) => { console.log("URL", page.url(), (await page.locator("body").innerText()).slice(0, 300)); if (SHOTS) await page.screenshot({ path: join(SHOTS, "debug.png") }); throw e; });

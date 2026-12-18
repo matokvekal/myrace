@@ -18,7 +18,7 @@ export interface Recognizer {
 }
 
 export interface Timeouts { initMs: number; frameMs: number }
-const TIMEOUTS: Timeouts = { initMs: 60_000, frameMs: 15_000 };
+const TIMEOUTS: Timeouts = { initMs: 120_000, frameMs: 15_000 };
 
 function startWorker(config: PaddleConfig, t: Timeouts, onStart: (stop: () => void) => void): Promise<Recognizer> {
   const worker = new Worker(new URL("./recognition.worker.ts", import.meta.url), { type: "module" });

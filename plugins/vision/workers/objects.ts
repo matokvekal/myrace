@@ -25,7 +25,7 @@ export function startObjects(assetsUrl: string, model: "yolox-nano" | "yolox-tin
       reject(new Error("detector stopped"));
     };
     onStart(stop);
-    const initTimer = setTimeout(() => { reject(new Error("the rider detector did not start in 60 s")); stop(); }, 60_000);
+    const initTimer = setTimeout(() => { reject(new Error("the rider detector did not start in 120 s")); stop(); }, 120_000);
     worker.onerror = (e) => { reject(new Error(e.message || "detector worker failed")); stop(); };
     worker.onmessage = ({ data }: MessageEvent<ObjectsOut>) => {
       if (data.type === "ready") {
