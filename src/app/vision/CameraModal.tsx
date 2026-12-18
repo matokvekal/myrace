@@ -14,7 +14,14 @@ import { visionModeOf } from "./mode";
 import { createRegistrar, type Deps } from "./registerCrossing";
 import styles from "./camera.module.css";
 
-const PAGE = "/vision-camera.html?embed=1&assets=/vision-assets/";
+// Dev server: the plugin serves the page and files directly. Production: the page is a lazy build (dist/vision-camera) and the model
+// files come from the API behind a signed ticket, which only a platform administrator can get (see server/src/vision/assets.ts).
+async function pageUrl(): Promise<string> {
+  if (import.meta.env.DEV) return "/vision-camera.html?embed=1&assets=/vision-assets/";
+  const { api } = await import("../services/live/liveClient");
+  const t = await api<{ base: string }>("POST", "/vision/assets/ticket");
+  return `${import.meta.env.BASE_URL}vision-camera/index.html?embed=1&assets=${encodeURIComponent(t.base)}`;
+}
 const READY_TIMEOUT_MS = 20_000;
 
 export interface Props {
@@ -32,6 +39,12 @@ export default function CameraModal({ raceUuid, serverUuid, mode, isRacing, regi
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    pageUrl().then((u) => { if (alive) setSrc(u); }, () => { if (alive) setProblem("The VISION model files are not available on this server."); });
+    return () => { alive = false; };
+  }, []);
   // The latest closures, without restarting the bridge when the page re-renders.
   const live = useRef({ isRacing, register, mode });
   live.current = { isRacing, register, mode };
@@ -93,7 +106,7 @@ export default function CameraModal({ raceUuid, serverUuid, mode, isRacing, regi
         {problem && !ready ? (
           <p className={styles.note} role="alert">{problem} <button type="button" onClick={onClose}>Close</button></p>
         ) : (
-          <iframe ref={frame} className={styles.frame} title="Camera" src={PAGE} allow="camera; autoplay; screen-wake-lock" data-testid="camera-frame" />
+          src === null ? <p className={styles.note}>Starting…</p> : <iframe ref={frame} className={styles.frame} title="Camera" src={src} allow="camera; autoplay; screen-wake-lock" data-testid="camera-frame" />
         )}
       </div>
     </div>,

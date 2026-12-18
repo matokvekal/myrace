@@ -82,3 +82,7 @@ entitlementsChanged
 /api/v1/legal
 LEGAL_ACCEPTANCE_ENABLED
 confirmation_required
+
+# VISION private beta (ticket-gated model downloads)
+/api/v1/vision/assets
+VISION_ASSETS_DIR

@@ -104,6 +104,8 @@ const schema = z.object({
   LEGAL_ACCEPTANCE_ENABLED: bool,
   // VISION (camera beta): master switch. Off = the feature does not exist for anyone, whatever the customer's entitlement.
   VISION_ENABLED: bool,
+  // VISION model files: a separate release archive, never in Git or the web root. Empty = no model downloads.
+  VISION_ASSETS_DIR: z.string().optional().default(""),
   // TV Connect: pair a smart TV with a published race (in-memory sessions, one API process).
   TV_CONNECT_ENABLED: bool,
   TV_MAX_SESSIONS: z.coerce.number().int().positive().default(1000),

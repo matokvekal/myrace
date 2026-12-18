@@ -178,6 +178,8 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      # VISION camera page (private beta): its own dependency (onnxruntime-web) for the lazy camera build. Models are NOT built here.
+      - run: npm ci --prefix plugins/vision
       # Repository *variables* (Settings → Secrets and variables → Actions →
       # Variables), not secrets: they end up in the shipped JS anyway. Unset
       # Firebase = no analytics. The API is on the same domain, so the server
@@ -185,6 +187,7 @@ jobs:
       - name: Build
         run: npm run build
         env:
+          VISION_CAMERA_REQUIRED: "1"
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}

@@ -122,3 +122,6 @@ Print Race QR
 # Legal acceptance (024)
 publish-confirmation
 legal-gate
+
+# VISION private beta (the lazy camera modal asks the API for a model ticket)
+/vision/assets/ticket

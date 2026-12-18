@@ -136,6 +136,7 @@ export function initEmbed(api: EmbedApi): void {
 
   const modelSel = panel.querySelector<HTMLSelectElement>("#eModel")!, modelB = panel.querySelector<HTMLSelectElement>("#eModelB")!;
   for (const id of Object.keys(MODEL_SETS)) {
+    if (import.meta.env.PROD && id === "digits-crnn") continue; // not in the release archive: trained on Windows system fonts, licence not cleared
     const label = MODEL_LABEL[id] ?? MODEL_SETS[id as keyof typeof MODEL_SETS].label;
     modelSel.add(new Option(label, id));
     modelB.add(new Option(label, id));
