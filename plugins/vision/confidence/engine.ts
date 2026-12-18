@@ -188,7 +188,6 @@ export function crossingConfidence(obs: CrossingObservation[], rules: Rules = DE
     else if (Math.abs(judge.tMs - (best?.o.tMs ?? judge.tMs)) <= rules.crossingAgreeMs + (best?.o.uncertaintyMs ?? 0)) { level = "HIGH"; veryHigh = true; reasons.push(R("crossing", "judge+camera", "Judge and camera agree on the time", "raises")); }
     else { level = ORDER.indexOf(level) > 2 ? level : "MEDIUM"; reasons.push(R("crossing", "judge-differs", "The judge's time differs from the camera's; both are kept", "lowers")); }
     tMs = judge.tMs; // the judge's registration is the official time; the camera's stays an observation
-    best = best;
   }
   return { tMs, result: result(level, reasons, veryHigh) };
 }

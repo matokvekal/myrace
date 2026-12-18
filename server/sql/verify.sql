@@ -40,6 +40,7 @@ SELECT c.table_name, c.is_nullable AS nullable,
 FROM information_schema.columns c
 WHERE c.table_schema = 'public' AND c.column_name = 'raceUuid'
   AND c.table_name <> 'race_hidden' -- per-user list bookkeeping (010), keyed (userId, raceUuid); not race data
+  AND c.table_name <> 'legal_acceptances' -- (024) "raceUuid" only for a publication confirmation: optional, not race data
   AND c.table_name <> 'audit_logs'  -- non-race audit trail (012); "raceUuid" is optional context, not race data
 ORDER BY 1;
 

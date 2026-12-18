@@ -12,7 +12,7 @@ describe("schema", () => {
     const rows = await db.query<{ version: string }>(verify[0]);
     expect(rows.map((r) => r.version)).toEqual([
       "001-users-auth", "002-races", "003-members-invitations-contacts", "004-race-events", "005-official-results",
-      "006-remove-foreign-keys", "007-add-basic-indexes", "008-recover-missing-schema", "009-waves-bibs-laps-preferences", "010-race-deletion-publishing", "011-team-phase1", "012-organizations", "013-category-approvals", "014-trial-access", "015-column-mappings", "016-uci-rule-flags", "017-uci-removal", "018-broadcast-studio", "019-team-roles", "020-race-reports", "021-judge-assignments", "022-children-privacy",
+      "006-remove-foreign-keys", "007-add-basic-indexes", "008-recover-missing-schema", "009-waves-bibs-laps-preferences", "010-race-deletion-publishing", "011-team-phase1", "012-organizations", "013-category-approvals", "014-trial-access", "015-column-mappings", "016-uci-rule-flags", "017-uci-removal", "018-broadcast-studio", "019-team-roles", "020-race-reports", "021-judge-assignments", "022-children-privacy", "023-platform-admin-entitlements", "024-legal-acceptances", "025-vision-beta",
     ]);
   });
 
@@ -28,7 +28,7 @@ describe("schema", () => {
 
   it("every race-data table has a NOT NULL, indexed raceUuid", async () => {
     const rows = await db.query<{ nullable: string; indexed: boolean }>(verify[3]);
-    expect(rows.length).toBe(16);
+    expect(rows.length).toBe(19); // + vision_race_settings, vision_cameras, vision_observations (025)
     expect(rows.every((r) => r.nullable === "NO" && r.indexed)).toBe(true);
   });
 
