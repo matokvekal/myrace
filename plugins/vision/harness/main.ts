@@ -4,7 +4,7 @@
  */
 import { createStrategy as createBaseline } from "../baseline/strategies";
 import { keepAwake, openRearCamera, type CameraHandle } from "../camera/cameraSource";
-import { zoneRect } from "../camera/zone";
+import { zoneConfig, zoneRect } from "../camera/zone";
 import { LiveScene } from "../crossing/live";
 import { clearCrossings, exportCrossings, getCrossingPhoto, limits as evidenceLimits, saveCrossing, updateCrossing, usage as evidenceUsage } from "../evidence/crossingEvidence";
 import { clearEvidence, countEvidence, saveEvidence } from "../evidence/evidenceStore";
@@ -12,6 +12,7 @@ import { createStrategy, STRATEGIES, TUNING, type Strategy, type StrategyId } fr
 import type { Job, Thumb } from "../pipeline/types";
 import { isBibText, type FrameResult, type OcrRead } from "../recognition/engine";
 import { MODEL_SETS, type ModelSetId } from "../recognition/models";
+import { filesFor, prefetch, type LoadStats } from "../recognition/assetCache";
 import { DEFAULT_TRACKER, type TrackerEvent, type TrackerOptions } from "../tracking/passageTracker";
 import { startObjects, type ObjectClient } from "../workers/objects";
 import { startRecognizer, type Recognizer } from "../workers/recognizer";
@@ -19,11 +20,11 @@ import { ObservationQueue, answerEvidence, sendHeartbeat, type FetchLike, type L
 import { beep } from "./beep";
 import { createOverlay, renderRows } from "./overlay";
 import { compareToManifest, readManifest, type Comparison, type Manifest } from "./compare";
-import { EMBED, ASSETS_BASE, embedHooks } from "./embedHooks";
+import { EMBED, ASSETS_BASE, ASSETS_VERSION, embedHooks, gate } from "./embedHooks";
 
 const overlay = createOverlay(
   { world: document.getElementById("world")!, canvas: document.getElementById("overlay") as HTMLCanvasElement, handleA: document.getElementById("hA")!, handleB: document.getElementById("hB")!, hud: document.getElementById("hud")! },
-  (line) => (session ?? last)?.scene.setLine(line),
+  (line) => { const s = session ?? last; s?.scene.setLine(line); s?.lane2?.scene.setLine(line); },
 );
 
 const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as unknown as T;
@@ -64,6 +65,18 @@ interface Logged {
 
 interface Lane { modelId: ModelSetId; recognizer: Recognizer; strategy: Strategy; scene: LiveScene; pumping: Promise<void> | null; working: number | null; failures: number }
 
+interface LoadTiming {
+  /** Fetching files that were not on this device yet (0 when everything was cached). */
+  downloadMs: number;
+  downloadedBytes: number;
+  downloadedFiles: number;
+  cachedFiles: number;
+  /** Starting the models inside their workers (reading the cache, creating the ONNX sessions), per model. */
+  recognizerInitMs: number;
+  detectorInitMs: number;
+  /** From the start of loading until recognition was ready. */
+  totalMs: number;
+}
 interface Session {
   /** Aborted: nothing may touch the page any more. */
   stopped: boolean;
@@ -108,6 +121,10 @@ interface Session {
   completed: boolean;
   source: { kind: string; name: string | null; width: number; height: number };
   errors: string[];
+  /** Recognition is loaded and frames may be processed. The preview never waits for this. */
+  ready: boolean;
+  /** How long loading took: the download (separately) and the initialization of each model. */
+  loadTiming: LoadTiming | null;
   /** Wall-clock time of each capture, so that queueing is counted even after a video has stopped. */
   captured: Map<number, number>;
   startedAt: number;
@@ -126,6 +143,12 @@ let last: Session | null = null;
 let manifest: Manifest | null = null;
 let digitalZoom = 1;
 let camera: CameraHandle | null = null;
+
+// Calibration is kept per camera: its finish line and its detection zone.
+overlay.useCamera(camera0.id, camera0.role);
+const ZONE_KEY = `vision.zone.v1.${camera0.id}`;
+const saveZone = (z: unknown) => localStorage.setItem(ZONE_KEY, JSON.stringify(z));
+try { zoneConfig.load(JSON.parse(localStorage.getItem(ZONE_KEY) ?? "null")); } catch { zoneConfig.load(null); }
 
 const status = (text: string) => { $<HTMLPreElement>("status").textContent = text; embedHooks.status?.(text); };
 const appendStatus = (text: string) => status(`${$<HTMLPreElement>("status").textContent}\n${text}`);
@@ -165,7 +188,7 @@ const showEvidenceCount = () =>
     (e: Error) => logError(`Evidence storage unavailable: ${e.message}`),
   );
 
-async function newSession(): Promise<Session> {
+function newSession(): { s: Session; loading: Promise<void> } {
   session?.stop();
   delete document.body.dataset.done;
   $<HTMLOListElement>("log").querySelectorAll("img").forEach((i) => URL.revokeObjectURL(i.src));
@@ -212,6 +235,8 @@ async function newSession(): Promise<Session> {
     ocrLatency: [],
     strategy: config.strategy === "baseline" ? createBaseline("latest", tracker) : createStrategy(config.strategy, tracker),
     completed: false,
+    ready: false,
+    loadTiming: null,
     source: { kind: "none", name: null, width: 0, height: 0 },
     errors: [],
     frames: new Map(),
@@ -247,27 +272,40 @@ async function newSession(): Promise<Session> {
     },
   };
   session = last = s;
-  s.scene.onRegistered = (row) => { beep.play("ok"); try { embedHooks.registered?.(crossingMessage(s, row)); } catch { /* the host never disturbs recognition */ } };
-  s.scene.onCrossed = (c) => saveCrossingEvidence(s, c);
+  // Sound and the host message belong to a registration the host accepts. In the camera modal the host answers each crossing and the
+  // page beeps on "registered" only (embed.ts); the lab page keeps its own beep. Nothing is recorded or reported unless the race is on.
+  s.scene.onRegistered = (row) => {
+    if (!gate.recording) return;
+    if (!EMBED) beep.play("ok");
+    try { embedHooks.registered?.(crossingMessage(s, row)); } catch { /* the host never disturbs recognition */ }
+  };
+  s.scene.onCrossed = (c) => { if (gate.recording) saveCrossingEvidence(s, c); };
   status("Loading models...");
-  const objectsStarting = config.objects === "off" ? Promise.resolve(null) : startObjects(new URL(ASSETS_BASE, location.href).href, config.objects, (stop) => (cancelObjects = stop)).catch((e: Error) => {
+  const loading = loadModels(s, config, tracker, (stop) => (cancel = stop), (stop) => (cancelObjects = stop)).catch((e: Error) => {
+    throw s.stopped ? new Error("cancelled") : e;
+  });
+  return { s, loading };
+}
+
+/** Download (once per asset release), then start the selected models in their workers. Runs beside the camera preview, never before it. */
+async function loadModels(s: Session, config: Session["config"], tracker: TrackerOptions, onRecognizer: (stop: () => void) => void, onObjects: (stop: () => void) => void): Promise<void> {
+  const t0 = performance.now();
+  const assetsUrl = new URL(ASSETS_BASE, location.href).href;
+  const set = MODEL_SETS[config.models];
+  // 1. Download. Only what the selected setup needs: a model that is not selected is neither fetched nor started.
+  const files = [
+    ...filesFor({ modelSetDet: set.det.name, modelSetRec: set.rec.name, objects: config.objects, wasmRuntime: config.requestedBackend === "wasm" }),
+    ...(config.modelB !== "off" && config.modelB !== config.models ? filesFor({ modelSetDet: MODEL_SETS[config.modelB].det.name, modelSetRec: MODEL_SETS[config.modelB].rec.name, objects: "off", wasmRuntime: false }) : []),
+  ];
+  const dl: LoadStats = await prefetch(assetsUrl, ASSETS_VERSION, files).catch(() => ({ downloadMs: 0, cacheReadMs: 0, downloadedBytes: 0, cachedBytes: 0, downloadedFiles: 0, cachedFiles: 0 }));
+  if (s.stopped) throw new Error("cancelled");
+  status(`Loading models... (${dl.downloadedFiles ? `downloaded ${(dl.downloadedBytes / 1e6).toFixed(1)} MB in ${Math.round(dl.downloadMs)} ms` : "from this device"})`);
+  // 2. Initialization, in the workers. The detector and the recognizer start side by side.
+  const objectsStarting = config.objects === "off" ? Promise.resolve(null) : startObjects(assetsUrl, config.objects, onObjects, ASSETS_VERSION).catch((e: Error) => {
     if (!s.stopped) logError(`Rider detector unavailable (number reading continues): ${e.message}`);
     return null;
   });
-  const recognizer = await startRecognizer(
-    {
-      assetsUrl: new URL(ASSETS_BASE, location.href).href,
-      modelSet: config.models,
-      backend: config.requestedBackend,
-      detMaxSide: config.detMaxSide,
-      maxBoxes: 12,
-      charset: config.charset,
-      localizer: config.localizer,
-    },
-    (stop) => (cancel = stop),
-  ).catch((e: Error) => {
-    throw s.stopped ? new Error("cancelled") : e;
-  });
+  const recognizer = await startRecognizer({ assetsUrl, assetsVersion: ASSETS_VERSION, modelSet: config.models, backend: config.requestedBackend, detMaxSide: config.detMaxSide, maxBoxes: 12, charset: config.charset, localizer: config.localizer }, onRecognizer);
   if (s.stopped) {
     recognizer.stop();
     throw new Error("cancelled");
@@ -279,16 +317,19 @@ async function newSession(): Promise<Session> {
     // Model B: its own worker and its own strategy and scene, fed the identical frames and detector output. A failure here
     // only switches the comparison off; model A and capture carry on.
     try {
-      const second = await startRecognizer({ assetsUrl: new URL(ASSETS_BASE, location.href).href, modelSet: config.modelB, backend: config.requestedBackend, detMaxSide: config.detMaxSide, maxBoxes: 12, charset: config.charset, localizer: config.localizer }, () => {});
+      const second = await startRecognizer({ assetsUrl, assetsVersion: ASSETS_VERSION, modelSet: config.modelB, backend: config.requestedBackend, detMaxSide: config.detMaxSide, maxBoxes: 12, charset: config.charset, localizer: config.localizer }, () => {});
       if (s.stopped) { second.stop(); throw new Error("cancelled"); }
       const scene2 = new LiveScene(overlay.line);
       s.lane2 = { modelId: config.modelB, recognizer: second, strategy: config.strategy === "baseline" ? createBaseline("latest", tracker) : createStrategy(config.strategy, tracker), scene: scene2, pumping: null, working: null, failures: 0 };
     } catch (e) { if (!s.stopped) logError(`Model B unavailable (model A continues): ${(e as Error).message}`); }
   }
   s.backend = recognizer.backend;
-  s.startedAt = performance.now();
-  status(`Ready: ${recognizer.backend}, models loaded in ${Math.round(recognizer.loadMs)} ms${s.objects ? `, rider detector ${Math.round(s.objects.loadMs)} ms` : ", rider detector off"}, isolated=${crossOriginIsolated}`);
-  return s;
+  s.loadTiming = {
+    downloadMs: Math.round(dl.downloadMs), downloadedBytes: dl.downloadedBytes, downloadedFiles: dl.downloadedFiles, cachedFiles: dl.cachedFiles,
+    recognizerInitMs: Math.round(recognizer.load?.initMs ?? recognizer.loadMs), detectorInitMs: Math.round(s.objects?.load?.initMs ?? 0), totalMs: Math.round(performance.now() - t0),
+  };
+  s.ready = true;
+  status(`Ready: ${recognizer.backend}, download ${s.loadTiming.downloadMs} ms (${s.loadTiming.downloadedFiles} files fetched, ${s.loadTiming.cachedFiles} cached), initialization: recognizer ${s.loadTiming.recognizerInitMs} ms${s.objects ? `, rider detector ${s.loadTiming.detectorInitMs} ms` : ", rider detector off"}, total ${s.loadTiming.totalMs} ms, isolated=${crossOriginIsolated}`);
 }
 
 function show(el: HTMLVideoElement | HTMLImageElement, width: number, height: number): void {
@@ -509,6 +550,8 @@ function report(s: Session) {
     device: navigator.userAgent,
     ...s.config,
     backend: s.backend,
+    /** Download and initialization, measured separately. */
+    loadTiming: s.loadTiming,
     seconds: Number(seconds.toFixed(1)),
     frames: s.samples.length,
     captured: s.strategy.stats.captured,
@@ -758,6 +801,7 @@ function follow(s: Session, video: HTMLVideoElement, timeOf: (m: VideoFrameCallb
     if (s.stopped || s.finishing || video.ended) return;
     video.requestVideoFrameCallback(tick);
     const tMs = timeOf(meta, now);
+    if (!s.ready) return; // still loading: the picture is shown, nothing is read yet
     if (tMs < dueMs - 4) return;
     dueMs = Math.max(dueMs + interval, tMs);
     void detect(s, video, tMs);
@@ -770,7 +814,15 @@ function follow(s: Session, video: HTMLVideoElement, timeOf: (m: VideoFrameCallb
 }
 
 async function startCamera(): Promise<void> {
-  const s = await newSession();
+  // The preview comes first. Loading the models (download, then initialization in the workers) runs beside it and never blocks it;
+  // frames are processed from the moment recognition is ready (see `follow`).
+  const { s, loading } = newSession();
+  loading.catch((e: Error) => {
+    if (e.message === "cancelled" || s.stopped) return;
+    status(`Error: ${e.message}`);
+    logError(e.message);
+    s.stop();
+  });
   const opened = await openRearCamera();
   if (s.stopped || s.finishing) return opened.stop();
   camera = opened;
@@ -798,10 +850,12 @@ async function startCamera(): Promise<void> {
   s.source = { kind: "camera", name: null, width: video.videoWidth, height: video.videoHeight };
   s.atSec = (ms) => (ms - origin) / 1000;
   follow(s, video, (meta, now) => meta.captureTime ?? now);
+  void loading.then(() => { if (!s.stopped) s.startedAt = performance.now(); }, () => {});
 }
 
 async function startFile(file: File): Promise<void> {
-  const s = await newSession();
+  const { s, loading } = newSession();
+  await loading; // a recorded file is read only when recognition is ready
   const url = URL.createObjectURL(file);
   if (file.type.startsWith("image/")) {
     const img = new Image();
@@ -1023,14 +1077,16 @@ overlay.setDebug(true);
 if (EMBED) {
   void import("./embed").then((m) =>
     m.initEmbed({
-      $, camera0, queue, beep, overlay,
+      $, camera0, queue, beep, overlay, saveZone,
+      setPosition: (role: "front" | "rear", position: string) => { const s = session; if (s) Object.assign(s.camera, { role, position }); },
+      digitalZoom: () => (camera?.zoom ? 1 : digitalZoom),
       start: () => { beep.unlock(); guard(startCamera); },
       stop: () => { const s = session; if (s && !s.stopped) s.stop(); },
       sync: () => syncOnce().catch(() => {}),
       counts: () => {
         const s = session ?? last;
         const rows = s ? s.scene.rows() : [];
-        return { detected: rows.filter((r) => r.crossedMs !== null).length, registered: rows.filter((r) => r.state === "registered").length, running: !!s && !s.stopped && s.live };
+        return { detected: rows.filter((r) => r.crossedMs !== null).length, registered: rows.filter((r) => r.state === "registered").length, running: !!s && !s.stopped && s.live, ready: !!s && !s.stopped && s.ready };
       },
       setStartList: (bibs: string[]) => { $("startList").value = bibs.join(", "); if (liveStartList) { liveStartList.clear(); bibs.forEach((b) => liveStartList!.add(b)); } },
       lastBib: () => $<HTMLOutputElement>("lastBib").textContent ?? "-",

@@ -1,17 +1,22 @@
 /** YOLOX (Apache-2.0, COCO) on ONNX Runtime Web: riders and bicycles in a whole picture. */
 import { RIDER_INPUT, riderBoxes } from "./riderDetect";
+import { emptyStats, loadAsset, runtimeBlobUrl } from "./assetCache";
 
-export async function createObjectDetector(assetsUrl: string, model: "yolox-nano" | "yolox-tiny", threads = 4) {
+export async function createObjectDetector(assetsUrl: string, model: "yolox-nano" | "yolox-tiny", threads = 4, version: string | null = null) {
+  const t0 = performance.now();
+  const stats = emptyStats();
   const ort = await import("onnxruntime-web/wasm");
   ort.env.wasm.wasmPaths = `${assetsUrl}ort/`;
   ort.env.wasm.numThreads = self.crossOriginIsolated ? threads : 1;
-  const res = await fetch(`${assetsUrl}models/${model}/inference.onnx`);
-  if (!res.ok || res.headers.get("content-type")?.includes("text/html")) throw new Error(`Detector model not found: ${model}. Run "npm run assets".`);
-  const session = await ort.InferenceSession.create(await res.arrayBuffer(), { executionProviders: ["wasm"], logSeverityLevel: 3 });
+  const wasm = await runtimeBlobUrl(assetsUrl, version, "ort/ort-wasm-simd-threaded.wasm", stats);
+  if (wasm) ort.env.wasm.wasmPaths = { mjs: `${assetsUrl}ort/ort-wasm-simd-threaded.mjs`, wasm };
+  const session = await ort.InferenceSession.create(await loadAsset(assetsUrl, version, `models/${model}/inference.onnx`, stats), { executionProviders: ["wasm"], logSeverityLevel: 3 });
+  const load = { ...stats, initMs: performance.now() - t0 - stats.downloadMs };
   const canvas = new OffscreenCanvas(RIDER_INPUT, RIDER_INPUT);
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
 
   return {
+    load,
     async detect(picture: ImageBitmap) {
       const t0 = performance.now();
       const scale = Math.min(RIDER_INPUT / picture.width, RIDER_INPUT / picture.height);

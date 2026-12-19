@@ -8,20 +8,25 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import type { RiderProps } from "@/types/types";
 import useRiderStore from "@/stores/ridersStore";
+import useRaceStore from "@/stores/racesStore";
+import useCategoryStore from "@/stores/categoryStore";
 import { isFromCamera } from "../../../plugins/vision/embed/protocol";
 import type { FromCamera, ToCamera } from "../../../plugins/vision/embed/protocol";
 import { visionModeOf } from "./mode";
+import { raceStateOf } from "./raceState";
 import { createRegistrar, type Deps } from "./registerCrossing";
 import styles from "./camera.module.css";
 
 // Dev server: the plugin serves the page and files directly. Production: the page is a lazy build (dist/vision-camera) and the model
 // files come from the API behind a signed ticket, which only a platform administrator can get (see server/src/vision/assets.ts).
+// `av` is the asset release: the camera page caches the model files under it, so a new ticket (a new URL every time) does not mean a new download.
 async function pageUrl(): Promise<string> {
-  if (import.meta.env.DEV) return "/vision-camera.html?embed=1&assets=/vision-assets/";
+  if (import.meta.env.DEV) return "/vision-camera.html?embed=1&assets=/vision-assets/&av=dev";
   const { api } = await import("../services/live/liveClient");
-  const t = await api<{ base: string }>("POST", "/vision/assets/ticket");
-  return `${import.meta.env.BASE_URL}vision-camera/index.html?embed=1&assets=${encodeURIComponent(t.base)}`;
+  const t = await api<{ base: string; version?: string }>("POST", "/vision/assets/ticket");
+  return `${import.meta.env.BASE_URL}vision-camera/index.html?embed=1&assets=${encodeURIComponent(t.base)}${t.version ? `&av=${encodeURIComponent(t.version)}` : ""}`;
 }
+const currentRaceState = (raceUuid: string) => raceStateOf(useRaceStore.getState().races.find((r) => r.uuid === raceUuid), useCategoryStore.getState().categories.filter((c) => c.raceUuid === raceUuid));
 const READY_TIMEOUT_MS = 20_000;
 
 export interface Props {
@@ -49,7 +54,7 @@ export default function CameraModal({ raceUuid, serverUuid, mode, isRacing, regi
   const live = useRef({ isRacing, register, mode });
   live.current = { isRacing, register, mode };
   const registrar = useMemo(
-    () => createRegistrar({ raceUuid, riders: () => useRiderStore.getState().riders, isRacing: (r) => live.current.isRacing(r), mayRegister: () => { const m = visionModeOf(raceUuid) ?? live.current.mode; return m === "HYBRID" || m === "CAMERA_ONLY"; }, register: (r, at) => live.current.register(r, at) }),
+    () => createRegistrar({ raceUuid, riders: () => useRiderStore.getState().riders, isRacing: (r) => live.current.isRacing(r), mayRegister: () => { if (currentRaceState(raceUuid) !== "active") return false; const m = visionModeOf(raceUuid) ?? live.current.mode; return m === "HYBRID" || m === "CAMERA_ONLY"; }, register: (r, at) => live.current.register(r, at) }),
     [raceUuid],
   );
 
@@ -70,6 +75,7 @@ export default function CameraModal({ raceUuid, serverUuid, mode, isRacing, regi
       if (m.type === "vision:ready") {
         setReady(true);
         send({ type: "vision:init", raceUuid: serverUuid, bibs: bibsOf(raceUuid), link: await token(), mode: visionModeOf(raceUuid) ?? live.current.mode, usedNames: await names() });
+        send({ type: "vision:raceState", state: currentRaceState(raceUuid) });
       } else if (m.type === "vision:needToken") {
         const t = await token();
         if (t) send({ type: "vision:token", token: t.token });
@@ -86,7 +92,11 @@ export default function CameraModal({ raceUuid, serverUuid, mode, isRacing, regi
     let last = bibsOf(raceUuid).join(",");
     const unsub = useRiderStore.subscribe(() => { const now = bibsOf(raceUuid); const key = now.join(","); if (key !== last) { last = key; send({ type: "vision:riders", bibs: now }); } });
     const modeTimer = setInterval(() => send({ type: "vision:mode", mode: visionModeOf(raceUuid) }), 15_000);
-    return () => { window.removeEventListener("message", listener); unsub(); clearInterval(modeTimer); };
+    // The camera follows the race by itself: a wave starts, the race finishes. Sent whenever it changes.
+    let lastState = currentRaceState(raceUuid);
+    const onRace = () => { const now = currentRaceState(raceUuid); if (now !== lastState) { lastState = now; send({ type: "vision:raceState", state: now }); } };
+    const unsubRace = useRaceStore.subscribe(onRace), unsubCat = useCategoryStore.subscribe(onRace);
+    return () => { window.removeEventListener("message", listener); unsub(); unsubRace(); unsubCat(); clearInterval(modeTimer); };
   }, [raceUuid, serverUuid, registrar, onClose]);
 
   useEffect(() => {

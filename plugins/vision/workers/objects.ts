@@ -1,18 +1,20 @@
 /** Main-thread side of the object worker. One picture at a time; a busy detector means the caller skips the frame. */
 import type { Box } from "../recognition/engine";
 import type { ObjectsIn, ObjectsOut } from "./objects.worker";
+import type { LoadReport } from "./protocol";
 
 export type Det = Box & { score: number };
 export interface ObjectResult { riders: Det[]; bikes: Det[]; ms: number }
 export interface ObjectClient {
   readonly loadMs: number;
+  readonly load: LoadReport;
   readonly busy: boolean;
   /** Takes ownership of the bitmap. Rejects when busy. */
   run(picture: ImageBitmap): Promise<ObjectResult>;
   stop(): void;
 }
 
-export function startObjects(assetsUrl: string, model: "yolox-nano" | "yolox-tiny", onStart: (stop: () => void) => void = () => {}): Promise<ObjectClient> {
+export function startObjects(assetsUrl: string, model: "yolox-nano" | "yolox-tiny", onStart: (stop: () => void) => void = () => {}, version: string | null = null): Promise<ObjectClient> {
   const worker = new Worker(new URL("./objects.worker.ts", import.meta.url), { type: "module" });
   let pending: { id: number; resolve(r: ObjectResult): void; reject(e: Error): void; timer: number } | null = null;
   let id = 0, dead = false;
@@ -32,6 +34,7 @@ export function startObjects(assetsUrl: string, model: "yolox-nano" | "yolox-tin
         clearTimeout(initTimer);
         resolve({
           loadMs: data.loadMs,
+          load: data.load,
           get busy() { return !!pending; },
           run(picture) {
             if (dead || pending) { picture.close(); return Promise.reject(new Error(dead ? "detector stopped" : "detector busy")); }
@@ -57,6 +60,6 @@ export function startObjects(assetsUrl: string, model: "yolox-nano" | "yolox-tin
         p.reject(new Error(data.message));
       }
     };
-    send({ type: "init", assetsUrl, model });
+    send({ type: "init", assetsUrl, model, version });
   });
 }

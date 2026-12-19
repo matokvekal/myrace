@@ -71,19 +71,19 @@ try {
   check("modal is about 80% of the screen", box.width > 412 * 0.75 && box.width < 412 * 0.99 && box.height > 915 * 0.75 && box.height < 915 * 0.9, `${Math.round(box.width)}x${Math.round(box.height)}`);
   const frame = page.frameLocator('[data-testid="camera-frame"]');
   page.on("console", (m) => /error|fail|warn/i.test(m.type() + m.text()) && console.log("console:", m.text().slice(0, 200)));
-  await frame.locator("#eState[data-s=live]").waitFor({ timeout: 60_000 }).catch(async (e) => { console.log("MSGS", await page.evaluate(() => window.__msgs), await page.locator("[data-testid=camera-modal]").innerText()); console.log("IFRAME:", await frame.locator("body").innerText().catch(() => "?"), await frame.locator("#status").textContent().catch(() => "")); if (SHOTS) await page.screenshot({ path: join(SHOTS, "debug2.png") }); throw e; });
+  await frame.locator("#eChip[data-s=active]").waitFor({ timeout: 60_000 }).catch(async (e) => { console.log("MSGS", await page.evaluate(() => window.__msgs), await page.locator("[data-testid=camera-modal]").innerText()); console.log("IFRAME:", await frame.locator("body").innerText().catch(() => "?"), await frame.locator("#status").textContent().catch(() => "")); if (SHOTS) await page.screenshot({ path: join(SHOTS, "debug2.png") }); throw e; });
   check("live camera starts by itself (no start button), named automatically", (await frame.locator("#eName").innerText()).startsWith("CAM"), await frame.locator("#eName").innerText());
   await shot("1-camera-live-portrait");
 
-  // settings overlay: four quadrants
-  await frame.locator("#eGear").click();
-  const quads = await frame.locator("#eSet .q").allInnerTexts();
-  check("settings overlay shows FRONT/REAR LEFT/RIGHT over the picture", ["FRONT LEFT", "FRONT RIGHT", "REAR LEFT", "REAR RIGHT"].every((t) => quads.some((q) => q.includes(t))));
-  await frame.locator("#eSet .q", { hasText: "FRONT RIGHT" }).click({ position: { x: 150, y: 14 } }); // the outer corner, as a thumb would
-  check("tapping a quadrant selects it (not by colour alone)", (await frame.locator("#eSet .q[aria-pressed=true]").innerText()).includes("✓"));
-  await shot("2-settings-overlay");
-  await frame.locator("#eDone").click();
-  await frame.locator("#eState[data-s=live]").waitFor({ timeout: 120_000 });
+  // calibration directly on the picture: the race is running, so the controls start locked; the padlock unlocks them for a minute
+  check("calibration is locked while the race is on", (await frame.locator("#eCal").getAttribute("data-locked")) === "true");
+  await frame.locator("#eLock").click();
+  const cal = await frame.locator("#eCal").boundingBox();
+  const quads = await frame.locator("#eCal .qd").allInnerTexts();
+  check("the picture shows FRONT/REAR LEFT/RIGHT to tap", ["FRONT LEFT", "FRONT RIGHT", "REAR LEFT", "REAR RIGHT"].every((t) => quads.some((q) => q.includes(t))));
+  await page.mouse.click(cal.x + cal.width - 16, cal.y + 16); // the outer corner, as a thumb would
+  check("tapping a quadrant selects it (not by colour alone)", (await frame.locator("#eCal .qd[aria-pressed=true]").innerText()).includes("✓"));
+  await shot("2-calibration-on-picture");
   await page.waitForTimeout(11_000); // a heartbeat
   const cams = (await api("GET", `/races/${raceUuid}/vision/cameras`, undefined, token)).body.cameras;
   check("camera heartbeat reached the server with its position", cams.some((c) => c.position === "front-right" && c.role === "front" && c.name.startsWith("CAM") && c.status === "green"), JSON.stringify(cams.map((c) => [c.name, c.role, c.position, c.status])));
@@ -118,7 +118,7 @@ try {
   await page.reload();
   await page.getByTestId("camera-btn").click();
   const f2 = page.frameLocator('[data-testid="camera-frame"]');
-  await f2.locator("#eState[data-s=live]").waitFor({ timeout: 90_000 });
+  await f2.locator("#eChip[data-s=active]").waitFor({ timeout: 90_000 });
   await f2.locator("body").evaluate((_, bibB) => window.parent.postMessage({ type: "vision:crossing", crossing: { id: "o-" + Date.now(), trackId: 2, bib: bibB, atMs: Date.now() - 30_000, uncertaintyMs: 40, estimated: false, confidence: 0.97, camera: { id: "x", name: "CAM1", role: "front", position: "" }, model: "ppocrv5-mobile" } }, location.origin), String(B));
   await page.waitForTimeout(1500);
   check("COMMISSAIRE ONLY: a camera crossing leaves the official result unchanged", await lapsOf(B) === 0);

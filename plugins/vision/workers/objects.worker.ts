@@ -3,9 +3,9 @@ import type { Box } from "../recognition/engine";
 import { createObjectDetector } from "../recognition/objectDetector";
 
 type Det = Box & { score: number };
-export type ObjectsIn = { type: "init"; assetsUrl: string; model: "yolox-nano" | "yolox-tiny" } | { type: "frame"; id: number; picture: ImageBitmap };
+export type ObjectsIn = { type: "init"; assetsUrl: string; model: "yolox-nano" | "yolox-tiny"; version?: string | null } | { type: "frame"; id: number; picture: ImageBitmap };
 export type ObjectsOut =
-  | { type: "ready"; loadMs: number }
+  | { type: "ready"; loadMs: number; load: import("./protocol").LoadReport }
   | { type: "result"; id: number; riders: Det[]; bikes: Det[]; ms: number }
   | { type: "error"; id: number | null; message: string };
 
@@ -17,8 +17,8 @@ self.onmessage = async ({ data }: MessageEvent<ObjectsIn>) => {
   if (data.type === "init") {
     try {
       const t = performance.now();
-      detector = await createObjectDetector(data.assetsUrl, data.model, 2);
-      post({ type: "ready", loadMs: performance.now() - t });
+      detector = await createObjectDetector(data.assetsUrl, data.model, 2, data.version ?? null);
+      post({ type: "ready", loadMs: performance.now() - t, load: detector.load });
     } catch (e) {
       post({ type: "error", id: null, message: text(e) });
     }

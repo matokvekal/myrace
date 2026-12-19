@@ -125,3 +125,5 @@ legal-gate
 
 # VISION private beta (the lazy camera modal asks the API for a model ticket)
 /vision/assets/ticket
+# VISION camera follows the race by itself (rc.45)
+vision:raceState

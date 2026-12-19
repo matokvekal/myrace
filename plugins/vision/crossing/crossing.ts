@@ -49,9 +49,19 @@ export interface CrossingOptions {
 
 export const DEFAULT_CROSSING: CrossingOptions = { insetX: 0.04, insetY: 0.04, jitter: 0.03, minTravel: 0.25, maxGapMs: 400 };
 
+/**
+ * Which way riders move across the picture. A line that runs mostly left-right (the default, finish line across the picture) is
+ * crossed by riders moving up or down the picture ("y"); a mostly vertical line by riders moving sideways ("x").
+ */
+export type Axis = "x" | "y";
+export const travelAxis = (line: Line): Axis => (Math.abs(line.b.x - line.a.x) >= Math.abs(line.b.y - line.a.y) ? "y" : "x");
+
 /** The estimated front-wheel point of one sighting. "tyre" falls back to the corner when no tyre was found. */
-export function frontPoint(o: Observation, direction: number, options: CrossingOptions = DEFAULT_CROSSING): Point {
+export function frontPoint(o: Observation, direction: number, options: CrossingOptions = DEFAULT_CROSSING, axis: Axis = "x"): Point {
   const { x, y, w, h } = o.box;
+  // Riders move up or down the picture: the wheels are at the bottom of the box, centred. (Approaching: the front wheel. Moving
+  // away: the rear wheel, a bike length behind the front one; the crossing is marked estimated by its uncertainty, never by a guess.)
+  if (axis === "y") return { x: x + w / 2, y: y + h * (1 - options.insetY) };
   if (options.point === "centre") return { x: x + w / 2, y: y + h * (1 - options.insetY) };
   if (options.point === "tyre") {
     const tyre = direction >= 0 ? o.tyreRight : o.tyreLeft;
@@ -72,9 +82,10 @@ export function findCrossing(track: Track, line: Line | ((tMs: number) => Line),
   const seen = track.seen;
   if (seen.length < 2) return null;
   const first = seen[0]!, last = seen[seen.length - 1]!;
-  const direction = last.box.x + last.box.w / 2 - (first.box.x + first.box.w / 2);
   const lineAt = typeof line === "function" ? line : () => line;
-  const distance = seen.map((o) => beyond(lineAt(o.tMs), frontPoint(o, direction, options)));
+  const axis = travelAxis(lineAt(first.tMs));
+  const direction = axis === "y" ? last.box.y + last.box.h - (first.box.y + first.box.h) : last.box.x + last.box.w / 2 - (first.box.x + first.box.w / 2);
+  const distance = seen.map((o) => beyond(lineAt(o.tMs), frontPoint(o, direction, options, axis)));
   const width = seen.reduce((s, o) => s + o.box.w, 0) / seen.length;
   if (Math.max(...distance) - Math.min(...distance) < options.minTravel * width) return null;
   for (let i = 1; i < seen.length; i++) {
@@ -115,8 +126,9 @@ export function findLateCrossing(track: Track, line: Line, options: CrossingOpti
   const seen = track.seen;
   if (seen.length < 3) return null;
   const first = seen[0]!, last = seen[seen.length - 1]!;
-  const direction = last.box.x + last.box.w / 2 - (first.box.x + first.box.w / 2);
-  const distance = seen.map((o) => beyond(line, frontPoint(o, direction, options)));
+  const axis = travelAxis(line);
+  const direction = axis === "y" ? last.box.y + last.box.h - (first.box.y + first.box.h) : last.box.x + last.box.w / 2 - (first.box.x + first.box.w / 2);
+  const distance = seen.map((o) => beyond(line, frontPoint(o, direction, options, axis)));
   const width = seen.reduce((s, o) => s + o.box.w, 0) / seen.length;
   const d0 = distance[0]!;
   if (d0 < 0 || d0 > nearWidths * width) return null;

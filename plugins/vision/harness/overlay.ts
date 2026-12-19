@@ -7,9 +7,21 @@ import type { Line } from "../crossing/crossing";
 import type { LiveScene, Row } from "../crossing/live";
 
 export const COLOURS = { rider: "#3b82f6", plate: "#facc15", ok: "#22c55e" };
-interface LineState { a: { x: number; y: number }; b: { x: number; y: number }; flip: boolean }
-const DEFAULT_LINE: LineState = { a: { x: 0.5, y: 0.08 }, b: { x: 0.5, y: 0.92 }, flip: false };
-const KEY = "vision.line";
+interface LineState { a: { x: number; y: number }; b: { x: number; y: number }; flip: boolean; /** The direction was chosen by hand (lab page): the camera's front/rear role no longer sets it. */ flipSet?: boolean }
+/**
+ * The finish line is horizontal by default, across 80% of the picture, in the middle. Portrait and landscape need no separate
+ * line: it is stored as shares of the picture, and a rotation only changes the picture's shape.
+ */
+export const DEFAULT_LINE: LineState = { a: { x: 0.1, y: 0.5 }, b: { x: 0.9, y: 0.5 }, flip: false };
+/** Versioned: the old default was a vertical line, and a phone that had only ever used the default must get the new one. */
+const keyOf = (cameraId: string) => `vision.line.v2.${cameraId}`;
+export const LINE_Y_RANGE = { min: 0.05, max: 0.95 };
+
+/**
+ * Which side riders come from, by camera role. A FRONT camera faces the approaching riders: they move down the picture, so
+ * "behind" the line is above it. A REAR camera sees them leave: they move up, so behind is below.
+ */
+export const flipFor = (role: "front" | "rear"): boolean => role === "front";
 
 /** Riders come from the side where `behind` lies. Default: left to right across a vertical line. */
 export function toLine(s: LineState): Line {
@@ -20,14 +32,16 @@ export function toLine(s: LineState): Line {
 }
 
 export function createOverlay(el: { world: HTMLElement; canvas: HTMLCanvasElement; handleA: HTMLElement; handleB: HTMLElement; hud: HTMLElement }, onLine: (line: Line) => void) {
-  let line: LineState;
-  try { line = { ...DEFAULT_LINE, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { line = { ...DEFAULT_LINE }; }
+  let line: LineState = { ...DEFAULT_LINE, a: { ...DEFAULT_LINE.a }, b: { ...DEFAULT_LINE.b } };
+  let cameraId = "";
+  let role: "front" | "rear" = "front";
+  let handles = true;
   const g = el.canvas.getContext("2d")!;
   let debug = true;
   const place = () => {
     for (const [h, p] of [[el.handleA, line.a], [el.handleB, line.b]] as const) { h.style.left = `${p.x * 100}%`; h.style.top = `${p.y * 100}%`; }
   };
-  const commit = () => { localStorage.setItem(KEY, JSON.stringify(line)); place(); onLine(toLine(line)); };
+  const commit = () => { if (cameraId) localStorage.setItem(keyOf(cameraId), JSON.stringify(line)); place(); onLine(toLine(line)); };
   for (const [h, which] of [[el.handleA, "a"], [el.handleB, "b"]] as const) {
     h.onpointerdown = (e) => { h.setPointerCapture(e.pointerId); e.preventDefault(); };
     h.onpointermove = (e) => {
@@ -57,12 +71,36 @@ export function createOverlay(el: { world: HTMLElement; canvas: HTMLCanvasElemen
 
   return {
     get line(): Line { return toLine(line); },
-    flip() { line.flip = !line.flip; commit(); },
-    preset(kind: "vertical" | "horizontal" | "reset") {
-      line = kind === "horizontal" ? { a: { x: 0.08, y: 0.5 }, b: { x: 0.92, y: 0.5 }, flip: line.flip } : { ...DEFAULT_LINE, flip: line.flip };
+    /** Loads this camera's saved line (per camera, kept on the device) and takes the direction from its role. */
+    useCamera(id: string, r: "front" | "rear") {
+      cameraId = id; role = r;
+      let saved: Partial<LineState> = {};
+      try { saved = JSON.parse(localStorage.getItem(keyOf(id)) ?? "{}") as Partial<LineState>; } catch { /* default */ }
+      const ok = (p: unknown): p is { x: number; y: number } => !!p && Number.isFinite((p as { x: number }).x) && Number.isFinite((p as { y: number }).y);
+      line = { a: ok(saved.a) ? saved.a : { ...DEFAULT_LINE.a }, b: ok(saved.b) ? saved.b : { ...DEFAULT_LINE.b }, flip: !!saved.flip, flipSet: !!saved.flipSet };
+      if (!line.flipSet) line.flip = flipFor(role);
+      place(); onLine(toLine(line));
+    },
+    /** The camera moved to another position: front and rear see riders going opposite ways. */
+    setRole(r: "front" | "rear") { role = r; if (!line.flipSet) { line.flip = flipFor(r); commit(); } },
+    /** Moves the whole line up or down (touch drag on the picture); the slope and the 80% width stay. */
+    moveY(y: number) {
+      const mid = (line.a.y + line.b.y) / 2;
+      const target = Math.min(LINE_Y_RANGE.max, Math.max(LINE_Y_RANGE.min, y));
+      const dy = target - mid;
+      line = { ...line, a: { x: line.a.x, y: Math.min(1, Math.max(0, line.a.y + dy)) }, b: { x: line.b.x, y: Math.min(1, Math.max(0, line.b.y + dy)) } };
       commit();
     },
-    setDebug(on: boolean) { debug = on; el.hud.hidden = !on; el.handleA.hidden = el.handleB.hidden = !on; },
+    get y(): number { return (line.a.y + line.b.y) / 2; },
+    /** The x range the line covers, to tell a touch on the line from a touch beside it. */
+    get span(): [number, number] { return [Math.min(line.a.x, line.b.x), Math.max(line.a.x, line.b.x)]; },
+    setHandles(on: boolean) { handles = on; el.handleA.hidden = el.handleB.hidden = !on; },
+    flip() { line.flip = !line.flip; line.flipSet = true; commit(); },
+    preset(kind: "vertical" | "horizontal" | "reset") {
+      line = kind === "vertical" ? { a: { x: 0.5, y: 0.08 }, b: { x: 0.5, y: 0.92 }, flip: line.flip, flipSet: line.flipSet } : { ...DEFAULT_LINE, a: { ...DEFAULT_LINE.a }, b: { ...DEFAULT_LINE.b }, flip: line.flipSet ? line.flip : flipFor(role), flipSet: line.flipSet };
+      commit();
+    },
+    setDebug(on: boolean) { debug = on; el.hud.hidden = !on; el.handleA.hidden = el.handleB.hidden = !on || !handles; },
     announce() { onLine(toLine(line)); },
     draw(scene: LiveScene | null, hud: string) {
       const [W, H] = size();
