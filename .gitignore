@@ -12,12 +12,16 @@ env.ts
 # next.js
 /.next/
 /out/
-/tests/
+# NOTE: `/tests/` used to be ignored here (leftover from a Next.js scaffold —
+# this is a Vite app). That silently excluded the whole Playwright E2E suite
+# from version control. Test SOURCES are tracked; only their OUTPUT is ignored.
 test-results
+playwright-report
 test-examples
 # production
 /build
 /dist
+dist-test
 .env.local
 # misc
 .DS_Store
@@ -43,4 +47,11 @@ node_modules/
 /blob-report/
 /playwright/.cache/
 README.md
-TODO.md
+TODO.md# Simulator database setup: names real accounts/ids; keep out of the public repo
+/docs/SIMULATOR_DATABASE.md
+/docs/simulator-db/
+# Real rider start lists
+/data/
+
+# this machine's dev settings (cloud API for localhost; see docs/dev-cloud-api.md)
+.env.development.local

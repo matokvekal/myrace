@@ -1,0 +1,154 @@
+/*
+ * LIVE card styles added 2026-12-06 (TASK-023): Holo Blue ("holo"), Las Vegas Gaming ("vegas"), Galactic 2200 ("galactic").
+ * Approved in the LIVE Design Simulator (docs/ui-redesign/06-extreme-exploration/live-simulator.html). Presentation only:
+ * the same DOM and data-part hooks as liveCards.css; the three styles reuse its --lc-* tokens for the header, buttons, windows
+ * and keypad, and add the card faces and the compact header below. Light / Dark / Sun = the app's light / dark / contrast theme.
+ */
+:root[data-live-style="holo"], :root [data-cards-style="holo"] { --lc-bg: #e8f2ff; --lc-ink: #08213f; --lc-line: #2a7bc8; --lc-band: linear-gradient(180deg,#f4f9ff,#d3e6fb); --lc-btn: linear-gradient(180deg,#ffffff,#dcebfb); --lc-accent: #0a7fd1; --lc-on: #ffffff; --lc-panel: transparent; --lc-panel-ink: #08213f; --lc-panel-line: transparent; --nb-cardbase: #f4f9ff; --nb-bib: #08213f; --nb-edge: #6fb6f2; --nb-sub: #27496f; }
+:root[data-theme="dark"][data-live-style="holo"], :root[data-theme="dark"] [data-cards-style="holo"] { --lc-bg: #050d22; --lc-ink: #ffffff; --lc-line: #2c6fb5; --lc-band: linear-gradient(180deg,#10285a,#0a1a3c); --lc-btn: linear-gradient(180deg,#14346e,#0b2048); --lc-accent: #1fb6ff; --lc-on: #00131f; --lc-panel: transparent; --lc-panel-ink: #ffffff; --lc-panel-line: transparent; --nb-cardbase: #0a1a3c; --nb-bib: #ffffff; --nb-edge: #9fe8ff; --nb-sub: #bcd7f5; }
+:root[data-theme="contrast"][data-live-style="holo"], :root[data-theme="contrast"] [data-cards-style="holo"] { --lc-bg: #ffffff; --lc-ink: #000000; --lc-line: #000000; --lc-band: #ffffff; --lc-btn: #ffffff; --lc-accent: #005fa8; --lc-on: #ffffff; --lc-panel: transparent; --lc-panel-ink: #000000; --lc-panel-line: transparent; --nb-cardbase: #ffffff; --nb-bib: #000000; --nb-edge: #000000; --nb-sub: #000000; }
+:root[data-live-style="vegas"], :root [data-cards-style="vegas"] { --lc-bg: #fff6df; --lc-ink: #2a1e00; --lc-line: #b9810a; --lc-band: #fff3cf; --lc-btn: linear-gradient(180deg,#ffffff,#f1e3b6); --lc-accent: #b9810a; --lc-on: #ffffff; --lc-panel: transparent; --lc-panel-ink: #2a1e00; --lc-panel-line: transparent; --nb-cardbase: #fffdf5; --nb-bib: #6b4a00; --nb-edge: #d4af37; --nb-sub: #6b5a2a; --nb-bibwell: #fff6d6; }
+:root[data-theme="dark"][data-live-style="vegas"], :root[data-theme="dark"] [data-cards-style="vegas"] { --lc-bg: #0f0d17; --lc-ink: #e6e0ef; --lc-line: #d4af37; --lc-band: #211e29; --lc-btn: linear-gradient(180deg,#3b3743 0%,#211e29 60%,#14121c 100%); --lc-accent: #f2ca50; --lc-on: #3c2f00; --lc-panel: transparent; --lc-panel-ink: #e6e0ef; --lc-panel-line: transparent; --nb-cardbase: #14121c; --nb-bib: #f2ca50; --nb-edge: #d4af37; --nb-sub: #d0c5af; --nb-bibwell: #0f0d17; }
+:root[data-theme="contrast"][data-live-style="vegas"], :root[data-theme="contrast"] [data-cards-style="vegas"] { --lc-bg: #ffffff; --lc-ink: #000000; --lc-line: #000000; --lc-band: #ffffff; --lc-btn: #ffffff; --lc-accent: #ffc400; --lc-on: #000000; --lc-panel: transparent; --lc-panel-ink: #000000; --lc-panel-line: transparent; --nb-cardbase: #ffffff; --nb-bib: #000000; --nb-edge: #000000; --nb-sub: #000000; --nb-bibwell: #ffffff; }
+:root[data-live-style="galactic"], :root [data-cards-style="galactic"] { --lc-bg: #e7f1ff; --lc-ink: #0b1a22; --lc-line: #00a3b8; --lc-band: #ffffff; --lc-btn: #ffffff; --lc-accent: #00b5c9; --lc-on: #00252b; --lc-panel: transparent; --lc-panel-ink: #0b1a22; --lc-panel-line: transparent; --nb-cardbase: #ffffff; --nb-bib: #00323d; --nb-edge: #00a3b8; --nb-sub: #3b5560; }
+:root[data-theme="dark"][data-live-style="galactic"], :root[data-theme="dark"] [data-cards-style="galactic"] { --lc-bg: #03050a; --lc-ink: #e0e2eb; --lc-line: #1b6f78; --lc-band: #0b1221; --lc-btn: #181c22; --lc-accent: #00f0ff; --lc-on: #00363a; --lc-panel: transparent; --lc-panel-ink: #e0e2eb; --lc-panel-line: transparent; --nb-cardbase: #0b1221; --nb-bib: #dbfcff; --nb-edge: #00f0ff; --nb-sub: #b9cacb; }
+:root[data-theme="contrast"][data-live-style="galactic"], :root[data-theme="contrast"] [data-cards-style="galactic"] { --lc-bg: #ffffff; --lc-ink: #000000; --lc-line: #000000; --lc-band: #ffffff; --lc-btn: #ffffff; --lc-accent: #00d0e6; --lc-on: #000000; --lc-panel: transparent; --lc-panel-ink: #000000; --lc-panel-line: transparent; --nb-cardbase: #ffffff; --nb-bib: #000000; --nb-edge: #000000; --nb-sub: #000000; }
+
+/* ── Screen backgrounds ─────────────────────────────────────────────────── */
+:root[data-theme="dark"] [data-cards-style="holo"] { background: radial-gradient(120% 60% at 50% 0%, #0d2a66 0%, #050d22 60%); }
+:root[data-theme="dark"] [data-cards-style="vegas"] { background: #0f0d17; }
+:root[data-theme="dark"] [data-cards-style="galactic"] {
+  background-color: #03050a;
+  background-image: radial-gradient(circle at 18% 12%, rgba(0,240,255,.08) 0%, transparent 38%), radial-gradient(circle at 84% 22%, rgba(157,78,221,.08) 0%, transparent 42%),
+    linear-gradient(rgba(0,240,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(0,240,255,.04) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+}
+
+/* ── Fonts ──────────────────────────────────────────────────────────────── */
+:root [data-cards-style="holo"][data-cards-style] { --nb-font: "Exo 2", "Barlow Condensed", "Heebo Variable", sans-serif; --nb-num: "Exo 2", "Barlow Condensed", sans-serif; }
+:root [data-cards-style="vegas"][data-cards-style] { --nb-font: "Playfair Display", "Heebo Variable", serif; --nb-num: "JetBrains Mono", monospace; }
+:root [data-cards-style="galactic"][data-cards-style] { --nb-font: "Geist Variable", "Heebo Variable", sans-serif; --nb-num: "Sora", "Geist Variable", sans-serif; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"]):is([data-cards-style]) :is([data-part="timer-row"], [data-part="wave-row"], [data-part="mode-bar"], [data-part="stats"], [data-part="control-btn"], [data-part="finish-wave"], [data-part="card"]) { font-family: var(--nb-font); }
+
+/* ── Compact header: one row less than rc.30 (rows are tighter, the three bands share the screen's width) ───────────── */
+:root[data-live-style="holo"][data-live-style][data-live-style] header[data-part="topbar"], :root[data-live-style="vegas"][data-live-style][data-live-style] header[data-part="topbar"], :root[data-live-style="galactic"][data-live-style][data-live-style] header[data-part="topbar"] { min-height: 38px; padding: 1px 8px; }
+:root[data-live-style="holo"][data-live-style][data-live-style] header[data-part="topbar"] [data-testid="race-menu-btn"], :root[data-live-style="vegas"][data-live-style][data-live-style] header[data-part="topbar"] [data-testid="race-menu-btn"], :root[data-live-style="galactic"][data-live-style][data-live-style] header[data-part="topbar"] [data-testid="race-menu-btn"] { width: 34px; height: 34px; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="mode-bar"] { padding: 2px 8px; gap: 6px; min-height: 0; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="mode-bar"] [role="tab"] { height: 32px; min-width: 60px; font-size: 15px; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="timer-row"] { height: 42px; padding: 1px 8px; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="wave-row"] { padding: 1px 8px; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="timer"] { font-size: 28px; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="stats"] { min-height: 30px; padding: 1px 8px; flex-wrap: nowrap; overflow: hidden; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="stats"] [data-part="racing"] { font-size: 14px; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="stat-chip"] span { font-size: 13px; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style] :is([data-part="control-btn"], [data-part="finish-wave"]) { min-height: 36px; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="wave-row"] label[data-part="control-btn"] { height: 36px; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="timer-row"] [aria-label="View rider action history"] { height: 36px; min-height: 0; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="finish-wave"] { background: linear-gradient(180deg, #ff6a5a, #c1121f 55%, #7a0610); color: #ffffff; border-color: #ffb4ab; }
+:root[data-theme="contrast"] :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="finish-wave"] { background: #d4002f; border-color: #000000; }
+
+/* ── Dense grid and small, nearly square cards: 4 across on every phone (3 only below 330 px) ─────────────────────── */
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="grid"] { gap: 5px; padding: 6px 5px 4px; --lc-cols: 4; }
+@container lc-riders (max-width: 329px) {
+  :root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="grid"] { --lc-cols: 3; }
+}
+@container lc-riders (min-width: 520px) { :root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="grid"] { --lc-cols: 5; } }
+@container lc-riders (min-width: 720px) { :root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="grid"] { --lc-cols: 6; } }
+@container lc-riders (min-width: 1000px) { :root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="grid"] { --lc-cols: 9; } }
+
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card"] {
+  min-height: 0; aspect-ratio: auto; padding: 3px 2px 2px; gap: 0; justify-content: flex-start; overflow: visible;
+  color: var(--lc-ink); border-width: 2px; border-style: solid;
+}
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card"] [data-part="bib"] {
+  font-family: var(--nb-num); color: var(--nb-bib); text-shadow: none; font-size: 31px; font-weight: 800; line-height: 1; padding: 2px 0 0; letter-spacing: -0.02em;
+}
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card"][data-digits="3"] [data-part="bib"] { font-size: 28px; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card"][data-digits="4"] [data-part="bib"] { font-size: 21px; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card"][data-digits="5"] [data-part="bib"] { font-size: 17px; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card"] [data-part="panel"] {
+  margin: 1px 1px 0; padding: 1px 3px; gap: 0; background: transparent; border: 0; border-radius: 0; color: var(--lc-ink); align-self: stretch;
+}
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card"] [data-part="laps"] > span + span { font-size: 14px; font-family: var(--nb-num); }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card"] [data-part="pos"] { font-size: 12px; min-width: 16px; font-family: var(--nb-num); }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card"] [data-part="remaining"] { font-size: 12px; font-family: var(--nb-num); }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card"] [data-part="times"] { font-size: 10px; font-family: var(--nb-num); border-top-color: var(--nb-sub); color: var(--lc-ink); }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card"] [data-part="bell"],
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card"] [data-part="flag"] { top: 1px; right: 1px; width: 20px; height: 20px; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card"]:not([data-digits="1"]) :is([data-part="bell"], [data-part="flag"]) { top: -6px; right: -4px; }
+
+/* The wash after a tap becomes the green registration border (data-covered = just passed, data-recorded = waiting for the hold). */
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card"]:is([data-covered], [data-recorded])::after { background: rgba(53, 255, 74, 0.10); }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card"]:is([data-covered], [data-recorded]) {
+  border-color: #35ff4a; box-shadow: 0 0 0 1px #35ff4a, 0 0 12px rgba(53, 255, 74, 0.55);
+}
+:root[data-theme="contrast"] :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card"]:is([data-covered], [data-recorded]) { border-color: #00a843; box-shadow: 0 0 0 2px #000; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card"] > svg path { stroke: #35ff4a; }
+
+/* ── HOLO BLUE: chamfered glass plate, category colour on the corner and in the edge ───────────────────────────────── */
+:root [data-cards-style="holo"][data-cards-style] [data-part="card"] {
+  --cat: var(--glow-color, #1fb6ff);
+  border-radius: 0;
+  clip-path: polygon(9px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 9px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px), 0 9px);
+  border-color: color-mix(in srgb, var(--cat) 70%, var(--nb-edge));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cat) 52%, var(--nb-cardbase)) 0%, var(--nb-cardbase) 86%) !important;
+  box-shadow: none;
+}
+:root [data-cards-style="holo"][data-cards-style] [data-part="card"]::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--cat); pointer-events: none;
+}
+:root [data-cards-style="holo"][data-cards-style] [data-part="card"] [data-part="bib"] { font-style: italic; font-family: "Exo 2", var(--nb-num); }
+:root [data-cards-style="holo"][data-cards-style] [data-part="card"] [data-part="pos"]:not([data-medal]) { border-color: var(--nb-edge); }
+:root[data-theme="contrast"] [data-cards-style="holo"][data-cards-style] [data-part="card"] { background: var(--cat) !important; }
+:root[data-theme="contrast"] [data-cards-style="holo"][data-cards-style] [data-part="card"][data-ink="light"] { --lc-ink: #ffffff; --nb-bib: #ffffff; --nb-sub: #ffffff; }
+
+/* ── LAS VEGAS GAMING (Stitch): gold bevel frame, recessed bib well, category colour on the face ──────────────────── */
+:root [data-cards-style="vegas"][data-cards-style] [data-part="card"] {
+  --cat: var(--glow-color, #d4af37);
+  border-radius: 8px; border-color: transparent;
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--cat) 42%, #211e29) 0%, color-mix(in srgb, var(--cat) 12%, #14121c) 100%), linear-gradient(135deg, #f2ca50 0%, #d4af37 50%, #574500 100%) !important;
+  background-color: transparent !important;
+  background-origin: border-box; background-clip: padding-box, border-box;
+  box-shadow: 0 6px 12px rgba(5, 4, 9, 0.6), 0 0 10px rgba(212, 175, 55, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+:root[data-theme="light"] [data-cards-style="vegas"][data-cards-style] [data-part="card"], :root:not([data-theme]) [data-cards-style="vegas"][data-cards-style] [data-part="card"] {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--cat) 36%, #fffdf5) 0%, color-mix(in srgb, var(--cat) 14%, #f6e9c4) 100%), linear-gradient(135deg, #f2ca50 0%, #d4af37 50%, #574500 100%) !important;
+}
+:root[data-theme="contrast"] [data-cards-style="vegas"][data-cards-style] [data-part="card"] { background-image: linear-gradient(var(--cat), var(--cat)), linear-gradient(#000, #000) !important; box-shadow: 0 0 0 1px #000; }
+:root[data-theme="contrast"] [data-cards-style="vegas"][data-cards-style] [data-part="card"][data-ink="light"] { --lc-ink: #ffffff; --nb-sub: #ffffff; }
+:root [data-cards-style="vegas"][data-cards-style] [data-part="card"]::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--cat); border-radius: 6px 6px 0 0; pointer-events: none; }
+:root [data-cards-style="vegas"][data-cards-style] [data-part="card"] [data-part="bib"] {
+  background: var(--nb-bibwell); border-radius: 7px; padding: 2px 6px; margin: 5px 3px 0; align-self: center; min-width: 52px; font-family: "JetBrains Mono", monospace; font-weight: 700;
+  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(212, 175, 55, 0.7), 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+:root[data-theme="light"] [data-cards-style="vegas"][data-cards-style] [data-part="card"] [data-part="bib"], :root:not([data-theme]) [data-cards-style="vegas"][data-cards-style] [data-part="card"] [data-part="bib"] { box-shadow: inset 0 2px 6px rgba(120, 90, 0, 0.3), 0 0 0 1px #b9810a; }
+:root[data-theme="contrast"] [data-cards-style="vegas"][data-cards-style] [data-part="card"] [data-part="bib"] { box-shadow: 0 0 0 2px #000; }
+:root [data-cards-style="vegas"][data-cards-style] [data-part="card"] [data-part="times"], :root [data-cards-style="vegas"][data-cards-style] [data-part="card"] [data-part="remaining"] { font-family: "JetBrains Mono", monospace; }
+
+/* ── GALACTIC 2200 (Stitch): holo-panel glass, chamfered corners, cyan glow; colour bar + tint ───────────────────── */
+:root [data-cards-style="galactic"][data-cards-style] [data-part="card"] {
+  --cat: var(--glow-color, #00f0ff);
+  border-radius: 0; border-color: rgba(0, 240, 255, 0.65);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cat) 36%, var(--nb-cardbase)) 0, var(--nb-cardbase) 78%) !important;
+  box-shadow: none;
+}
+:root[data-theme="light"] [data-cards-style="galactic"][data-cards-style] [data-part="card"], :root:not([data-theme]) [data-cards-style="galactic"][data-cards-style] [data-part="card"] { border-color: #00a3b8; background: linear-gradient(180deg, color-mix(in srgb, var(--cat) 30%, #fff) 0, #fff 78%) !important; }
+:root[data-theme="contrast"] [data-cards-style="galactic"][data-cards-style] [data-part="card"] { border-color: #000; background: var(--cat) !important; }
+:root[data-theme="contrast"] [data-cards-style="galactic"][data-cards-style] [data-part="card"][data-ink="light"] { --lc-ink: #ffffff; --nb-sub: #ffffff; --nb-bib: #ffffff; }
+:root [data-cards-style="galactic"][data-cards-style] [data-part="card"]::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--cat); box-shadow: 0 0 10px var(--cat); pointer-events: none; }
+:root[data-theme="dark"] [data-cards-style="galactic"][data-cards-style] [data-part="card"] [data-part="bib"] { text-shadow: 0 0 14px rgba(0, 240, 255, 0.45); }
+:root [data-cards-style="galactic"][data-cards-style] [data-part="card"] [data-part="bib"] { font-family: "Sora", var(--nb-num); font-weight: 700; }
+:root [data-cards-style="galactic"][data-cards-style] [data-part="timer"] { font-family: "JetBrains Mono", monospace; color: var(--lc-accent); }
+:root[data-theme="dark"] [data-cards-style="galactic"][data-cards-style] [data-part="timer"] { text-shadow: 0 0 14px rgba(0, 240, 255, 0.45); }
+:root[data-theme="light"] [data-cards-style="galactic"][data-cards-style] [data-part="timer"], :root:not([data-theme]) [data-cards-style="galactic"][data-cards-style] [data-part="timer"] { color: #00697a; }
+:root[data-theme="contrast"] [data-cards-style="galactic"][data-cards-style] [data-part="timer"] { color: #000; }
+:root [data-cards-style="vegas"][data-cards-style] [data-part="timer"] { font-family: "JetBrains Mono", monospace; color: var(--lc-accent); }
+:root[data-theme="light"] [data-cards-style="vegas"][data-cards-style] [data-part="timer"], :root:not([data-theme]) [data-cards-style="vegas"][data-cards-style] [data-part="timer"] { color: #7a5600; }
+:root[data-theme="contrast"] [data-cards-style="vegas"][data-cards-style] [data-part="timer"] { color: #000; }
+
+/* Out (DNF / DSQ / DNS) and Joker cards: same compact size, the style's own face. */
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card-out"] { min-height: 0; padding: 3px 2px; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card-out"] > div[data-part="out-bib"] { font-size: 24px; font-family: var(--nb-num); }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-part="card-joker"] { min-height: 0; }
+:root :is([data-cards-style="holo"], [data-cards-style="vegas"], [data-cards-style="galactic"])[data-cards-style][data-cards-style][data-cards-style] [data-testid="rider-lookup-open"] { height: 36px; min-height: 0; width: 40px; }

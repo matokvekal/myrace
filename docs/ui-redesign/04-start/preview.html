@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screen 04 START: three alternatives</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--head:"Barlow Condensed","Arial Narrow",sans-serif;--body:Inter,system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{font-family:var(--body);background:#2a2f38;color:#fff;padding:16px}
+h1{font:700 26px var(--head)}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;align-items:center}
+.bar b{font-size:13px;margin:0 4px 0 10px}
+.bar button{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid #8b97a8;background:transparent;color:#fff;font:700 13px var(--body);cursor:pointer}
+.bar button[aria-pressed="true"]{background:#fff;color:#0b0f17}
+.row{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+figure{width:390px}
+figcaption{margin-bottom:8px;font-size:13px;line-height:1.45;min-height:76px}
+figcaption strong{display:block;font:700 21px var(--head)}
+
+/* Phone, with the Modern appearance tokens (main/modern/tokens.module.css). */
+.phone{width:390px;height:844px;position:relative;overflow:hidden;border-radius:28px;border:6px solid #000;
+  --bg:#f2f4f7;--surface:#fff;--surface2:#e8ecf1;--ink:#0b0f17;--ink2:#28313f;--line:#8b97a8;--accent:#004f7a;
+  --blue:linear-gradient(135deg,#00347a 0%,#005796 50%,#00296b 100%);
+  --gold:linear-gradient(135deg,#e8bc45 0%,#ffe79c 50%,#d9a82a 100%);
+  --silver:linear-gradient(135deg,#dce3ec 0%,#fdfeff 48%,#c8d1de 100%);
+  --green:linear-gradient(135deg,#033d1c 0%,#066032 55%,#033218 100%);
+  --red:#a80f24;--sheen:inset 0 1px 0 rgba(255,255,255,.55);--shadow:0 6px 16px -6px rgba(15,30,60,.35);
+  background:var(--bg);color:var(--ink)}
+.phone::before{content:"";position:absolute;inset:0;background:#6b717c}
+body[data-theme="dark"] .phone{--bg:#080b10;--surface:#121821;--surface2:#1c2430;--ink:#fff;--ink2:#d5dde8;--line:#6d7b8f;--accent:#7ccfff;
+  --silver:linear-gradient(135deg,#1b2330 0%,#2a3443 48%,#161d28 100%);--red:#ff8a96;--sheen:inset 0 1px 0 rgba(255,255,255,.14);--shadow:0 6px 16px -6px rgba(0,0,0,.7)}
+body[data-theme="sun"] .phone{--bg:#fff;--surface:#fff;--surface2:#fff;--ink:#000;--ink2:#000;--line:#000;--accent:#00375c;
+  --blue:#00296b;--gold:#ffd633;--silver:#fff;--green:#033d1c;--red:#8a0014;--sheen:0 0 0 transparent;--shadow:0 0 0 transparent}
+
+.stripe{height:5px;background:linear-gradient(90deg,#ffd600 0 33%,#00aeef 33% 67%,#d81b60 67%)}
+.screen{position:absolute;inset:44px 0 0;display:flex;flex-direction:column;background:var(--bg);border-radius:18px 18px 0 0;overflow:hidden}
+.grab{width:48px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 2px}
+.head{display:flex;align-items:center;gap:10px;padding:4px 14px 10px;background:var(--silver);box-shadow:var(--sheen);border-bottom:1px solid var(--line)}
+.head h2{font:800 30px var(--head);line-height:1}
+.head p{font:600 13px var(--body);color:var(--ink2);margin-top:3px}
+.chip{display:inline-block;border-radius:99px;padding:3px 10px;font:800 11px var(--body);letter-spacing:.05em;vertical-align:4px;margin-left:6px}
+.chip.run{background:var(--green);color:#fff}.chip.wait{background:var(--blue);color:#fff}
+.x{margin-left:auto;width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:20px}
+.body{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+
+.checkin{flex:none;display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-align:left}
+.checkin b{font:700 20px var(--head)}
+.checkin small{display:block;font:600 13px var(--body);color:var(--ink2)}
+.checkin .track{height:7px;border-radius:4px;background:var(--surface2);margin:4px 0;overflow:hidden}
+.checkin .track i{display:block;height:100%;background:#128a47}
+.checkin.bad{border:2px solid #b45309}.checkin.bad .track i{background:#d97706}
+.grow{flex:1;min-width:0}
+
+button{font-family:var(--body);cursor:pointer}
+.btn{min-height:54px;border-radius:12px;font:800 20px var(--head);letter-spacing:.04em;text-transform:uppercase;padding:0 14px;box-shadow:var(--sheen);border:1px solid transparent;white-space:nowrap}
+.go{background:var(--blue);color:#fff}
+.alt{background:var(--silver);color:var(--ink);border-color:var(--line)}
+.stop{background:var(--surface);color:var(--red);border:2px solid var(--red)}
+.yes{background:#a80f24;color:#fff}
+.btn:disabled{background:transparent;color:var(--ink2);border:2px dashed var(--line);box-shadow:none;cursor:not-allowed}
+.two{display:grid;grid-template-columns:3fr 2fr;gap:8px}
+.cats{list-style:none;padding:0;font:600 15px var(--body)}
+.cats li{display:flex;align-items:center;gap:8px;padding:2px 0}
+.dot{width:11px;height:11px;border-radius:50%;flex:none}
+.warn{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--gold);color:#171200;border-radius:10px;padding:4px 4px 4px 12px;font:700 14px var(--body);min-height:48px}
+.warn button{min-height:40px;border-radius:8px;border:0;background:#171200;color:#fff;font:800 13px var(--body);padding:0 18px}
+.confirm{border:2px solid var(--red);border-radius:12px;padding:10px;font:700 15px var(--body);display:flex;flex-direction:column;gap:8px}
+.confirm .two{grid-template-columns:1fr 1fr}
+.ok{font:700 15px var(--body)}
+
+/* A: metallic plates */
+.a{border-radius:14px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow);overflow:hidden;flex:none}
+.a header{display:flex;align-items:center;gap:10px;padding:6px 14px;background:var(--silver);box-shadow:var(--sheen)}
+.a header b{font:800 34px var(--head)}
+.a header span{margin-left:auto;text-align:right;font:800 11px var(--body);letter-spacing:.06em;line-height:1.7}
+.a[data-s="count"] header{background:var(--gold);color:#171200}
+.a[data-s="run"] header{background:var(--green);color:#fff}
+.a[data-s="next"]{border:3px solid var(--accent)}
+.a .in{padding:10px 12px 12px;display:flex;flex-direction:column;gap:9px}
+
+/* B: next start hero */
+.hero{border-radius:18px;background:var(--blue);color:#fff;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow);flex:none}
+.hero .eyebrow{font:800 12px var(--body);letter-spacing:.1em;display:flex;justify-content:space-between}
+.hero .time{font:800 76px var(--head);line-height:.9}
+.hero .go{background:var(--gold);color:#171200;min-height:76px;font-size:32px}
+.hero .alt{background:transparent;color:#fff;border-color:#fff}
+.hero .btn:disabled{background:transparent;color:#fff;border-color:#fff;opacity:1}
+.queue{font:800 12px var(--body);letter-spacing:.1em;color:var(--ink2);margin-top:4px}
+.q{border-radius:12px;border:1px solid var(--line);background:var(--silver);box-shadow:var(--sheen);padding:8px 8px 8px 12px;display:flex;align-items:center;gap:10px;flex:none;color:var(--ink);text-align:left;width:100%;min-height:64px}
+.q b{font:800 28px var(--head);width:66px;flex:none;line-height:1}
+.q small{display:block;font:600 13px var(--body);color:var(--ink2)}
+.q strong{display:block;font:700 14px var(--body)}
+.q .btn{min-height:48px;font-size:17px}
+.q[data-s="run"]{border-left:8px solid #128a47}
+
+/* C: start rail */
+.rail{position:relative;display:flex;flex-direction:column;gap:12px;padding-left:34px;flex:none}
+.rail::before{content:"";position:absolute;left:11px;top:6px;bottom:6px;width:4px;background:var(--line);border-radius:2px}
+.n{position:relative}
+.n::before{content:attr(data-n);position:absolute;left:-34px;top:2px;width:26px;height:26px;border-radius:50%;background:var(--surface);border:3px solid var(--line);font:800 13px/20px var(--body);text-align:center;color:var(--ink)}
+.n[data-s="done"]::before{background:var(--ink2);border-color:var(--ink2);color:var(--surface)}
+.n[data-s="run"]::before{background:#128a47;border-color:#128a47;color:#fff}
+.n[data-s="next"]::before{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.n[data-s="count"]::before{background:#d97706;border-color:#d97706;color:#fff}
+.n .title{display:flex;align-items:baseline;gap:10px}
+.n .title b{font:800 38px var(--head);line-height:.95}
+.n .title span{font:700 12px var(--body);letter-spacing:.05em;color:var(--ink2)}
+.n .card{margin-top:6px;border-radius:12px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow);padding:10px 12px 12px;display:flex;flex-direction:column;gap:9px}
+.n[data-s="next"] .card{border:3px solid var(--accent)}
+.n[data-s="run"] .card{border-left:8px solid #128a47}
+
+/* countdown dock and windows (shared by A, B and C) */
+.dock{background:#0b0f17;color:#fff;padding:0 14px 14px;text-align:center}
+.dock .track{height:8px;margin:0 -14px;background:#28313f}.dock .track i{display:block;height:100%;width:78%;background:#33e08a}
+.dock .num{font:800 112px var(--head);line-height:1;color:#5dffb0}.dock .num em{font:700 16px var(--body);color:#fff;font-style:normal;margin-left:8px}
+.dock p{font:800 18px var(--head);letter-spacing:.1em;color:#ffe79c;margin-bottom:8px}
+.dock .keys{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}
+.dock .go{background:#5dffb0;color:#002b16}.dock .alt{background:#1c2430;color:#fff}.dock .stop{background:transparent;color:#ff8a96;border-color:#ff8a96}
+.modal{position:absolute;inset:0;background:rgba(5,8,14,.7);display:flex;align-items:center;padding:18px}
+.win{width:100%;background:var(--surface);color:var(--ink);border-radius:16px;overflow:hidden;box-shadow:var(--shadow)}
+.win div{padding:16px;display:flex;flex-direction:column;gap:12px}
+.win h3{font:800 28px var(--head)}
+.win ul{padding-left:18px;font:600 15px var(--body);line-height:1.8}
+.win p{font:600 15px var(--body);line-height:1.5}
+.link{background:none;border:0;color:var(--accent);font:700 14px var(--body);text-decoration:underline;min-height:44px}
+</style>
+</head>
+<body data-theme="light">
+<h1>Screen 04: START and rider staging (Modern). Three alternatives</h1>
+<p style="font-size:13px">Mockups only; no app code has changed. Classic stays as it is. Same content, actions and rules in all three.</p>
+<div class="bar" id="controls">
+  <b>State</b>
+  <button data-state="ready">Ready to start</button>
+  <button data-state="count">Countdown</button>
+  <button data-state="run">One start racing</button>
+  <button data-state="confirm">Finish confirm</button>
+  <button data-state="problem">Not checked in</button>
+  <button data-state="finished">A start finished</button>
+  <button data-state="issues">Other problems</button>
+  <button data-state="cannot">Cannot start window</button>
+  <button data-state="blocked">Another wave racing</button>
+  <b>Theme</b>
+  <button data-theme="light">Light</button>
+  <button data-theme="dark">Dark</button>
+  <button data-theme="sun">Sun</button>
+</div>
+<div class="row">
+  <figure><figcaption><strong>A · Metallic Plates</strong>Closest to today. One silver plate per start; the header says its state (NEXT, COUNTDOWN, STARTED). Only the next start has the solid blue button.</figcaption><div class="phone" id="A"></div></figure>
+  <figure><figcaption><strong>B · Next Start Hero</strong>The next start fills a blue card with a very large gold button. The other starts are short rows; tapping a row moves it into the card (any start can still be started).</figcaption><div class="phone" id="B"></div></figure>
+  <figure><figcaption><strong>C · Start Rail</strong>The starts hang on a numbered line in start order, like the race timeline. Shows the sequence of the wave at a glance.</figcaption><div class="phone" id="C"></div></figure>
+</div>
+
+<script>
+const GROUPS = [
+  { time: "08:00", riders: 5, cats: [["Elite Men", "#e74c3c"]], missing: 3 },
+  { time: "08:15", riders: 5, cats: [["Elite Women", "#9b59b6"]], missing: 3 },
+  { time: "08:30", riders: 10, cats: [["Masters Men · 19-29", "#2980b9"], ["Masters Women · 19-29", "#e91e63"]], missing: 6 },
+];
+let state = "ready", picked = null;
+
+function model() {
+  const running = state === "run" || state === "confirm";
+  const problem = state === "problem" || state === "cannot";
+  const g = GROUPS.map((x, i) => ({ ...x, i, n: i + 1, s: "wait", problem }));
+  if (running) g[0].s = "run";
+  if (state === "finished") g[0].s = "done";
+  if (state === "issues") {
+    g[0].issues = ["No laps set for Elite Men"];
+    g[1].issues = ["Bib problem: 2 riders share bib 14"];
+    g[2].issues = ["No riders in this start"];
+    g[2].time = "No time";
+    g[2].riders = 0;
+  }
+  const next = g.find((x) => x.s === "wait");
+  next.s = state === "count" ? "count" : "next";
+  return { g, running, problem, missing: problem ? 12 : 0 };
+}
+
+const cats = (x) => `<ul class="cats">${x.cats.map(([n, c]) => `<li><span class="dot" style="background:${c}"></span>${n}</li>`).join("")}</ul>`;
+const blocked = (x) => x.problem || !!x.issues;
+const warn = (x) => x.s === "run" || x.s === "done" ? "" : (x.problem ? `<div class="warn"><span>⚠ ${x.missing} riders not checked in</span><button>FIX</button></div>` : "") + (x.issues || []).map((t) => `<div class="warn"><span>⚠ ${t}</span></div>`).join("");
+function actions(x) {
+  if (x.s === "done") return `<div class="ok">✓ Finished · started 08:00:12</div>`;
+  if (x.s === "run") {
+    if (state === "confirm") return `<div class="ok">✓ Started 08:00:12</div><div class="confirm">Finish start? 5 still out: they stay ON TRACK.<div class="two"><button class="btn alt">Cancel</button><button class="btn yes">Yes, finish ⚑</button></div></div>`;
+    return `<div class="ok">✓ Started 08:00:12</div><button class="btn stop">⚑ Finish</button>`;
+  }
+  const off = blocked(x) || x.s === "count" ? "disabled" : "";
+  const main = x.s === "next" || x.s === "count" ? "go" : "alt";
+  return `<div class="two"><button class="btn ${main}" ${blocked(x) ? "disabled" : ""}>▶ Start now</button><button class="btn alt" ${off}>+1 minute</button></div>`;
+}
+const label = { next: "NEXT", count: "COUNTDOWN", run: "STARTED", wait: "NOT STARTED", done: "FINISHED" };
+
+function bodyA(m) {
+  return m.g.map((x) => `<section class="a" data-s="${x.s}"><header><b>${x.time}</b><span>START ${x.n} · ${label[x.s]}<br>${x.riders} RIDERS</span></header><div class="in">${cats(x)}${warn(x)}${actions(x)}</div></section>`).join("");
+}
+function bodyB(m) {
+  const hero = m.g.find((x) => x.i === picked && x.s !== "run" && x.s !== "done") || m.g.find((x) => x.s === "next" || x.s === "count");
+  const off = blocked(hero) || hero.s === "count" ? "disabled" : "";
+  const card = `<section class="hero"><div class="eyebrow"><span>${hero.s === "count" ? "COUNTING DOWN" : "NEXT START"} · START ${hero.n}</span><span>${hero.riders} RIDERS</span></div><div class="time">${hero.time}</div>${cats(hero)}${warn(hero)}<button class="btn go" ${blocked(hero) ? "disabled" : ""}>▶ Start now</button><button class="btn alt" ${off}>+1 minute</button></section>`;
+  const rows = m.g.filter((x) => x !== hero).map((x) => {
+    const names = x.cats.map((c) => c[0]).join(", ");
+    if (x.s === "done") return `<div class="q"><b>${x.time}</b><span class="grow"><strong>${names}</strong><small>✓ Finished · started 08:00:12</small></span></div>`;
+    if (x.s === "run") {
+      return `<div class="q" data-s="run"><b>${x.time}</b><span class="grow"><strong>${names}</strong><small>✓ Started 08:00:12 · ${x.riders} riders</small></span>${state === "confirm" ? "" : `<button class="btn stop">⚑ Finish</button>`}</div>${state === "confirm" ? `<div class="confirm">Finish start ${x.n}? 5 still out: they stay ON TRACK.<div class="two"><button class="btn alt">Cancel</button><button class="btn yes">Yes, finish ⚑</button></div></div>` : ""}`;
+    }
+    return `<button class="q" data-pick="${x.i}"><b>${x.time}</b><span class="grow"><strong>${names}</strong><small>${x.riders} riders${x.problem ? ` · ⚠ ${x.missing} not checked in` : x.issues ? ` · ⚠ ${x.issues[0]}` : " · not started"}</small></span><span style="font-size:24px">›</span></button>`;
+  }).join("");
+  return card + `<div class="queue">OTHER STARTS</div>` + rows;
+}
+function bodyC(m) {
+  return `<div class="rail">${m.g.map((x) => `<section class="n" data-s="${x.s}" data-n="${x.n}"><div class="title"><b>${x.time}</b><span>${label[x.s]} · ${x.riders} RIDERS</span></div><div class="card">${cats(x)}${warn(x)}${actions(x)}</div></section>`).join("")}</div>`;
+}
+
+function dock() {
+  return `<div class="dock"><div class="track"><i></i></div><div class="num">47<em>SEC</em></div><p>START ${state === "count" ? 1 : ""}</p><div class="keys"><button class="btn go">▶ Start now</button><button class="btn alt">❚❚ Pause</button><button class="btn stop">✕ Cancel</button></div></div>`;
+}
+function win() {
+  if (state === "cannot") return `<div class="modal"><div class="win"><div class="stripe" style="padding:0"></div><div><h3>Cannot Start Race</h3><ul><li>3 riders not checked in</li></ul><button class="btn go">OK</button></div></div></div>`;
+  if (state === "blocked") return `<div class="modal"><div class="win"><div class="stripe" style="padding:0"></div><div><h3>Wave 1 is still in progress</h3><p>Finish it before starting wave 2.</p><button class="btn go">Go to active wave</button><button class="btn alt">Back to race</button><button class="link">Riders are still racing: start wave 2 anyway…</button></div></div></div>`;
+  return "";
+}
+
+function render() {
+  const m = model();
+  const wave = state === "blocked" ? 2 : 1;
+  const head = `<div class="stripe"></div><div class="grab"></div><div class="head"><div><h2>WAVE ${wave} <span style="font-size:22px">${wave === 2 ? "09:00" : "08:00"}</span><span class="chip ${m.running ? "run" : "wait"}">${m.running ? "((•)) RUNNING" : "○ NOT STARTED"}</span></h2><p>4 categories · 20 riders${m.running ? " · started 08:00:12" : ""}</p></div><button class="x">✕</button></div>`;
+  const done = 20 - m.missing;
+  const checkin = `<button class="checkin ${m.missing ? "bad" : ""}"><span class="grow"><b>Check-In ${done} / 20</b><div class="track"><i style="width:${done * 5}%"></i></div><small>${m.missing ? `${m.missing} not checked in yet` : "Everyone accounted for"}</small></span><span style="font-size:26px">›</span></button>`;
+  const banner = state === "blocked" ? `<div class="warn"><span>Wave 1 is still in progress</span><button>GO TO WAVE 1</button></div>` : "";
+  for (const [id, body] of [["A", bodyA], ["B", bodyB], ["C", bodyC]]) {
+    document.getElementById(id).innerHTML = `<div class="screen">${head}<div class="body">${checkin}${banner}${body(m)}</div>${state === "count" ? dock() : ""}</div>${win()}`;
+  }
+  for (const b of document.querySelectorAll("#controls button")) {
+    b.setAttribute("aria-pressed", String(b.dataset.state ? b.dataset.state === state : b.dataset.theme === document.body.dataset.theme));
+  }
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.state) { state = b.dataset.state; picked = null; }
+  else if (b.dataset.theme) document.body.dataset.theme = b.dataset.theme;
+  else if (b.dataset.pick) picked = Number(b.dataset.pick);
+  else return;
+  render();
+});
+const params = new URLSearchParams(location.search);
+state = params.get("state") || state;
+document.body.dataset.theme = params.get("theme") || "light";
+render();
+</script>
+</body>
+</html>

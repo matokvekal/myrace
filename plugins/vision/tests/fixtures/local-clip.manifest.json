@@ -1,0 +1,7 @@
+{
+  "clip": "Local AI-generated 10 s race clip (video/gemini_generated_video_dd566919.mp4, not in git). The 9-10 s shot shows the same two riders again (reported as repeats).",
+  "passages": [
+    { "bib": "21", "fromSec": 0, "toSec": 5 },
+    { "bib": "12", "fromSec": 0, "toSec": 5 }
+  ]
+}

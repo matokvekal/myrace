@@ -1,0 +1,10 @@
+{
+  "base": "https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/",
+  "license": "Apache-2.0 (PaddlePaddle/PaddleOCR)",
+  "models": {
+    "PP-OCRv6_tiny_det": "ff6ab415b0a6e0c488550f2fb5d5046f1719848df220b2dc21b56402a65bc05d",
+    "PP-OCRv6_tiny_rec": "1e13b22717b1edd89d4cde4fda272b6c17d5b505c97c2baea99da1a3a2d54b29",
+    "PP-OCRv5_mobile_det": "781056046c9ed77a15c94681605db6a0f62317c2e9cce6931c71da2478d4bc30",
+    "en_PP-OCRv5_mobile_rec": "4424e851309b291b00aab8191cd4314cefbd2d1b2381ff8994019d262fa95e28"
+  }
+}

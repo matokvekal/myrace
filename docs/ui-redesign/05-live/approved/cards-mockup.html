@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIVE Cards: local interactive mock-up</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.4 system-ui,sans-serif;background:#d9dee6;color:#0a0a0a}
+.tools{padding:12px 16px;background:#fff;border-bottom:2px solid #0a0a0a;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.tools h1{font-size:17px;margin:0;width:100%}
+.tools button,.tools select{font:inherit;padding:8px 10px;border:2px solid #0a0a0a;background:#fff;border-radius:4px}
+.tools button.go{background:#0a0a0a;color:#fff;font-weight:700}
+.stage{padding:16px;overflow:auto}
+.note{max-width:900px;margin:0 16px 8px}
+
+/* device */
+.device{--bg:#fff;--ink:#0a0a0a;--line:#0a0a0a;--band:#f4f5f7;--accent:#00658d;--on:#fff;
+  position:relative;margin:0 auto;border:3px solid #0a0a0a;border-radius:14px;overflow:hidden;background:var(--bg);color:var(--ink);
+  display:flex;flex-direction:column;font-family:"Barlow Condensed","Arial Narrow","Roboto Condensed",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.device.b{--bg:#111;--ink:#fff;--line:#4a525c;--band:#1d1d1d;--accent:#ffd600;--on:#111}
+.device.c{--bg:#cfd5dd;--ink:#0b0f17;--line:#4b5563;--band:linear-gradient(#f8fafc,#d5dbe3 55%,#c3cad4);--accent:#12294a;--on:#fff}
+.row{display:flex;align-items:center;gap:8px;padding:3px 8px;background:var(--band);border-bottom:2px solid var(--line);flex:none}
+.row .sp{flex:1}
+.device button{font:inherit;font-weight:700;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:4px;min-height:44px;min-width:44px;padding:0 10px;cursor:pointer;font-size:17px}
+.device button.on{background:var(--accent);color:var(--on);border-color:var(--accent)}
+.name{font-size:20px;font-weight:700}
+.live{background:#b91c1c;color:#fff;border-radius:99px;padding:0 9px;font-size:13px;font-weight:700}
+.clock{font-size:34px;font-weight:700;flex:1;text-align:center;line-height:1}
+.badge{background:#b91c1c;color:#fff;border-radius:99px;font-size:12px;padding:0 6px;margin-inline-start:4px}
+.stats{font-size:15px;font-weight:700;flex-wrap:wrap}
+.scroll{flex:1;overflow:auto;padding:8px}
+.grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:9px}
+h4{margin:14px 0 6px;font-size:18px}
+
+/* card */
+.card{position:relative;border-radius:8px;min-height:118px;display:flex;flex-direction:column;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;background:var(--cat);color:var(--catInk);border:2px solid rgba(0,0,0,.55)}
+.card .bib{font-size:46px;font-weight:800;text-align:center;line-height:1.05;padding-top:4px}
+.card .bib span.plate{background:#0f7a3d;color:#fff;border-radius:4px;padding:0 8px}
+.card .info{margin:auto 4px 5px;border-radius:5px;padding:2px 5px;font-weight:700}
+.a .card .info{background:#fff;color:#0a0a0a;border:2px solid #0a0a0a}
+.b .card .info{background:#0a0a0a;color:#fff;margin:auto 3px 3px}
+.b .card{border-color:#0a0a0a}
+.c .card{min-height:140px}
+.c .card .bib{background:#fff;color:#0a0a0a;margin:7px 7px 3px;border-radius:5px;font-size:54px;border:2px solid #0a0a0a;box-shadow:inset 0 -3px 0 #c3cad4}
+.c .card .info{color:var(--catInk)}
+.l1{display:flex;justify-content:space-between;align-items:center;font-size:17px}
+.pos{min-width:20px;text-align:center;border-radius:3px;padding:0 3px;border:1px solid currentColor}
+.pos.p1{background:#ffd600;color:#0a0a0a}.pos.p2{background:#d5dae1;color:#0a0a0a}.pos.p3{background:#d98a4e;color:#0a0a0a}
+.left{text-align:center;font-size:18px;line-height:1.1;text-transform:uppercase}
+.left.last{background:#ffd600;color:#0a0a0a;border-radius:3px}
+.left.fin{background:#00c853;color:#0a0a0a;border-radius:3px}
+.times{display:flex;justify-content:space-between;gap:3px;font-size:12px;border-top:1px solid currentColor}
+.pro .card{background-image:linear-gradient(160deg,rgba(255,255,255,.38),rgba(255,255,255,0) 45%,rgba(0,0,0,.18));font-style:italic;border-radius:12px;box-shadow:0 3px 0 rgba(0,0,0,.45)}
+.pro .card.light-ink .bib{color:#ffd6ec}
+.pro .c .card.light-ink .bib,.device.c.pro .card .bib{color:#0a0a0a}
+svg.ring{position:absolute;inset:-2px;overflow:visible;pointer-events:none}
+.bell,.flag{position:absolute;top:2px;inset-inline-end:3px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:#0a0a0a;color:#ffd600;font-size:14px;font-style:normal}
+.flag{border-radius:3px;background:conic-gradient(#0a0a0a 25%,#ff5ca8 0 50%,#0a0a0a 0 75%,#ff5ca8 0) 0 0/11px 11px;border:1px solid #fff}
+.tick{position:absolute;top:2px;inset-inline-start:2px;width:30px;height:30px;border-radius:50%;background:#00a344;color:#fff;border:2px solid #fff;display:grid;place-items:center;font-size:19px;font-weight:900;z-index:3;font-style:normal}
+.card.covered::after{content:"";position:absolute;inset:0;background:rgba(255,255,255,.55);border-radius:inherit;z-index:2}
+.b .card.covered::after{background:rgba(0,0,0,.55)}
+.card.cooling{transform:scale(.95)}
+.card.flash{outline:4px solid var(--accent)}
+.card.ontrack{outline:4px solid #ff8f00}
+.ribbon{background:#ff8f00;color:#0a0a0a;text-align:center;font-size:12px;font-weight:800;font-style:normal}
+.card.uci{outline:4px solid #d50000}
+.uciBadge{position:absolute;top:-7px;inset-inline-start:-4px;background:#d50000;color:#fff;font-size:12px;font-weight:800;border-radius:3px;padding:0 4px;z-index:3;font-style:normal}
+.card.out{filter:grayscale(1);opacity:.7}
+.card.done .info{text-align:center}
+.joker{background:#6b21a8;color:#fff;--catInk:#fff;align-items:center;justify-content:center;gap:2px;text-align:center;font-weight:700}
+
+/* overlays */
+.sheet{position:absolute;inset-inline:0;bottom:0;max-height:72%;overflow:auto;background:var(--bg);border-top:4px solid var(--accent);padding:8px;z-index:9}
+.sheet .hd{display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:700}
+.item{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);min-height:48px;font-size:18px}
+.item b{font-size:26px;min-width:44px}
+.banner{background:#ff8f00;color:#0a0a0a;font-weight:800;padding:4px 8px;display:flex;justify-content:space-between;align-items:center}
+.toast{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;background:#0a0a0a;color:#fff;border:2px solid #fff;border-radius:6px;padding:8px 14px;font-weight:700;z-index:12;white-space:nowrap}
+.states{display:flex;flex-wrap:wrap;gap:16px;margin-top:22px;justify-content:center}
+.states figure{margin:0;width:96px;text-align:center;font:12px/1.3 system-ui,sans-serif}
+.states figure .card{margin-bottom:6px;font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;font-style:normal;text-align:start}
+.states .device{border:0;overflow:visible;display:flex;flex-direction:row;flex-wrap:wrap;gap:16px;justify-content:center;padding:14px;border-radius:8px;width:100%}
+</style>
+</head>
+<body>
+<div class="tools">
+  <h1>LIVE Cards: local interactive mock-up (made by hand, NOT generated by Stitch; not the app, records nothing)</h1>
+  <label>Direction <select id="dir"><option value="a">A · Sunlight</option><option value="b">B · Night timing board</option><option value="c">C · Metallic plates</option></select></label>
+  <label>Skin <select id="skin"><option value="">Classic</option><option value="pro">PRO</option></select></label>
+  <label>Size <select id="size"><option value="390x760">Phone</option><option value="320x640">Small phone</option><option value="844x390">Phone landscape</option><option value="768x1000">Tablet portrait</option><option value="1100x760">Tablet landscape</option></select></label>
+  <label><input type="checkbox" id="rtl"> Hebrew (RTL)</label>
+  <label><input type="checkbox" id="hidden"> Show hidden Joker / bib / RECAP (not in the app today)</label>
+  <button class="go" id="bunch">▶ Bunch arrives (12 riders in 3 s)</button>
+  <button id="reset">Reset</button>
+</div>
+<p class="note">Tap a card to record (decided after 300 ms), double-tap for rider actions, Log to undo. Board hold 2 s, forced move at 10 s, as in the app. Minimum lap interval and card cover are shortened to 8 s and 6 s so they can be seen here.</p>
+<div class="stage">
+  <div class="device" id="device"></div>
+  <div class="states" id="states"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const HE={log:"יומן",cards:"כרטיסים",keypad:"מקלדת",wave:"מקצה",finish:"סיום מקצה",racing:"במסלול",fastest:"הכי מהיר",avg:"ממוצע",filter:"סינון",left:"נותרו",done:"סיים",finished:"סיימו",unresolved:"לא מזוהים",undo:"בטל"};
+const EN={log:"Log",cards:"Cards",keypad:"Keypad",wave:"Wave",finish:"Finish Wave",racing:"Racing",fastest:"Fastest",avg:"Avg lap",filter:"Filter",left:"left",done:"Finished",finished:"Finished",unresolved:"Unresolved",undo:"Undo"};
+const T=()=>$("rtl").checked?HE:EN;
+const RED={c:"#e5483b",ink:"#0a0a0a"},PUR={c:"#7d3c98",ink:"#fff"},YEL={c:"#ffd23f",ink:"#0a0a0a"};
+const NAMES=["Gareth Ashworth","Tyler Brooks","Ashley Harper","Noam Levi","Daniel Cohen"];
+const MIN_LAP=8000,COVER=6000,HOLD=2000,MAX_HOLD=10000;
+let riders,log,pending,jokers,holdT,maxT,recap,sheet,toastT,flash,taps={},bunchT=[];
+const fmt=ms=>{const s=Math.max(0,Math.floor(ms/1000));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
+
+function reset(){
+  bunchT.forEach(clearTimeout);bunchT=[];clearTimeout(holdT);clearTimeout(maxT);maxT=0;
+  const now=Date.now();
+  riders=[2,5,51,4,53,52,55,54,1,3,57,7,58,8,59,9,60,11,61,12].map((bib,i)=>{
+    const cat=bib>50?PUR:bib>10?YEL:RED, total=cat===PUR?6:7;
+    const laps=bib===1||bib===3?total-1:total===6?3:bib<6?5:4;
+    return {bib,cat,total,laps,pos:[3,4,1,5,2,3,4,5,1,2,6,6,7,7,8,8,9,9,10,10][i],last:278000+(i*7000)%40000,arrive:now-(300000-i*11000),name:NAMES[i%5]};
+  });
+  riders.find(r=>r.bib===54).arrive=now-340000;
+  log=[];pending=[];jokers=[];recap=false;sheet=null;flash=null;
+  render();
+}
+
+function record(r){
+  if(r.finished)return;
+  if(Date.now()-(r.tapped||0)<MIN_LAP)return toast("Minimum lap interval: card is locked");
+  const snap={...r};
+  r.last=Date.now()-r.arrive;r.arrive=r.tapped=Date.now();r.laps++;r.finished=r.laps>=r.total;
+  log.unshift({r,snap,at:new Date(),left:r.total-r.laps});
+  flash=r.bib;
+  if(!pending.includes(r))pending.push(r);
+  clearTimeout(holdT);holdT=setTimeout(flush,HOLD);
+  if(!maxT)maxT=setTimeout(flush,MAX_HOLD);
+  render();
+}
+function flush(){
+  clearTimeout(holdT);clearTimeout(maxT);maxT=0;
+  riders=riders.filter(r=>!pending.includes(r)).concat(pending);pending=[];render();
+}
+function undo(i){
+  const a=log[i];Object.keys(a.r).forEach(k=>delete a.r[k]);Object.assign(a.r,a.snap);
+  pending=pending.filter(r=>r!==a.r);log.splice(i,1);toast("Cancelled: bib "+a.r.bib);render();
+}
+function toast(m){
+  const d=$("device");d.querySelector(".toast")?.remove();
+  const t=document.createElement("div");t.className="toast";t.textContent=m;d.append(t);
+  clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),1800);
+}
+
+function cardHTML(r,o={}){
+  const t=T(),left=r.total-r.laps,now=Date.now(),lightInk=r.cat.ink==="#fff";
+  const pend=o.recorded??pending.includes(r);
+  const cov=o.covered??(pend||now-(r.tapped||0)<COVER);
+  const cls=["card",lightInk?"light-ink":"",cov?"covered":"",o.cooling?"cooling":"",o.flash||flash===r.bib&&pend?"flash":"",o.ontrack?"ontrack":"",o.uci?"uci":""].join(" ");
+  const done=o.finished??r.finished;
+  const state=done?t.done:left+" "+t.left;
+  return `<div class="${cls}" ${o.static?"":`data-bib="${r.bib}"`} data-p="${o.progress??Math.max(0,(now-r.arrive)/r.last)}" style="--cat:${r.cat.c};--catInk:${r.cat.ink}">
+    ${pend?'<div class="tick">✓</div>':""}
+    ${o.uci?`<div class="uciBadge">${o.uci}</div>`:""}
+    ${o.bell??(left===2)?'<div class="bell">🔔</div>':""}
+    ${o.flagged??(left===1)?'<div class="flag" title="finish flag"></div>':""}
+    <div class="bib">${o.plate?`<span class="plate">${r.bib}</span>`:r.bib}</div>
+    ${o.ontrack?'<div class="ribbon">⚑ ON TRACK</div>':""}
+    <div class="info">
+      <div class="l1"><span>${r.laps}/${r.total}</span><span class="pos p${r.pos}">${r.pos}</span></div>
+      <div class="left ${done?"fin":left===1?"last":""}">${state}</div>
+      <div class="times"><span>${fmt(r.last)}</span><span class="since" data-a="${r.arrive}">${fmt(now-r.arrive)}</span></div>
+    </div>
+  </div>`;
+}
+const finHTML=(r,label)=>`<div class="card done ${label==="FIN"||label==="80%"?"":"out"}" data-fin="${r.bib}" style="--cat:${r.cat.c};--catInk:${r.cat.ink}">
+  <div class="bib">${r.bib}</div><div class="info"><div class="left ${label==="FIN"?"fin":""}">${label==="FIN"?"🏁 FIN":label}</div>
+  <div class="times"><span>${r.total}/${r.total}</span><span>${label==="FIN"?"P"+r.pos+" · 30:03":""}</span></div></div></div>`;
+
+/* Pace ring: clockwise from top-centre, round marker with a triangle at the tip. */
+function rings(root){
+  root.querySelectorAll(".card[data-p]").forEach(c=>{
+    c.querySelector("svg.ring")?.remove();
+    const p=+c.dataset.p,w=c.offsetWidth,h=c.offsetHeight,r=parseFloat(getComputedStyle(c).borderRadius)||8;
+    if(!w||p<=0)return;
+    const NS="http://www.w3.org/2000/svg",svg=document.createElementNS(NS,"svg");
+    svg.setAttribute("class","ring");svg.setAttribute("width",w);svg.setAttribute("height",h);
+    const d=`M${w/2} 0H${w-r}A${r} ${r} 0 0 1 ${w} ${r}V${h-r}A${r} ${r} 0 0 1 ${w-r} ${h}H${r}A${r} ${r} 0 0 1 0 ${h-r}V${r}A${r} ${r} 0 0 1 ${r} 0Z`;
+    const path=document.createElementNS(NS,"path");
+    path.setAttribute("d",d);path.setAttribute("fill","none");path.setAttribute("stroke","#00e05a");path.setAttribute("stroke-width","4");
+    svg.append(path);c.append(svg);
+    const L=path.getTotalLength(),len=Math.min(p,1)*L,over=p>=1;
+    if(!over)path.setAttribute("stroke-dasharray",`${len} ${L}`);
+    const a=path.getPointAtLength((len-1+L)%L),b=path.getPointAtLength((len+1)%L),pt=path.getPointAtLength(over?0:len);
+    const ang=over?0:Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+    const g=document.createElementNS(NS,"g");
+    g.setAttribute("transform",`translate(${pt.x},${pt.y}) rotate(${ang})`);
+    g.innerHTML=`<circle r="7" fill="${over?"#e00000":"#00a344"}" stroke="#fff" stroke-width="1.5"/><polygon points="-2.5,-3.4 -2.5,3.4 3.6,0" fill="#fff"/>`;
+    svg.append(g);
+  });
+}
+
+function sheetHTML(){
+  const t=T();if(!sheet)return"";
+  const head=title=>`<div class="sheet"><div class="hd"><span>${title}</span><button data-act="close">✕</button></div>`;
+  if(sheet==="log")return head(t.log+" · Arrival")+(log.map((a,i)=>`<div class="item"><span>${log.length-i}</span><b>${a.r.bib}</b><span style="flex:1">${a.r.name}<br><small>${a.at.toLocaleTimeString("en-GB")} · tap · ${a.r.laps}/${a.r.total}</small></span>${a.left===1?"🏁":a.left===2?"🔔":""}<button data-undo="${i}">✕ ${t.undo}</button></div>`).join("")||"<p>No entries yet. Tap a card.</p>")+"</div>";
+  if(sheet.bib)return head(`${sheet.bib} · ${sheet.name}`)+["Lap history and stats","Note","Revert Last Lap","Finish Race","DSQ · DNS · DNF","80% / LAPPED: remove or reinstate","Clear"].map(x=>`<div class="item">${x}</div>`).join("")+"<p>Same actions as today's rider window.</p></div>";
+  return head(sheet)+"<p>Unchanged in these proposals: same window and rules as today.</p></div>";
+}
+
+function render(){
+  const t=T(),d=$("device"),[w,h]=$("size").value.split("x").map(Number);
+  const scrollTop=d.querySelector(".scroll")?.scrollTop||0;
+  d.className=`device ${$("dir").value} ${$("skin").value}`;
+  d.dir=$("rtl").checked?"rtl":"ltr";
+  d.style.width=w+"px";d.style.height=h+"px";
+  const c=$("dir").value==="c";
+  d.style.setProperty("--cols",w>=1000?(c?7:9):w>=800?(c?6:8):w>=700?(c?5:6):w<360?(c?2:3):(c?3:4));
+  const active=riders.filter(r=>!r.finished||pending.includes(r)),fin=riders.filter(r=>r.finished&&!pending.includes(r));
+  const compact=h<500;
+  d.innerHTML=`
+    ${compact?"":`<div class="row"><button>☰</button><span class="name">Demo Race</span><span class="live">LIVE</span><span class="sp"></span><span class="name">21:31:03</span></div>`}
+    <div class="row">${compact?'<button>☰</button>':""}<button class="on">${t.cards}</button><button>${t.keypad}</button><span class="sp"></span><span title="sync status">● <button data-sheet="Sync details">↻</button></span>
+      ${compact?`<button data-sheet="log">${t.log}<span class="badge">${log.length}</span></button><span class="clock">00:30:03</span><button data-sheet="Find a rider">🔍</button><button data-sheet="Wave selector">● 1</button><button data-sheet="Finish Wave (type FINISH)">⚑ ${t.finish}</button>`:""}</div>
+    ${compact?"":`<div class="row"><button data-sheet="log">${t.log}<span class="badge">${log.length}</span></button><span class="clock">00:30:03</span><button data-sheet="Find a rider">🔍</button></div>
+    <div class="row"><button data-sheet="Wave selector">● ${t.wave} 1 ▾</button><span class="sp"></span><button data-sheet="Finish Wave (type FINISH)">⚑ ${t.finish} 1</button></div>`}
+    ${$("hidden").checked?`<div class="row"><button data-act="joker">🚲? JOKER${jokers.length?`<span class="badge">${jokers.length}</span>`:""}</button><button data-sheet="Bib field + Enter">Bib…</button><span class="sp"></span><button data-act="recap" class="${recap?"on":""}">RECAP</button></div>`:""}
+    ${recap?`<div class="banner"><span>RECAP ACTIVE · 6-minute duplicate check</span><button data-act="recap">Exit RECAP</button></div>`:""}
+    <div class="row stats"><span>${t.racing} (${active.length})</span><span class="sp"></span><span>⚡ ${t.fastest} 04:40</span><span>${t.avg} 04:59</span><button data-sheet="Category filter">${t.filter}</button></div>
+    <div class="scroll">
+      <div class="grid">${active.map(r=>cardHTML(r,{cooling:Date.now()-(r.tapped||0)<MIN_LAP})).join("")}</div>
+      ${jokers.length?`<h4>🃏 ${t.unresolved} (${jokers.length})</h4><div class="grid">${jokers.map((j,i)=>`<div class="card joker">🚲<span>? Unknown Rider</span><span>#${i+1} · ${new Date(j).toLocaleTimeString("en-GB").slice(0,5)}</span><span class="since" data-a="${j}">00:00</span></div>`).join("")}</div>`:""}
+      ${fin.length?`<h4>${t.finished} (${fin.length})</h4><div class="grid">${fin.map(r=>finHTML(r,"FIN")).join("")}</div>`:""}
+    </div>${sheetHTML()}`;
+  d.querySelector(".scroll").scrollTop=scrollTop;
+  rings(d);states();
+}
+
+function states(){
+  const base={bib:7,cat:RED,total:7,laps:4,pos:4,last:280000,arrive:Date.now()-120000},pur={...base,bib:52,cat:PUR,pos:1},yel={...base,bib:11,cat:YEL,pos:2};
+  const list=[
+    ["Racing, on pace (green line + arrow)",base,{progress:.45}],
+    ["Overdue (red marker at top)",pur,{progress:1.2}],
+    ["Bell next",{...base,laps:5},{progress:.6}],
+    ["Finish flag, 1 left",{...base,laps:6,pos:3},{progress:.6}],
+    ["Recorded, waiting for the hold (✓)",yel,{recorded:true,covered:true,progress:.02}],
+    ["Covered (no ✓)",base,{covered:true,progress:.05}],
+    ["Locked: minimum lap interval",pur,{cooling:true,progress:.08}],
+    ["Tap flash",yel,{flash:true,progress:.1}],
+    ["ON TRACK (category ended)",base,{ontrack:true,progress:1.1}],
+    ["UCI 80% alert",pur,{uci:"80%",progress:.9}],
+    ["UCI LAPPED alert",yel,{uci:"LAPPED",progress:.9}],
+    ["Bib colour plate",base,{plate:true,progress:.3}],
+  ];
+  $("states").innerHTML=`<div class="device ${$("dir").value} ${$("skin").value}">`+
+    list.map(([label,r,o])=>`<figure>${cardHTML(r,{static:true,recorded:false,covered:false,...o})}<figcaption>${label}</figcaption></figure>`).join("")+
+    [["Finished","FIN"],["Removed, UCI","80%"],["DNF","DNF"],["DSQ","DSQ"],["DNS","DNS"]].map(([label,k])=>`<figure>${finHTML(base,k)}<figcaption>${label}</figcaption></figure>`).join("")+"</div>";
+  rings($("states"));
+}
+
+$("device").addEventListener("click",e=>{
+  const b=e.target.closest("button"),card=e.target.closest(".card[data-bib]"),fin=e.target.closest(".card[data-fin]");
+  if(b){
+    if(b.dataset.undo!==undefined)return undo(+b.dataset.undo);
+    if(b.dataset.sheet){sheet=b.dataset.sheet;return render();}
+    if(b.dataset.act==="close"){sheet=null;return render();}
+    if(b.dataset.act==="joker"){jokers.push(Date.now());return render();}
+    if(b.dataset.act==="recap"){recap=!recap;return render();}
+    return;
+  }
+  const el=card||fin;if(!el)return;
+  const bib=+(el.dataset.bib||el.dataset.fin),r=riders.find(x=>x.bib===bib);
+  if(taps[bib]){clearTimeout(taps[bib]);delete taps[bib];sheet=r;return render();}
+  taps[bib]=setTimeout(()=>{delete taps[bib];if(card)record(r)},300);
+});
+$("bunch").onclick=()=>{
+  sheet=null;
+  riders.filter(r=>!r.finished).slice(0,12).forEach((r,i)=>bunchT.push(setTimeout(()=>{r.tapped=0;record(r)},i*250)));
+};
+$("reset").onclick=reset;
+["dir","skin","size","rtl","hidden"].forEach(id=>$(id).onchange=render);
+setInterval(()=>{document.querySelectorAll(".since").forEach(e=>e.textContent=fmt(Date.now()-e.dataset.a))},1000);
+// Locked and covered looks end on time; a re-render during a tap would swallow a double-tap.
+setInterval(()=>{if(!sheet&&!Object.keys(taps).length&&!pending.length&&log.some(a=>Date.now()-a.r.tapped<MIN_LAP+1500))render()},1000);
+reset();
+</script>
+</body>
+</html>

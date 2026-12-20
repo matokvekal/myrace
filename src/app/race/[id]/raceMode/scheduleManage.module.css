@@ -1,0 +1,78 @@
+.wrap {
+  position: relative;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 199;
+}
+
+.menu {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 6px);
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.item svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.item:hover {
+  background: var(--bg-surface);
+}
+
+/* Race Readiness: compact, warnings only. */
+.readyBackdrop { position: fixed; inset: 0; z-index: 300; background: rgba(0, 0, 0, 0.45); display: grid; place-items: center; padding: 16px; }
+.ready { width: min(420px, 100%); max-height: 80dvh; overflow: auto; background: var(--bg-card, #fff); color: var(--text-primary, #111); border: 1px solid var(--border-card, #ccc); border-radius: 12px; padding: 14px; }
+.readyHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.readyClose { min-width: 44px; min-height: 44px; border: 0; background: none; color: inherit; font-size: 1.4rem; cursor: pointer; }
+.readyList { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 0.9rem; }
+.readyList li { display: flex; gap: 8px; align-items: baseline; }
+.readyMark { flex: none; width: 1.4em; height: 1.4em; border-radius: 50%; display: inline-grid; place-items: center; font-size: 0.75rem; font-weight: 800; background: #1f7a33; color: #fff; }
+.readyList li[data-level="warn"] .readyMark { background: #b45309; }
+.readyList li[data-level="info"] .readyMark { background: #475569; }

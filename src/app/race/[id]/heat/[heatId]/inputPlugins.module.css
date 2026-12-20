@@ -1,0 +1,24 @@
+.plugBtn {
+  position: relative; flex: 0 0 44px; width: 44px; height: 44px; display: inline-flex; align-items: center;
+  justify-content: center; border-radius: 10px; border: 1px solid var(--border-card); background: var(--bg-card);
+  color: var(--text-secondary); cursor: pointer; padding: 0;
+}
+.dot { position: absolute; top: 4px; inset-inline-end: 4px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #fff; }
+.dot[data-status="active"] { background: #00a344; }
+.dot[data-status="problem"] { background: #d50000; }
+.overlay { position: fixed; inset: 0; z-index: 300; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-end; justify-content: center; }
+.sheet {
+  width: min(440px, 100%); max-height: 80vh; overflow: auto; background: var(--bg-card, #fff); color: var(--text-primary, #111);
+  border-radius: 14px 14px 0 0; padding: 10px 12px 18px;
+}
+.head { display: flex; align-items: center; justify-content: space-between; font-weight: 800; font-size: 1.1rem; padding-bottom: 6px; text-transform: uppercase; }
+.close { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-card); border-radius: 10px; background: transparent; color: inherit; cursor: pointer; }
+.plugin { display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.grow { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.sub { font-size: 0.8rem; opacity: 0.8; }
+.check { width: 24px; height: 24px; flex: 0 0 24px; }
+.action { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--border-card); border-radius: 10px; background: transparent; color: inherit; font: inherit; font-weight: 800; cursor: pointer; }
+.choice { min-height: 44px; min-width: 76px; border: 1px solid var(--border-card); border-radius: 10px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.choice[aria-pressed="true"] { outline: 3px solid #2563eb; outline-offset: -2px; }
+.note { margin: 0; font-size: 0.9rem; opacity: 0.85; }

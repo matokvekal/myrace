@@ -1,0 +1,23 @@
+.screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 3vh;
+  padding: 16px;
+  background: #0b0f14 center / cover no-repeat;
+  color: #fff;
+  text-shadow: 0 0.2vh 0.8vh #000;
+}
+.video, .shade { position: absolute; inset: 0; width: 100%; height: 100%; }
+.video { object-fit: cover; }
+.shade { background: rgba(5, 8, 12, 0.68); }
+.screen > :not(.video):not(.shade) { position: relative; }
+.brand { font-size: 5vh; font-weight: 800; letter-spacing: 0.3em; color: #ffd54a; }
+.screen h1 { margin: 0; font-size: 8vh; }
+.screen p { margin: 0; font-size: 4vh; font-style: italic; color: #b8c4d0; }
+.button { text-shadow: none; font-size: 4vh; font-weight: 800; padding: 2vh 5vw; border: 0.5vh solid #fff; border-radius: 1.5vh; background: #ffd54a; color: #000; text-decoration: none; }
+.button:focus { border-color: #4ab3ff; outline: none; }

@@ -1,0 +1,11 @@
+/* One of the two files shows: color on light themes, reversed on dark / night. No effects on the logo. */
+.brand { display: inline-flex; align-items: center; line-height: 0; }
+.light { display: block; }
+.dark { display: none; }
+:global([data-theme="dark"]) .light, :global([data-theme="night"]) .light { display: none; }
+:global([data-theme="dark"]) .dark, :global([data-theme="night"]) .dark { display: block; }
+/* Always-dark surfaces, and the TV (dark unless its own outdoor theme is on). */
+.forceDark .light, .tv .light { display: none; }
+.forceDark .dark, .tv .dark { display: block; }
+:global([data-theme="outdoor"]) .tv .light { display: block; }
+:global([data-theme="outdoor"]) .tv .dark { display: none; }

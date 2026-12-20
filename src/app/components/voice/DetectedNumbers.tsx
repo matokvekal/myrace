@@ -15,7 +15,7 @@ export function DetectedNumbers({ numbers, maxItems = 12 }: DetectedNumbersProps
   const recentNumbers = numbers.slice(-maxItems);
 
   return (
-    <div className={styles.container}>
+    <div data-lv="detected" className={styles.container}>
       <div className={styles.header}>Detected</div>
       {recentNumbers.length > 0 ? (
         <div className={styles.list}>

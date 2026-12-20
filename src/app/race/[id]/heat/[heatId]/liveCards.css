@@ -1,0 +1,320 @@
+/*
+ * LIVE styles: Sunlight, Night, Metallic Plates. Reference: docs/ui-redesign/05-live/approved/ (cards) and
+ * 05-live/stitch/ (keypad A = Sunlight, B = Night; Metallic keypad is derived, no approved picture). Sizes below are
+ * the mock-up's own. "Original" matches nothing here, so it is exactly the design of the modules.
+ * Presentation only: same DOM, same components; elements are named by data-part / data-lv.
+ */
+
+/* ── Tokens ─────────────────────────────────────────────────────────────── */
+:root[data-live-style="sunlight"], :root [data-cards-style="sunlight"] {
+  --lc-bg: #ffffff; --lc-ink: #0a0a0a; --lc-line: #0a0a0a; --lc-band: #f4f5f7; --lc-btn: #ffffff;
+  --lc-accent: #00658d; --lc-on: #ffffff;
+  --lc-panel: #ffffff; --lc-panel-ink: #0a0a0a; --lc-panel-line: #0a0a0a;
+}
+:root[data-live-style="night"], :root [data-cards-style="night"] {
+  --lc-bg: #111111; --lc-ink: #ffffff; --lc-line: #4a525c; --lc-band: #1d1d1d; --lc-btn: #111111;
+  --lc-accent: #ffd600; --lc-on: #111111;
+  --lc-panel: #0a0a0a; --lc-panel-ink: #ffffff; --lc-panel-line: #0a0a0a;
+}
+:root[data-skin="gaming"] [data-cards-style="night"] { --lc-panel-ink: #ffe3ef; }
+:root[data-live-style="metallic"], :root [data-cards-style="metallic"] {
+  --lc-bg: #cfd5dd; --lc-ink: #0b0f17; --lc-line: #4b5563;
+  --lc-band: linear-gradient(180deg, #f8fafc, #d5dbe3 55%, #c3cad4);
+  --lc-btn: linear-gradient(180deg, #f8fafc, #d5dbe3 55%, #c3cad4);
+  --lc-accent: #12294a; --lc-on: #ffffff;
+}
+
+/* ── Screen ─────────────────────────────────────────────────────────────── */
+:root [data-cards-style]:not([data-cards-style="original"]) { background: var(--lc-bg); color: var(--lc-ink); }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="board"] { padding: 0; }
+
+/* App header: ☰ · race · LIVE · clock */
+:root[data-live-style]:not([data-live-style="original"]) header[data-part="topbar"] {
+  height: auto; min-height: 52px; padding: 3px 8px; gap: 8px; font-family: "Barlow Condensed", "Heebo Variable", "Arial Narrow", "Roboto Condensed", sans-serif;
+  background: var(--lc-band); color: var(--lc-ink); border-bottom: 2px solid var(--lc-line);
+}
+:root[data-live-style]:not([data-live-style="original"]) header[data-part="topbar"] [data-testid="race-menu-btn"] {
+  width: 44px; height: 44px; color: var(--lc-ink); background: var(--lc-btn); border: 2px solid var(--lc-line); border-radius: 4px;
+}
+:root[data-live-style]:not([data-live-style="original"]) header[data-part="topbar"] [data-part="race-name"] { font-size: 20px; font-weight: 700; color: var(--lc-ink); }
+:root[data-live-style]:not([data-live-style="original"]) header[data-part="topbar"] [data-testid="race-mode-indicator"] {
+  background: #b91c1c; color: #ffffff; border: 0; height: auto; padding: 1px 9px; font-size: 13px;
+}
+:root[data-live-style]:not([data-live-style="original"]) header[data-part="topbar"] [data-testid="race-mode-indicator"] > span { display: none; }
+:root[data-live-style]:not([data-live-style="original"]) header[data-part="topbar"] [data-lv="header-clock"] {
+  font-family: "Barlow Condensed", "Heebo Variable", "Arial Narrow", "Roboto Condensed", sans-serif; font-size: 20px; font-weight: 700; border: 0; padding: 0 2px; background: transparent;
+  color: var(--lc-ink); text-shadow: none;
+}
+
+/* Cards | Keypad: two square buttons (the keypad design joins them, below). */
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="mode-bar"] {
+  background: var(--lc-band); color: var(--lc-ink); border-bottom: 2px solid var(--lc-line); padding: 3px 8px; gap: 8px;
+}
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="mode-bar"] [role="tablist"] {
+  background: transparent; border: 0; padding: 0; margin: 0; gap: 8px; box-shadow: none; flex: 0 1 auto;
+}
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="mode-bar"] [role="tab"] {
+  flex: 0 0 auto; min-width: 76px; height: 44px; padding: 0 10px; border-radius: 4px; border: 2px solid var(--lc-line);
+  background: var(--lc-btn); color: var(--lc-ink); font-family: "Barlow Condensed", "Heebo Variable", "Arial Narrow", "Roboto Condensed", sans-serif; font-size: 17px; font-weight: 700;
+  box-shadow: none; text-shadow: none;
+}
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="mode-bar"] [role="tab"] svg { display: none; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="mode-bar"] [role="tab"][aria-selected="true"] {
+  background: var(--lc-accent); color: var(--lc-on); border-color: var(--lc-accent);
+}
+
+/* Timer row (Log · clock · Find) and wave row (wave · Joker · plug · Finish): full-width bands. */
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="controls"] {
+  background: transparent; border: 0; border-radius: 0; box-shadow: none; margin: 0; padding: 0; color: var(--lc-ink);
+}
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="timer-row"], :root [data-cards-style]:not([data-cards-style="original"]) [data-part="wave-row"] {
+  background: var(--lc-band); border: 0; border-bottom: 2px solid var(--lc-line); margin: 0; padding: 3px 8px; font-family: "Barlow Condensed", "Heebo Variable", "Arial Narrow", "Roboto Condensed", sans-serif;
+}
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="timer-row"] { height: 54px; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="entry-row"] { margin: 0; padding: 4px 8px; border: 0; border-bottom: 2px solid var(--lc-line); }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="controls"] [data-part="control-btn"],
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="stats"] [data-part="control-btn"],
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="mode-bar"] [data-part="control-btn"],
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="finish-wave"] {
+  min-height: 44px; border-radius: 4px; border: 2px solid var(--lc-line); background: var(--lc-btn); color: var(--lc-ink);
+  box-shadow: none; text-shadow: none; font-family: "Barlow Condensed", "Heebo Variable", "Arial Narrow", "Roboto Condensed", sans-serif; font-size: 17px; font-weight: 700; text-transform: none;
+}
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="finish-wave"] svg { color: var(--lc-ink); }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="finish-wave"]:disabled { opacity: 0.45; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="timer-row"] [aria-label="View rider action history"] { width: auto; min-width: 44px; height: 44px; padding: 0 10px; gap: 5px; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="control-btn"] [data-part="wave-value"] { color: var(--lc-ink); }
+/* Race clock: the PRO chronometer stays as the PRO skin draws it. */
+:root:not([data-skin="gaming"]) [data-cards-style]:not([data-cards-style="original"]) [data-part="timer"] {
+  font-family: "Barlow Condensed", "Heebo Variable", "Arial Narrow", "Roboto Condensed", sans-serif; font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: 1px; padding: 0;
+  color: var(--lc-ink); background: transparent; border: 0; text-shadow: none; box-shadow: none;
+}
+
+/* Stats row */
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="stats"] {
+  margin: 0; padding: 3px 8px; min-height: 50px; color: var(--lc-ink); background: var(--lc-bg);
+  border-bottom: 2px solid var(--lc-line); font-family: "Barlow Condensed", "Heebo Variable", "Arial Narrow", "Roboto Condensed", sans-serif; flex-wrap: wrap;
+}
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="stats"] [data-part="racing"] { color: var(--lc-ink); background: transparent; border: 0; padding: 0; font-size: 16px; font-weight: 700; box-shadow: none; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="stat-chip"] { display: inline-flex; flex-direction: row; align-items: baseline; gap: 4px; background: transparent; border: 0; padding: 0; box-shadow: none; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="stat-chip"] span { color: var(--lc-ink); font-size: 15px; font-weight: 700; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="empty"] { color: var(--lc-ink); }
+
+/* ── Card grid: 4 across on a phone (Metallic 3), as in the mock-up ─────── */
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="riders"] { container: lc-riders / inline-size; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="grid"] {
+  --lc-cols: 4; display: grid; grid-template-columns: repeat(var(--lc-cols), minmax(0, 1fr));
+  justify-content: stretch; align-items: stretch; gap: 9px; padding: 10px 8px 4px;
+}
+:root [data-cards-style="metallic"][data-cards-style] [data-part="grid"] { --lc-cols: 3; }
+@container lc-riders (max-width: 359px) {
+  :root [data-cards-style]:not([data-cards-style="original"]) [data-part="grid"] { --lc-cols: 3; }
+  :root [data-cards-style="metallic"][data-cards-style] [data-part="grid"] { --lc-cols: 2; }
+}
+@container lc-riders (min-width: 700px) {
+  :root [data-cards-style]:not([data-cards-style="original"]) [data-part="grid"] { --lc-cols: 6; }
+  :root [data-cards-style="metallic"][data-cards-style] [data-part="grid"] { --lc-cols: 5; }
+}
+@container lc-riders (min-width: 800px) {
+  :root [data-cards-style]:not([data-cards-style="original"]) [data-part="grid"] { --lc-cols: 8; }
+  :root [data-cards-style="metallic"][data-cards-style] [data-part="grid"] { --lc-cols: 6; }
+}
+@container lc-riders (min-width: 1000px) {
+  :root [data-cards-style]:not([data-cards-style="original"]) [data-part="grid"] { --lc-cols: 9; }
+  :root [data-cards-style="metallic"][data-cards-style] [data-part="grid"] { --lc-cols: 7; }
+}
+
+/* ── Racing card ────────────────────────────────────────────────────────── */
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] {
+  width: auto; min-width: 0; min-height: 118px; padding: 0; gap: 0; border-radius: 8px;
+  border: 2px solid rgba(0, 0, 0, 0.55); font-family: "Barlow Condensed", "Heebo Variable", "Arial Narrow", "Roboto Condensed", sans-serif; font-variant-numeric: tabular-nums;
+}
+:root[data-skin="gaming"] [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] { border-radius: 12px; }
+:root [data-cards-style="night"][data-cards-style] [data-part="card"] { border-color: #0a0a0a; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"][data-ontrack] { padding-top: 16px; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] > svg { top: -2px; left: -2px; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] > svg path { stroke-width: 4px; }
+
+/* The bib is the hero; the size follows the number of digits so four digits never spill. */
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] [data-part="bib"] { font-size: 46px; font-weight: 800; line-height: 1.05; padding-top: 4px; margin: 0; text-align: center; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"][data-digits="3"] [data-part="bib"] { font-size: 42px; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"][data-digits="4"] [data-part="bib"] { font-size: 34px; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"][data-digits="5"] [data-part="bib"] { font-size: 27px; }
+
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] [data-part="panel"] {
+  align-self: stretch; margin: auto 4px 5px; padding: 2px 5px; gap: 0; border-radius: 5px; box-shadow: none;
+  background: var(--lc-panel); color: var(--lc-panel-ink); border: 2px solid var(--lc-panel-line); font-weight: 700;
+}
+:root [data-cards-style="night"][data-cards-style] [data-part="card"] [data-part="panel"] { margin: auto 3px 3px; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] [data-part="laps"],
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] [data-part="times"],
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] [data-part="remaining"]:not([data-state]),
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] [data-part="pos"]:not([data-medal]) { color: var(--lc-panel-ink); text-shadow: none; }
+/* The mock-up shows laps as "5/7" with no caption; the caption stays for screen readers. */
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] [data-part="laps"] > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] [data-part="laps"] > span + span { font-size: 17px; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] [data-part="pos"] { min-width: 20px; text-align: center; font-size: 15px; border-radius: 3px; padding: 0 3px; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] [data-part="pos"]:not([data-medal]) { border: 1px solid currentColor; background: transparent; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] [data-part="remaining"] {
+  font-size: 18px; font-weight: 700; line-height: 1.1; text-transform: uppercase; text-align: center; padding: 0; border: 0;
+}
+/* Only the two states that matter get a solid block. */
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] [data-part="remaining"][data-state="last"] { background: #ffd600; color: #0a0a0a; border-radius: 3px; text-shadow: none; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] [data-part="remaining"][data-state="finished"] { background: #00c853; color: #0a0a0a; border-radius: 3px; text-shadow: none; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] [data-part="times"] { justify-content: space-between; gap: 2px; font-size: 12px; font-weight: 700; border-top: 1px solid currentColor; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] [data-part="times"] > span { padding: 0; border: 0; }
+
+/* Bell and finish flag: corner chips; outside the card when a long bib needs the room. */
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] [data-part="bell"],
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] [data-part="flag"] {
+  top: 2px; right: 3px; width: 22px; height: 22px; z-index: 3; display: flex; align-items: center;
+  justify-content: center; background: #0a0a0a; border: 1px solid #ffffff; border-radius: 50%; transform: none; filter: none;
+}
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] [data-part="flag"] { border-radius: 4px; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] [data-part="flag"] > div + div { display: none; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"]:not([data-digits="1"]) :is([data-part="bell"], [data-part="flag"]) { top: -8px; right: -6px; }
+:root [data-cards-style="night"][data-cards-style] [data-part="card"][data-covered]::after { background: rgba(0, 0, 0, 0.55); }
+
+/* Metallic Plates: category frame, white number plate, figures on the category colour. */
+:root [data-cards-style="metallic"][data-cards-style] [data-part="card"] { min-height: 140px; }
+:root [data-cards-style="metallic"][data-cards-style] [data-part="card"] [data-part="bib"][data-part] {
+  align-self: stretch; background: #ffffff; color: #0a0a0a; text-shadow: none; border: 2px solid #0a0a0a;
+  border-radius: 5px; box-shadow: inset 0 -3px 0 #c3cad4; font-size: 54px; margin: 7px 7px 3px; padding: 2px 0 3px;
+}
+:root [data-cards-style="metallic"][data-cards-style] [data-part="card"][data-digits="4"] [data-part="bib"][data-part] { font-size: 42px; }
+:root [data-cards-style="metallic"][data-cards-style] [data-part="card"][data-digits="5"] [data-part="bib"][data-part] { font-size: 34px; }
+:root [data-cards-style="metallic"][data-cards-style] [data-part="card"][data-ink="dark"] { --lc-panel-ink: #0a0a0a; --lc-panel: transparent; --lc-panel-line: transparent; }
+:root [data-cards-style="metallic"][data-cards-style] [data-part="card"][data-ink="light"] { --lc-panel-ink: #ffffff; --lc-panel: transparent; --lc-panel-line: transparent; }
+:root[data-skin="gaming"] [data-cards-style="metallic"] [data-part="card"][data-ink="light"] { --lc-panel-ink: #ffe3ef; }
+
+/* ── Finished / out and Joker cards ─────────────────────────────────────── */
+/* Full strength in every style (Night lost DNF / DSQ at 42% opacity): out cards are told apart by the dashed edge. */
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card-out"] {
+  width: auto; min-width: 0; min-height: 104px; opacity: 1; filter: none; background: var(--lc-band); color: var(--lc-ink);
+  border-width: 3px; border-top-width: 8px; font-family: "Barlow Condensed", "Heebo Variable", "Arial Narrow", "Roboto Condensed", sans-serif;
+}
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card-out"][data-out] { border-style: dashed; border-top-style: solid; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card-out"] > div[data-part="out-bib"] { font-size: 32px; font-weight: 800; line-height: 1; color: var(--lc-ink); }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card-out"] > [data-part="out-text"] { color: var(--lc-ink); font-size: 14px; font-weight: 700; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card-out"] > [data-part="out-badge"] { background: #00c853; color: #0a0a0a; font-size: 14px; font-weight: 800; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card-out"][data-out] > [data-part="out-badge"] { background: #b91c1c; color: #ffffff; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card-joker"] { width: auto; min-width: 0; min-height: 118px; }
+:root [data-cards-style="night"][data-cards-style] [data-part="card-joker"] { background-color: #e9e0fa; }
+
+/* ── Supporting windows (portalled to <body>, so named on <html>) ───────── */
+:root[data-live-style]:not([data-live-style="original"]) [data-lv="sheet"] { background: var(--lc-bg); color: var(--lc-ink); border: 2px solid var(--lc-line); border-top: 4px solid var(--lc-accent); box-shadow: none; font-family: "Barlow Condensed", "Heebo Variable", "Arial Narrow", "Roboto Condensed", sans-serif; font-size: 17px; }
+:root[data-live-style]:not([data-live-style="original"]) [data-lv="sheet"] [data-lv="head"] { background: var(--lc-bg); color: var(--lc-ink); border-bottom: 2px solid var(--lc-line); }
+:root[data-live-style]:not([data-live-style="original"]) [data-lv="sheet"] :is(h2, h3, [data-lv="title"]) { color: var(--lc-ink); font-family: "Barlow Condensed", "Heebo Variable", "Arial Narrow", "Roboto Condensed", sans-serif; }
+:root[data-live-style]:not([data-live-style="original"]) [data-lv="sheet"] :is([data-lv="muted"], [data-lv="ink"], [data-lv="ink"] span) { color: var(--lc-ink); }
+:root[data-live-style]:not([data-live-style="original"]) [data-lv="sheet"] [data-lv="band"] { background: var(--lc-band); color: var(--lc-ink); border-color: var(--lc-line); }
+:root[data-live-style]:not([data-live-style="original"]) [data-lv="sheet"] [data-lv="row"] { background: transparent; color: var(--lc-ink); border-bottom: 1px solid var(--lc-line); }
+:root[data-live-style]:not([data-live-style="original"]) [data-lv="sheet"] [data-lv="btn"]:not([class*="active"]) { background: var(--lc-btn); color: var(--lc-ink); border: 2px solid var(--lc-line); border-radius: 4px; font-family: "Barlow Condensed", "Heebo Variable", "Arial Narrow", "Roboto Condensed", sans-serif; }
+:root[data-live-style]:not([data-live-style="original"]) [data-lv="sheet"] [data-lv="btn"][class*="active"],
+:root[data-live-style]:not([data-live-style="original"]) [data-lv="sheet"] [data-lv="primary"] { background: var(--lc-accent); color: var(--lc-on); border: 2px solid var(--lc-accent); border-radius: 4px; font-family: "Barlow Condensed", "Heebo Variable", "Arial Narrow", "Roboto Condensed", sans-serif; }
+:root[data-live-style]:not([data-live-style="original"]) [data-lv="sheet"] [data-lv="input"] { background: var(--lc-bg); color: var(--lc-ink); border: 2px solid var(--lc-line); }
+:root[data-live-style]:not([data-live-style="original"]) [data-lv="sheet"] [data-lv="plate"] { background: #ffffff; color: #0a0a0a; border-width: 3px; }
+:root[data-live-style]:not([data-live-style="original"]) [data-lv="sheet"] [data-lv="chip"] { background: var(--lc-band); color: var(--lc-ink); }
+:root[data-live-style]:not([data-live-style="original"]) [data-lv="recap"] { background: #ff8f00; color: #0a0a0a; border: 2px solid #0a0a0a; }
+:root[data-live-style]:not([data-live-style="original"]) [data-lv="recap"] span { color: #0a0a0a; }
+:root[data-live-style]:not([data-live-style="original"]) [data-lv="empty-note"] { color: var(--lc-ink); }
+:root[data-live-style]:not([data-live-style="original"]) [data-lv="section"] { background: var(--lc-accent); color: var(--lc-on); text-shadow: none; font-style: normal; border-radius: 4px; }
+:root[data-live-style]:not([data-live-style="original"]) [data-lv="detected"] { background: var(--lc-bg); border: 2px solid var(--lc-line); }
+:root[data-live-style]:not([data-live-style="original"]) [data-lv="detected"] > div:first-child { color: var(--lc-ink); border-color: var(--lc-line); }
+:root[data-live-style]:not([data-live-style="original"]) .Toastify__toast { background: var(--lc-bg); color: var(--lc-ink); border: 2px solid var(--lc-line); border-radius: 6px; font-family: "Barlow Condensed", "Heebo Variable", "Arial Narrow", "Roboto Condensed", sans-serif; font-size: 17px; font-weight: 700; }
+:root[data-live-style]:not([data-live-style="original"]) .Toastify__close-button { color: var(--lc-ink); }
+
+/* Input plugins button and Joker keep one look per style (Joker stays purple, like its cards). */
+:root [data-cards-style]:not([data-cards-style="original"]) [data-testid="input-plugins-btn"] { border-radius: 4px; }
+
+/* ── Auxiliary slots ────────────────────────────────────────────────────── */
+[data-live-slot]:empty { display: none; }
+/* Contract for the reserved slots: one icon-sized control or indicator each. */
+[data-live-slot]:not(:empty) { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 28px; height: 32px; overflow: hidden; }
+/* Keypad on a phone with a slot in use: icon-only tabs (their names stay for screen readers). */
+@media (max-width: 480px) {
+  [data-part="mode-bar"]:has([data-live-slot]:not(:empty)):has([data-testid="mode-keypad"][aria-selected="true"]) [role="tab"][data-testid] {
+    font-size: 0; gap: 0; flex: 0 0 44px; min-width: 44px; padding: 0;
+  }
+  [data-part="mode-bar"]:has([data-live-slot]:not(:empty)):has([data-testid="mode-keypad"][aria-selected="true"]) [role="tab"] svg { display: block; }
+  [data-part="mode-bar"]:has([data-live-slot]:not(:empty)):has([data-testid="mode-keypad"][aria-selected="true"]) [role="tablist"] { flex: 0 0 auto; }
+}
+
+/* ── Keypad ─────────────────────────────────────────────────────────────── */
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) {
+  --re-page: var(--lc-band); --re-ink: var(--lc-ink); --re-ink-soft: var(--lc-ink); --re-ink-faint: var(--lc-ink);
+  --re-accent: var(--lc-accent); --re-line: var(--lc-line); --re-surface: var(--lc-bg); --re-surface-edge: var(--lc-line);
+  --re-surface-shadow: 0 0 0 transparent; --re-display-bg: var(--lc-bg); --re-display-edge: var(--lc-line); --re-display-shadow: none;
+  --re-display-ink: var(--lc-ink); --re-digit: var(--lc-ink); --re-digit-press: var(--lc-accent); --re-press-glow: rgba(0, 174, 239, 0.35);
+  --re-enter-bg: var(--lc-accent); --re-enter-press: var(--lc-accent); --re-enter-ink: var(--lc-on); --re-enter-shadow: none;
+  --re-digit-font: "Barlow Condensed", "Heebo Variable", "Arial Narrow", "Roboto Condensed", sans-serif;
+  font-family: "Barlow Condensed", "Heebo Variable", "Arial Narrow", "Roboto Condensed", sans-serif;
+}
+:root div[data-entry-mode="keypad"][data-cards-style="night"][data-cards-style] {
+  --re-ok: #4ade80; --re-ok-bg: rgba(74, 222, 128, 0.14); --re-warn: #fcd34d; --re-warn-bg: rgba(252, 211, 77, 0.14);
+  --re-bad: #f87171; --re-bad-bg: rgba(248, 113, 113, 0.15); --re-bad-strong: #fca5a5; --re-hint: #fcd34d;
+}
+/* Cards | Keypad as one joined control. */
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="mode-bar"] [role="tablist"] { gap: 0; border: 2px solid var(--lc-line); border-radius: 4px; overflow: hidden; }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="mode-bar"] [role="tab"] { border: 0; border-radius: 0; height: 40px; min-width: 70px; }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="mode-bar"] [role="tab"][aria-selected="true"] { background: var(--lc-accent); color: var(--lc-on); }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="mode-bar"] [data-part="mode-info"] { color: var(--lc-ink); font-size: 17px; font-weight: 700; }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-testid="rapid-entry"] { padding: 0; gap: 0; }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="history"] { border-radius: 0; box-shadow: none; border-bottom: 2px solid var(--lc-line); }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="row"] {
+  grid-template-columns: 40px 5px 3.2em auto minmax(0, 1fr) 44px; grid-template-rows: auto auto;
+  grid-template-areas: "move color bib name name x" "move color bib status time x"; height: auto; min-height: 56px;
+  align-content: center; column-gap: 6px; row-gap: 0; border-bottom: 1px solid var(--lc-line);
+}
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="row"]:nth-child(even) { background: var(--lc-band); }
+:root div[data-entry-mode="keypad"][data-cards-style="night"][data-cards-style] [data-part="row"]:nth-child(even) { background: #2c2c2c; }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="row"] > [data-part="move"] { grid-area: move; flex-direction: column; height: 100%; }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="row"] > [data-part="color"] { grid-area: color; margin: 8px 0; }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="row"] > [data-part="bib"] { grid-area: bib; font-size: 28px; text-align: center; white-space: nowrap; min-width: max-content; }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="row"] > [data-part="name"] { grid-area: name; font-size: 18px; font-weight: 700; color: var(--lc-ink); }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="row"] > [data-part="status"] { grid-area: status; justify-self: start; font-size: 13px; padding: 0 7px; border-radius: 3px; }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="row"] > [data-part="time"] { grid-area: time; font-size: 13px; color: var(--lc-ink); opacity: 0.8; }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="row"] > [data-part="x"] { grid-area: x; width: 44px; height: 100%; min-height: 44px; color: var(--lc-ink); border-radius: 4px; }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="row"] > [data-part="x"][class*="Armed"] { background: #b91c1c; color: #ffffff; }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="row"][data-status="recorded"] > [data-part="status"] { background: #00aeef; color: #001d2b; }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="row"][data-status="invalid"] > [data-part="status"] { background: #b91c1c; color: #ffffff; }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="entry"] { gap: 0; }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="display"] { border-radius: 0; border-width: 0 0 2px; padding: 4px 16px; }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="display"][data-match="ambiguous"] { box-shadow: inset 0 0 0 4px var(--re-ambiguous); }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="display"][data-match="none"] { box-shadow: inset 0 0 0 4px var(--re-bad); }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="display"]:has([data-status="recorded"]) { background: #00aeef; color: #001d2b; }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="display"] [data-status="recorded"] { color: #001d2b; }
+/* Sunlight: separate square keys. Night: one grid with hairlines. Metallic: metal keys. */
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="pad"] { padding: 8px; box-sizing: border-box; background: var(--lc-band); }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="pad"] button { border: 2px solid var(--lc-line); border-radius: 4px; background: var(--lc-bg); font-weight: 700; font-size: 38px; }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="pad"] button[data-part="enter"] { background: var(--lc-accent); color: var(--lc-on); border-color: var(--lc-line); }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="pad"] button:active { background: #00aeef; color: #001d2b; }
+:root div[data-entry-mode="keypad"][data-cards-style="night"][data-cards-style] [data-part="pad"] { background: #3d4752; padding: 3px; gap: 3px; }
+:root div[data-entry-mode="keypad"][data-cards-style="night"][data-cards-style] [data-part="pad"] button { border: 0; border-radius: 0; background: #1b1b1b; }
+:root div[data-entry-mode="keypad"][data-cards-style="night"][data-cards-style] [data-part="pad"] button[data-part="enter"] { background: var(--lc-accent); color: var(--lc-on); }
+:root div[data-entry-mode="keypad"][data-cards-style="metallic"] [data-part="pad"] button:not([data-part="enter"]) { background: var(--lc-btn); }
+/* The designs spell ENTER out; the button's accessible name is unchanged. */
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="enter"] > span { font-size: 0; }
+:root div[data-entry-mode="keypad"][data-cards-style]:not([data-cards-style="original"]) [data-part="enter"] > span::after { content: "ENTER"; font-size: 24px; letter-spacing: 0.04em; }
+
+/* Mock-up details. */
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="timer-row"] > div:first-child { margin: 0; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="stat-chip"] span { text-transform: none; letter-spacing: 0; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="card"] > svg path { stroke: #00e05a; }
+/* Wave selector as drawn: "● Wave 1 ▾" (the word only where the row has room). */
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="wave-row"] label[data-part="control-btn"] { height: 44px; max-width: none; flex: 0 0 auto; padding: 0 24px 0 8px; gap: 5px; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="wave-row"] label > span:first-child { display: none; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="wave-row"] label > span:nth-child(2) { order: -1; width: 9px; height: 9px; }
+:root [data-cards-style]:not([data-cards-style="original"]) [data-part="wave-value"] { font-size: 18px; font-weight: 700; overflow: visible; }
+@media (min-width: 380px) {
+  :root [data-cards-style]:not([data-cards-style="original"]) [data-part="wave-row"] label > span:first-child { display: inline; color: var(--lc-ink); font-size: 17px; font-weight: 700; text-transform: none; letter-spacing: 0; opacity: 1; }
+}
+@media (min-width: 380px) and (max-width: 409px) {
+  :root [data-cards-style]:not([data-cards-style="original"]) [data-part="finish-wave"] { padding-inline: 8px; letter-spacing: 0; font-size: 16px; }
+}
+:root[data-live-style]:not([data-live-style="original"]) [data-testid="rider-modal"] [data-lv="head"] > div > span[data-lv="title"] { font-size: 44px; font-weight: 800; line-height: 1; }
+:root[data-live-style="night"] [data-lv="sheet"] label:has(input:disabled) { opacity: 0.8; }
+:root[data-live-style="night"] [data-lv="sheet"] label:has(input:disabled) > span[class*="StatusTag"] { background: transparent; color: #ffffff; border: 1px solid #9aa3af; }
+@media (max-width: 359px) {
+  :root div[data-entry-mode="keypad"][data-cards-style][data-cards-style]:not([data-cards-style="original"]) [data-part="mode-bar"] [role="tab"] { min-width: 0; padding: 0 5px; font-size: 15px; }
+  :root div[data-entry-mode="keypad"][data-cards-style][data-cards-style]:not([data-cards-style="original"]) [data-part="mode-bar"] [data-part="mode-info"] { font-size: 14px; }
+  :root [data-cards-style]:not([data-cards-style="original"]) [data-part="mode-bar"] { padding-inline: 4px; gap: 4px; }
+}

@@ -71,6 +71,129 @@ export const formattedTime = ({ hour, minute }: { hour: number; minute: number }
   `${hour.toString().padStart(2, "0")}:${minute.toString().padStart(2, "0")}:00`;
 
 
+/**
+ * Robustly parse a stored race-clock value into a Date.
+ * Accepts ISO ("2026-07-12T14:30:05Z"), 24-hour ("14:30:05" / "14:30"),
+ * and locale 12-hour ("2:30:05 PM") — the last of which older start paths
+ * produced via toLocaleTimeString() and which naive parsers turned into
+ * an Invalid Date (→ total time of 0).
+ */
+export const parseClockTime = (t: string | null | undefined): Date | null => {
+  if (!t) return null;
+  if (t.includes("T")) {
+    const d = new Date(t);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  const ampmMatch = /\s*(AM|PM)\s*$/i.exec(t);
+  const core = t.replace(/\s*(AM|PM)\s*$/i, "").trim();
+  const [h0, m = 0, s = 0] = core.split(":").map(Number);
+  if (isNaN(h0) || isNaN(m) || isNaN(s)) return null;
+  let h = h0;
+  if (ampmMatch) {
+    const isPm = ampmMatch[1].toUpperCase() === "PM";
+    if (isPm && h < 12) h += 12;
+    if (!isPm && h === 12) h = 0;
+  }
+  const d = new Date();
+  d.setHours(h, m, s, 0);
+  return d;
+};
+
+/**
+ * Time elapsed between a wall-clock "HH:MM:SS" start string and `now`, as
+ * "MM:SS" (or "H:MM:SS" past the hour). This is the exact format written into
+ * `rider.elapsedTimeFromStart`, so the live screens, the rider list and the
+ * finalize sweep must all use THIS function — three private copies had already
+ * drifted into the codebase.
+ */
+export const formatElapsedSince = (
+  now: Date,
+  startTimeStr: string | null | undefined
+): string => {
+  if (!startTimeStr) return "--:--";
+  const [h, m, s = 0] = startTimeStr.split(":").map(Number);
+  const start = new Date(now);
+  start.setHours(h, m, s, 0);
+  const diffSec = Math.max(0, Math.floor((now.getTime() - start.getTime()) / 1000));
+  const hrs = Math.floor(diffSec / 3600);
+  const mins = Math.floor((diffSec % 3600) / 60);
+  const secs = diffSec % 60;
+  if (hrs > 0) return `${hrs}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+};
+
+/** "MM:SS" / "H:MM:SS" / "HH:MM:SS" duration string → ms, or null (also for 0). */
+const durationMs = (s: string | null | undefined): number | null => {
+  if (!s) return null;
+  const parts = s.split(":").map(Number);
+  if (parts.length < 2 || parts.length > 3 || parts.some((n) => !Number.isFinite(n) || n < 0)) return null;
+  const [h, m, sec] = parts.length === 3 ? parts : [0, parts[0], parts[1]];
+  const ms = ((h * 60 + m) * 60 + sec) * 1000;
+  return ms > 0 ? ms : null;
+};
+
+type ElapsedRider = {
+  timeStartRace: string | null;
+  timeArrive: string | null;
+  elapsedTimeFromStart: string | null;
+  lapsDetails?: { startTime?: string | Date | null }[] | null;
+};
+
+/**
+ * A rider's race time (wave start → last recorded crossing) in ms, or null.
+ *
+ * Built from ABSOLUTE instants only, so every device shows the same value
+ * whatever its own clock, timezone or date:
+ *  1. lap 1's `startTime` (= the wave's official start; the engine writes it from
+ *     `category.startedAt`) → `timeArrive`;
+ *  2. the stored `elapsedTimeFromStart` (computed by the engine/server the same way);
+ *  3. last resort, the wall-clock `timeStartRace` anchored to the ARRIVAL's day.
+ * `timeStartRace` is a bare "HH:MM:SS" of the starter's local clock: re-anchoring
+ * it to TODAY in the viewer's timezone (the old code) made every time "—" when the
+ * results were viewed on another day or in another timezone.
+ */
+export const riderElapsedMs = (rider: ElapsedRider): number | null => {
+  const end = rider.timeArrive ? new Date(rider.timeArrive).getTime() : NaN;
+  if (Number.isFinite(end)) {
+    // Local laps keep a Date object here, shared ones an ISO string.
+    const first = rider.lapsDetails?.[0]?.startTime as string | Date | null | undefined;
+    const start = first ? new Date(first).getTime() : NaN;
+    if (Number.isFinite(start) && end >= start) return end - start;
+  }
+  const stored = durationMs(rider.elapsedTimeFromStart);
+  if (stored !== null) return stored;
+  if (Number.isFinite(end)) {
+    const clock = parseClockTime(rider.timeStartRace);
+    if (clock && !rider.timeStartRace?.includes("T")) {
+      const start = new Date(end);
+      start.setHours(clock.getHours(), clock.getMinutes(), clock.getSeconds(), 0);
+      let ms = end - start.getTime();
+      if (ms < 0) ms += 24 * 3600 * 1000; // started before midnight
+      return ms;
+    }
+    if (clock && end >= clock.getTime()) return end - clock.getTime();
+  }
+  return null;
+};
+
+/**
+ * The total elapsed time to display for a rider (see `riderElapsedMs`).
+ * Returns "—" when nothing usable is available.
+ */
+export const riderTotalTime = (rider: ElapsedRider): string => {
+  const ms = riderElapsedMs(rider);
+  return ms !== null ? formatTime(ms / 1000) : "—";
+};
+
+/**
+ * `parseClockTime` as epoch milliseconds, or null. Convenience for the live
+ * screens that only ever want to subtract two instants (BUGS.md #26).
+ */
+export const parseClockTimeMs = (t: string | null | undefined): number | null => {
+   const d = parseClockTime(t);
+   return d ? d.getTime() : null;
+};
+
 export const formatTime = (seconds: number): string => {
   // If negative or NaN, return "00:00"
   if (!Number.isFinite(seconds) || seconds < 0) return "00:00";

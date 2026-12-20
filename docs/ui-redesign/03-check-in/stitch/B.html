@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>COMMISSAIRE — Wave 2 Check-In</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&amp;family=Inter:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-tint": "#00658d",
+            "on-surface-variant": "#3e4850",
+            "on-error-container": "#93000a",
+            "on-primary": "#ffffff",
+            "surface-container-high": "#ebe7e7",
+            "surface": "#fcf8f8",
+            "surface-container": "#f0edec",
+            "on-tertiary-container": "#76002f",
+            "secondary": "#705d00",
+            "on-surface": "#1c1b1b",
+            "secondary-container": "#fdd400",
+            "outline-variant": "#bdc8d1",
+            "surface-container-highest": "#e5e2e1",
+            "surface-variant": "#e5e2e1",
+            "primary-fixed-dim": "#82cfff",
+            "error": "#ba1a1a",
+            "on-primary-fixed-variant": "#004c6b",
+            "primary": "#00658d",
+            "on-tertiary-fixed-variant": "#90003b",
+            "on-background": "#1c1b1b",
+            "tertiary-container": "#ff7696",
+            "inverse-primary": "#82cfff",
+            "on-secondary-fixed-variant": "#544600",
+            "secondary-fixed": "#ffe170",
+            "tertiary": "#bc004f",
+            "surface-dim": "#dcd9d9",
+            "inverse-surface": "#313030",
+            "on-tertiary": "#ffffff",
+            "surface-bright": "#fcf8f8",
+            "on-primary-fixed": "#001e2d",
+            "on-secondary-fixed": "#221b00",
+            "on-secondary-container": "#6f5c00",
+            "background": "#fcf8f8",
+            "surface-container-lowest": "#ffffff",
+            "tertiary-fixed": "#ffd9de",
+            "secondary-fixed-dim": "#e9c400",
+            "outline": "#6e7881",
+            "inverse-on-surface": "#f3f0ef",
+            "primary-fixed": "#c6e7ff",
+            "error-container": "#ffdad6",
+            "on-secondary": "#ffffff",
+            "on-error": "#ffffff",
+            "primary-container": "#00aeef",
+            "surface-container-low": "#f6f3f2",
+            "on-primary-container": "#003e58",
+            "tertiary-fixed-dim": "#ffb2bf",
+            "on-tertiary-fixed": "#3f0016"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-xl": "2rem",
+            "space-md": "1rem",
+            "gutter": "1rem",
+            "space-xs": "0.25rem",
+            "margin": "1.5rem",
+            "space-lg": "1.5rem",
+            "space-sm": "0.5rem"
+          },
+          "fontFamily": {
+            "display-lg": ["Barlow Condensed"],
+            "headline-md": ["Barlow Condensed"],
+            "headline-lg": ["Barlow Condensed"],
+            "headline-sm": ["Barlow Condensed"],
+            "body-lg": ["Inter"],
+            "race-name": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-lg-mobile": ["Barlow Condensed"],
+            "label-sm": ["Inter"],
+            "label-md": ["Inter"],
+            "label-lg": ["Inter"],
+            "display-lg-mobile": ["Barlow Condensed"]
+          },
+          "fontSize": {
+            "display-lg": ["56px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-md": ["26px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "headline-lg": ["36px", { "lineHeight": "38px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "headline-sm": ["20px", { "lineHeight": "24px", "letterSpacing": "0em", "fontWeight": "700" }],
+            "body-lg": ["18px", { "lineHeight": "26px", "fontWeight": "500" }],
+            "race-name": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "30px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "label-sm": ["12px", { "lineHeight": "14px", "letterSpacing": "0.06em", "fontWeight": "700" }],
+            "label-md": ["13px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "700" }],
+            "label-lg": ["14px", { "lineHeight": "18px", "letterSpacing": "0.04em", "fontWeight": "700" }],
+            "display-lg-mobile": ["40px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      background-color: #f2f4f7;
+      color: #0f172a;
+      font-family: 'Inter', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .podium-stripe {
+      background: linear-gradient(90deg, #ffd600 0%, #ffd600 33.33%, #00aeef 33.33%, #00aeef 66.66%, #d81b60 66.66%, #d81b60 100%);
+    }
+    .metallic-panel {
+      background: linear-gradient(180deg, #fdfeff 0%, #edf1f6 100%);
+      box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+    .metallic-card {
+      background: linear-gradient(180deg, #fdfeff 0%, #dce3ec 100%);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      border: 1px solid #cbd5e1;
+    }
+    .metallic-bib-plate {
+      background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+      box-shadow: inset 0 1px 0 #ffffff, 0 1px 2px rgba(15, 23, 42, 0.12);
+      border: 1.5px solid #94a3b8;
+    }
+    .metallic-btn {
+      background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+      box-shadow: inset 0 1px 0 #ffffff, 0 1px 2px rgba(15, 23, 42, 0.08);
+      border: 1px solid #94a3b8;
+    }
+    .btn-check-all {
+      background-color: #19e36b;
+      color: #0f172a;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 1px 3px rgba(15, 23, 42, 0.12);
+      border: 1px solid #0ea84c;
+    }
+    .badge-not-started {
+      background-color: #0a56a8;
+      color: #ffffff;
+    }
+    .badge-dns {
+      background-color: #a33a00;
+      color: #ffffff;
+      border: 1px solid #7c2d00;
+    }
+    .checkin-btn-active {
+      background-color: #19e36b;
+      color: #0f172a;
+      border-left: 1px solid #0ea84c;
+    }
+    .checkin-btn-inactive {
+      background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+      color: #0f172a;
+      border-left: 1px solid #cbd5e1;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="min-h-screen flex justify-center items-end sm:items-center p-0 sm:p-4">
+<main class="w-full max-w-[390px] min-h-[830px] sm:min-h-[820px] metallic-panel rounded-t-[18px] sm:rounded-[18px] overflow-hidden flex flex-col border border-outline-variant">
+<!-- Top Podium Stripe -->
+<div class="h-[4px] w-full podium-stripe shrink-0"></div>
+<!-- 1. Panel Header -->
+<header class="px-3 pt-3 pb-2.5 border-b border-outline-variant bg-surface-container-lowest/70">
+<div class="flex items-start justify-between gap-2">
+<!-- Left: Back Arrow -->
+<button aria-label="Back" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl metallic-btn text-on-surface active:scale-95 transition-transform" type="button">
+<span class="material-symbols-outlined text-[24px]">arrow_back</span>
+</button>
+<!-- Center/Main -->
+<div class="flex-1 min-w-0 pt-0.5">
+<div class="flex items-center flex-wrap gap-2">
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile uppercase tracking-tight text-on-surface leading-none">WAVE 2</h1>
+<span class="font-headline-sm text-headline-sm text-on-surface leading-none">11:00</span>
+<span class="badge-not-started font-label-sm text-label-sm uppercase px-2.5 py-1 rounded-full tracking-wider">NOT STARTED</span>
+</div>
+<p class="font-body-md text-[14px] font-semibold text-on-surface mt-1">Check-In · 2 categories · 12 riders</p>
+</div>
+<!-- Right: Close (X) -->
+<button aria-label="Close" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl metallic-btn text-on-surface active:scale-95 transition-transform" type="button">
+<span class="material-symbols-outlined text-[24px]">close</span>
+</button>
+</div>
+</header>
+<!-- 2. Tool Row -->
+<section class="px-3 py-2.5 border-b border-outline-variant bg-surface-container-low/80 flex flex-col gap-2.5">
+<!-- Counts -->
+<div class="flex items-center justify-between px-1">
+<div class="flex items-center gap-3 font-label-lg text-label-lg text-on-surface">
+<span id="count-total">12 total</span>
+<span class="text-outline">·</span>
+<span id="count-in">3 in</span>
+<span class="text-outline">·</span>
+<span id="count-left">8 left</span>
+<span class="text-outline">·</span>
+<span id="count-dns">1 DNS</span>
+</div>
+</div>
+<!-- Actions: Check All & Search/Sort -->
+<div class="flex items-center gap-2">
+<button class="flex-1 min-h-[44px] px-4 rounded-xl btn-check-all font-label-lg text-label-lg uppercase tracking-wide flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform" id="btn-check-all" type="button">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'wght' 700;">done_all</span>
+<span>Check All</span>
+</button>
+<button class="min-h-[44px] px-3.5 rounded-xl metallic-btn font-label-lg text-label-lg text-on-surface flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform" type="button">
+<span class="material-symbols-outlined text-[20px]">search</span>
+<span>Standing</span>
+</button>
+</div>
+</section>
+<!-- Scrollable Category & Rider List -->
+<div class="flex-1 overflow-y-auto px-3 py-3 space-y-5">
+<!-- 3. Category Group 1: MASTERS MEN 40-49 -->
+<section aria-labelledby="cat-men-title">
+<div class="flex items-center justify-between mb-2.5">
+<div class="flex items-center gap-2">
+<span class="w-3 h-6 rounded-sm bg-primary-container border border-on-primary-container inline-block"></span>
+<h2 class="font-headline-sm text-headline-sm uppercase tracking-tight text-on-surface" id="cat-men-title">MASTERS MEN 40-49</h2>
+<span class="font-label-lg text-label-lg text-on-surface bg-surface-container-highest px-2 py-0.5 rounded-md border border-outline-variant" id="cat-men-count">3/7</span>
+</div>
+<button aria-label="Add rider to Masters Men 40-49" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl metallic-btn text-on-surface active:scale-95 transition-transform" type="button">
+<span class="material-symbols-outlined text-[22px]">person_add</span>
+</button>
+</div>
+<div class="space-y-2.5" id="list-men">
+<!-- Bib 21 | Daniel Levi | S1 | Checked in -->
+<article class="rider-card metallic-card rounded-[15px] overflow-hidden flex items-stretch min-h-[78px]" data-category="men" data-checked="true" data-dns="false">
+<!-- Leading Edge: Bib Plate -->
+<div class="p-2 flex items-center justify-center shrink-0">
+<div class="metallic-bib-plate w-[58px] h-[58px] rounded-[10px] flex items-center justify-center">
+<span class="font-display-lg-mobile text-[34px] leading-none font-extrabold text-on-surface tracking-tight">21</span>
+</div>
+</div>
+<!-- Center: 2 Lines -->
+<div class="flex-1 min-w-0 py-2 pr-2 flex flex-col justify-center gap-1">
+<div class="font-race-name text-race-name text-on-surface truncate">Daniel Levi</div>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="font-label-sm text-label-sm bg-on-surface text-on-primary px-1.5 py-0.5 rounded">S1</span>
+<button aria-label="Edit bib 21" class="min-w-[32px] min-h-[32px] px-1.5 rounded-lg metallic-btn flex items-center justify-center text-on-surface text-[12px] font-bold" type="button">#</button>
+<button aria-label="Edit name Daniel Levi" class="min-w-[32px] min-h-[32px] px-1.5 rounded-lg metallic-btn flex items-center justify-center text-on-surface" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+<button class="min-h-[32px] px-2.5 rounded-lg metallic-btn font-label-sm text-label-sm text-on-surface" type="button">Status</button>
+</div>
+</div>
+<!-- Trailing Edge: Full-height Check-in Button -->
+<button aria-label="Toggle check-in for Daniel Levi" class="checkin-toggle w-[52px] shrink-0 flex items-center justify-center checkin-btn-active transition-colors" type="button">
+<span class="material-symbols-outlined text-[28px]" style="font-variation-settings: 'wght' 700;">check</span>
+</button>
+</article>
+<!-- Bib 22 | Yoav Cohen | S2 | Checked in -->
+<article class="rider-card metallic-card rounded-[15px] overflow-hidden flex items-stretch min-h-[78px]" data-category="men" data-checked="true" data-dns="false">
+<div class="p-2 flex items-center justify-center shrink-0">
+<div class="metallic-bib-plate w-[58px] h-[58px] rounded-[10px] flex items-center justify-center">
+<span class="font-display-lg-mobile text-[34px] leading-none font-extrabold text-on-surface tracking-tight">22</span>
+</div>
+</div>
+<div class="flex-1 min-w-0 py-2 pr-2 flex flex-col justify-center gap-1">
+<div class="font-race-name text-race-name text-on-surface truncate">Yoav Cohen</div>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="font-label-sm text-label-sm bg-on-surface text-on-primary px-1.5 py-0.5 rounded">S2</span>
+<button aria-label="Edit bib 22" class="min-w-[32px] min-h-[32px] px-1.5 rounded-lg metallic-btn flex items-center justify-center text-on-surface text-[12px] font-bold" type="button">#</button>
+<button aria-label="Edit name Yoav Cohen" class="min-w-[32px] min-h-[32px] px-1.5 rounded-lg metallic-btn flex items-center justify-center text-on-surface" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+<button class="min-h-[32px] px-2.5 rounded-lg metallic-btn font-label-sm text-label-sm text-on-surface" type="button">Status</button>
+</div>
+</div>
+<button aria-label="Toggle check-in for Yoav Cohen" class="checkin-toggle w-[52px] shrink-0 flex items-center justify-center checkin-btn-active transition-colors" type="button">
+<span class="material-symbols-outlined text-[28px]" style="font-variation-settings: 'wght' 700;">check</span>
+</button>
+</article>
+<!-- Bib 23 | Alessandro Fontana | S3 | Not checked in -->
+<article class="rider-card metallic-card rounded-[15px] overflow-hidden flex items-stretch min-h-[78px]" data-category="men" data-checked="false" data-dns="false">
+<div class="p-2 flex items-center justify-center shrink-0">
+<div class="metallic-bib-plate w-[58px] h-[58px] rounded-[10px] flex items-center justify-center">
+<span class="font-display-lg-mobile text-[34px] leading-none font-extrabold text-on-surface tracking-tight">23</span>
+</div>
+</div>
+<div class="flex-1 min-w-0 py-2 pr-2 flex flex-col justify-center gap-1">
+<div class="font-race-name text-race-name text-on-surface truncate">Alessandro Fontana</div>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="font-label-sm text-label-sm bg-on-surface text-on-primary px-1.5 py-0.5 rounded">S3</span>
+<button aria-label="Edit bib 23" class="min-w-[32px] min-h-[32px] px-1.5 rounded-lg metallic-btn flex items-center justify-center text-on-surface text-[12px] font-bold" type="button">#</button>
+<button aria-label="Edit name Alessandro Fontana" class="min-w-[32px] min-h-[32px] px-1.5 rounded-lg metallic-btn flex items-center justify-center text-on-surface" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+<button class="min-h-[32px] px-2.5 rounded-lg metallic-btn font-label-sm text-label-sm text-on-surface" type="button">Status</button>
+</div>
+</div>
+<button aria-label="Toggle check-in for Alessandro Fontana" class="checkin-toggle w-[52px] shrink-0 flex items-center justify-center checkin-btn-inactive transition-colors" type="button">
+<span class="w-6 h-6 rounded-full border-2 border-on-surface inline-block"></span>
+</button>
+</article>
+<!-- Bib 24 | Omer Ben-David | S4 | Not checked in -->
+<article class="rider-card metallic-card rounded-[15px] overflow-hidden flex items-stretch min-h-[78px]" data-category="men" data-checked="false" data-dns="false">
+<div class="p-2 flex items-center justify-center shrink-0">
+<div class="metallic-bib-plate w-[58px] h-[58px] rounded-[10px] flex items-center justify-center">
+<span class="font-display-lg-mobile text-[34px] leading-none font-extrabold text-on-surface tracking-tight">24</span>
+</div>
+</div>
+<div class="flex-1 min-w-0 py-2 pr-2 flex flex-col justify-center gap-1">
+<div class="font-race-name text-race-name text-on-surface truncate">Omer Ben-David</div>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="font-label-sm text-label-sm bg-on-surface text-on-primary px-1.5 py-0.5 rounded">S4</span>
+<button aria-label="Edit bib 24" class="min-w-[32px] min-h-[32px] px-1.5 rounded-lg metallic-btn flex items-center justify-center text-on-surface text-[12px] font-bold" type="button">#</button>
+<button aria-label="Edit name Omer Ben-David" class="min-w-[32px] min-h-[32px] px-1.5 rounded-lg metallic-btn flex items-center justify-center text-on-surface" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+<button class="min-h-[32px] px-2.5 rounded-lg metallic-btn font-label-sm text-label-sm text-on-surface" type="button">Status</button>
+</div>
+</div>
+<button aria-label="Toggle check-in for Omer Ben-David" class="checkin-toggle w-[52px] shrink-0 flex items-center justify-center checkin-btn-inactive transition-colors" type="button">
+<span class="w-6 h-6 rounded-full border-2 border-on-surface inline-block"></span>
+</button>
+</article>
+<!-- Bib 25 | Malcolm Cheshire | S5 | DNS burnt orange | Not checked in -->
+<article class="rider-card metallic-card rounded-[15px] overflow-hidden flex items-stretch min-h-[78px]" data-category="men" data-checked="false" data-dns="true">
+<div class="p-2 flex items-center justify-center shrink-0">
+<div class="metallic-bib-plate w-[58px] h-[58px] rounded-[10px] flex items-center justify-center">
+<span class="font-display-lg-mobile text-[34px] leading-none font-extrabold text-on-surface tracking-tight">25</span>
+</div>
+</div>
+<div class="flex-1 min-w-0 py-2 pr-2 flex flex-col justify-center gap-1">
+<div class="font-race-name text-race-name text-on-surface truncate">Malcolm Cheshire</div>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="font-label-sm text-label-sm bg-on-surface text-on-primary px-1.5 py-0.5 rounded">S5</span>
+<button aria-label="Edit bib 25" class="min-w-[32px] min-h-[32px] px-1.5 rounded-lg metallic-btn flex items-center justify-center text-on-surface text-[12px] font-bold" type="button">#</button>
+<button aria-label="Edit name Malcolm Cheshire" class="min-w-[32px] min-h-[32px] px-1.5 rounded-lg metallic-btn flex items-center justify-center text-on-surface" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+<button class="min-h-[32px] px-2.5 rounded-lg badge-dns font-label-sm text-label-sm uppercase" type="button">DNS</button>
+</div>
+</div>
+<button aria-label="Toggle check-in for Malcolm Cheshire" class="checkin-toggle w-[52px] shrink-0 flex items-center justify-center checkin-btn-inactive transition-colors" type="button">
+<span class="w-6 h-6 rounded-full border-2 border-on-surface inline-block"></span>
+</button>
+</article>
+</div>
+</section>
+<!-- 4. Category Group 2: MASTERS WOMEN 40-49 -->
+<section aria-labelledby="cat-women-title" class="pb-4">
+<div class="flex items-center justify-between mb-2.5">
+<div class="flex items-center gap-2">
+<span class="w-3 h-6 rounded-sm bg-tertiary border border-on-tertiary-container inline-block"></span>
+<h2 class="font-headline-sm text-headline-sm uppercase tracking-tight text-on-surface" id="cat-women-title">MASTERS WOMEN 40-49</h2>
+<span class="font-label-lg text-label-lg text-on-surface bg-surface-container-highest px-2 py-0.5 rounded-md border border-outline-variant" id="cat-women-count">0/5</span>
+</div>
+<button aria-label="Add rider to Masters Women 40-49" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl metallic-btn text-on-surface active:scale-95 transition-transform" type="button">
+<span class="material-symbols-outlined text-[22px]">person_add</span>
+</button>
+</div>
+<div class="space-y-2.5" id="list-women">
+<!-- Bib 31 | Noa Friedman | S1 | Not checked in -->
+<article class="rider-card metallic-card rounded-[15px] overflow-hidden flex items-stretch min-h-[78px]" data-category="women" data-checked="false" data-dns="false">
+<div class="p-2 flex items-center justify-center shrink-0">
+<div class="metallic-bib-plate w-[58px] h-[58px] rounded-[10px] flex items-center justify-center">
+<span class="font-display-lg-mobile text-[34px] leading-none font-extrabold text-on-surface tracking-tight">31</span>
+</div>
+</div>
+<div class="flex-1 min-w-0 py-2 pr-2 flex flex-col justify-center gap-1">
+<div class="font-race-name text-race-name text-on-surface truncate">Noa Friedman</div>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="font-label-sm text-label-sm bg-on-surface text-on-primary px-1.5 py-0.5 rounded">S1</span>
+<button aria-label="Edit bib 31" class="min-w-[32px] min-h-[32px] px-1.5 rounded-lg metallic-btn flex items-center justify-center text-on-surface text-[12px] font-bold" type="button">#</button>
+<button aria-label="Edit name Noa Friedman" class="min-w-[32px] min-h-[32px] px-1.5 rounded-lg metallic-btn flex items-center justify-center text-on-surface" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+<button class="min-h-[32px] px-2.5 rounded-lg metallic-btn font-label-sm text-label-sm text-on-surface" type="button">Status</button>
+</div>
+</div>
+<button aria-label="Toggle check-in for Noa Friedman" class="checkin-toggle w-[52px] shrink-0 flex items-center justify-center checkin-btn-inactive transition-colors" type="button">
+<span class="w-6 h-6 rounded-full border-2 border-on-surface inline-block"></span>
+</button>
+</article>
+<!-- Bib 32 | Tamar Azulay | S2 | Not checked in -->
+<article class="rider-card metallic-card rounded-[15px] overflow-hidden flex items-stretch min-h-[78px]" data-category="women" data-checked="false" data-dns="false">
+<div class="p-2 flex items-center justify-center shrink-0">
+<div class="metallic-bib-plate w-[58px] h-[58px] rounded-[10px] flex items-center justify-center">
+<span class="font-display-lg-mobile text-[34px] leading-none font-extrabold text-on-surface tracking-tight">32</span>
+</div>
+</div>
+<div class="flex-1 min-w-0 py-2 pr-2 flex flex-col justify-center gap-1">
+<div class="font-race-name text-race-name text-on-surface truncate">Tamar Azulay</div>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="font-label-sm text-label-sm bg-on-surface text-on-primary px-1.5 py-0.5 rounded">S2</span>
+<button aria-label="Edit bib 32" class="min-w-[32px] min-h-[32px] px-1.5 rounded-lg metallic-btn flex items-center justify-center text-on-surface text-[12px] font-bold" type="button">#</button>
+<button aria-label="Edit name Tamar Azulay" class="min-w-[32px] min-h-[32px] px-1.5 rounded-lg metallic-btn flex items-center justify-center text-on-surface" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+<button class="min-h-[32px] px-2.5 rounded-lg metallic-btn font-label-sm text-label-sm text-on-surface" type="button">Status</button>
+</div>
+</div>
+<button aria-label="Toggle check-in for Tamar Azulay" class="checkin-toggle w-[52px] shrink-0 flex items-center justify-center checkin-btn-inactive transition-colors" type="button">
+<span class="w-6 h-6 rounded-full border-2 border-on-surface inline-block"></span>
+</button>
+</article>
+</div>
+</section>
+</div>
+</main>
+<script>
+    (function () {
+      const cards = document.querySelectorAll('.rider-card');
+      const countInEl = document.getElementById('count-in');
+      const countLeftEl = document.getElementById('count-left');
+      const catMenCountEl = document.getElementById('cat-men-count');
+      const catWomenCountEl = document.getElementById('cat-women-count');
+      const checkAllBtn = document.getElementById('btn-check-all');
+
+      function renderToggle(btn, isChecked) {
+        if (isChecked) {
+          btn.classList.remove('checkin-btn-inactive');
+          btn.classList.add('checkin-btn-active');
+          btn.innerHTML = '<span class="material-symbols-outlined text-[28px]" style="font-variation-settings: \'wght\' 700;">check</span>';
+        } else {
+          btn.classList.remove('checkin-btn-active');
+          btn.classList.add('checkin-btn-inactive');
+          btn.innerHTML = '<span class="w-6 h-6 rounded-full border-2 border-on-surface inline-block"></span>';
+        }
+      }
+
+      function updateCounts() {
+        let menIn = 0;
+        let womenIn = 0;
+        let totalIn = 0;
+        let dnsCount = 0;
+
+        cards.forEach(card => {
+          const isChecked = card.dataset.checked === 'true';
+          const isDns = card.dataset.dns === 'true';
+          if (isDns) dnsCount++;
+          if (isChecked) {
+            totalIn++;
+            if (card.dataset.category === 'men') menIn++;
+            if (card.dataset.category === 'women') womenIn++;
+          }
+        });
+
+        // Base wave has 12 total (7 men, 5 women)
+        const baseMenIn = menIn + 1; // reflects 3/7 initial state
+        const totalWaveIn = totalIn + 1;
+        const left = 12 - totalWaveIn - dnsCount;
+
+        countInEl.textContent = `${totalWaveIn} in`;
+        countLeftEl.textContent = `${Math.max(0, left)} left`;
+        catMenCountEl.textContent = `${baseMenIn}/7`;
+        catWomenCountEl.textContent = `${womenIn}/5`;
+      }
+
+      cards.forEach(card => {
+        const btn = card.querySelector('.checkin-toggle');
+        btn.addEventListener('click', () => {
+          const next = card.dataset.checked !== 'true';
+          card.dataset.checked = String(next);
+          renderToggle(btn, next);
+          updateCounts();
+        });
+      });
+
+      checkAllBtn.addEventListener('click', () => {
+        cards.forEach(card => {
+          if (card.dataset.dns !== 'true') {
+            card.dataset.checked = 'true';
+            renderToggle(card.querySelector('.checkin-toggle'), true);
+          }
+        });
+        updateCounts();
+      });
+    })();
+  </script>
+</body></html>

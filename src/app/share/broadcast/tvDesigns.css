@@ -1,0 +1,77 @@
+/*
+ * Race TV designs (TASK-024): Holo Blue, Las Vegas Gaming, Galactic 2200. Approved 2026-12-06 from
+ * docs/ui-redesign/07-board-tv/preview.html. "current" matches nothing here, so Current is exactly today's look.
+ *
+ * Presentation only, and independent of AUTO, the layout and the colour theme: <html data-tv-design> is set by
+ * BroadcastView. The designs replace the shared --tv-* colour tokens (both layouts read them; !important beats the inline
+ * theme variables) and add materials to the Modern layout's panels, rows, bib plates, clock and header. The Classic layout
+ * receives the colours. The "Outdoor High Contrast" colour theme keeps its white surfaces and black ink under every design.
+ * Screen areas (standings, the rider-profile column, the sponsor and partner strips) are the layout's own and are untouched.
+ */
+
+/* ── Holo Blue ──────────────────────────────────────────────────────────── */
+:root[data-tv-design="holo"] [data-testid="tv-view"]:not([data-theme="outdoor"]) {
+  --tv-s0: #050d22 !important; --tv-s1: #0a1a3c !important; --tv-s2: #0c2250 !important; --tv-s3: #12336f !important; --tv-s4: #1a478f !important; --tv-lowest: #04102a !important;
+  --tv-bg-1: #0b2048 !important; --tv-bg-2: #050d22 !important; --tv-bg-3: #04102a !important; --tv-bg-glow: #0d2a66 !important; --tv-panel: #0a1a3c !important;
+  --tv-ink: #ffffff !important; --tv-ink-2: #e4f1ff !important; --tv-ink-3: #bcd7f5 !important; --tv-strong: #ffffff !important;
+  --tv-line: #1d4d8f !important; --tv-edge: #2c6fb5 !important; --tv-primary: #1fb6ff !important; --tv-accent: #9fe8ff !important;
+  --tv-bib-bg: #ffffff !important; --tv-bib-ink: #06204a !important; --tv-up-bg: #0b6b45 !important; --tv-down-bg: #8a1230 !important;
+}
+:root[data-tv-design="holo"] [data-testid="tv-view"][data-layout="modern"]:not([data-theme="outdoor"]) { background: radial-gradient(120% 70% at 50% 0%, #0d2a66 0%, #050d22 62%) !important; }
+:root[data-tv-design="holo"] [data-testid="tv-view"][data-layout="modern"] [data-testid="tv-cat-panel"] {
+  border-radius: 0; border-color: color-mix(in srgb, var(--cat, #1fb6ff) 70%, #9fe8ff);
+  clip-path: polygon(14px 0, calc(100% - 22px) 0, 100% 22px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cat, #1fb6ff) 34%, #0a1a3c) 0%, #0a1a3c 40%);
+}
+:root[data-tv-design="holo"] [data-testid="tv-view"][data-layout="modern"] [data-testid="tv-cat-row"] > span:first-child { font-style: italic; }
+:root[data-tv-design="holo"] [data-testid="tv-view"][data-layout="modern"] [data-testid="tv-clock"] { font-style: italic; }
+
+/* ── Las Vegas Gaming ───────────────────────────────────────────────────── */
+:root[data-tv-design="vegas"] [data-testid="tv-view"]:not([data-theme="outdoor"]) {
+  --tv-s0: #0f0d17 !important; --tv-s1: #14121c !important; --tv-s2: #1c1a25 !important; --tv-s3: #211e29 !important; --tv-s4: #2b2834 !important; --tv-lowest: #0b0912 !important;
+  --tv-bg-1: #211e29 !important; --tv-bg-2: #0f0d17 !important; --tv-bg-3: #0b0912 !important; --tv-bg-glow: #211e29 !important; --tv-panel: #14121c !important;
+  --tv-ink: #e6e0ef !important; --tv-ink-2: #d0c5af !important; --tv-ink-3: #b9ae96 !important; --tv-strong: #f2ca50 !important;
+  --tv-line: #3b3743 !important; --tv-edge: #d4af37 !important; --tv-primary: #f2ca50 !important; --tv-accent: #f2ca50 !important; --tv-amber: #f2ca50 !important; --tv-gold: #f2ca50 !important;
+  --tv-bib-bg: #0f0d17 !important; --tv-bib-ink: #f2ca50 !important; --tv-up-bg: #0b5a3a !important; --tv-down-bg: #6a1020 !important;
+}
+:root[data-tv-design="vegas"] [data-testid="tv-view"][data-layout="modern"] [data-testid="tv-cat-panel"] {
+  border: 2px solid transparent; border-radius: 10px; background-origin: border-box; background-clip: padding-box, border-box;
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--cat, #d4af37) 30%, #211e29) 0%, #14121c 32%), linear-gradient(135deg, #f2ca50 0%, #d4af37 50%, #574500 100%);
+  box-shadow: 0 8px 18px rgba(5, 4, 9, 0.7), 0 0 10px rgba(212, 175, 55, 0.16);
+}
+/* The bib sits in a recessed well, as on the gold-bevel cards. */
+:root[data-tv-design="vegas"] [data-testid="tv-view"][data-layout="modern"] [data-testid="tv-cat-row"] > span:nth-child(2) {
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(212, 175, 55, 0.7);
+}
+:root[data-tv-design="vegas"] [data-testid="tv-view"][data-layout="modern"] [data-testid="tv-clock"] { text-shadow: 0 0 10px rgba(242, 202, 80, 0.35); }
+/* Marquee bulbs under the header and above the ticker (static: no animation). */
+:root[data-tv-design="vegas"] [data-testid="tv-view"][data-layout="modern"]:not([data-theme="outdoor"]) [data-testid="tv-header"] { position: relative; }
+:root[data-tv-design="vegas"] [data-testid="tv-view"][data-layout="modern"]:not([data-theme="outdoor"]) [data-testid="tv-header"]::after {
+  content: ""; position: absolute; left: 12px; right: 12px; bottom: 1px; height: 6px; pointer-events: none;
+  background-image: radial-gradient(circle, #ffe088 1.6px, transparent 2.2px); background-size: 12px 8px; background-repeat: repeat-x; background-position: center;
+  filter: drop-shadow(0 0 3px rgba(242, 202, 80, 0.85));
+}
+
+/* ── Galactic 2200 ──────────────────────────────────────────────────────── */
+:root[data-tv-design="galactic"] [data-testid="tv-view"]:not([data-theme="outdoor"]) {
+  --tv-s0: #03050a !important; --tv-s1: #0b1221 !important; --tv-s2: #10192b !important; --tv-s3: #181c22 !important; --tv-s4: #272a31 !important; --tv-lowest: #03050a !important;
+  --tv-bg-1: #10192b !important; --tv-bg-2: #03050a !important; --tv-bg-3: #03050a !important; --tv-bg-glow: #0b1221 !important; --tv-panel: #0b1221 !important;
+  --tv-ink: #e0e2eb !important; --tv-ink-2: #b9cacb !important; --tv-ink-3: #8fa3a5 !important; --tv-strong: #dbfcff !important;
+  --tv-line: #1f3f48 !important; --tv-edge: #12828f !important; --tv-primary: #00f0ff !important; --tv-accent: #00f0ff !important;
+  --tv-bib-bg: #0b1221 !important; --tv-bib-ink: #dbfcff !important; --tv-up-bg: #0a4a35 !important; --tv-down-bg: #5a1522 !important;
+}
+:root[data-tv-design="galactic"] [data-testid="tv-view"][data-layout="modern"]:not([data-theme="outdoor"]) {
+  background-color: #03050a !important;
+  background-image: radial-gradient(circle at 18% 12%, rgba(0, 240, 255, 0.08) 0%, transparent 38%), radial-gradient(circle at 84% 22%, rgba(157, 78, 221, 0.08) 0%, transparent 42%),
+    linear-gradient(rgba(0, 240, 255, 0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 240, 255, 0.04) 1px, transparent 1px) !important;
+  background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px !important;
+}
+:root[data-tv-design="galactic"] [data-testid="tv-view"][data-layout="modern"] [data-testid="tv-cat-panel"] {
+  border-radius: 0; border-color: rgba(0, 240, 255, 0.6); box-shadow: inset 0 0 20px rgba(0, 240, 255, 0.06);
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cat, #00f0ff) 30%, #0b1221) 0, #0b1221 36%);
+}
+:root[data-tv-design="galactic"] [data-testid="tv-view"][data-layout="modern"] [data-testid="tv-clock"] { text-shadow: 0 0 14px rgba(0, 240, 255, 0.45); color: #00f0ff; }
+:root[data-tv-design="galactic"] [data-testid="tv-view"][data-layout="modern"] [data-testid="tv-cat-row"] > span:nth-child(2) { text-shadow: 0 0 8px rgba(0, 240, 255, 0.35); }
+
+/* The selector bar keeps its own look in every design (it is a control, not content). */
