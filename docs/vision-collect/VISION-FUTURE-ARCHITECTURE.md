@@ -52,8 +52,8 @@ Later tools add files beside the collected ones and never edit them:
 
 ## Limits of what is being collected
 
-- **2 frames per second by default** is thin for tracking: a rider at 30 km/h moves about 4 m between frames. For a
-  tracking set, choose 250 ms and 20 frames before (more storage and upload).
+- **4 frames per second by default**: a rider at 30 km/h moves about 2 m between frames. The default window (10 frames before,
+  5 after) now spans 2.5 s + 1.25 s; for a tracking set choose 20 before and 10 after (more storage and upload).
 - Frames exist only around **judged** crossings. Riders no judge recorded have no pictures of their own.
 - 1280 px may be too small for shoes or small equipment at a distance; try 1920 px in the rehearsal.
 - The finish line's position in the picture and lens details are not recorded; annotate them per camera later.

@@ -12,7 +12,7 @@ export interface CollectConfig {
   uploadKBps: number;
 }
 
-export const DEFAULT_CONFIG: CollectConfig = { intervalMs: 500, bufferSec: 60, before: 10, after: 5, maxWidth: 1280, quality: 0.8, storageLimitMb: 1000, uploadKBps: 300 };
+export const DEFAULT_CONFIG: CollectConfig = { intervalMs: 250, bufferSec: 300, before: 10, after: 5, maxWidth: 1280, quality: 0.8, storageLimitMb: 1000, uploadKBps: 300 };
 
 const LIMITS: Record<keyof CollectConfig, [number, number]> = {
   intervalMs: [200, 5000], bufferSec: [30, 900], before: [0, 60], after: [0, 40], maxWidth: [640, 1920], quality: [0.4, 0.95], storageLimitMb: [100, 8000], uploadKBps: [50, 5000],

@@ -10,6 +10,9 @@ const running = (heat = 1, startedAt = T0 - 60_000) => ({ heat, status: "running
 const state = (...waves: RaceState["waves"]): RaceState => ({ name: "Test", date: "2026-12-23", finalized: false, waves });
 const failure = (status: number, code = "error") => Object.assign(new Error(code), { status, code });
 
+/** The timing the scenarios below are written for (500 ms, 60 s). The shipped defaults have their own tests at the end. */
+const SLOW: CollectConfig = { ...DEFAULT_CONFIG, intervalMs: 500, bufferSec: 60 };
+
 /** A phone on a tripod with a fake clock, a fake camera and a fake server. */
 function rig(options: { store?: CollectStore; session?: Session; config?: Partial<CollectConfig> } = {}) {
   let now = T0, ids = 0, seq = 0;
@@ -41,7 +44,7 @@ function rig(options: { store?: CollectStore; session?: Session; config?: Partia
     async gaps(_race, _camera, list) { reach(); server.gaps.push(...list); },
   };
   const store = options.store ?? memoryStore();
-  const config = { ...DEFAULT_CONFIG, ...options.config };
+  const config = { ...SLOW, ...options.config };
   const session = options.session ?? newSession("cam-1", "race-1");
   let camera = true;
   const collector = new Collector({
@@ -57,8 +60,8 @@ function rig(options: { store?: CollectStore; session?: Session; config?: Partia
   };
   /** Runs the page's timers for `ms`. */
   const run = async (ms: number) => {
-    for (let t = 0; t < ms; t += 500) {
-      now += 500;
+    for (let t = 0; t < ms; t += config.intervalMs) {
+      now += config.intervalMs;
       await collector.capture();
       if (t % 1000 === 0) { await collector.maintain(); await collector.upload(); }
       if (t % 3000 === 0) await collector.poll();
@@ -76,18 +79,18 @@ function rig(options: { store?: CollectStore; session?: Session; config?: Partia
 describe("window around a crossing", () => {
   const frames = Array.from({ length: 40 }, (_, i) => ({ id: `f${i}`, t: 1000 + i * 500 }));
   it("takes 10 before, the nearest and 5 after by the crossing time", () => {
-    const s = selectWindow(frames, 1000 + 20 * 500 + 120, DEFAULT_CONFIG);
+    const s = selectWindow(frames, 1000 + 20 * 500 + 120, SLOW);
     expect(s.frames).toHaveLength(16);
     expect(s.frames[10]).toEqual({ frameId: "f20", offsetMs: -120 });
     expect([s.missingBefore, s.missingAfter]).toEqual([0, 0]);
   });
   it("takes nothing when the camera has no picture near that moment", () => {
-    expect(selectWindow(frames, 100_000, DEFAULT_CONFIG).frames).toEqual([]);
-    expect(selectWindow([], 1000, DEFAULT_CONFIG).frames).toEqual([]);
+    expect(selectWindow(frames, 100_000, SLOW).frames).toEqual([]);
+    expect(selectWindow([], 1000, SLOW).frames).toEqual([]);
   });
   it("does not borrow frames from before a pause", () => {
     const gapped = [{ id: "old", t: 0 }, { id: "a", t: 100_000 }, { id: "b", t: 100_500 }];
-    expect(selectWindow(gapped, 100_500, DEFAULT_CONFIG).frames.map((f) => f.frameId)).toEqual(["a", "b"]);
+    expect(selectWindow(gapped, 100_500, SLOW).frames.map((f) => f.frameId)).toEqual(["a", "b"]);
   });
 });
 
@@ -343,3 +346,46 @@ describe("what a long race can throw at it", () => {
   });
 });
 
+
+describe("shipped defaults: 250 ms, 300 s", () => {
+  const shipped = () => rig({ config: DEFAULT_CONFIG });
+
+  it("captures 4 pictures a second and holds 5 minutes of them", async () => {
+    expect([DEFAULT_CONFIG.intervalMs, DEFAULT_CONFIG.bufferSec]).toEqual([250, 300]);
+    const r = shipped();
+    await r.start();
+    await r.run(420_000);
+    const held = (await r.store.load()).frames.length;
+    expect(held).toBeGreaterThan(1180);
+    expect(held).toBeLessThan(1230);
+    expect(r.session.framesCaptured).toBe(1680);
+  });
+
+  it("a judge offline for 4 minutes still gets the pictures; after 6 minutes the crossing is recorded as missed", async () => {
+    const r = shipped();
+    await r.start();
+    await r.run(420_000);
+    const late = r.crossing(3, r.now() - 240_000), tooLate = r.crossing(4, r.now() - 360_000);
+    await r.run(30_000);
+    const byId = new Map(r.server.observations.map((o) => [o.crossingId, o]));
+    expect(byId.get(late.crossingId)).toMatchObject({ reason: null, missingBefore: 0, missingAfter: 0 });
+    expect(byId.get(late.crossingId)!.frames).toHaveLength(16);
+    expect(byId.get(tooLate.crossingId)).toMatchObject({ frames: [], reason: "expired" });
+  });
+
+  it("a camera offline for 10 minutes keeps everything and reconciles every crossing afterwards", async () => {
+    const r = shipped();
+    await r.start();
+    await r.run(20_000);
+    r.server.online = false;
+    const missed = [];
+    for (let i = 1; i <= 5; i++) { await r.run(120_000); missed.push(r.crossing(i, r.now() - 1000).crossingId); }
+    r.server.online = true;
+    await r.run(120_000);
+    expect(r.server.observations.map((o) => o.crossingId).sort()).toEqual(missed.sort());
+    expect(r.server.observations.every((o) => o.frames.length === 16)).toBe(true);
+    expect(r.server.gaps).toHaveLength(0);
+    expect(r.collector.drained()).toBe(true);
+    expect((await r.store.load()).frames.length).toBeLessThan(1230);
+  });
+});

@@ -14,6 +14,8 @@ import { action, addMember, api, auth, newUser, publishRace, send, startServer, 
 
 const MIN = 60_000;
 const settings = env as { VISION_COLLECT_ENABLED: boolean; VISION_COLLECT_DIR: string; VISION_COLLECT_USERS: string[] };
+/** As the server starts with nothing configured, read before the test switches anything on. */
+const shipped = { enabled: env.VISION_COLLECT_ENABLED, users: [...env.VISION_COLLECT_USERS] };
 let owner: TestUser, judge: TestUser, otherAdmin: TestUser, race: RaceFixture, start: number, dir: string;
 
 const at = (m: number, extraMs = 0) => new Date(start + m * MIN + extraMs).toISOString();
@@ -90,6 +92,47 @@ describe("who may collect", () => {
       expect((await api().get("/api/v1/collect/races").set(auth(u.token))).status).toBe(404);
     }
     expect((await api().get("/api/v1/collect/access")).status).toBe(401);
+  });
+
+  it("ships switched off, for the owner's account only", () => {
+    expect(shipped).toEqual({ enabled: false, users: ["mictavim@gmail.com"] });
+  });
+
+  it("near misses are refused: no administrator, no Google identity, an unverified one, a revoked administrator", async () => {
+    const access = (u: TestUser) => api().get("/api/v1/collect/access").set(auth(u.token)).then((r) => r.status);
+    const listed = async (name: string) => {
+      const u = await newUser(name);
+      await db.query(`UPDATE user_identities SET "emailVerified" = true WHERE "userId" = $1`, [u.id]);
+      settings.VISION_COLLECT_USERS = [owner.email, u.email];
+      return u;
+    };
+    const noAdmin = await listed("NoAdmin");
+    await verifiedGoogle(noAdmin);
+    expect(await access(noAdmin)).toBe(404);
+    const noGoogle = await listed("NoGoogle"); // same address, signed up with a password
+    await grantPlatformAdmin(db, noGoogle.email);
+    expect(await access(noGoogle)).toBe(404);
+    await verifiedGoogle(noGoogle);
+    expect(await access(noGoogle)).toBe(200);
+    await db.query(`UPDATE user_identities SET "emailVerified" = false WHERE "userId" = $1 AND provider = 'google'`, [noGoogle.id]);
+    expect(await access(noGoogle)).toBe(404);
+    await db.query(`UPDATE user_identities SET "emailVerified" = true WHERE "userId" = $1`, [noGoogle.id]);
+    await db.query(`UPDATE platform_admins SET "revokedAt" = now() WHERE "userId" = $1`, [noGoogle.id]);
+    expect(await access(noGoogle)).toBe(404);
+    settings.VISION_COLLECT_USERS = [owner.email];
+  });
+
+  it("another race administrator cannot send, export or delete anything", async () => {
+    const t = auth(otherAdmin.token), id = randomUUID();
+    const calls = [
+      putFrame(randomUUID(), randomUUID(), jpeg(1), Date.now(), undefined, otherAdmin),
+      api().post(`${base()}/observations`).set(t).send({ cameraId: id, observations: [] }),
+      api().post(`${base()}/gaps`).set(t).send({ cameraId: id, gaps: [] }),
+      api().post(`/api/v1/collect/races/${race.raceUuid}/export-ticket`).set(t),
+      api().delete(`/api/v1/collect/races/${race.raceUuid}`).set(t),
+    ];
+    for (const call of calls) expect((await call).status).toBe(404);
+    expect(await readdir(dir)).toEqual([]);
   });
 
   it("switched off: gone for the owner too", async () => {

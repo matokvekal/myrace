@@ -80,13 +80,13 @@ Assumed 80–180 KB per 1280×720 JPEG at quality 0.8.
 
 | | per phone |
 |---|---|
-| Continuous capture (2 fps) | 0.6–1.3 GB per hour passing through the buffer |
-| 60 s buffer on the phone | 10–22 MB |
-| Offline holdover | about 0.6–1.3 GB per hour (default limit 1 GB) |
+| Continuous capture (4 fps) | 1.2–2.6 GB per hour passing through the buffer |
+| 300 s buffer on the phone | 100–215 MB |
+| Offline holdover | about 1.2–2.6 GB per hour: the default 1 GB limit holds 23–50 minutes, 3 GB holds 1–2.5 hours |
 | Kept and uploaded | at most the continuous rate, much less when riders are spread out; one isolated crossing ≈ 16 pictures ≈ 1.3–2.9 MB |
 | Peak upload while racing | 300 KB/s (setting) ≈ 2.4 Mbit/s |
 
-Four phones over a 4-hour race: roughly **5–20 GB**, tens of thousands to 100,000 pictures. The server default quota is
+Four phones over a 4-hour race: roughly **10–40 GB** at the worst (riders at the line all the time), up to 230,000 pictures. The server default quota is
 20 GB and uploads are refused (HTTP 507, pictures stay on the phone) below 2 GB free disk. Back up the export off the
 server after each race.
 
