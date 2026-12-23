@@ -511,3 +511,9 @@ Off by default (`VISION_ENABLED` unset). Full procedure, licences, compatibility
 - API environment: `VISION_ENABLED=true`, `VISION_ASSETS_DIR=/opt/commissaire-vision/current`. Downloads are ticket-gated and only
   for a platform administrator; nothing is served from the web root. Nginx needs no change (`/api` already proxies).
 - Rollback: `VISION_ENABLED=false` + API restart (everything 404s), or re-point `current` at the previous version.
+
+## VISION COLLECT (training pictures) — optional, owner only
+
+Off by default. No migration. Enable with `VISION_COLLECT_ENABLED=true` and `VISION_COLLECT_DIR=<folder outside the
+release and web root, writable by the API>`; the pictures are private, can reach 5–20 GB per race and are not in the
+database backup. Limits and steps: `docs/vision-collect/VISION-COLLECT-IMPLEMENTATION-PLAN.md`. Rollback: switch off.

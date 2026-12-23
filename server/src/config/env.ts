@@ -106,6 +106,19 @@ const schema = z.object({
   VISION_ENABLED: bool,
   // VISION model files: a separate release archive, never in Git or the web root. Empty = no model downloads.
   VISION_ASSETS_DIR: z.string().optional().default(""),
+  // VISION COLLECT (training pictures of judged crossings): its own switch, default off. Pictures are private files in
+  // VISION_COLLECT_DIR (outside the release folder and the web root), never in the database.
+  VISION_COLLECT_ENABLED: bool,
+  VISION_COLLECT_DIR: z.string().optional().default(""),
+  // Verified Google accounts that may collect (they must also be platform administrators).
+  VISION_COLLECT_USERS: z
+    .string()
+    .optional()
+    .transform((v) => (v ?? "mictavim@gmail.com").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean)),
+  VISION_COLLECT_MAX_CAMERAS: z.coerce.number().int().positive().default(4),
+  VISION_COLLECT_RETENTION_DAYS: z.coerce.number().int().min(0).default(365),
+  VISION_COLLECT_QUOTA_MB: z.coerce.number().int().positive().default(20000),
+  VISION_COLLECT_MIN_FREE_MB: z.coerce.number().int().min(0).default(2048),
   // TV Connect: pair a smart TV with a published race (in-memory sessions, one API process).
   TV_CONNECT_ENABLED: bool,
   TV_MAX_SESSIONS: z.coerce.number().int().positive().default(1000),
@@ -131,6 +144,9 @@ export function parseEnv(vars: NodeJS.ProcessEnv = process.env): Env {
   }
   if (env.BROADCAST_STUDIO_ENABLED && !env.STUDIO_MEDIA_DIR) {
     throw new Error("Invalid server configuration — STUDIO_MEDIA_DIR is required when BROADCAST_STUDIO_ENABLED is on");
+  }
+  if (env.VISION_COLLECT_ENABLED && !env.VISION_COLLECT_DIR) {
+    throw new Error("Invalid server configuration — VISION_COLLECT_DIR is required when VISION_COLLECT_ENABLED is on");
   }
   // Cloud PostgreSQL only: local development connects to the cloud database (verified TLS).
   // Only production may use loopback, because there the API and PostgreSQL share one server.

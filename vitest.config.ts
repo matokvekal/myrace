@@ -16,7 +16,7 @@ export default defineConfig({
     ...(process.env.CI ? {} : { minWorkers: 1, maxWorkers: 2 }),
     globals: true,
     setupFiles: ["./src/app/test/setup.ts"],
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{ts,tsx}", "plugins/vision-collect/tests/**/*.test.{ts,tsx}"],
     css: { include: [/.+/], modules: { classNameStrategy: "non-scoped" } },
     restoreMocks: true,
     coverage: {

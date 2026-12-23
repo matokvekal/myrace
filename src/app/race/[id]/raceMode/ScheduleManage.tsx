@@ -5,7 +5,7 @@
  */
 import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ClipboardList, FileText, QrCode, ListChecks, Settings2, Trophy, ScanQrCode, UserRound, Users } from "lucide-react";
+import { ClipboardList, FileText, QrCode, ListChecks, Settings2, Trophy, ScanQrCode, UserRound, Users, Plug } from "lucide-react";
 import type { CategoryProps } from "@/types/types";
 import { useDataStore } from "@/stores/appStore";
 import useUIStore from "@/stores/uiStore";
@@ -20,6 +20,8 @@ import { useModeItems } from "../../components/raceSidebar/RaceSidebar";
 import { useRaceModeNav } from "../../components/raceSidebar/useRaceModeNav";
 import { buildSchedule, DEFAULT_WAVE_GAP_MINUTES } from "../schedule/Schedule";
 import CheckInChanges from "./CheckInChanges";
+import { usePluginEntries } from "../../../plugins/menu";
+import { Link } from "react-router-dom";
 import ReadinessCheck from "./ReadinessCheck";
 import { useTvEnabled } from "../../../live/tvConnect";
 import { printRaceQr } from "../../../live/printRaceQr";
@@ -37,6 +39,8 @@ const ScheduleManage: React.FC<{ raceUuid: string; categories: CategoryProps[] }
   const [ready, setReady] = useState(false);
   const [qrError, setQrError] = useState("");
   const tvEnabled = useTvEnabled();
+  // Drop-in plugins (LIVE's plugin menu has the same entries; here they are reachable before the start).
+  const pluginEntries = usePluginEntries(raceUuid);
   const { go } = useRaceModeNav();
   // The race menu's own list decides what exists for this user (Team, Results, Report).
   const modes = useModeItems();
@@ -110,6 +114,12 @@ const ScheduleManage: React.FC<{ raceUuid: string; categories: CategoryProps[] }
                 {i.icon}
                 {i.label}
               </button>
+            ))}
+            {pluginEntries.map((e) => (
+              <Link key={e.id} to={e.path} role="menuitem" className={styles.item} data-testid={`schedule-manage-${e.id}`}>
+                <Plug aria-hidden="true" />
+                {e.name}
+              </Link>
             ))}
           </div>
         </>

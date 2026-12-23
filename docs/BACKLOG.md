@@ -35,6 +35,7 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-030 | TV Connect MVP: pair a smart TV with a public race (commissaire.us/tv), behind a flag | HIGH | IN_PROGRESS (rc.38 built; LG and phone tests, then enable: owner) |
 | TASK-032 | Clearer icons: share for publishing, scan-QR for TV/scan, labelled "TV mode" button; ships with the next release | MEDIUM | IN_PROGRESS |
 | TASK-033 | Legal, Terms of Use and Privacy update; acceptance records (off until the owner approves) | HIGH | IN_PROGRESS |
+| TASK-038 | VISION COLLECT: private collection of judged-crossing pictures for future training | HIGH | IN_PROGRESS (built and tested on the PC on `feature/vision-collect`; real-phone trial, release approval: owner) |
 
 ---
 
@@ -793,3 +794,27 @@ responsibility, and versioned acceptance. **All texts are drafts: nothing is pub
 approval and a qualified Israeli attorney.** Drafts and notes are kept outside git (`docs/legal-private/`, the
 repository is public). Built and switched off (`LEGAL_ACCEPTANCE_ENABLED`): migration 024, acceptance API,
 publication confirmation, sign-up checkbox, renewal window. Open: owner review, attorney review, activation steps.
+
+## TASK-038: VISION COLLECT (given 2026-12-23) — IN_PROGRESS, priority HIGH
+Owner's specification: an isolated, removable plugin that collects real race images, associates them with judge-recorded
+crossings and builds a dataset for later external training. Not recognition, not a judge replacement, not training.
+Branch `feature/vision-collect`; documents `docs/vision-collect/`.
+**Requirements:** reuse sign-in, race selection, permissions, sync, waves, judge events, platform admin; read-only race
+access, no race database from the phone, no second engine or auth. LIVE plugin menu VOICE / VISION / VISION COLLECT,
+extensible, only authorised ones. Private beta: only the verified Google account mictavim@gmail.com; up to four phones on
+that account at once with their own ids; disabled by default. UX: preview at once, four position quadrants, GO, then follow
+the race unattended; portrait and landscape. Rolling buffer (500 ms, 60 s, 10 before, 5 after, JPEG; configurable); nothing
+stored before start / after finish; original judge timestamps with clock offset; multiple judges/riders/waves, duplicates,
+late, cancelled and corrected events; START LOOP rules. Labels are candidates (AUTO_LABELLED, VERIFIED, AMBIGUOUS,
+CORRECTED, REJECTED); originals preserved. Versioned portable dataset, images stored once, JSONL manifests, no unneeded
+personal data. Offline capture, bounded fallback, gaps visible. Throttled, resumable, idempotent, checksummed upload;
+delete local only after confirmation; images not in the database. Minimal private dataset view, export, delete, retention,
+server-side authorisation. Performance targets for hours, hundreds of riders, tens of thousands of images. Focused tests,
+one full regression before release, independent QA, field-trial preparation. Deliverables: design, implementation plan,
+dataset spec, field test. Do not deploy unfinished or unauthorised functionality.
+**Open:** real phone trial and measurements (battery, heat, memory, clock accuracy); consent/Terms for training pictures
+(minors); the app has no START LOOP concept, so none is applied; release and deployment.
+**Added 2026-12-23:** document the future context-aware identification architecture (race context and eligible bibs, lap
+history and minimum interval, tracking, visual signatures, multi-camera and temporal fusion, group crossings, separate identity /
+crossing / position confidence) and make today's dataset support it; keep raw, inferred and verified apart; never force an
+identification from OCR resemblance; no facial recognition; no fusion engine or training now. Done: `VISION-FUTURE-ARCHITECTURE.md`.

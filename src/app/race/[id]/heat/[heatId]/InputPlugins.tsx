@@ -9,7 +9,34 @@ import { Plug, Mic, List, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useVoiceSettingsStore } from "@/stores/voiceSettingsStore";
 import { isIos, isStandalone } from "@/components/pwa/usePwaInstall";
+import { useNavigate, useInRouterContext } from "react-router-dom";
+import { usePluginEntries } from "../../../../plugins/menu";
+import { useVisionAccess } from "../../../../vision/useVisionAccess";
+import { useCameraModal } from "./CameraPlugin";
 import styles from "./inputPlugins.module.css";
+
+/** The other input sources this user may use in this race: VISION and drop-in plugins. */
+function MorePlugins({ raceUuid, onPick }: { raceUuid: string; onPick(): void }) {
+  const vision = useVisionAccess(raceUuid);
+  const entries = usePluginEntries(raceUuid);
+  const navigate = useNavigate();
+  const rows = [
+    ...(vision.enabled && vision.serverUuid
+      ? [{ id: "vision", name: "VISION", description: "Camera number recognition", run: () => useCameraModal.getState().setOpen(true) }]
+      : []),
+    ...entries.map((e) => ({ ...e, run: () => navigate(e.path) })),
+  ];
+  return (
+    <>
+      {rows.map((row) => (
+        <button key={row.id} type="button" data-lv="btn" className={styles.entry} data-testid={`plugin-${row.id}`} onClick={() => { onPick(); row.run(); }}>
+          <strong>{row.name}</strong>
+          <span className={styles.sub}>{row.description}</span>
+        </button>
+      ))}
+    </>
+  );
+}
 
 export const voiceSupported = (): boolean =>
   typeof window !== "undefined" && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
@@ -25,7 +52,8 @@ export interface AudioPluginControls {
   onUseCards?: () => void;
 }
 
-export default function InputPlugins({ audio }: { audio: AudioPluginControls }) {
+export default function InputPlugins({ audio, raceUuid }: { audio: AudioPluginControls; raceUuid?: string }) {
+  const inRouter = useInRouterContext();
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const { settings, setEnabled, setLanguage, setAutoConfirm } = useVoiceSettingsStore();
@@ -145,6 +173,7 @@ export default function InputPlugins({ audio }: { audio: AudioPluginControls }) 
                   )}
                 </section>
               )}
+              {raceUuid && inRouter && <MorePlugins raceUuid={raceUuid} onPick={close} />}
             </div>
           </div>,
           document.body,

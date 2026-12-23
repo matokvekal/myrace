@@ -24,6 +24,7 @@ import { adminRouter } from "./admin/routes.js";
 import { visionRouter } from "./vision/routes.js";
 import { visionAssetsRouter } from "./vision/assets.js";
 import { tvRouter } from "./tv/routes.js";
+import { collectRaceRouter, collectRouter } from "./collect/routes.js";
 
 export function createApp() {
   const app = express();
@@ -34,7 +35,7 @@ export function createApp() {
   app.use(express.json({ limit: "10mb" })); // a published start list with course maps
   // A TV session token and a VISION model ticket are in their URLs: keep it out of the logs.
   const hideTvToken = (r: { url?: string }) => {
-    if (r.url) r.url = r.url.replace(/(\/tv\/sessions\/)[^/?]+/, "$1-").replace(/(\/vision\/assets\/)[^/?]+/, "$1-");
+    if (r.url) r.url = r.url.replace(/(\/tv\/sessions\/)[^/?]+/, "$1-").replace(/(\/vision\/assets\/)[^/?]+/, "$1-").replace(/(\/collect\/export\/)[^/?]+/, "$1-");
     return r;
   };
   app.use(pinoHttp({ logger, autoLogging: env.NODE_ENV !== "test", serializers: { req: hideTvToken } }));
@@ -88,6 +89,9 @@ export function createApp() {
   app.use("/api/v1/trial", trialRouter);
   app.use("/api/v1/vision/assets", visionAssetsRouter); // VISION model files: ticket-gated, platform administrator only
   app.use("/api/v1/races/:raceUuid/vision", visionRouter); // VISION beta: off unless the master switch and the customer entitlement are on
+  // VISION COLLECT (private training-data collection): off unless VISION_COLLECT_ENABLED; owner account only.
+  app.use("/api/v1/collect", collectRouter);
+  app.use("/api/v1/races/:raceUuid/collect", collectRaceRouter);
   app.use("/api/v1/races/:raceUuid", trialLinksRouter);
   app.use("/api/v1/races/:raceUuid", membersRouter);
   app.use("/api/v1/races/:raceUuid", judgesRouter);

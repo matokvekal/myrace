@@ -86,3 +86,7 @@ confirmation_required
 # VISION private beta (ticket-gated model downloads)
 /api/v1/vision/assets
 VISION_ASSETS_DIR
+
+# VISION COLLECT (private training-data collection; off by default)
+/api/v1/collect
+VISION_COLLECT_DIR

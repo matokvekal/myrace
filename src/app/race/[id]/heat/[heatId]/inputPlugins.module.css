@@ -22,3 +22,4 @@
 .choice { min-height: 44px; min-width: 76px; border: 1px solid var(--border-card); border-radius: 10px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .choice[aria-pressed="true"] { outline: 3px solid #2563eb; outline-offset: -2px; }
 .note { margin: 0; font-size: 0.9rem; opacity: 0.85; }
+.entry { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; width: 100%; min-height: 52px; margin-top: 8px; padding: 6px 12px; border: 1px solid var(--border-card); border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }

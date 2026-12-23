@@ -1131,3 +1131,13 @@ still open).
 - On: publishing a race needs the organizer's confirmation (`PublicLink`, same transaction), New account has an
   unchecked box, My Races asks for renewed acceptance (`live/LegalGate`; never on race screens).
 - **Never turn it on, or change the live `/terms` `/privacy` texts, without the owner's approval.**
+
+### VISION COLLECT (TASK-038) — docs/vision-collect/
+- Training-picture collection of JUDGED crossings. `plugins/vision-collect` (phone), `server/src/collect` (API),
+  `src/shared/collect` (format). Found by folder through `src/app/plugins/` (routes + LIVE plugin / Manage menu entries);
+  a new input source is a new folder there.
+- READ ONLY on race data (`feed.ts`). Pictures are files in `VISION_COLLECT_DIR`, never in the database; no migration.
+- Gate: `VISION_COLLECT_ENABLED` + platform admin + verified Google identity in `VISION_COLLECT_USERS`; else 404.
+- Phone storage is its own IndexedDB (`commissaireCollect`). Pruning is relative to the last read feed, not to now.
+- Tests: `plugins/vision-collect/tests`, `server/test/db/vision-collect.test.ts`, `tests/vision-collect.spec.ts`
+  (set `E2E_SERVER_APP` if port 3001 is taken).

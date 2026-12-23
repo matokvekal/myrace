@@ -1027,7 +1027,7 @@ const Heat: React.FC = () => {
         <div className={rapidStyles.modeRight}>
           {/* Same plugin entry point on the keypad: settings only there (listening is a Cards feature). */}
           {entryMode === "keypad" && (
-            <InputPlugins audio={{ active: false, isListening: false, heardCount: 0, onUseCards: () => setEntryMode("cards") }} />
+            <InputPlugins raceUuid={raceUuid} audio={{ active: false, isListening: false, heardCount: 0, onUseCards: () => setEntryMode("cards") }} />
           )}
           {entryMode === "keypad" && <CameraPlugin raceUuid={raceUuid} isRacing={isRacingNow} register={registerCameraLap} />}
           {/* Reserved for future camera/video controls and connected CAM/MIC status (Cards and every keypad layout).
@@ -1340,6 +1340,7 @@ const Heat: React.FC = () => {
                   </button>
                 )}
                 <InputPlugins
+                  raceUuid={raceUuid}
                   audio={{
                     active: voiceActive && voiceSettings.enabled,
                     isListening,

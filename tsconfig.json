@@ -29,6 +29,8 @@
   "include": [
     "src/**/*.ts",
     "src/**/*.tsx",
+    "plugins/vision-collect/**/*.ts",
+    "plugins/vision-collect/**/*.tsx",
     "vite.config.ts",
     "src/vite-env.d.ts"
   ],

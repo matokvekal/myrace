@@ -125,3 +125,6 @@ legal-gate
 
 # VISION private beta (the lazy camera modal asks the API for a model ticket)
 /vision/assets/ticket
+
+# VISION COLLECT (lazy camera screen)
+collect-go

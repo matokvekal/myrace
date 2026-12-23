@@ -9,6 +9,7 @@ import { isCloudConfigured } from "./app/services/cloud/cloudConfig";
 import { initAnalytics } from "./app/services/analytics/analyticsClient";
 import AccountOnly from "./app/live/AccountOnly";
 import DesignLayer from "./app/components/design/DesignLayer";
+import { pluginRoutes } from "./app/plugins/routes";
 
 // Route-level code splitting (BUGS.md #1). The landing page (`/`) stays eager as
 // the first paint; every other screen — especially the heavy Race/Heat views that
@@ -118,6 +119,8 @@ export default function App() {
           {serverConfigured && <Route path="/race/:id/team" element={<AccountOnly><TeamPage /></AccountOnly>} />}
           <Route path="/race/:id/report" element={<AccountOnly><ReportPage /></AccountOnly>} />
           {serverConfigured && <Route path="/race/:id/vision" element={<AccountOnly><VisionPage /></AccountOnly>} />}
+          {/* Drop-in plugins (plugins/*). Each screen checks its own permission; the server enforces it. */}
+          {serverConfigured && pluginRoutes().map((r) => <Route key={r.path} path={r.path} element={<AccountOnly>{r.element}</AccountOnly>} />)}
           {serverConfigured && <Route path="/account" element={<LiveAccountPage />} />}
           {serverConfigured && <Route path="/invite/:token" element={<LiveInvitePage />} />}
           {/* Quick Trial Access: a new judge opens the race with no account (no AccountOnly on purpose). */}

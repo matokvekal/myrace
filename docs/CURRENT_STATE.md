@@ -3,6 +3,13 @@
 **Updated:** 2026-12-12 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## VISION COLLECT (TASK-038, 2026-12-23), branch `feature/vision-collect`, not released
+- Built in this working tree: `plugins/vision-collect`, `server/src/collect`, `src/shared/collect`, `src/app/plugins`.
+  Docs: `docs/vision-collect/`. No database migration. Off unless `VISION_COLLECT_ENABLED` + `VISION_COLLECT_DIR`.
+- Not done: commit, real-phone trial, release (needs the full regression), deployment. Owner: consent for training pictures.
+- Seen 2026-12-23: the first test of `tests/schedule-manage.spec.ts` fails on this PC (`race-menu-btn` click times out)
+  also on the unchanged last commit; `actionLogStorage` exceeds its 5 s timeout here (passes with 30 s).
+
 ## Next release: TASK-032 (icons) + TASK-033 (legal acceptance, off) — on `main`, not released
 - Icons: share / scan-QR and the labelled "TV mode" button.
 - **The next API release needs migration `server/sql/024-legal-acceptances.sql` run first** (the API refuses to start

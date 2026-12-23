@@ -18,6 +18,6 @@
       "@/share/*": ["src/app/share/*"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "vitest.config.ts", "src/vite-env.d.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "plugins/vision-collect/**/*.ts", "plugins/vision-collect/**/*.tsx", "vitest.config.ts", "src/vite-env.d.ts"],
   "exclude": ["node_modules"]
 }

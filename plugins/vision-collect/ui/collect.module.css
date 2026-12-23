@@ -1,0 +1,53 @@
+/* The collector is a dark, high-contrast screen read from a few metres away. */
+.page { position: fixed; inset: 0; z-index: 250; height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); background: #000; color: #fff; }
+.head { display: flex; align-items: center; gap: 8px; padding: 8px; }
+.title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.title strong { font-size: 1.1rem; }
+.title span { font-size: 0.85rem; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phase { padding: 6px 10px; border-radius: 8px; font-weight: 800; background: #1d4ed8; }
+.page[data-phase="COLLECTING"] .phase { background: #15803d; }
+.page[data-phase="PAUSED"] .phase { background: #b45309; }
+.page[data-phase="FINISHED"] .phase { background: #475569; }
+.page[data-phase="ERROR"] .phase { background: #b91c1c; }
+.icon { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #475569; border-radius: 10px; background: transparent; color: #fff; cursor: pointer; }
+.view { position: relative; min-height: 0; }
+.video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.activity { position: absolute; top: 10px; left: 10px; width: 18px; height: 18px; border-radius: 50%; background: #64748b; border: 2px solid #fff; }
+.activity[data-on="true"] { background: #22c55e; }
+.quadrants { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.quadrant { border: 1px dashed rgba(255, 255, 255, 0.5); background: transparent; color: #fff; font: inherit; font-weight: 800; font-size: 1.1rem; text-shadow: 0 1px 4px #000; cursor: pointer; }
+.quadrant[aria-pressed="true"] { background: rgba(34, 197, 94, 0.3); border: 3px solid #22c55e; }
+.foot { padding: 8px; display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow: auto; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0; text-align: center; }
+.stats dt { font-size: 0.75rem; color: #cbd5e1; }
+.stats dd { margin: 0; font-size: 1.3rem; font-weight: 800; }
+.go, .stop { min-height: 56px; border: 0; border-radius: 12px; font: inherit; font-weight: 900; font-size: 1.3rem; color: #fff; cursor: pointer; }
+.go { background: #15803d; }
+.go:disabled { background: #334155; color: #94a3b8; cursor: default; }
+.stop { background: #1e293b; border: 1px solid #475569; min-height: 44px; font-size: 1rem; }
+.error, .warn { margin: 0; padding: 8px; border-radius: 8px; font-weight: 700; }
+.error { background: #7f1d1d; color: #fff; }
+.warn { background: #78350f; color: #fff; }
+.settings { position: absolute; inset: 0; overflow: auto; background: rgba(2, 6, 23, 0.94); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.settings label { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
+.settings select { min-height: 40px; }
+.settings a { color: #93c5fd; min-height: 44px; display: inline-flex; align-items: center; }
+.overlay { position: fixed; inset: 0; z-index: 260; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.7); padding: 16px; }
+.dialog { background: #0f172a; border: 1px solid #475569; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; max-width: 360px; }
+.dialog button { min-height: 48px; border-radius: 10px; border: 1px solid #475569; background: transparent; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+.danger { color: #fff; background: #b91c1c !important; }
+.message { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
+.datasets { max-width: 720px; margin: 0 auto; padding: 16px; }
+.datasets header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.datasets h1 { flex: 1; font-size: 1.3rem; }
+.datasets section { border: 1px solid var(--border-card, #ccc); border-radius: 12px; padding: 12px; margin-top: 12px; }
+.datasets dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.datasets dd { margin: 0; font-weight: 800; }
+.datasets button { min-height: 44px; margin-inline-end: 8px; padding: 0 14px; border-radius: 10px; cursor: pointer; }
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .page { grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) 260px; }
+  .head { grid-column: 1 / -1; }
+  .foot { max-height: none; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+}
