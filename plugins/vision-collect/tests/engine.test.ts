@@ -389,3 +389,86 @@ describe("shipped defaults: 250 ms, 300 s", () => {
     expect((await r.store.load()).frames.length).toBeLessThan(1230);
   });
 });
+
+describe("full storage, slow phones and other trouble (second review)", () => {
+  const frameCount = async (r: ReturnType<typeof rig>) => (await r.store.load()).frames.length;
+
+  it("low phone storage gives back only what is missing, keeps the newest pictures and records one gap", async () => {
+    const r = rig({ config: { bufferSec: 900 } });
+    await r.start();
+    await r.run(200_000); // 400 frames of 100 KB
+    r.server.freeMb = 290; // 10 MB short, and the browser keeps saying so
+    await r.run(20_000);
+    expect(await frameCount(r)).toBeGreaterThan(300);
+    const gaps = (await r.store.load()).gaps.filter((g) => g.reason === "evicted");
+    expect(gaps).toHaveLength(1);
+    expect(r.collector.storageFull).toBe(false);
+  });
+
+  it("a write that fails is shown, and eviction and upload go on", async () => {
+    const store = memoryStore();
+    const real = { add: store.addFrame, gap: store.putGap };
+    const r = rig({ store, config: { storageLimitMb: 100, bufferSec: 900 } });
+    await r.start();
+    await r.run(100_000);
+    r.crossing(1, r.now() - 3000);
+    await r.collector.poll();
+    store.addFrame = async () => { throw new Error("quota"); };
+    store.putGap = async () => { throw new Error("quota"); };
+    await r.run(30_000);
+    expect(r.collector.storeFailed).toBe(true);
+    expect(r.server.observations).toHaveLength(1);
+    store.addFrame = real.add;
+    store.putGap = real.gap;
+    await r.run(2000);
+    expect(r.collector.storeFailed).toBe(false);
+  });
+
+  it("opening another race keeps the first race's unread buffer", async () => {
+    const store = memoryStore();
+    const first = rig({ store });
+    await first.start();
+    await first.run(120_000);
+    const before = await frameCount(first);
+    const other = rig({ store, session: newSession("cam-1", "race-2") });
+    other.advance(first.now() - other.now() + 600_000);
+    await other.start();
+    await other.run(5000);
+    expect((await store.load()).frames.filter((f) => f.raceUuid === "race-1")).toHaveLength(before);
+  });
+
+  it("captures that never ran are counted as missing", async () => {
+    const r = rig();
+    await r.start();
+    await r.run(10_000);
+    r.advance(10_000); // the screen was locked
+    await r.run(10_000);
+    expect(r.session.framesExpected - r.session.framesCaptured).toBeGreaterThanOrEqual(19);
+  });
+
+  it("a camera that died just before Stop leaves a gap, and reports until everything arrived", async () => {
+    const r = rig();
+    await r.start();
+    await r.run(10_000);
+    r.camera(false);
+    await r.run(10_000);
+    r.collector.stop();
+    await r.run(5000);
+    expect(r.server.gaps.map((g) => g.reason)).toContain("camera_lost");
+    const beats = r.server.heartbeats;
+    await r.collector.heartbeat();
+    await r.collector.heartbeat();
+    expect(r.server.heartbeats).toBe(beats + 1);
+  });
+
+  it("a phone whose clock is 90 s wrong still matches the judge's time", async () => {
+    const r = rig();
+    r.server.offsetMs = 90_000;
+    await r.start();
+    await r.run(20_000);
+    r.crossing(8, r.now() + 90_000 - 5000);
+    await r.run(30_000);
+    expect(r.server.observations[0]!.frames).toHaveLength(16);
+    expect(Math.abs(r.server.observations[0]!.frames[10]!.offsetMs)).toBeLessThanOrEqual(500);
+  });
+});

@@ -158,6 +158,13 @@ describe("the read-only feed of judge events", () => {
     expect((await feed(f.lastSeq)).crossings).toEqual([]);
   });
 
+  it("a rider finished from the rider window is not a clean label", async () => {
+    const finish = action(race.raceUuid, "RiderFinished", { riderUuid: rider(3).uuid }, { at: at(30) });
+    expect((await send(owner, race.raceUuid, finish))[0]!.applied).toBe(true);
+    const c = (await feed()).crossings.find((x: { crossingId: string }) => x.crossingId === finish.actionId);
+    expect(c.estimated).toBe(true);
+  });
+
   it("an Undo arrives as a cancellation, and the lap numbers follow", async () => {
     const tap = await lap(judge, rider(2).uuid, at(10));
     const seen = await feed();

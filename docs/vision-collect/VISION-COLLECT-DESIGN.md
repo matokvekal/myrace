@@ -26,7 +26,7 @@ private page /vision-collect        ────►  summary, export (.tar), del
 | D3 | Server code in `server/src/collect` (not inside the plugin folder). | The API has its own dependencies and release checks (`pack-release.sh` verifies `server/`). |
 | D4 | **No database migration.** Pictures and annotations are files; the database is only read. | Nothing to roll back; a dataset is a folder that can be copied, exported or deleted. Images never enter the database. |
 | D5 | A read-only **polled** feed by race sequence number (every 3 s), not a socket subscription. | A late, offline or out-of-order judge event gets a new sequence number but keeps its original time, so nothing is missed. 4 phones ≈ 1.3 requests/s. |
-| D6 | Only `applied` `AddLap` / `RiderFinished` events count; camera-sourced laps are excluded. | Refused duplicates never trigger collection; camera laps are not judge labels. |
+| D6 | Only `applied` `AddLap` / `RiderFinished` events count; camera-sourced laps are excluded; `RiderFinished` (pressed in the rider window, not at the line) is never a clean label. | Refused duplicates never trigger collection; camera laps are not judge labels. |
 | D7 | The server takes each label from `race_events` itself; the phone only says which frames belong to which event. | A phone cannot invent a label; the original label is kept and the current one derived at export. |
 | D8 | All times on the **server clock**. Judge times are already `deviceTime + clockOffset`; each phone measures its own offset from feed replies (shortest round trip of the last 12) and records offset and round trip. | Cameras and judges line up; later tools can correct. |
 | D9 | Pruning is relative to the **last successfully read feed**, not to "now". | While offline nothing newer is discarded (bounded by the storage limit; every eviction is recorded). |
@@ -53,6 +53,10 @@ connected to a race at once (a camera counts for 60 s after its last heartbeat).
 - Upload: one request at a time, limited to the set speed while racing (and pausing a few seconds after a crossing),
   unlimited otherwise. A local picture is deleted only after the server confirmed the same checksum.
 - One collector per phone (Web Lock).
+- **Storage trouble:** the newest 30 s are never evicted; low phone storage gives back only what is missing; a picture that
+  cannot be written, or a full phone, shows ERROR. A closed database connection is reopened. Requests time out (20 s,
+  60 s for uploads).
+- "Expected" pictures are counted from elapsed time, so a slow or suspended phone shows as missing pictures.
 - **Stop** ends capture, not the bookkeeping: crossings judged between GO and Stop that are read later (after an outage)
   still get their pictures, as long as the page is opened again or left open.
 - What the server refuses stays on the phone, is counted on screen and can be retried; it does not hold up the rest.
@@ -71,6 +75,10 @@ connected to a race at once (a camera counts for 60 s after its last heartbeat).
 - Judges' "No Bib" taps that are never resolved create no event, so no pictures.
 - Candidate bibs are by time, not by what is visible: several riders in a picture are all candidates, riders not
   recorded by a judge are absent. Nothing here is verified ground truth.
+- The window around a crossing is counted in **pictures**: at 250 ms, 10 before / 5 after is only 2.5 s / 1.25 s of the
+  judge's tap.
+- With very many stored pictures the dataset page and export read every metadata file and may be slow.
+- A phone still collecting recreates an empty folder for a dataset deleted meanwhile (no old pictures return).
 - One API process is assumed (the camera limit and size counter are in that process).
 
 ## 6. Removal

@@ -31,7 +31,7 @@ VISION_DATASET/<raceId>/
 | `originalLapNumber` | lap number at upload |
 | `crossingAt` | the judge's original crossing time |
 | `judgeId`, `judgeDeviceId` | who recorded it (account id and device id, no names) |
-| `estimatedTime`, `judgeClockSuspect` | entered afterwards / the server distrusted the judge's clock |
+| `estimatedTime`, `judgeClockSuspect` | entered afterwards or by "Finish rider" (not at the line) / the server distrusted the judge's clock |
 | `cameraId`, `cameraPosition` | `front-left`, `front-right`, `rear-left`, `rear-right` |
 | `frameId`, `file`, `width`, `height`, `sha256` | the picture |
 | `capturedAt`, `offsetMs` | capture time; `capturedAt − crossingAt` |
@@ -76,7 +76,8 @@ A frame's `.json` is written after its `.jpg`, so a picture without one is an in
 
 ## Storage and bandwidth (estimates, to be replaced by field measurements)
 
-Assumed 80–180 KB per 1280×720 JPEG at quality 0.8.
+Assumed 80–180 KB per 1280×720 JPEG at quality 0.8. Measured on stills from local race footage in desktop Chromium: **about
+180 KB**, so use the upper figures. Not measured on a phone.
 
 | | per phone |
 |---|---|

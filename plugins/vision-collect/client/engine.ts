@@ -26,6 +26,8 @@ export interface Session {
   images: number;
   framesCaptured: number;
   framesExpected: number;
+  /** When the last capture was due: ticks that never ran (slow, hidden, locked) still count as expected. */
+  expectedAt: number | null;
   uploadedBytes: number;
   /** Last frame number given out by this camera in this race. */
   frameSeq: number;
@@ -33,7 +35,7 @@ export interface Session {
 
 export const newSession = (cameraId: string, raceUuid: string): Session => ({
   cameraId, raceUuid, position: null, name: "", goAt: null, windows: [], cursor: 0, lastFeedAt: null, lastFrameAt: null, race: null, clock: null,
-  images: 0, framesCaptured: 0, framesExpected: 0, uploadedBytes: 0, frameSeq: 0,
+  images: 0, framesCaptured: 0, framesExpected: 0, expectedAt: null, uploadedBytes: 0, frameSeq: 0,
 });
 
 export interface Shot { blob: Blob; w: number; h: number }
@@ -65,6 +67,11 @@ const MB = 1024 * 1024;
 const MIN_FREE_MB = 300;
 const BUSY_MS = 8_000;
 const BUSY_BACKLOG = 300;
+/** Uploading stops waiting for a quiet moment once the oldest picture has waited this long. */
+const MAX_HOLD_MS = 60_000;
+/** The newest pictures are never evicted: the judge's tap for them may not have arrived yet. */
+const KEEP_MS = 30_000;
+const DAY_MS = 86_400_000;
 /** A retry cannot help: the content itself is refused. */
 const BAD_CONTENT = [400, 413, 422];
 const refusedByServer = (e: unknown) => { const s = status(e); return s >= 400 && s < 500 && s !== 401 && s !== 429; };
@@ -91,6 +98,12 @@ export class Collector {
   blocked: Blocked = null;
   storageFull = false;
   storageWarning = false;
+  /** The last picture could not be written to the phone. */
+  storeFailed = false;
+  /** Bytes already evicted in the current low-storage episode: browsers report freed space late. */
+  private freed = 0;
+  /** The server has not yet been told that everything arrived. */
+  private unsent = false;
   serverFull = false;
   lastStoredAt = 0;
 
@@ -104,6 +117,7 @@ export class Collector {
     this.order = all.frames.filter((f) => this.mine(f)).sort((a, b) => a.t - b.t);
     for (const c of all.crossings) this.crossings.set(c.key, c);
     for (const g of all.gaps) this.gaps.set(g.id, g);
+    this.unsent = this.session.windows.length > 0 && !this.drained();
   }
 
   private mine(x: { raceUuid: string; cameraId: string }) {
@@ -127,9 +141,10 @@ export class Collector {
 
   stop(): void {
     const end = this.serverNow();
+    void this.endStretch();
+    this.unsent = true;
     this.session.windows = this.session.windows.map(([a, b]) => [a, b ?? end]);
     this.session.goAt = null;
-    this.session.lastFrameAt = null;
     this.save();
   }
 
@@ -146,14 +161,15 @@ export class Collector {
     // Refused after the server had accepted this camera (module switched off, an old release): keep the pictures, as offline.
     const refused = this.blocked === "camera_limit" || (this.blocked === "not_allowed" && this.session.lastFeedAt === null);
     if (this.session.goAt === null || refused || this.activity() !== "collecting") {
-      // Between waves no picture is expected, so the next one does not close a "gap".
-      if (this.session.lastFrameAt !== null) { this.session.lastFrameAt = null; this.save(); }
+      await this.endStretch();
       return;
     }
     this.busy.capture = true;
     try {
       const config = this.deps.config();
-      this.session.framesExpected++;
+      const due = this.deps.now();
+      this.session.framesExpected += this.session.expectedAt === null ? 1 : Math.max(1, Math.round((due - this.session.expectedAt) / config.intervalMs));
+      this.session.expectedAt = due;
       if (this.storageFull) { this.problem = "storage_full"; return; }
       const offsetMs = this.clock.offsetMs;
       const t = this.deps.now() + offsetMs;
@@ -167,10 +183,11 @@ export class Collector {
       try {
         await this.deps.store.addFrame(f, shot.blob);
       } catch {
-        this.storageFull = true;
+        this.storeFailed = true;
         this.problem = "storage_full";
         return;
       }
+      this.storeFailed = false;
       const last = this.session.lastFrameAt;
       if (last !== null && t - last > Math.max(3 * config.intervalMs, 3000)) await this.addGap(last, t, this.problem ?? "interrupted");
       this.problem = null;
@@ -185,8 +202,24 @@ export class Collector {
     }
   }
 
-  private async addGap(from: number, to: number, reason: GapReason): Promise<void> {
-    const g: GapRecord = { id: this.deps.uuid(), raceUuid: this.session.raceUuid, cameraId: this.session.cameraId, from: Math.round(from), to: Math.round(to), reason, sent: false };
+  /**
+   * No more pictures are expected (between waves, race over, Stop): the next one does not close a "gap". If something had
+   * already stopped the pictures, say so now.
+   */
+  private async endStretch(): Promise<void> {
+    const last = this.session.lastFrameAt, problem = this.problem;
+    this.problem = null;
+    if (last === null && this.session.expectedAt === null) return;
+    this.session.lastFrameAt = null;
+    this.session.expectedAt = null;
+    this.save();
+    const finished = Math.max(0, ...(this.session.race?.waves.map((w) => w.finishedAt ?? 0) ?? []));
+    const end = finished > (last ?? 0) ? finished : this.serverNow();
+    if (last !== null && problem && end - last > Math.max(3 * this.deps.config().intervalMs, 3000)) await this.addGap(last, end, problem);
+  }
+
+  private async addGap(from: number, to: number, reason: GapReason, of: { raceUuid: string; cameraId: string } = this.session): Promise<void> {
+    const g: GapRecord = { id: this.deps.uuid(), raceUuid: of.raceUuid, cameraId: of.cameraId, from: Math.round(from), to: Math.round(to), reason, sent: false };
     this.gaps.set(g.id, g);
     await this.deps.store.putGap(g);
   }
@@ -245,8 +278,8 @@ export class Collector {
     const config = this.deps.config();
     const selection = selectWindow(this.order, c.at, config);
     for (const ref of selection.frames) {
-      const f = this.frames.get(ref.frameId)!;
-      if (f.refs.includes(c.crossingId)) continue;
+      const f = this.frames.get(ref.frameId); // may have been evicted while an earlier one was being saved
+      if (!f || f.refs.includes(c.crossingId)) continue;
       if (!f.refs.length) this.session.images++;
       f.refs = [...f.refs, c.crossingId];
       await this.deps.store.putFrame(f);
@@ -273,9 +306,11 @@ export class Collector {
     if (this.busy.maintain) return;
     this.busy.maintain = true;
     try {
-      for (const c of this.crossings.values()) if (!c.done && this.mine(c)) await this.associate(c);
-      await this.prune();
-      await this.limitStorage();
+      // Each step on its own: a failing write must not stop the next step, or the upload that frees space.
+      const attempt = async (step: () => Promise<void>) => { try { await step(); } catch { this.storageWarning = true; } };
+      for (const c of this.crossings.values()) if (!c.done && this.mine(c)) await attempt(() => this.associate(c));
+      await attempt(() => this.prune());
+      await attempt(() => this.limitStorage());
     } finally {
       this.busy.maintain = false;
     }
@@ -296,8 +331,12 @@ export class Collector {
   private async prune(): Promise<void> {
     const horizon = Math.min(this.serverNow(), this.session.lastFeedAt ?? this.session.windows[0]?.[0] ?? this.serverNow());
     const cutoff = horizon - this.deps.config().bufferSec * 1000;
-    // Unreferenced frames past the buffer go; referenced ones only after the server has them.
-    await this.forget([...this.frames.values()].filter((f) => f.t < cutoff && (!f.refs.length || (f.uploaded && f.refs.every((r) => this.isDone(f, r))))).map((f) => f.id));
+    const old = this.serverNow() - DAY_MS;
+    // Unreferenced frames past the buffer go; referenced ones only after the server has them. Another race's frames are not
+    // judged by this race's feed: they stay a day.
+    await this.forget([...this.frames.values()].filter((f) => this.mine(f)
+      ? f.t < cutoff && (!f.refs.length || (f.uploaded && f.refs.every((r) => this.isDone(f, r))))
+      : f.t < old && (!f.refs.length || f.uploaded)).map((f) => f.id));
   }
 
   private localBytes(): number {
@@ -311,22 +350,39 @@ export class Collector {
     const free = await this.deps.freeMb();
     let used = this.localBytes();
     const low = free !== null && free < MIN_FREE_MB;
-    if (used > limit || low) {
-      const target = low ? used * 0.8 : limit * 0.95;
+    if (!low) this.freed = 0;
+    // Over the limit: back to just under it. Low phone storage: only what is missing, less what was already given back.
+    const need = Math.max(used > limit ? used - limit * 0.95 : 0, low ? (MIN_FREE_MB - free) * MB - this.freed : 0);
+    if (need > 0) {
+      const newest = this.serverNow() - KEEP_MS;
       const evict: FrameRecord[] = [];
-      for (const f of [...this.frames.values()].filter((f) => !f.refs.length).sort((a, b) => a.t - b.t)) {
-        if (used <= target) break;
+      let bytes = 0;
+      for (const f of [...this.frames.values()].filter((f) => !f.refs.length && f.t < newest).sort((a, b) => a.t - b.t)) {
+        if (bytes >= need) break;
         evict.push(f);
-        used -= f.size;
+        bytes += f.size;
       }
       if (evict.length) {
-        // Frames still inside the rolling buffer's horizon were needed: say that they are gone.
-        await this.addGap(evict[0]!.t, evict[evict.length - 1]!.t, "evicted");
-        await this.forget(evict.map((f) => f.id));
+        used -= bytes;
+        if (low) this.freed += bytes;
+        await this.forget(evict.map((f) => f.id)); // first: writing may be what no longer works
+        await this.recordEvicted(evict);
       }
     }
     this.storageFull = used > limit || (free !== null && free < MIN_FREE_MB / 3);
     this.storageWarning = this.storageFull || low || used > limit * 0.8;
+  }
+
+  /** Frames still inside the rolling buffer's horizon were needed: say that they are gone, one gap per stretch. */
+  private async recordEvicted(evicted: FrameRecord[]): Promise<void> {
+    for (const group of groupByCamera(evicted)) {
+      const from = group[0]!.t, to = group[group.length - 1]!.t;
+      const last = [...this.gaps.values()].find((g) => g.reason === "evicted" && g.raceUuid === group[0]!.raceUuid && g.cameraId === group[0]!.cameraId && from >= g.from && from - g.to < 10_000);
+      if (!last) { await this.addGap(from, to, "evicted", group[0]!); continue; }
+      last.to = Math.max(last.to, Math.round(to));
+      last.sent = false;
+      await this.deps.store.putGap(last);
+    }
   }
 
   // ---- heartbeat and upload --------------------------------------------------------------------------------------
@@ -335,7 +391,7 @@ export class Collector {
     return {
       framesCaptured: s.framesCaptured, framesExpected: s.framesExpected, localMb: Math.round(this.localBytes() / MB),
       pendingUploads: this.pendingUploads(), failed: this.failedCount(), uploadedBytes: s.uploadedBytes, crossings: this.crossingCount(), clockRttMs: Math.min(this.clock.rttMs, 600_000),
-      phase: this.activity(),
+      phase: s.goAt === null ? "stopped" : this.activity(),
       intervalMs: c.intervalMs, maxWidth: c.maxWidth, quality: c.quality, framesBefore: c.before, framesAfter: c.after, bufferSec: c.bufferSec,
     };
   }
@@ -347,10 +403,13 @@ export class Collector {
   }
 
   async heartbeat(extra: Partial<CameraStats> = {}): Promise<void> {
-    if (this.session.goAt === null || this.blocked === "not_allowed") return;
+    // After Stop the phone keeps reporting until everything has arrived, so the dataset page does not show it waiting for ever.
+    if ((this.session.goAt === null && !this.unsent) || this.blocked === "not_allowed") return;
     try {
+      const drained = this.drained();
       await this.register(this.session.raceUuid, { freeMb: await this.deps.freeMb(), ...extra });
       this.blocked = null;
+      this.unsent = !drained;
     } catch (e) {
       if (code(e) === "camera_limit") this.blocked = "camera_limit";
       else if (status(e) === 404) this.blocked = "not_allowed";
@@ -399,7 +458,7 @@ export class Collector {
     if (now < this.uploadAfter) return;
     const collecting = this.session.goAt !== null && this.activity() === "collecting";
     const queue = this.queue();
-    if (collecting && now - this.lastCrossingAt < BUSY_MS && queue.length < BUSY_BACKLOG) return;
+    if (collecting && now - this.lastCrossingAt < BUSY_MS && queue.length < BUSY_BACKLOG && queue[0] && queue[0].t > this.serverNow() - MAX_HOLD_MS) return;
     this.busy.upload = true;
     try {
       let sent = 0, tried = 0, refusal: unknown = null;
@@ -454,11 +513,27 @@ export class Collector {
       c.done && !c.sent && !c.refused && c.observation!.frames.every(({ frameId }) => { const f = this.frames.get(frameId); return !f || f.uploaded || f.failed; }));
     await this.sendGroups(ready, 50,
       (batch) => this.deps.api.observations(batch[0]!.raceUuid, batch[0]!.cameraId,
-        batch.map((c) => ({ ...c.observation!, frames: c.observation!.frames.filter((r) => !this.frames.get(r.frameId)?.failed) }))),
+        batch.map((c) => this.report(c))),
       (c) => this.deps.store.putCrossing(c));
     await this.sendGroups([...this.gaps.values()].filter((g) => !g.sent && !g.refused), 100,
       (batch) => this.deps.api.gaps(batch[0]!.raceUuid, batch[0]!.cameraId, batch),
       (g) => this.deps.store.putGap(g));
+  }
+
+  /** The observation as sent: pictures the server refused are missing from it, and it says so. */
+  private report(c: CrossingRecord): ObservationUpload {
+    const o = c.observation!;
+    const lost = o.frames.filter((r) => this.frames.get(r.frameId)?.failed);
+    if (!lost.length) return o;
+    const before = lost.filter((r) => r.offsetMs < 0).length;
+    return { ...o, frames: o.frames.filter((r) => !lost.includes(r)), missingBefore: o.missingBefore + before, missingAfter: o.missingAfter + lost.length - before, reason: "partial" };
+  }
+
+  /** Judged crossings for which this phone has no picture. */
+  missedCount(): number {
+    let n = 0;
+    for (const c of this.crossings.values()) if (this.mine(c) && !c.cancelled && c.observation && !c.observation.frames.length) n++;
+    return n;
   }
 
   /** Per race and camera. A batch refused for its content is sent one by one, so only the bad record is set aside. */
@@ -498,7 +573,7 @@ export class Collector {
 
   /** Everything this camera holds is on the server. */
   drained(): boolean {
-    return !this.queue().length && ![...this.crossings.values()].some((c) => !c.sent && !c.refused) && ![...this.gaps.values()].some((g) => !g.sent && !g.refused);
+    return !this.queue().length && ![...this.crossings.values()].some((c) => !c.sent && !c.refused && (c.done || this.mine(c))) && ![...this.gaps.values()].some((g) => !g.sent && !g.refused);
   }
 }
 

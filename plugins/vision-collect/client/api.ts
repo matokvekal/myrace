@@ -3,22 +3,31 @@ import type { Feed } from "../../../src/shared/collect/dataset";
 import { api } from "../../../src/app/services/live/liveClient";
 import type { CollectApi } from "./engine";
 
+/** A request on a weak mobile link can hang for minutes and hold everything behind it: give up and try again later. */
+function within<T>(ms: number, p: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(Object.assign(new Error("No answer from the server"), { status: 0, code: "offline" })), ms);
+    p.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+const SHORT = 20_000, LONG = 60_000;
+
 const of = (raceUuid: string) => `/races/${raceUuid}/collect`;
 
 export const collectApi: CollectApi = {
-  feed: (raceUuid, after) => api<Feed>("GET", `${of(raceUuid)}/feed?after=${after}`),
-  heartbeat: (raceUuid, body) => api("POST", `${of(raceUuid)}/heartbeat`, body),
+  feed: (raceUuid, after) => within(SHORT, api<Feed>("GET", `${of(raceUuid)}/feed?after=${after}`)),
+  heartbeat: (raceUuid, body) => within(SHORT, api<{ serverTime: number }>("POST", `${of(raceUuid)}/heartbeat`, body)),
   async frame(f, blob) {
     const q = new URLSearchParams({
       cameraId: f.cameraId, capturedAt: String(Math.round(f.t)), width: String(f.w), height: String(f.h),
       sha256: f.sha256, clockOffsetMs: String(f.clockOffsetMs),
       clockRttMs: String(f.clockRttMs), seq: String(f.seq), intervalMs: String(f.intervalMs),
     });
-    await api("PUT", `${of(f.raceUuid)}/frames/${f.id}?${q}`, blob);
+    await within(LONG, api("PUT", `${of(f.raceUuid)}/frames/${f.id}?${q}`, blob));
   },
-  async observations(raceUuid, cameraId, observations) { await api("POST", `${of(raceUuid)}/observations`, { cameraId, observations }); },
+  async observations(raceUuid, cameraId, observations) { await within(LONG, api("POST", `${of(raceUuid)}/observations`, { cameraId, observations })); },
   async gaps(raceUuid, cameraId, gaps) {
-    await api("POST", `${of(raceUuid)}/gaps`, { cameraId, gaps: gaps.map(({ id, from, to, reason }) => ({ id, from, to, reason })) });
+    await within(SHORT, api("POST", `${of(raceUuid)}/gaps`, { cameraId, gaps: gaps.map(({ id, from, to, reason }) => ({ id, from, to, reason })) }));
   },
 };
 

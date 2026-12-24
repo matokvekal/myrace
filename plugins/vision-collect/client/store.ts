@@ -65,21 +65,39 @@ const done = (t: IDBTransaction) => new Promise<void>((resolve, reject) => {
 const result = <T,>(r: IDBRequest<T>) => new Promise<T>((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
 
 export async function openStore(factory: IDBFactory = indexedDB): Promise<CollectStore> {
-  const open = factory.open(COLLECT_DB, 1);
-  open.onupgradeneeded = () => {
-    const db = open.result;
-    db.createObjectStore("frames", { keyPath: "id" });
-    db.createObjectStore("blobs");
-    db.createObjectStore("crossings", { keyPath: "key" });
-    db.createObjectStore("gaps", { keyPath: "id" });
+  // Some phones close the connection behind the app's back (after a long time in the background): open it again.
+  let db: IDBDatabase | null = null;
+  const connect = async (): Promise<IDBDatabase> => {
+    if (db) return db;
+    const open = factory.open(COLLECT_DB, 1);
+    open.onupgradeneeded = () => {
+      const d = open.result;
+      d.createObjectStore("frames", { keyPath: "id" });
+      d.createObjectStore("blobs");
+      d.createObjectStore("crossings", { keyPath: "key" });
+      d.createObjectStore("gaps", { keyPath: "id" });
+    };
+    const d = await result(open);
+    d.onclose = () => { if (db === d) db = null; };
+    d.onversionchange = () => { d.close(); if (db === d) db = null; };
+    return (db = d);
   };
-  const db = await result(open);
-  const write = async (stores: string[], fn: (t: IDBTransaction) => void) => {
-    const t = db.transaction(stores, "readwrite");
-    fn(t);
-    await done(t);
+  /** `use` runs at once on the new transaction, before it can deactivate. */
+  const transaction = async <T,>(stores: string[], mode: IDBTransactionMode, use: (t: IDBTransaction) => T): Promise<{ t: IDBTransaction; out: T }> => {
+    let t: IDBTransaction;
+    try {
+      t = (await connect()).transaction(stores, mode);
+    } catch {
+      db = null;
+      t = (await connect()).transaction(stores, mode);
+    }
+    return { t, out: use(t) };
   };
-  const all = <T,>(name: string) => result<T[]>(db.transaction(name).objectStore(name).getAll() as IDBRequest<T[]>);
+  const write = async (stores: string[], fn: (t: IDBTransaction) => void) => done((await transaction(stores, "readwrite", fn)).t);
+  const read = async <T,>(name: string, fn: (s: IDBObjectStore) => IDBRequest) =>
+    (await transaction([name], "readonly", (t) => result(fn(t.objectStore(name)) as IDBRequest<T>))).out;
+  const all = <T,>(name: string) => read<T[]>(name, (s) => s.getAll());
+  await connect();
   return {
     async load() {
       const [frames, crossings, gaps] = await Promise.all([all<FrameRecord>("frames"), all<CrossingRecord>("crossings"), all<GapRecord>("gaps")]);
@@ -92,7 +110,7 @@ export async function openStore(factory: IDBFactory = indexedDB): Promise<Collec
     },
     putFrame: (f) => write(["frames"], (t) => t.objectStore("frames").put(f)),
     async blob(id) {
-      const v = await result(db.transaction("blobs").objectStore("blobs").get(id) as IDBRequest<ArrayBuffer | undefined>);
+      const v = await read<ArrayBuffer | undefined>("blobs", (s) => s.get(id));
       return v ? new Blob([v], { type: "image/jpeg" }) : null;
     },
     dropBlob: (id) => write(["blobs"], (t) => t.objectStore("blobs").delete(id)),

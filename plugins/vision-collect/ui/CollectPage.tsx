@@ -129,7 +129,7 @@ function Camera({ local, serverUuid }: { local: string; serverUuid: string }) {
         if (engine.activity() !== "finished" || !engine.drained() || ++polls % 10 === 0) void engine.poll();
       }),
       every(1000, () => {
-        void engine.maintain().then(() => engine.upload());
+        void engine.maintain().finally(() => engine.upload());
         if (++beat % 15 === 1) void battery().then((b) => engine.heartbeat({ battery: b }));
         setTick((n) => n + 1);
       }),
@@ -206,6 +206,7 @@ function Camera({ local, serverUuid }: { local: string; serverUuid: string }) {
   const capturing = going && !!engine && Date.now() - engine.lastStoredAt < 2 * config.intervalMs + 700;
   const error = camera.error ?? (engine?.blocked === "camera_limit" ? t("collect.cameraLimit", "Four cameras are already connected to this race.")
     : engine?.blocked === "not_allowed" ? t("collect.notAllowed", "The server refused this camera. Sign in with the authorised account.")
+    : going && (engine?.storageFull || engine?.storeFailed) ? t("collect.storageFull", "Pictures cannot be stored on this phone: its storage is full or unavailable.")
     : stalled && visible ? t("collect.stalled", "No pictures are being stored.") : null);
   const phase = error ? "ERROR" : !going ? "READY" : !visible || engine?.storageFull ? "PAUSED" : activity === "collecting" ? "COLLECTING" : activity === "finished" ? "FINISHED" : "READY";
   const race = engine?.session.race;
@@ -253,6 +254,7 @@ function Camera({ local, serverUuid }: { local: string; serverUuid: string }) {
         {going && !wake && <p className={styles.warn}>{t("collect.noWake", "This phone may turn the screen off: set auto-lock to Never.")}</p>}
         <dl className={styles.stats}>
           <div><dt>{t("collect.crossings", "Crossings")}</dt><dd data-testid="collect-crossings">{engine?.crossingCount() ?? 0}</dd></div>
+          {!!engine?.missedCount() && <div><dt>{t("collect.missed", "No picture")}</dt><dd data-testid="collect-missed">{engine.missedCount()}</dd></div>}
           <div><dt>{t("collect.images", "Pictures")}</dt><dd data-testid="collect-images">{engine?.session.images ?? 0}</dd></div>
           <div><dt>{t("collect.pending", "To upload")}</dt><dd data-testid="collect-pending">{pending}</dd></div>
           <div><dt>{t("collect.connection", "Server")}</dt><dd data-testid="collect-online">{engine?.offline ? t("collect.offline", "Offline") : t("collect.online", "Online")}</dd></div>

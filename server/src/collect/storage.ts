@@ -91,10 +91,11 @@ export function heartbeat(race: string, raceName: { name: string; date: string |
     for (const name of readdirSync(raceDir(race))) {
       if (name === id || !ID.test(name)) continue;
       const c = readJsonSync<CameraFile>(path.join(raceDir(race), name, "camera.json"));
-      if (c && now - Date.parse(c.lastSeenAt) < CAMERA_LIVE_MS) others++;
+      if (c && c.stats.phase !== "stopped" && now - Date.parse(c.lastSeenAt) < CAMERA_LIVE_MS) others++;
     }
   }
-  if (others >= env.VISION_COLLECT_MAX_CAMERAS) throw new ApiError(409, "camera_limit", `At most ${env.VISION_COLLECT_MAX_CAMERAS} cameras can be connected at once`);
+  // A stopped camera that is still sending does not hold one of the places.
+  if (b.stats.phase !== "stopped" && others >= env.VISION_COLLECT_MAX_CAMERAS) throw new ApiError(409, "camera_limit", `At most ${env.VISION_COLLECT_MAX_CAMERAS} cameras can be connected at once`);
   for (const sub of ["frames", "annotations", "gaps"]) mkdirSync(path.join(dir, sub), { recursive: true });
   writeFileSync(path.join(raceDir(race), "race.json"), JSON.stringify({ schema: DATASET_SCHEMA, raceId: safeId(race), ...raceName }));
   const next: CameraFile = { cameraId: id, userId, name: b.name, position: b.position, stats: { ...mine?.stats, ...b.stats }, firstSeenAt: mine?.firstSeenAt ?? new Date(now).toISOString(), lastSeenAt: new Date(now).toISOString() };
@@ -106,12 +107,15 @@ export function heartbeat(race: string, raceName: { name: string; date: string |
 // ---- frames --------------------------------------------------------------------------------------------------------
 
 let used: number | null = null; // bytes of pictures stored, counted once and then kept up to date
-async function usedBytes(): Promise<number> {
-  if (used !== null) return used;
-  let n = 0;
-  for (const race of await listDirs(root())) for (const cam of await listDirs(raceDir(race)))
-    for (const f of await listJson<FrameFile>(path.join(cameraDir(race, cam), "frames"))) n += f.bytes;
-  return (used = n);
+let counting: Promise<number> | null = null; // one walk over the files, however many uploads are waiting for it
+function usedBytes(): Promise<number> {
+  if (used !== null) return Promise.resolve(used);
+  return (counting ??= (async () => {
+    let n = 0;
+    for (const race of await listDirs(root())) for (const cam of await listDirs(raceDir(race)))
+      for (const f of await listJson<FrameFile>(path.join(cameraDir(race, cam), "frames"))) n += f.bytes;
+    return (used = n);
+  })().finally(() => { counting = null; }));
 }
 
 /** The pictures share the server's disk with the API and the database: refuse long before it fills. */

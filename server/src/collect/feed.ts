@@ -10,7 +10,7 @@ export const PAGE = 500;
 
 interface Row {
   seq: string | number; actionId: string; eventAt: Date; userId: string | null; deviceId: string; clockCheck: string | null; heat: number | null;
-  riderUuid: string; recovered: string | null; bib: number | null; cancelled: boolean; lap: number;
+  riderUuid: string; type: string; recovered: string | null; bib: number | null; cancelled: boolean; lap: number;
 }
 
 /** Judged crossings of one race: after a sequence (the feed), or by id (labels of stored observations), or all of them (export). */
@@ -19,14 +19,14 @@ export async function crossings(d: Db, raceUuid: string, q: { after?: number; up
     `WITH undone AS (
        SELECT payload->>'targetActionId' AS id FROM race_events WHERE "raceUuid" = $1 AND type = 'Undo' AND applied
      ), passages AS (
-       SELECT e.seq, e."actionId", e."eventAt", e."userId", e."deviceId", e."clockCheck", e.heat, e.payload,
+       SELECT e.seq, e.type, e."actionId", e."eventAt", e."userId", e."deviceId", e."clockCheck", e.heat, e.payload,
               (x.id IS NOT NULL) AS cancelled,
               -- the lap this passage completed: counted (not undone) passages of the rider before it, plus one
               1 + COALESCE(count(*) FILTER (WHERE x.id IS NULL) OVER (PARTITION BY e.payload->>'riderUuid' ORDER BY e."eventAt", e.seq ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS lap
        FROM race_events e LEFT JOIN undone x ON x.id = e."actionId"::text
        WHERE e."raceUuid" = $1 AND e.applied AND e.type IN ('AddLap', 'RiderFinished')
      )
-     SELECT p.seq, p."actionId", p."eventAt", p."userId", p."deviceId", p."clockCheck", p.heat, p.payload->>'riderUuid' AS "riderUuid",
+     SELECT p.seq, p."actionId", p."eventAt", p."userId", p."deviceId", p."clockCheck", p.type, p.heat, p.payload->>'riderUuid' AS "riderUuid",
             p.payload->>'recovered' AS recovered, r."bibNumber" AS bib, p.cancelled, p.lap::int AS lap
      FROM passages p LEFT JOIN riders r ON r."raceUuid" = $1 AND r.uuid::text = p.payload->>'riderUuid'
      WHERE COALESCE(p.payload->>'source', '') <> 'camera' AND p.seq > $2 AND p.seq <= $3 AND ($4::text[] IS NULL OR p."actionId"::text = ANY($4::text[]))
@@ -35,7 +35,8 @@ export async function crossings(d: Db, raceUuid: string, q: { after?: number; up
   );
   return rows.map((r) => ({
     seq: Number(r.seq), crossingId: r.actionId, at: new Date(r.eventAt).getTime(), bib: r.bib, riderUuid: r.riderUuid, wave: r.heat, lap: Number(r.lap),
-    judgeId: r.userId, judgeDeviceId: r.deviceId, estimated: r.recovered === "true", clockSuspect: r.clockCheck !== null, cancelled: r.cancelled,
+    judgeId: r.userId, judgeDeviceId: r.deviceId, // "Finish rider" is pressed in the rider window, not as the rider passes: never a clean label.
+    estimated: r.recovered === "true" || r.type === "RiderFinished", clockSuspect: r.clockCheck !== null, cancelled: r.cancelled,
   }));
 }
 

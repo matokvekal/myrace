@@ -6,9 +6,12 @@
 ## VISION COLLECT (TASK-038, 2026-12-23), branch `feature/vision-collect`, not released
 - Built in this working tree: `plugins/vision-collect`, `server/src/collect`, `src/shared/collect`, `src/app/plugins`.
   Docs: `docs/vision-collect/`. No database migration. Off unless `VISION_COLLECT_ENABLED` + `VISION_COLLECT_DIR`.
-- Not done: commit, real-phone trial, release (needs the full regression), deployment. Owner: consent for training pictures.
-- Seen 2026-12-23: the first test of `tests/schedule-manage.spec.ts` fails on this PC (`race-menu-btn` click times out)
-  also on the unchanged last commit; `actionLogStorage` exceeds its 5 s timeout here (passes with 30 s).
+- Committed on the branch (not pushed, merged or deployed). Defaults: 250 ms capture, 300 s buffer. Second independent review
+  done; its storage, offline, label and count findings are fixed (those fixes were not reviewed again).
+- Regression 2026-12-23: typecheck, lint (0 errors), 177 unit files, 50 server files passed. Browser: the single run died
+  out of memory; in 4 parts 183 passed, 7 failed; all five files with failures passed when rerun alone.
+- Not done: real-phone trial (battery, heat, rate, free storage), release, deployment. Owner: consent for the pictures.
+- `schedule-manage.spec.ts` and `actionLogStorage` failed once earlier on 2026-12-23 and passed in the regression: load-sensitive on this PC.
 
 ## Next release: TASK-032 (icons) + TASK-033 (legal acceptance, off) — on `main`, not released
 - Icons: share / scan-QR and the labelled "TV mode" button.

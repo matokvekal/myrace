@@ -935,6 +935,8 @@
   "collect.cameraLimit": "כבר מחוברות ארבע מצלמות למירוץ זה.",
   "collect.notAllowed": "השרת דחה את המצלמה. יש להתחבר עם החשבון המורשה.",
   "collect.failed": "נדחו על ידי השרת ונשמרו בטלפון:",
+  "collect.storageFull": "לא ניתן לשמור תמונות בטלפון: האחסון מלא או אינו זמין.",
+  "collect.missed": "ללא תמונה",
   "collect.stalled": "לא נשמרות תמונות.",
   "collect.wave": "מקצה",
   "collect.raceOver": "המירוץ הסתיים",
