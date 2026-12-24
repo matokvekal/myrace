@@ -16,7 +16,7 @@ self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
       const t = performance.now();
       engine = await createPaddleEngine(data.config);
       localizer = LOCALIZERS[(data.config as PaddleConfig).localizer ?? "off"] ?? null;
-      post({ type: "ready", backend: engine.backend, loadMs: performance.now() - t });
+      post({ type: "ready", backend: engine.backend, loadMs: performance.now() - t, load: (engine as unknown as { load: import("./protocol").LoadReport }).load });
     } catch (e) {
       post({ type: "error", id: null, message: text(e) });
     }

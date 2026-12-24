@@ -3,8 +3,8 @@
 **Updated:** 2026-12-12 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
-## VISION COLLECT 1.2.1-rc.45 (2026-12-24), `feature/vision-collect`: release archives built locally, NOT pushed or deployed
-- Capture window is time-based (5 s before, 2.5 s after). No migration. Production reports rc.44 (`3993a3f`).
+## VISION COLLECT 1.2.1-rc.46 (2026-12-24), `feature/vision-collect`: release archives built locally, NOT pushed or deployed
+- Capture window is time-based (5 s before, 2.5 s after). No migration. Production: API rc.44, web rc.45 (merged into the branch).
 - Deployment steps and storage path: `docs/vision-collect/VISION-COLLECT-DEPLOY.md`. Needs the owner's approval.
 - 2026-12-24 targeted checks: collector 34, server collect/admin/env 46, browser vision-collect 3, typecheck, lint passed.
 
@@ -23,6 +23,22 @@
 - **The next API release needs migration `server/sql/024-legal-acceptances.sql` run first** (the API refuses to start
   without it, even though the feature is off). Keep `LEGAL_ACCEPTANCE_ENABLED` unset until the documents are approved.
 - Migration 024 and the publish transaction are not yet run against a database: run the server DB tests on `*_test`.
+
+## 1.2.1-rc.45 (2026-12-19, branch `feature/vision-beta`): VISION field-test fixes. WEB-ONLY: no API change, no migration, no new model files
+Owner request after the first field test; private beta permissions unchanged (platform administrator + customer entitlement; nothing else touched).
+- **Load speed:** the camera preview opens first; the models download and start beside it (small spinner until ready). Model and runtime files are
+  cached on the device under the asset RELEASE version (`av=`, from the ticket answer), not the ticket URL, so they are downloaded once.
+  Only the selected models are fetched or started. Download and initialization are measured separately (`visionReport().loadTiming`, status line).
+- **Finish line:** horizontal by default, 80% wide, draggable up/down; the crossing logic follows the line (`travelAxis`), front camera = riders come
+  down the picture, rear = go up. Stored per camera under `vision.line.v2.<cameraId>` (the old vertical default is no longer read).
+- **Calibration on the picture:** quadrant tap, yellow zone (move/resize), line drag; applied at once, saved per camera; locked while the race is ACTIVE
+  (padlock = one minute). Settings keep only models and thresholds (+ name and zoom).
+- **Sound:** speaker icon, default ON, per device; one beep per crossing the app registered (`vision:result` = registered). The lab page keeps its own beep.
+- **Automatic:** no start/stop. Status READY / ACTIVE / FINISHED / ERROR from `vision:raceState` (`src/app/vision/raceState.ts`); before the start and after the finish
+  nothing is registered, recorded or heard. Waves/bib rules stay with the shared engine (`isRacing`, `recordLap`).
+- Tests: plugin `tests/horizontalLine.test.ts` (unit), `tests/embed-e2e.mjs` (real Chromium, fake camera: preview-first, cold/warm cache, drag, lock, lifecycle),
+  `camera-smoke.mjs`; app `src/app/vision/__tests__/raceState.test.ts`. NOT run here: `tests/app-e2e.mjs` / `app-clip.mjs` (need `npm run vision:stack`; selectors updated),
+  a real phone (portrait was checked with a fake square picture only), the full regression suite (release gate).
 
 ## 1.2.1-rc.43 (2026-12-16): rc.42 + migration 023 fix (API + web)
 - Migration 023 now inserts itself into `schema_migrations` (deploy gate). rc.42 is a DRAFT: do not deploy it.

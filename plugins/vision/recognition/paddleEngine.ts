@@ -4,6 +4,7 @@ import { dbBoxes, type DbOptions } from "./dbPostprocess";
 import type { Box, FrameResult, OcrRead, RecognitionEngine } from "./engine";
 import { detectorSize, toGrayTensor, toTensorData } from "./tensors";
 import { MODEL_SETS, type ModelSetId, type RecModel } from "./models";
+import { emptyStats, loadAsset, runtimeBlobUrl, type LoadStats } from "./assetCache";
 
 type Ort = typeof import("onnxruntime-web/wasm");
 
@@ -22,26 +23,16 @@ export interface PaddleConfig {
   db?: Partial<DbOptions>;
   /** Strategy F plate localisation in front of the recogniser (worker applies it). */
   localizer?: "off" | "tiles" | "tiles-tilt";
+  /** Release version of the asset set: the cache key (never the ticket in the URL). */
+  assetsVersion?: string | null;
 }
 
-const CACHE = "vision-models-v2";
 const REC_HEIGHT = 48;
 
-/** Downloaded once, then served from the Cache API (when the page is a secure context). */
-async function load(url: string): Promise<ArrayBuffer> {
-  const cache = "caches" in self ? await caches.open(CACHE).catch(() => null) : null;
-  const hit = await cache?.match(url);
-  if (hit) return hit.arrayBuffer();
-  const res = await fetch(url);
-  // A dev or SPA server answers a missing file with its HTML page and status 200: never keep that.
-  if (!res.ok || res.headers.get("content-type")?.includes("text/html")) {
-    throw new Error(`Model not found (${res.status}): ${url}. Run "npm run assets" in plugins/vision.`);
-  }
-  await cache?.put(url, res.clone()).catch(() => undefined);
-  return res.arrayBuffer();
-}
-
-export async function createPaddleEngine(cfg: PaddleConfig): Promise<RecognitionEngine> {
+export async function createPaddleEngine(cfg: PaddleConfig): Promise<RecognitionEngine & { load: LoadStats & { initMs: number } }> {
+  const t0 = performance.now();
+  const stats = emptyStats();
+  const load = (rel: string) => loadAsset(cfg.assetsUrl, cfg.assetsVersion, rel, stats);
   const set = MODEL_SETS[cfg.modelSet];
   const gpu = (navigator as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
   const hasGpu = !!(await gpu?.requestAdapter().catch(() => null));
@@ -49,14 +40,19 @@ export async function createPaddleEngine(cfg: PaddleConfig): Promise<Recognition
   const backend = cfg.backend === "auto" ? (hasGpu ? "webgpu" : "wasm") : cfg.backend;
   const ort = (backend === "webgpu" ? await import("onnxruntime-web/webgpu") : await import("onnxruntime-web/wasm")) as unknown as Ort;
   ort.env.wasm.wasmPaths = `${cfg.assetsUrl}ort/`;
+  // The runtime (~15 MB) comes from the cache too: the same file in a new ticket URL would be downloaded again.
+  if (backend === "wasm") {
+    const wasm = await runtimeBlobUrl(cfg.assetsUrl, cfg.assetsVersion, "ort/ort-wasm-simd-threaded.wasm", stats);
+    if (wasm) ort.env.wasm.wasmPaths = { mjs: `${cfg.assetsUrl}ort/ort-wasm-simd-threaded.mjs`, wasm };
+  }
   // Threads need cross-origin isolation (COOP/COEP). Without it ONNX Runtime stays single-threaded.
   ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(cfg.threads ?? 4, navigator.hardwareConcurrency || 1) : 1;
 
   const session = async (name: string) =>
-    ort.InferenceSession.create(await load(`${cfg.assetsUrl}models/${name}/inference.onnx`), { executionProviders: [backend], logSeverityLevel: 3 });
-  const det = await session(set.det.name);
-  const rec = await session(set.rec.name);
-  const dict = JSON.parse(new TextDecoder().decode(await load(`${cfg.assetsUrl}models/${set.rec.name}/dict.json`))) as string[];
+    ort.InferenceSession.create(await load(`models/${name}/inference.onnx`), { executionProviders: [backend], logSeverityLevel: 3 });
+  // Both sessions are created at once: only the selected model set is ever touched.
+  const [det, rec, dictBytes] = await Promise.all([session(set.det.name), session(set.rec.name), load(`models/${set.rec.name}/dict.json`)]);
+  const dict = JSON.parse(new TextDecoder().decode(dictBytes)) as string[];
   const dbOptions: DbOptions = { ...set.det.db, minSize: 4, ...cfg.db };
 
   const gray = (set.rec as RecModel).gray;
@@ -112,7 +108,9 @@ export async function createPaddleEngine(cfg: PaddleConfig): Promise<Recognition
     return { reads, ms: performance.now() - t0 };
   }
 
+  const initMs = performance.now() - t0 - stats.downloadMs;
   return {
+    load: { ...stats, initMs },
     backend: `${backend}${backend === "wasm" ? ` x${ort.env.wasm.numThreads}` : ""}`,
     detect,
     read,

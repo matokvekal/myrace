@@ -1,7 +1,7 @@
-# VISION COLLECT — deployment (1.2.1-rc.45)
+# VISION COLLECT — deployment (1.2.1-rc.46)
 
-For the Linux production agent, only after the owner approves. No database migration: production on rc.44 (025 applied)
-needs none. Both halves (API and web) are released. Enabling is for the owner's account only.
+For the Linux production agent, only after the owner approves. No database migration. Production on 2026-12-24: API rc.44 (025
+applied), web rc.45; this release contains both. Both halves (API and web) are released. Enabling is for the owner's account only.
 
 ## 1. Before
 

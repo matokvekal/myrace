@@ -130,3 +130,6 @@ legal-gate
 collect-go
 collect-missed-frames
 dataset-storage
+
+# VISION camera follows the race by itself (rc.45)
+vision:raceState

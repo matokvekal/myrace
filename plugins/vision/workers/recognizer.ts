@@ -6,11 +6,12 @@
 import type { Box, FrameResult } from "../recognition/engine";
 import type { PaddleConfig } from "../recognition/paddleEngine";
 import type { Job } from "../pipeline/types";
-import type { FromWorker, ToWorker } from "./protocol";
+import type { FromWorker, LoadReport, ToWorker } from "./protocol";
 
 export interface Recognizer {
   readonly backend: string;
   readonly loadMs: number;
+  readonly load: LoadReport | null;
   readonly busy: boolean;
   /** Takes ownership of the bitmap. */
   run(zone: ImageBitmap, op?: Job["kind"], boxes?: Box[]): Promise<FrameResult>;
@@ -57,6 +58,7 @@ function startWorker(config: PaddleConfig, t: Timeouts, onStart: (stop: () => vo
         resolve({
           backend: data.backend,
           loadMs: data.loadMs,
+          load: data.load ?? null,
           get busy() { return !!pending; },
           run(zone, op = "full", boxes) {
             if (dead || pending) {
@@ -128,6 +130,7 @@ export async function startRecognizer(config: PaddleConfig, onStart: (stop: () =
   return {
     get backend() { return current!.backend + note; },
     get loadMs() { return current!.loadMs; },
+    get load() { return current!.load; },
     get busy() { return switching || current!.busy; },
     async run(zone, op, boxes) {
       try {
