@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { createApp } from "./app.js";
-import { sweepExpired } from "./collect/storage.js";
+import { checkStorage, sweepExpired } from "./collect/storage.js";
 import { env } from "./config/env.js";
 import { closePool, db, pool } from "./db/pool.js";
 import { checkSchema } from "./db/migrate.js";
@@ -57,6 +57,11 @@ try {
 const http = createServer(createApp());
 attachRealtime(http);
 http.listen(env.PORT, env.HOST, () => logger.info({ port: env.PORT, host: env.HOST ?? "all interfaces" }, "Commissaire server listening"));
+
+// VISION COLLECT: say at once if pictures could not be kept. The rest of the API runs either way.
+if (env.VISION_COLLECT_ENABLED) {
+  void checkStorage().then((problem) => (problem ? logger.error({ dir: env.VISION_COLLECT_DIR }, problem) : logger.info({ dir: env.VISION_COLLECT_DIR }, "vision dataset storage ready")));
+}
 
 // VISION COLLECT retention: datasets older than VISION_COLLECT_RETENTION_DAYS are deleted (does nothing when the module is off).
 const retention = () => sweepExpired().then((gone) => gone.length && logger.info({ races: gone }, "expired vision datasets deleted"), (err) => logger.warn({ err }, "dataset retention failed"));

@@ -10,6 +10,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { grantPlatformAdmin } from "../../src/admin/platformAdmin";
 import { env } from "../../src/config/env";
 import { db } from "../../src/db/pool";
+import { checkStorage, unsafeDir } from "../../src/collect/storage";
+import { serverRoot } from "../../src/lib/paths";
 import { action, addMember, api, auth, newUser, publishRace, send, startServer, stopServer, type RaceFixture, type TestUser } from "./helpers";
 
 const MIN = 60_000;
@@ -247,5 +249,26 @@ describe("cameras, pictures and the dataset", () => {
     expect((await api().post(`${base()}/gaps`).set(auth(owner.token)).send({ cameraId: cameras[0], gaps: [gap] })).body.stored).toBe(0);
     expect((await observe(cameras[0]!, (await feed()).crossings[0].crossingId, frameId)).body.stored).toBe(0);
     expect(await readdir(dir)).toEqual([".deleted"]);
+  });
+});
+
+describe("where the pictures live", () => {
+  it("must be an absolute folder outside the release, so a deployment cannot take them", async () => {
+    const release = path.dirname(serverRoot());
+    expect(unsafeDir("data/vision")).toMatch(/absolute/);
+    expect(unsafeDir(path.join(release, "server", "data"))).toMatch(/inside the release/);
+    expect(unsafeDir(release)).toMatch(/inside the release/);
+    expect(unsafeDir(dir)).toBeNull();
+    expect(await checkStorage()).toBeNull();
+    expect((await readdir(dir)).filter((n) => n.startsWith(".write-check"))).toEqual([]);
+  });
+
+  it("tells the collector's owner, and nobody else, the folder and the room left", async () => {
+    const mine = await api().get("/api/v1/collect/races").set(auth(owner.token));
+    expect(mine.body.storage).toMatchObject({ dir: path.resolve(dir), quotaMb: env.VISION_COLLECT_QUOTA_MB, minFreeMb: env.VISION_COLLECT_MIN_FREE_MB });
+    expect(mine.body.storage.freeDiskMb).toBeGreaterThan(0);
+    const theirs = await api().get("/api/v1/collect/races").set(auth(otherAdmin.token));
+    expect(theirs.status).toBe(404);
+    expect(JSON.stringify(theirs.body)).not.toContain("storage");
   });
 });

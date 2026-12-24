@@ -75,8 +75,9 @@ connected to a race at once (a camera counts for 60 s after its last heartbeat).
 - Judges' "No Bib" taps that are never resolved create no event, so no pictures.
 - Candidate bibs are by time, not by what is visible: several riders in a picture are all candidates, riders not
   recorded by a judge are absent. Nothing here is verified ground truth.
-- The window around a crossing is counted in **pictures**: at 250 ms, 10 before / 5 after is only 2.5 s / 1.25 s of the
-  judge's tap.
+- The window around a crossing is **time**: every picture from 5 s before to 2.5 s after the judge's **tap** (settings:
+  2.5 / 5 / 8 s and 1.5 / 2.5 / 5 s). A tap later than 5 s after the rider passed still misses the rider. Windows that
+  overlap refer to the same stored pictures; none is kept or uploaded twice.
 - With very many stored pictures the dataset page and export read every metadata file and may be slow.
 - A phone still collecting recreates an empty folder for a dataset deleted meanwhile (no old pictures return).
 - One API process is assumed (the camera limit and size counter are in that process).

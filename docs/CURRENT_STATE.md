@@ -3,6 +3,11 @@
 **Updated:** 2026-12-12 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## VISION COLLECT 1.2.1-rc.45 (2026-12-24), `feature/vision-collect`: release archives built locally, NOT pushed or deployed
+- Capture window is time-based (5 s before, 2.5 s after). No migration. Production reports rc.44 (`3993a3f`).
+- Deployment steps and storage path: `docs/vision-collect/VISION-COLLECT-DEPLOY.md`. Needs the owner's approval.
+- 2026-12-24 targeted checks: collector 34, server collect/admin/env 46, browser vision-collect 3, typecheck, lint passed.
+
 ## VISION COLLECT (TASK-038, 2026-12-23), branch `feature/vision-collect`, not released
 - Built in this working tree: `plugins/vision-collect`, `server/src/collect`, `src/shared/collect`, `src/app/plugins`.
   Docs: `docs/vision-collect/`. No database migration. Off unless `VISION_COLLECT_ENABLED` + `VISION_COLLECT_DIR`.

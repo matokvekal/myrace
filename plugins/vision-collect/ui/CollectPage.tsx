@@ -91,6 +91,14 @@ function Camera({ local, serverUuid }: { local: string; serverUuid: string }) {
   const [confirm, setConfirm] = useState<"stop" | "leave" | null>(null);
   const [position, setPosition] = useState<CameraPosition | null>(null);
   const [visible, setVisible] = useState(true);
+  /** Space the browser still lets this app use. */
+  const [free, setFree] = useState<number | null>(null);
+  useEffect(() => {
+    const read = () => void freeMb().then(setFree);
+    read();
+    const id = setInterval(read, 5000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     if (lock !== "mine") return;
@@ -257,6 +265,9 @@ function Camera({ local, serverUuid }: { local: string; serverUuid: string }) {
           {!!engine?.missedCount() && <div><dt>{t("collect.missed", "No picture")}</dt><dd data-testid="collect-missed">{engine.missedCount()}</dd></div>}
           <div><dt>{t("collect.images", "Pictures")}</dt><dd data-testid="collect-images">{engine?.session.images ?? 0}</dd></div>
           <div><dt>{t("collect.pending", "To upload")}</dt><dd data-testid="collect-pending">{pending}</dd></div>
+          <div><dt>{t("collect.fps", "Pictures/s")}</dt><dd data-testid="collect-fps">{engine && going ? engine.fps().toFixed(1) : "—"}</dd></div>
+          <div><dt>{t("collect.missedFrames", "Missed frames")}</dt><dd data-testid="collect-missed-frames">{engine?.missedFrames() ?? 0}</dd></div>
+          <div><dt>{t("collect.freeStorage", "Free storage")}</dt><dd data-testid="collect-free">{free === null ? "—" : free >= 1024 ? `${(free / 1024).toFixed(1)} GB` : `${free} MB`}</dd></div>
           <div><dt>{t("collect.connection", "Server")}</dt><dd data-testid="collect-online">{engine?.offline ? t("collect.offline", "Offline") : t("collect.online", "Online")}</dd></div>
         </dl>
         {!going ? (
@@ -284,8 +295,8 @@ function Camera({ local, serverUuid }: { local: string; serverUuid: string }) {
 const OPTIONS: { key: keyof CollectConfig; label: string; values: [number, string][] }[] = [
   { key: "intervalMs", label: "Capture every", values: [[250, "250 ms"], [500, "500 ms"], [1000, "1 s"]] },
   { key: "bufferSec", label: "Rolling buffer", values: [[60, "60 s"], [180, "3 min"], [300, "5 min"], [600, "10 min"], [900, "15 min"]] },
-  { key: "before", label: "Frames before", values: [[5, "5"], [10, "10"], [20, "20"]] },
-  { key: "after", label: "Frames after", values: [[3, "3"], [5, "5"], [10, "10"]] },
+  { key: "preMs", label: "Before a crossing", values: [[2500, "2.5 s"], [5000, "5 s"], [8000, "8 s"]] },
+  { key: "postMs", label: "After a crossing", values: [[1500, "1.5 s"], [2500, "2.5 s"], [5000, "5 s"]] },
   { key: "maxWidth", label: "Picture size", values: [[960, "960 px"], [1280, "1280 px"], [1920, "1920 px"]] },
   { key: "quality", label: "JPEG quality", values: [[0.7, "70%"], [0.8, "80%"], [0.9, "90%"]] },
   { key: "storageLimitMb", label: "Phone storage limit", values: [[500, "500 MB"], [1000, "1 GB"], [3000, "3 GB"]] },

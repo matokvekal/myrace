@@ -128,3 +128,5 @@ legal-gate
 
 # VISION COLLECT (lazy camera screen)
 collect-go
+collect-missed-frames
+dataset-storage

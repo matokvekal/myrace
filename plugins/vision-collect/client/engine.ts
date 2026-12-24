@@ -102,6 +102,8 @@ export class Collector {
   storeFailed = false;
   /** Bytes already evicted in the current low-storage episode: browsers report freed space late. */
   private freed = 0;
+  /** Device times of the pictures stored in the last few seconds. */
+  private recent: number[] = [];
   /** The server has not yet been told that everything arrived. */
   private unsent = false;
   serverFull = false;
@@ -196,6 +198,7 @@ export class Collector {
       this.session.lastFrameAt = t;
       this.session.framesCaptured++;
       this.lastStoredAt = this.deps.now();
+      this.recent = [...this.recent.filter((x) => this.lastStoredAt - x <= 5000), this.lastStoredAt];
       this.save();
     } finally {
       this.busy.capture = false;
@@ -290,8 +293,8 @@ export class Collector {
     c.observation = {
       crossingId: c.crossingId,
       frames,
-      missingBefore: frames.length ? selection.missingBefore : config.before,
-      missingAfter: frames.length ? selection.missingAfter : config.after,
+      missingBefore: selection.missingBefore,
+      missingAfter: selection.missingAfter,
       reason: !frames.length ? (expired && this.serverNow() - c.at > config.bufferSec * 1000 ? "expired" : "not_capturing")
         : selection.missingBefore || selection.missingAfter ? "partial" : null,
       clockOffsetMs: this.clock.offsetMs,
@@ -392,7 +395,7 @@ export class Collector {
       framesCaptured: s.framesCaptured, framesExpected: s.framesExpected, localMb: Math.round(this.localBytes() / MB),
       pendingUploads: this.pendingUploads(), failed: this.failedCount(), uploadedBytes: s.uploadedBytes, crossings: this.crossingCount(), clockRttMs: Math.min(this.clock.rttMs, 600_000),
       phase: s.goAt === null ? "stopped" : this.activity(),
-      intervalMs: c.intervalMs, maxWidth: c.maxWidth, quality: c.quality, framesBefore: c.before, framesAfter: c.after, bufferSec: c.bufferSec,
+      intervalMs: c.intervalMs, maxWidth: c.maxWidth, quality: c.quality, preMs: c.preMs, postMs: c.postMs, bufferSec: c.bufferSec,
     };
   }
 
@@ -527,6 +530,18 @@ export class Collector {
     if (!lost.length) return o;
     const before = lost.filter((r) => r.offsetMs < 0).length;
     return { ...o, frames: o.frames.filter((r) => !lost.includes(r)), missingBefore: o.missingBefore + before, missingAfter: o.missingAfter + lost.length - before, reason: "partial" };
+  }
+
+  /** Pictures stored per second, measured over the last five seconds; 0 when they have stopped. */
+  fps(): number {
+    const now = this.deps.now(), r = this.recent.filter((x) => now - x <= 5000);
+    if (r.length < 2 || now - r[r.length - 1]! > Math.max(2000, 2 * this.deps.config().intervalMs)) return 0;
+    return ((r.length - 1) * 1000) / (r[r.length - 1]! - r[0]!);
+  }
+
+  /** Captures that were due and produced no stored picture. */
+  missedFrames(): number {
+    return Math.max(0, this.session.framesExpected - this.session.framesCaptured);
   }
 
   /** Judged crossings for which this phone has no picture. */

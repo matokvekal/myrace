@@ -90,3 +90,5 @@ VISION_ASSETS_DIR
 # VISION COLLECT (private training-data collection; off by default)
 /api/v1/collect
 VISION_COLLECT_DIR
+VISION_COLLECT_DIR is inside the release folder
+vision dataset storage ready

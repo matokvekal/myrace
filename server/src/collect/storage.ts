@@ -10,12 +10,13 @@
  *   <root>/<raceUuid>/<cameraId>/gaps/<gapId>.json
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, stat, statfs, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { CAMERA_LIVE_MS, DATASET_SCHEMA, type CameraStats, type CrossingEvent, type FrameRef, type Gap, type MissReason } from "../../../src/shared/collect/dataset.js";
 import { env } from "../config/env.js";
 import { ApiError } from "../lib/core.js";
+import { serverRoot } from "../lib/paths.js";
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Every path segment that comes from a request passes here: an id, nothing that can climb out. */
@@ -118,8 +119,52 @@ function usedBytes(): Promise<number> {
   })().finally(() => { counting = null; }));
 }
 
+const inside = (dir: string, parent: string) => {
+  const rel = path.relative(parent, dir);
+  return !rel.startsWith("..") && !path.isAbsolute(rel);
+};
+/** Through any links, as far as the path exists. */
+function real(dir: string): string {
+  try { return realpathSync(dir); } catch {
+    const up = path.dirname(dir);
+    return up === dir ? dir : path.join(real(up), path.basename(dir));
+  }
+}
+/**
+ * Why this folder would not keep the pictures, or null. A deployment replaces (and later deletes) the release folder, so the
+ * dataset must be an absolute path outside it.
+ */
+export function unsafeDir(dir: string, release = path.dirname(serverRoot())): string | null {
+  if (!path.isAbsolute(dir)) return "VISION_COLLECT_DIR must be an absolute path";
+  if (inside(real(dir), real(release))) return "VISION_COLLECT_DIR is inside the release folder: a deployment would lose the pictures";
+  return null;
+}
+
+/** At start-up: the folder exists, is private to the server's user, and can be written. Returns what is wrong, or null. */
+export async function checkStorage(): Promise<string | null> {
+  const bad = unsafeDir(env.VISION_COLLECT_DIR);
+  if (bad) return bad;
+  try {
+    await mkdir(root(), { recursive: true, mode: 0o700 });
+    const probe = path.join(root(), `.write-check-${process.pid}`);
+    await writeFile(probe, "ok");
+    await rm(probe);
+    return null;
+  } catch (e) {
+    return `VISION_COLLECT_DIR cannot be written: ${(e as Error).message}`;
+  }
+}
+
+export async function storageInfo(): Promise<{ dir: string; usedMb: number; quotaMb: number; freeDiskMb: number | null; minFreeMb: number }> {
+  const s = await statfs(root()).catch(() => null);
+  const mb = (n: number) => Math.round(n / 1024 / 1024);
+  return { dir: root(), usedMb: mb(await usedBytes()), quotaMb: env.VISION_COLLECT_QUOTA_MB, freeDiskMb: s ? mb(s.bavail * s.bsize) : null, minFreeMb: env.VISION_COLLECT_MIN_FREE_MB };
+}
+
 /** The pictures share the server's disk with the API and the database: refuse long before it fills. */
 async function assertRoom(bytes: number): Promise<void> {
+  const bad = unsafeDir(env.VISION_COLLECT_DIR);
+  if (bad) throw new ApiError(507, "storage_full", bad);
   const full = () => new ApiError(507, "storage_full", "Dataset storage is full");
   if ((await usedBytes()) + bytes > env.VISION_COLLECT_QUOTA_MB * 1024 * 1024) throw full();
   const s = await statfs(root()).catch(() => null);

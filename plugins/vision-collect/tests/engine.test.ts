@@ -78,7 +78,7 @@ function rig(options: { store?: CollectStore; session?: Session; config?: Partia
 
 describe("window around a crossing", () => {
   const frames = Array.from({ length: 40 }, (_, i) => ({ id: `f${i}`, t: 1000 + i * 500 }));
-  it("takes 10 before, the nearest and 5 after by the crossing time", () => {
+  it("takes every picture from 5 s before to 2.5 s after the crossing time", () => {
     const s = selectWindow(frames, 1000 + 20 * 500 + 120, SLOW);
     expect(s.frames).toHaveLength(16);
     expect(s.frames[10]).toEqual({ frameId: "f20", offsetMs: -120 });
@@ -87,6 +87,21 @@ describe("window around a crossing", () => {
   it("takes nothing when the camera has no picture near that moment", () => {
     expect(selectWindow(frames, 100_000, SLOW).frames).toEqual([]);
     expect(selectWindow([], 1000, SLOW).frames).toEqual([]);
+  });
+  it("is the same stretch of time at any capture interval", () => {
+    for (const intervalMs of [250, 500, 1000]) {
+      const list = Array.from({ length: 80 }, (_, i) => ({ id: `f${i}`, t: i * intervalMs }));
+      const s = selectWindow(list, 40 * intervalMs, { ...DEFAULT_CONFIG, intervalMs });
+      expect([s.frames[0]!.offsetMs, s.frames.at(-1)!.offsetMs]).toEqual([-5000, intervalMs === 1000 ? 3000 : 2500]);
+      expect([s.missingBefore, s.missingAfter]).toEqual([0, 0]);
+    }
+  });
+  it("says how many pictures are short, but not for one of timer jitter", () => {
+    const every = (ms: number) => Array.from({ length: 200 }, (_, i) => ({ id: `f${i}`, t: i * ms }));
+    expect(selectWindow(every(262), 100 * 262, DEFAULT_CONFIG)).toMatchObject({ missingBefore: 0, missingAfter: 0 });
+    const slow = selectWindow(every(400), 100 * 400, DEFAULT_CONFIG);
+    expect([slow.missingBefore, slow.missingAfter]).toEqual([8, 4]);
+    expect(selectWindow([], 1000, DEFAULT_CONFIG)).toMatchObject({ missingBefore: 20, missingAfter: 10 });
   });
   it("does not borrow frames from before a pause", () => {
     const gapped = [{ id: "old", t: 0 }, { id: "a", t: 100_000 }, { id: "b", t: 100_500 }];
@@ -350,6 +365,33 @@ describe("what a long race can throw at it", () => {
 describe("shipped defaults: 250 ms, 300 s", () => {
   const shipped = () => rig({ config: DEFAULT_CONFIG });
 
+  it("overlapping windows refer to the same stored pictures: none is kept or sent twice", async () => {
+    const r = shipped();
+    await r.start();
+    await r.run(20_000);
+    const at = r.now() - 3000;
+    r.crossing(1, at);
+    r.crossing(2, at + 500);
+    r.crossing(3, at + 2000);
+    await r.run(60_000);
+    expect(r.server.observations.map((o) => o.frames.length)).toEqual([31, 31, 31]);
+    const ids = r.server.observations.flatMap((o) => o.frames.map((f) => f.frameId));
+    expect(new Set(ids).size).toBe(39); // 93 references, 39 pictures
+    expect(r.server.frames.size).toBe(39);
+  });
+
+  it("reports the capture rate it really achieves and the captures it missed", async () => {
+    const r = shipped();
+    await r.start();
+    await r.run(10_000);
+    expect(r.collector.fps()).toBeCloseTo(4, 1);
+    expect(r.collector.missedFrames()).toBe(0);
+    r.camera(false);
+    await r.run(5000);
+    expect(r.collector.fps()).toBe(0);
+    expect(r.collector.missedFrames()).toBe(20);
+  });
+
   it("captures 4 pictures a second and holds 5 minutes of them", async () => {
     expect([DEFAULT_CONFIG.intervalMs, DEFAULT_CONFIG.bufferSec]).toEqual([250, 300]);
     const r = shipped();
@@ -369,7 +411,7 @@ describe("shipped defaults: 250 ms, 300 s", () => {
     await r.run(30_000);
     const byId = new Map(r.server.observations.map((o) => [o.crossingId, o]));
     expect(byId.get(late.crossingId)).toMatchObject({ reason: null, missingBefore: 0, missingAfter: 0 });
-    expect(byId.get(late.crossingId)!.frames).toHaveLength(16);
+    expect(byId.get(late.crossingId)!.frames).toHaveLength(31);
     expect(byId.get(tooLate.crossingId)).toMatchObject({ frames: [], reason: "expired" });
   });
 
@@ -383,7 +425,7 @@ describe("shipped defaults: 250 ms, 300 s", () => {
     r.server.online = true;
     await r.run(120_000);
     expect(r.server.observations.map((o) => o.crossingId).sort()).toEqual(missed.sort());
-    expect(r.server.observations.every((o) => o.frames.length === 16)).toBe(true);
+    expect(r.server.observations.every((o) => o.frames.length === 31)).toBe(true);
     expect(r.server.gaps).toHaveLength(0);
     expect(r.collector.drained()).toBe(true);
     expect((await r.store.load()).frames.length).toBeLessThan(1230);

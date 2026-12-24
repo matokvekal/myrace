@@ -47,7 +47,7 @@ const heartbeatBody = z.object({
   stats: z.object({
     framesCaptured: count, framesExpected: count, localMb: count, freeMb: count.nullable(), pendingUploads: count, uploadedBytes: count, failed: count,
     crossings: count, battery: z.number().min(0).max(1).nullable(), clockRttMs: count, phase: z.string().max(20),
-    intervalMs: count, maxWidth: count, quality: z.number().min(0).max(1), framesBefore: count, framesAfter: count, bufferSec: count,
+    intervalMs: count, maxWidth: count, quality: z.number().min(0).max(1), preMs: count, postMs: count, bufferSec: count,
   }).partial().default({}),
 });
 
@@ -180,7 +180,7 @@ admin.get("/races", route(async (_req, res) => {
   await store.sweepExpired();
   const datasets = [];
   for (const race of await store.listDirs(env.VISION_COLLECT_DIR)) datasets.push(await summary(race, await crossings(db, race)));
-  res.json({ datasets: datasets.sort((a, b) => String(b.date).localeCompare(String(a.date))) });
+  res.json({ datasets: datasets.sort((a, b) => String(b.date).localeCompare(String(a.date))), storage: await store.storageInfo() });
 }));
 
 admin.post("/races/:raceUuid/export-ticket", route(async (req, res) => {

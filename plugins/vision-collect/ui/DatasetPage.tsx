@@ -19,14 +19,17 @@ export interface DatasetSummary {
   rejected: number;
 }
 
+export interface StorageInfo { dir: string; usedMb: number; quotaMb: number; freeDiskMb: number | null; minFreeMb: number }
+
 const SERVER = String(import.meta.env.VITE_SERVER_URL ?? "").replace(/\/$/, "");
 const mb = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2)} GB` : `${(b / 1024 ** 2).toFixed(1)} MB`);
 
 export default function DatasetPage() {
   const [list, setList] = useState<DatasetSummary[] | null>(null);
   const [error, setError] = useState("");
+  const [storage, setStorage] = useState<StorageInfo | null>(null);
   const load = useCallback(() => {
-    api<{ datasets: DatasetSummary[] }>("GET", "/collect/races").then((r) => { setList(r.datasets); setError(""); }, (e: Error & { status?: number }) => setError(e.status === 404 ? "Not available." : e.message));
+    api<{ datasets: DatasetSummary[]; storage?: StorageInfo }>("GET", "/collect/races").then((r) => { setList(r.datasets); setStorage(r.storage ?? null); setError(""); }, (e: Error & { status?: number }) => setError(e.status === 404 ? "Not available." : e.message));
   }, []);
   useEffect(load, [load]);
 
@@ -45,6 +48,12 @@ export default function DatasetPage() {
     <div className={styles.datasets} dir="ltr">
       <header><h1>VISION COLLECT datasets</h1><button type="button" onClick={load}>Refresh</button><Link to="/main">My Races</Link></header>
       {error && <p className={styles.error} role="alert">{error}</p>}
+      {storage && (
+        <p data-testid="dataset-storage">
+          Server folder <code>{storage.dir}</code> · {mb(storage.usedMb * 1024 ** 2)} of {mb(storage.quotaMb * 1024 ** 2)} used
+          {storage.freeDiskMb !== null && <> · {mb(storage.freeDiskMb * 1024 ** 2)} free on disk (uploads stop below {mb(storage.minFreeMb * 1024 ** 2)})</>}
+        </p>
+      )}
       {list?.length === 0 && <p>Nothing collected yet.</p>}
       {list?.map((d) => (
         <section key={d.raceUuid} data-testid="dataset">

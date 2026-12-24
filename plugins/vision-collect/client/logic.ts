@@ -4,18 +4,19 @@ import type { FrameRef, RaceState } from "../../../src/shared/collect/dataset";
 export interface CollectConfig {
   intervalMs: number;
   bufferSec: number;
-  before: number;
-  after: number;
+  /** The window around a crossing, in time: it does not change with the capture interval. */
+  preMs: number;
+  postMs: number;
   maxWidth: number;
   quality: number;
   storageLimitMb: number;
   uploadKBps: number;
 }
 
-export const DEFAULT_CONFIG: CollectConfig = { intervalMs: 250, bufferSec: 300, before: 10, after: 5, maxWidth: 1280, quality: 0.8, storageLimitMb: 1000, uploadKBps: 300 };
+export const DEFAULT_CONFIG: CollectConfig = { intervalMs: 250, bufferSec: 300, preMs: 5000, postMs: 2500, maxWidth: 1280, quality: 0.8, storageLimitMb: 1000, uploadKBps: 300 };
 
 const LIMITS: Record<keyof CollectConfig, [number, number]> = {
-  intervalMs: [200, 5000], bufferSec: [30, 900], before: [0, 60], after: [0, 40], maxWidth: [640, 1920], quality: [0.4, 0.95], storageLimitMb: [100, 8000], uploadKBps: [50, 5000],
+  intervalMs: [200, 5000], bufferSec: [30, 900], preMs: [0, 15_000], postMs: [0, 10_000], maxWidth: [640, 1920], quality: [0.4, 0.95], storageLimitMb: [100, 8000], uploadKBps: [50, 5000],
 };
 
 export function sanitizeConfig(raw: unknown): CollectConfig {
@@ -30,32 +31,33 @@ export function sanitizeConfig(raw: unknown): CollectConfig {
 }
 
 /** How long after a crossing its last "after" frame may still arrive. */
-export const settleMs = (c: CollectConfig): number => (c.after + 2) * c.intervalMs + 1000;
+export const settleMs = (c: CollectConfig): number => c.postMs + 2 * c.intervalMs + 1000;
 
 export interface Selection { frames: FrameRef[]; missingBefore: number; missingAfter: number }
 
 /**
- * The frames of one crossing: `before` frames, the nearest one, `after` frames, by the ORIGINAL crossing time.
- * `frames` is sorted by time. Nothing is selected when the camera has no picture near the crossing: a frame from another moment
- * would carry a wrong label.
+ * The frames of one crossing: every picture taken from `preMs` before to `postMs` after the ORIGINAL crossing time (half a
+ * capture interval of slack at each edge). `frames` is sorted by time. Frames are only referred to, never copied, so
+ * crossings close together share them. "Missing" counts the pictures the interval should have given on that side; one is
+ * ordinary timer jitter and is not reported.
  */
 export function selectWindow(frames: readonly { id: string; t: number }[], at: number, c: CollectConfig): Selection {
-  const none: Selection = { frames: [], missingBefore: c.before, missingAfter: c.after };
-  if (!frames.length) return none;
+  const half = c.intervalMs / 2;
   let lo = 0, hi = frames.length;
-  while (lo < hi) { const mid = (lo + hi) >> 1; if (frames[mid]!.t < at) lo = mid + 1; else hi = mid; }
-  let near = lo;
-  if (near === frames.length || (near > 0 && at - frames[near - 1]!.t <= frames[near]!.t - at)) near--;
-  if (Math.abs(frames[near]!.t - at) > Math.max(2 * c.intervalMs, 1500)) return none;
-  // A frame much older or newer than its place in the window belongs to another moment (the camera had paused).
-  const reach = (n: number) => (n + 1) * c.intervalMs * 1.5 + 500;
-  const before = frames.slice(Math.max(0, near - c.before), near).filter((f) => at - f.t <= reach(c.before));
-  const after = frames.slice(near + 1, near + 1 + c.after).filter((f) => f.t - at <= reach(c.after));
-  return {
-    frames: [...before, frames[near]!, ...after].map((f) => ({ frameId: f.id, offsetMs: Math.round(f.t - at) })),
-    missingBefore: c.before - before.length,
-    missingAfter: c.after - after.length,
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (frames[mid]!.t < at - c.preMs - half) lo = mid + 1; else hi = mid; }
+  const picked: FrameRef[] = [];
+  let before = 0, after = 0;
+  for (let i = lo; i < frames.length && frames[i]!.t <= at + c.postMs + half; i++) {
+    const offset = frames[i]!.t - at;
+    if (offset < -half) before++;
+    else if (offset > half) after++;
+    picked.push({ frameId: frames[i]!.id, offsetMs: Math.round(offset) });
+  }
+  const short = (ms: number, got: number) => {
+    const n = Math.floor(ms / c.intervalMs) - got;
+    return n > 1 || (n > 0 && !picked.length) ? n : 0;
   };
+  return { frames: picked, missingBefore: short(c.preMs, before), missingAfter: short(c.postMs, after) };
 }
 
 export type Activity = "waiting" | "collecting" | "finished";

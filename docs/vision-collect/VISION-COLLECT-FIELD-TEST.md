@@ -7,8 +7,7 @@ parents') agreement and put a notice at the camera point. The app does not check
 
 ## 0. Before leaving home
 
-- [ ] Server: `VISION_COLLECT_ENABLED=1`, `VISION_COLLECT_DIR` outside the web root, your account is a platform
-  administrator with a linked Google sign-in.
+- [ ] Server set up as in `VISION-COLLECT-DEPLOY.md`; `/vision-collect` shows the server folder and free space.
 - [ ] Server disk: at least 45 GB free for four phones over 4 hours (worst case); set `VISION_COLLECT_QUOTA_MB=45000`
   (default 20000 = 20 GB).
 - [ ] Each phone: signed in with your Google account, race opened once, camera allowed.
@@ -19,14 +18,16 @@ parents') agreement and put a notice at the camera point. The app does not check
 |---|---|---|
 | Capture every | 250 ms | 250 ms (500 ms if the phone overheats) |
 | Rolling buffer | 5 min | 5 min; 10 min where judges lose signal |
-| Frames before / after | 10 / 5 | **20 / 10** (see below) |
+| Before / after a crossing | 5 s / 2.5 s | 5 s / 2.5 s (8 s before if judges tap late) |
 | Phone storage limit | 1 GB | **3 GB** |
 | Upload speed while racing | 300 KB/s (about 190 KB/s achieved in tests) | **1 MB/s** if judging is not affected |
 
 At 4 pictures of about 180 KB a second, an offline camera fills 1 GB in about 20 minutes and 3 GB in about 70.
 
-Why 20 / 10: the window is counted in pictures around the judge's **tap**. At 250 ms, 10 / 5 covers only 2.5 s before and
-1.25 s after. A judge who taps 3 s late gets pictures of an empty line. 20 / 10 covers 5 s before and 2.5 s after.
+The window is **time around the judge's tap**: every picture from 5 s before to 2.5 s after it.
+
+The camera screen shows **Pictures/s** (target 4), **Missed frames**, **Free storage** (what the browser still allows)
+and **To upload**.
 
 ## 1. Rehearsal (30–45 minutes, at least two phones and one judge phone)
 
@@ -37,7 +38,7 @@ Make a test race with two waves and about ten riders; upload it.
 - [ ] Start wave 1: the status becomes COLLECTING and the green dot is on.
 - [ ] Walk past, judge taps the bib: within about 10 s crossings and pictures rise and "To upload" returns to 0.
 - [ ] Tap the same rider twice quickly, then Undo one lap: the count follows.
-- [ ] Judge deliberately taps 1 s, 3 s and 5 s late: check which pictures still show the rider.
+- [ ] Judge deliberately taps 1 s, 3 s and 6 s late: check which pictures still show the rider.
 
 ### Camera angles (repeat the walk-past / ride-past for each)
 - [ ] FRONT LEFT, FRONT RIGHT, REAR LEFT, REAR RIGHT, each labelled correctly in the dataset.
@@ -80,7 +81,8 @@ Measure with the same settings as race day, first unplugged, then on the power b
 |---|---|---|---|
 | Battery % | | | |
 | Phone temperature (cool / warm / hot) | | | |
-| Pictures per second (`framesCaptured` ÷ capture seconds; target 4) | | | |
+| Pictures/s on the camera screen (target 4) | | | |
+| Missed frames | | | |
 | "To upload" | | | |
 | Free storage | | | |
 

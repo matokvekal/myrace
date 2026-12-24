@@ -93,8 +93,8 @@ export interface CameraStats {
   intervalMs?: number;
   maxWidth?: number;
   quality?: number;
-  framesBefore?: number;
-  framesAfter?: number;
+  preMs?: number;
+  postMs?: number;
   bufferSec?: number;
 }
 

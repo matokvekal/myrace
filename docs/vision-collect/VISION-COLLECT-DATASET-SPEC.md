@@ -71,24 +71,39 @@ Bounding boxes are not produced. Annotate them externally (for YOLO: one `.txt` 
 
 ## On the server
 
-`VISION_COLLECT_DIR/<raceId>/<cameraId>/{camera.json, frames/*.jpg+json, annotations/<crossingId>.json, gaps/*.json}`.
-A frame's `.json` is written after its `.jpg`, so a picture without one is an incomplete upload.
+`VISION_COLLECT_DIR` (production: see `VISION-COLLECT-DEPLOY.md`), one folder per race, then one per camera:
 
-## Storage and bandwidth (estimates, to be replaced by field measurements)
+```
+<VISION_COLLECT_DIR>/
+  .deleted/<raceId>.json          when a dataset was deleted (phones may not bring older data back)
+  <raceId>/                       the dataset of one race
+    race.json                     schema, race name, date
+    <cameraId>/                   one phone
+      camera.json                 name, position, user, latest statistics, first/last seen
+      frames/<frameId>.jpg        the picture, stored once
+      frames/<frameId>.json       capture time, size, checksum; written last, so a .jpg without it is incomplete
+      annotations/<crossingId>.json   the judge's crossing and the frames of its window (references)
+      gaps/<gapId>.json           capture intervals that are missing
+```
 
-Assumed 80–180 KB per 1280×720 JPEG at quality 0.8. Measured on stills from local race footage in desktop Chromium: **about
-180 KB**, so use the upper figures. Not measured on a phone.
+A race has exactly one dataset. Deleting it removes the race folder; export streams it as a `.tar` and needs no extra disk.
 
-| | per phone |
-|---|---|
-| Continuous capture (4 fps) | 1.2–2.6 GB per hour passing through the buffer |
-| 300 s buffer on the phone | 100–215 MB |
-| Offline holdover | about 1.2–2.6 GB per hour: the default 1 GB limit holds 23–50 minutes, 3 GB holds 1–2.5 hours |
-| Kept and uploaded | at most the continuous rate, much less when riders are spread out; one isolated crossing ≈ 16 pictures ≈ 1.3–2.9 MB |
-| Peak upload while racing | 300 KB/s (setting) ≈ 2.4 Mbit/s |
+## Storage and bandwidth
 
-Four phones over a 4-hour race: roughly **10–40 GB** at the worst (riders at the line all the time), up to 230,000 pictures. The server default quota is
-20 GB and uploads are refused (HTTP 507, pictures stay on the phone) below 2 GB free disk. Back up the export off the
-server after each race.
+Measured on stills from local race footage in desktop Chromium: about **180 KB** per 1280×720 JPEG at quality 0.8. Not
+measured on a phone. 250 ms, window 5 s + 2.5 s:
+
+| | one phone | four phones |
+|---|---|---|
+| All pictures, per hour (worst case) | 2.6 GB | 10.4 GB |
+| 90 minutes of riding, worst case | 3.9 GB | 15.6 GB |
+| 4 hours, worst case | 10.4 GB | 41.5 GB |
+| 300 s buffer on the phone | 215 MB | |
+| One isolated crossing (31 pictures) | 5.6 MB | 22 MB |
+
+The worst case is realistic: with a crossing every 7.5 s or oftener, every picture belongs to some window. The default
+server quota is 20 GB and uploads are refused (HTTP 507, pictures stay on the phone) below 2 GB free disk. The quota
+counts pictures; the small metadata files come on top. Upload while racing is held to 300 KB/s (setting) against up to
+720 KB/s captured, so phones keep uploading after the finish.
 
 Raw data, judge labels, inferred identities and verified labels are separate layers: see `VISION-FUTURE-ARCHITECTURE.md`.
