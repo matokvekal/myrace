@@ -3,6 +3,15 @@
 **Updated:** 2026-12-12 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## 1.2.1-rc.46 release readiness (2026-12-25): ready, waiting for the owner's approval to publish
+- Deploy `releases/1.2.1-rc.46-final/` (commit `c2b71ad`). NOT the 2026-12-24 archives: they switch on Firebase analytics.
+- Server: typecheck, 50 test files including the database tests (throwaway local PostgreSQL 18 cluster; Docker cannot start).
+- Client: typecheck, lint, 1344 unit tests passed; one unhandled `document is not defined` after teardown
+  (`liveClient.ts` `fallbackNeeded`, raised during `startStaleRiders.test.tsx`; that file passes alone).
+- Browser: 205 tests, no failures, in parts (the single run was stopped for low memory).
+- Packaged API smoke test: a picture survives removing the old release folder and restarting; other accounts 404.
+- Not done: real-phone trial, publishing, deployment.
+
 ## VISION COLLECT 1.2.1-rc.46 (2026-12-24), `feature/vision-collect`: release archives built locally, NOT pushed or deployed
 - Capture window is time-based (5 s before, 2.5 s after). No migration. Production: API rc.44, web rc.45 (merged into the branch).
 - Deployment steps and storage path: `docs/vision-collect/VISION-COLLECT-DEPLOY.md`. Needs the owner's approval.
@@ -17,6 +26,12 @@
   out of memory; in 4 parts 183 passed, 7 failed; all five files with failures passed when rerun alone.
 - Not done: real-phone trial (battery, heat, rate, free storage), release, deployment. Owner: consent for the pictures.
 - `schedule-manage.spec.ts` and `actionLogStorage` failed once earlier on 2026-12-23 and passed in the regression: load-sensitive on this PC.
+
+## 1.2.1-rc.44 (2026-12-18): VISION private beta, PUBLISHED as prerelease `v1.2.1-rc.44`, handed to the Linux agent (not deployed from here)
+`feature/vision-beta` fast-forwarded into `main` (3993a3f, pushed). Assets: WEB, API, `vision-assets-f4f47e0bd428.tar.gz`, SHA256SUMS, `025-vision-beta.sql`;
+steps (backup, migrations 022-025 as missing, deploy, `VISION_ENABLED`, `bootstrap-cli mictavim@gmail.com`, entitlement) are in the release notes.
+Tested here: VISION e2e on a local PostgreSQL stack (pass), installer on the archive, Playwright last run passed. NOT run: server DB tests (no Docker), real phone.
+Production deploy + enabling VISION for the owner only are pending the Linux agent. Packing note: `pack-vision-assets.mjs` fails on Windows (GNU tar reads `E:` as a host); the archive was finished by hand — add `--force-local` later.
 
 ## Next release: TASK-032 (icons) + TASK-033 (legal acceptance, off) — on `main`, not released
 - Icons: share / scan-QR and the labelled "TV mode" button.
@@ -39,6 +54,28 @@ Owner request after the first field test; private beta permissions unchanged (pl
 - Tests: plugin `tests/horizontalLine.test.ts` (unit), `tests/embed-e2e.mjs` (real Chromium, fake camera: preview-first, cold/warm cache, drag, lock, lifecycle),
   `camera-smoke.mjs`; app `src/app/vision/__tests__/raceState.test.ts`. NOT run here: `tests/app-e2e.mjs` / `app-clip.mjs` (need `npm run vision:stack`; selectors updated),
   a real phone (portrait was checked with a fake square picture only), the full regression suite (release gate).
+
+## TASK-034: VISION camera POC (2026-12-16), branch `feature/camera`
+- Works in its own worktree `E:\DEV2026\commissaire\race-pwa-vision`; committed there (tag `vision-baseline-a`), not pushed.
+  Disposable plugin `plugins/vision`: not in the app, no core change, not merged.
+- Review fixes done; strategies A-D measured on synthetic data (`plugins/vision/docs/STRATEGIES.md`). Waiting for the
+  owner's phone test (`plugins/vision/docs/PHONE-TEST.md`). No race integration before that.
+- 2026-12-17 (worktree, UNCOMMITTED, not pushed): Baseline A frozen in `baseline/`; fixes to tracking, scoring, exports,
+  phone guide; strategies B-D re-measured with all engines; numeric model trained (`training/`); four real phone clips
+  analysed (private, git-ignored `footage/`); crossing order/time module (`crossing/`). Report:
+  `plugins/vision/docs/results/real-footage.md`. Findings: real plates are read far worse than synthetic ones; the
+  numeric model is worst on real plates; box-corner crossing time is within ~1 frame on the one usable clip; group
+  and same-frame crossings untested. Owner to review 14 flagged numbers in `plugins/vision/footage/review.jpg`.
+- 2026-12-17 (later, worktree `feature/camera`, committed there, not pushed): Strategy F built and QA'd; a single 3072 px detector pass matches its two
+  tiles (so its gain is resolution); requirements for VISION as a product (tracks A and B, licensing, audio) in `plugins/vision/docs/VISION-REQUIREMENTS.md`
+  and TASK-035; licence register in `docs/PLATE-DETECTOR-PLAN.md`. Harness for the owner's phone tests: `https://192.168.10.21:5190/` while the PC runs it.
+  Nothing integrated, merged, pushed or deployed.
+- 2026-12-17 (even later): direction changed to an integrated feature-gated VISION BETA for a field trial in 2-3 weeks (TASK-036, plan `plugins/vision/docs/BETA-PLAN.md`).
+  In the plugin, uncommitted: debug overlay (blue/yellow/green boxes, adjustable line, live list, beep), per-crossing evidence store, front/rear camera role (Strategy G).
+  UPDATE 2026-12-17 (late): owner approved the integration. Branch `feature/vision-beta` in worktree `race-pwa-vision` (from main 21fcbba): phase 1 (entitlements,
+  master switch, private-beta administrator-only gate), migration 025 (vision_race_settings / vision_cameras / vision_observations, additive), shadow observations,
+  camera heartbeat with licence limit, temporary in-memory evidence transfer, judge-only VISION page with Harvey balls and Evidence Viewer, two-model lane, report module.
+  **Database tests are written but not run: Docker Desktop cannot start on this machine.** Not merged, not pushed, not deployed. See plugins/vision/docs/BETA-PLAN.md.
 
 ## 1.2.1-rc.43 (2026-12-16): rc.42 + migration 023 fix (API + web)
 - Migration 023 now inserts itself into `schema_migrations` (deploy gate). rc.42 is a DRAFT: do not deploy it.
@@ -273,3 +310,6 @@ another race; a person can get a new trial from the same link while uses remain 
 2. Start Docker Desktop. Server tests: `cd server && npm run test:db`. Client: `npx vitest run`, `npm run typecheck`.
 3. Multi-user E2E: `npm --prefix server run e2e:stack`, then `MULTIUSER_E2E=1 E2E_API_URL=http://localhost:4100 MULTIUSER_API=http://localhost:4100 E2E_BASE_URL=http://localhost:3100 npx playwright test tests/event-judges.spec.ts --workers=1`; stop with `npm --prefix server run e2e:stack -- --stop`.
 4. Never touch production or `server/.env`; never deploy from this machine; never merge to `main` without approval.
+
+## VISION private beta (2026-12-18, worktree race-pwa-vision, branch feature/vision-beta)
+Integrated camera slice built and committed on the feature branch only (not merged, not pushed, not deployed). See `plugins/vision/docs/BETA-PLAN.md` section 6 and `PHONE-TEST.md`. Migration 025 is additive and the only one. Rollback: `VISION_ENABLED` off, entitlement `vision.enabled` off, or remove `plugins/vision` and its import in `vite.config.ts`.

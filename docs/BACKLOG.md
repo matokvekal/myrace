@@ -35,6 +35,10 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-030 | TV Connect MVP: pair a smart TV with a public race (commissaire.us/tv), behind a flag | HIGH | IN_PROGRESS (rc.38 built; LG and phone tests, then enable: owner) |
 | TASK-032 | Clearer icons: share for publishing, scan-QR for TV/scan, labelled "TV mode" button; ships with the next release | MEDIUM | IN_PROGRESS |
 | TASK-033 | Legal, Terms of Use and Privacy update; acceptance records (off until the owner approves) | HIGH | IN_PROGRESS |
+| TASK-034 | VISION Track A: camera BIB recognition research and benchmarking (disposable plugin `plugins/vision`) | HIGH | BLOCKED (built and tested on the PC; waits for the owner's phone test) |
+| TASK-036 | VISION BETA field trial (feature-gated, shadow mode, about 2-3 weeks): slices S0-S10 | HIGH | IN_PROGRESS (S0-S2 built in the plugin; S3+ pending the owner's go-ahead on the main branch) |
+| TASK-035 | VISION Track B: product administration, licensing, UX and integration (requirements only) | HIGH | PENDING (needs owner approval after Track A review) |
+| TASK-037 | Share on an existing race sends the new graphical invitation by default (same race, data and registration link; no re-create/edit) | MEDIUM | PENDING (owner approval needed; wording says "ride" - confirm it means race) |
 | TASK-038 | VISION COLLECT: private collection of judged-crossing pictures for future training | HIGH | IN_PROGRESS (built and tested on the PC on `feature/vision-collect`; real-phone trial, release approval: owner) |
 
 ---
@@ -794,6 +798,76 @@ responsibility, and versioned acceptance. **All texts are drafts: nothing is pub
 approval and a qualified Israeli attorney.** Drafts and notes are kept outside git (`docs/legal-private/`, the
 repository is public). Built and switched off (`LEGAL_ACCEPTANCE_ENABLED`): migration 024, acceptance API,
 publication confirmation, sign-up checkbox, renewal window. Open: owner review, attorney review, activation steps.
+
+## TASK-034: COMMISSAIRE VISION — start camera POC (given 2026-12-16) — BLOCKED on the owner's evaluation, priority HIGH
+Branch `feature/camera`. **Phase 0:** check the repository, isolated branch, BMAD/harness review, regression baseline,
+review BIB resolver / race engine / AUTO LIVE / entitlements, define plugin boundaries and removal.
+**Phase 1:** Android Chrome live camera, portrait and landscape, fixed 80% x 30% zone with a reference line, optional
+zoom, local OCR in Web Workers (evaluate PaddleOCR and alternatives), several numbers at once, 2-4 digits, temporal
+tracking and duplicate prevention, local evidence frames, wake lock; show last BIB, confidence, FPS, history, errors.
+**Test harness:** images, video files, live camera, expected manifests, precision/recall, latency, duplicates; plates
+from front-left, front-right, rear-left, rear-right. First physical test: phone filming a race video on a monitor.
+**Constraints:** disposable plugin, no separate application, no AI server or cloud video, no mandatory calibration,
+no unnecessary core change, hidden from unauthorized users, lazy dependencies, manual and voice input unchanged.
+**Exit gate:** working POC, repeatable harness, phone instructions, actual results, limitations, regression results,
+changes outside the plugin. **No race integration, cloud images or deployment before the owner evaluates the results.**
+**Dependencies:** none. **Documents:** `plugins/vision/README.md`, `docs/PHONE-TEST.md`, `docs/RESULTS.md` there.
+**Status (2026-12-17):** built and tested on the PC. Not tested on a phone. Later additions (owner, same task): numeric-only
+model, real-footage benchmark from `Temp-video` (never committed), crossing order/timing with front-wheel point, per-video
+reference data, best-frame versus automatic attribution. Done in the worktree, uncommitted; report in
+`plugins/vision/docs/results/real-footage.md`. Waiting: owner review of 14 flagged plate numbers, phone test, footage with a
+visible finish line and group finishes.
+**Update 2026-12-17 (later):** independent QA of Strategy F done (caveats added); per-rider registration analysis; start-list rules tested
+(no guessing; lower read counts rejected); perspective experiment (10 to 12 of 21); fair control: a single 3072 px pass equals two tiles, so tiling is a resolution effect;
+order/timestamp contract test; GPT/Gemini benchmark prepared as a DRY RUN (upload needs the owner's approval); plate-detector plan, licence register and
+split guard (`plugins/vision/docs/PLATE-DETECTOR-PLAN.md`). Android HTTPS harness left running for the owner's tests. Still waiting on the owner: upload approval,
+detector/data decision, two window artefacts to confirm, 14 uncertain plates, finish-line footage, phone test.
+
+## TASK-035: COMMISSAIRE VISION Track B — product module (given 2026-12-17) — PENDING, priority HIGH
+VISION is a complete commercial and operational module, not an OCR experiment. Two tracks: **A** engine research (TASK-034),
+**B** administration, licensing, UX and integration (this task). Full requirements and sub-items B-01 to B-16:
+`plugins/vision/docs/VISION-REQUIREMENTS.md` (worktree `race-pwa-vision`, branch `feature/camera`).
+**Administration/licensing:** reuse Admin Management; only the owner's verified admin can activate at first; later per-customer
+licence; max concurrent cameras by licence; server-side authorisation and enforcement; race manager permissions; evidence
+storage and retention settings. **Race modes:** COMMISSAIRE ONLY, CAMERA ONLY, HYBRID (first valid registration wins; the race
+engine stays the single source of truth). **Cameras:** several independent phones, automatic names and unique device IDs,
+optional position, editable names, heartbeat and health, green/amber/red, automatic start/stop by race state, overlapping waves.
+**Operation:** source indicator in results, local evidence, offline queue, reconnect sync, judge-vs-camera accuracy report,
+crossing order independent of OCR completion order, future unattended single-camera races.
+**Audio feedback (optional, engine-independent):** short beep per validated crossing; optional distinct sound for uncertain
+recognition; optional camera failure/disconnect alert; no sound for duplicates; per-camera enable and volume; offline locally
+generated tones; handle browser audio activation during camera setup; never blocks the recognition pipeline; in HYBRID the camera
+sound plays even when a judge registered first.
+**Architecture:** isolated removable plugin, no duplicated race logic, no mandatory external AI server, disabled by default,
+no impact on existing customers, Terms of Use and Privacy requirements updated (with TASK-033, never switched on unapproved).
+**Gate:** no production integration until the Track A results are reviewed and approved. **Dependencies:** TASK-034, TASK-033, admin module.
+**Added 2026-12-17 (same task):** licence register for models/libraries/datasets (B-17) and capture-timestamp contract end to end (B-18); requirements file updated.
+
+## TASK-036: COMMISSAIRE VISION BETA (given 2026-12-17) — IN_PROGRESS, priority HIGH
+Direction change: an integrated, feature-gated BETA for a real race in about 2-3 weeks. **Trial = COMMISSAIRE ONLY with cameras in shadow mode;
+official results never change.** Plan, slices and schedule: `plugins/vision/docs/BETA-PLAN.md` (worktree `race-pwa-vision`, branch `feature/camera`).
+Requirements kept: admin reuse (owner only, off for others, camera limits prepared); real start list and race state, waves; COMMISSAIRE ONLY / CAMERA ONLY /
+HYBRID (the last two disabled in the trial); front and rear phones, automatic names and ids, heartbeat and health, offline sync; two models per camera on
+identical frames, separate results, capture never slowed (deferred mode); camera UX (blue rider, yellow plate, green validated, BIB label, black-and-white
+adjustable line, live list, beep, source indicators, evidence); **evidence for every detected crossing** (original frame and time, best number frame, camera
+and track id, both models' results and confidence; local by default, optional upload, export, limits and retention; never delaying detection);
+**Strategy G** front/rear workflows (a late number never changes the crossing time); field-trial reports (judges vs cameras vs models, front vs rear vs combined,
+RFID import, missed, wrong, duplicates, order, timing, original timestamps, export); safety (shadow isolation, removable, no mandatory AI server, privacy).
+**Built so far (plugin, uncommitted):** S0 overlay and list, S1 crossing evidence with limits and ZIP export, S2 camera identity and Strategy G logic. **Not done:** S3-S9.
+**Gate:** no merge, push or deploy without the owner's approval; touching the server/shared code (S3+) starts on the owner's go-ahead.
+TASK-036 additions (2026-12-17): (1) multi-dimensional confidence engine BIB/CROSSING/POSITION with Harvey-ball icons, judge Evidence Viewer, statistics in reports;
+(2) evidence simplified to local-first on demand: one photo per crossing on the front evidence phone, 7-day local retention, no automatic upload, no server storage,
+temporary transfer on judge request, "Evidence currently unavailable" when offline. Details: `plugins/vision/docs/VISION-REQUIREMENTS.md` sections 11-12. Engine built in the plugin; the rest pending.
+TASK-036 status 2026-12-17: phases 1-5 built on branch `feature/vision-beta` (see BETA-PLAN). BLOCKED items: run the database tests (needs a working Docker Desktop or another `*_test` database);
+phone test of two models and of the server link; menu entry to the VISION page; RFID import and report export UI; automatic wave handling in the camera UI; CAMERA_ONLY / HYBRID (post-trial).
+
+## TASK-037: Share = new graphical invitation by default (given 2026-12-18) — PENDING, priority MEDIUM
+Owner's words: when I click Share on an existing ride, automatically generate and share the invitation in the new graphical format.
+The same ride, the same data, the same registration link, just the new invitation design. Make the new format the default sharing
+option. No need to recreate or edit the ride. "Please deploy."
+Acceptance: Share on an existing race produces the graphical invitation with no edit/re-create step; same race data and same
+registration link as today; new format is the default share option. Open questions: "ride" is assumed to mean race; the "new graphical
+format" design is not in this repo (needs the artwork/spec); deploy goes through the normal release + Linux agent, not from this machine.
 
 ## TASK-038: VISION COLLECT (given 2026-12-23) — IN_PROGRESS, priority HIGH
 Owner's specification: an isolated, removable plugin that collects real race images, associates them with judge-recorded

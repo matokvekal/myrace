@@ -3,9 +3,24 @@
 For the Linux production agent, only after the owner approves. No database migration. Production on 2026-12-24: API rc.44 (025
 applied), web rc.45; this release contains both. Both halves (API and web) are released. Enabling is for the owner's account only.
 
+## Release files
+
+Commit `c2b71ad82ca03b8276d00563227bb8abc9ba1645`, built 2026-12-25 into `releases/1.2.1-rc.46-final/`:
+
+| File | SHA-256 |
+|---|---|
+| `20261225T154939Z-c2b71ad82ca0.tar.gz` (API) | `b1071f8275bb3e21ccd17da1cf1ea12146b1786d631d53449193e067188a925c` |
+| `web-20261225T154924Z-c2b71ad82ca0.tar.gz` (WEB) | `e215762d231507564d6302613a74f389c74b1da83e442a8545a1d4a90452814b` |
+
+**Do not deploy the 2026-12-24 archives** in `releases/1.2.1-rc.46/`: that web build picked up a developer's `.env.local`
+and switches on Firebase analytics. Build releases from a checkout with no `.env.local`.
+
 ## 1. Before
 
 ```bash
+pg_dump -Fc -h 127.0.0.1 -U commissaire_app commissaire > commissaire-before-rc46-$(date +%Y%m%dT%H%M%S).dump
+cp -a /var/www/commissaire /var/www/commissaire.bak-rc46
+/opt/commissaire-api/bin/deploy-gate.sh status     # note the current API release
 df -h /var/lib                      # 45 GB free for four phones over 4 hours, plus 2 GB headroom
 ps -o user= -p "$(pm2 pid server-commissaire)"   # the user the API runs as (commissaire below)
 ```
@@ -24,7 +39,16 @@ itself must let `commissaire` enter it. Nginx: no new location; the existing `cl
 
 ## 3. Release
 
-Deploy the API and web archives the usual way (`receive`, `activate`; then the web release). The module is still off.
+`sha256sum -c SHA256SUMS`, then as `commissaire`:
+
+```bash
+/opt/commissaire-api/bin/deploy-gate.sh receive 20261225T154939Z-c2b71ad82ca0 b1071f8275bb3e21ccd17da1cf1ea12146b1786d631d53449193e067188a925c < 20261225T154939Z-c2b71ad82ca0.tar.gz
+/opt/commissaire-api/bin/deploy-gate.sh activate 20261225T154939Z-c2b71ad82ca0
+```
+
+Web, as the admin: unpack, `cp -a web/. /var/www/commissaire/` (keep the old `assets/`). The module is still off.
+`docs/server/deployment.md` still calls the deploy gate "not installed"; the rc.44 release notes use it. If
+`deploy-gate.sh` is absent, follow that file's manual release steps instead.
 
 ## 4. Settings, in `/opt/commissaire-api/shared/.env`
 
@@ -63,8 +87,10 @@ Restart only `server-commissaire`, by name.
 
 ## Switch off / roll back
 
-`VISION_COLLECT_ENABLED=false` and restart: every route answers 404, the files stay. Rolling the API back to rc.44 also
-leaves the folder untouched.
+- Switch off: `VISION_COLLECT_ENABLED=false` and restart `server-commissaire`: every route answers 404, the files stay.
+- API back to rc.44: `/opt/commissaire-api/bin/deploy-gate.sh rollback` (health must report `3993a3f…`).
+- Web back: `cp -a /var/www/commissaire.bak-rc46/. /var/www/commissaire/`.
+- Database: no change, nothing to restore. The picture folder is left as it is.
 
 ## Phone test
 
