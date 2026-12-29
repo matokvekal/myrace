@@ -1,0 +1,74 @@
+[data-screen="cards"] .app { min-height: 640px; padding: 16px; }
+.top { display: flex; align-items: baseline; justify-content: space-between; margin: 4px 2px 14px; }
+.top h3 { margin: 0; font-size: 26px; font-weight: 800; color: var(--brand); letter-spacing: -.01em; }
+.top button { border: 0; background: var(--act); color: var(--act-ink); border-radius: 999px; min-height: 44px; padding: 0 18px; font-weight: 700; display: inline-flex; gap: 6px; align-items: center; }
+.art { display: block; width: 100%; height: 100%; object-fit: cover; }
+.status { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 5px 11px; font-size: 13px; font-weight: var(--heavy); line-height: 1.2; white-space: nowrap; border: var(--edge) solid transparent; }
+.status[data-s="running"] { background: var(--go); color: var(--go-ink); }
+.status[data-s="upcoming"] { background: var(--wait-soft); color: var(--wait); }
+.status[data-s="unfinished"] { background: var(--warn-soft); color: var(--warn); }
+.status[data-s="finished"], .status[data-s="final"] { background: var(--done-soft); color: var(--done); }
+[data-theme="outdoor"] .status { border-color: #000; }
+.fav { width: 44px; height: 44px; border-radius: 999px; border: var(--edge) solid var(--line); background: var(--card); color: var(--ink); display: grid; place-items: center; font-size: 19px; flex: none; }
+.fav[aria-pressed="true"] { color: var(--stop); }
+.fav[aria-pressed="true"] svg { fill: currentColor; }
+.fav.confirm { width: auto; padding: 0 14px; font-size: 14px; font-weight: 800; background: var(--stop); color: #fff; }
+.card { position: relative; cursor: pointer; }
+.name { margin: 0; font-weight: 800; line-height: 1.2; color: var(--ink); overflow-wrap: anywhere; }
+.name button { all: unset; cursor: pointer; }
+.name button:focus-visible { outline: 3px solid var(--act); }
+.fact { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 14.5px; font-weight: 500; }
+.fact b { font: 700 18px/1 var(--num); color: var(--ink); }
+.disc { font-size: 14.5px; font-weight: 700; color: var(--act); }
+.acts { display: flex; gap: 8px; }
+
+/* A · Open air */
+.a-grid { display: grid; gap: 30px; }
+.a-card .pic { position: relative; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; border: var(--edge) solid var(--line); }
+.a-card .acts { position: absolute; top: 10px; inset-inline-end: 10px; z-index: 2; }
+.a-card .status { position: absolute; bottom: 10px; inset-inline-start: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.a-card .name { font-size: 21px; margin: 12px 2px 4px; }
+.a-card .line { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 2px; }
+.a-card .foot { display: flex; justify-content: space-between; gap: 10px; margin: 10px 2px 0; padding-top: 10px; border-top: var(--edge) solid var(--line); }
+[data-theme="outdoor"] .a-card .pic { border-radius: 8px; }
+[data-theme="outdoor"] .a-card .status { position: static; margin: 10px 0 0; box-shadow: none; }
+
+/* B · Start list: the date is a race plate on the seam */
+.b-grid { display: grid; gap: 20px; }
+.b-card { background: var(--card); border: var(--edge) solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.b-card .pic { aspect-ratio: 2.4; }
+.b-card .main { display: grid; grid-template-columns: 76px 1fr; gap: 0 14px; padding: 0 14px 14px; }
+.plate { margin-top: -30px; align-self: start; position: relative; background: var(--card); border: 3px solid var(--brand); border-radius: 10px; text-align: center; padding: 6px 0 4px; }
+.plate b { display: block; font: 800 40px/.95 var(--num); color: var(--brand); }
+.plate span { display: block; font: 700 17px/1.1 var(--num); color: var(--ink); }
+.b-card .head { padding-top: 12px; min-width: 0; }
+.b-card .name { font-size: 20px; margin-bottom: 6px; }
+.b-card .facts { grid-column: 1 / -1; display: grid; grid-template-columns: auto auto 1fr; gap: 6px 18px; align-items: center; margin-top: 14px; padding-top: 12px; border-top: var(--edge) solid var(--line); }
+.b-card .facts .where { grid-column: 1 / -1; }
+.b-card .facts .acts { justify-self: end; }
+
+/* C · Race day: one large card for the race that matters now, rows for the rest */
+.c-grid { display: grid; gap: 10px; }
+.c-hero { background: var(--card); border: var(--edge) solid var(--line); border-radius: 20px; overflow: hidden; box-shadow: var(--shadow); margin-bottom: 14px; }
+.c-hero .pic { aspect-ratio: 16 / 10; }
+.c-hero .main { padding: 16px; display: grid; gap: 10px; }
+.c-hero .name { font-size: 27px; }
+.c-hero .row { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.c-hero .open { display: flex; gap: 10px; }
+.c-hero .open > button:first-child { flex: 1; min-height: 52px; border: 0; border-radius: 12px; background: var(--act); color: var(--act-ink); font-size: 17px; font-weight: 800; }
+.c-sub { font-size: 16px; font-weight: 800; margin: 8px 2px 0; }
+.c-row { display: grid; grid-template-columns: 104px 1fr auto; gap: 12px; align-items: center; background: var(--card); border: var(--edge) solid var(--line); border-radius: 14px; padding: 8px; }
+.c-row .pic { width: 104px; height: 96px; border-radius: 9px; overflow: hidden; }
+.c-row .name { font-size: 17px; margin-bottom: 3px; }
+.c-row .fact { font-size: 13.5px; margin-inline-end: 10px; }
+.c-row .status { font-size: 12px; padding: 3px 9px; margin-top: 4px; }
+
+@container (min-width: 700px) {
+  .a-grid { grid-template-columns: repeat(3, 1fr); gap: 36px 24px; }
+  .b-grid { grid-template-columns: repeat(2, 1fr); }
+  .c-grid { grid-template-columns: repeat(2, 1fr); }
+  .c-hero, .c-sub { grid-column: 1 / -1; }
+  .c-hero { display: grid; grid-template-columns: 1.35fr 1fr; }
+  .c-hero .pic { aspect-ratio: auto; min-height: 320px; }
+  .c-hero .main { align-content: center; padding: 30px; }
+}

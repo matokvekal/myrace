@@ -313,3 +313,12 @@ another race; a person can get a new trial from the same link while uses remain 
 
 ## VISION private beta (2026-12-18, worktree race-pwa-vision, branch feature/vision-beta)
 Integrated camera slice built and committed on the feature branch only (not merged, not pushed, not deployed). See `plugins/vision/docs/BETA-PLAN.md` section 6 and `PHONE-TEST.md`. Migration 025 is additive and the only one. Rollback: `VISION_ENABLED` off, entitlement `vision.enabled` off, or remove `plugins/vision` and its import in `vite.config.ts`.
+
+## 2026-12-29: brand applied locally, UI proposals waiting for approval
+
+Branch `feature/brand-identity` (not pushed, nothing deployed). `63ebfea` = brand identity (TASK-039), independent.
+TASK-040/041: proposals only, in `docs/design/2026-12-29-ui/preview.html` (uncommitted; rebuild with `build.py`).
+No production component changed. **Waiting for the owner to choose; do not implement before approval.**
+Open defect, not fixed: `docs/design/2026-12-29-ui/CLASSIC-DARK-DEFECT.md`.
+
+2026-12-29 (later): owner likes the card direction. Added "Race day, refined" (date badge, current race on top, today's header and navigation). Waiting for approval.

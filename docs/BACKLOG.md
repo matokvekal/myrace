@@ -40,9 +40,9 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-035 | VISION Track B: product administration, licensing, UX and integration (requirements only) | HIGH | PENDING (needs owner approval after Track A review) |
 | TASK-037 | Share on an existing race sends the new graphical invitation by default (same race, data and registration link; no re-create/edit) | MEDIUM | PENDING (owner approval needed; wording says "ride" - confirm it means race) |
 | TASK-038 | VISION COLLECT: private collection of judged-crossing pictures for future training | HIGH | IN_PROGRESS (built and tested on the PC on `feature/vision-collect`; real-phone trial, release approval: owner) |
-| TASK-039 | Brand identity replacement from COMMISSAIRE-Apple-brand-kit (no deploy until approved) | HIGH | IN_PROGRESS (built on `feature/brand-identity`; owner review) |
-| TASK-040 | Race catalog cards redesign: 3 prototypes, then implementation only after approval | HIGH | IN_PROGRESS (prototypes) |
-| TASK-041 | Race setup Schedule tab redesign after the main-menu Schedule: 2 prototypes, approval first | HIGH | IN_PROGRESS (prototypes) |
+| TASK-039 | Brand identity replacement from COMMISSAIRE-Apple-brand-kit (no deploy until approved) | HIGH | DONE (rc.47) |
+| TASK-040 | Race catalog cards redesign: 3 prototypes, then implementation only after approval | HIGH | DONE (rc.47, "Race day, refined") |
+| TASK-041 | Race setup Schedule tab redesign after the main-menu Schedule: 2 prototypes, approval first | HIGH | PENDING (waiting for the owner to approve a Schedule design) |
 | TASK-042 | Design system review (brand palette as reference, contrast, outdoor use); no global theme change without approval | HIGH | IN_PROGRESS (part of the prototypes) |
 
 ---

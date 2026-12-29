@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commissaire UI proposals</title>
+<meta name="claude:search" content="Interactive design proposals for a cycling race app: three race card designs and two schedule editor designs beside today's screens, with theme, language and phone or desktop switches.">
+<style>/*FONTS*//*CSS*/</style>
+</head>
+<body>
+<header class="bar"></header>
+<p class="intro">Proposals only, on sample data. Nothing here changes the app. Pick a screen and a design above; today’s screen stays beside it on a wide display (on a phone, choose “Current only”).</p>
+<div class="tools-row" data-only="cards"><label class="file">Try your own photo on the cards<input type="file" accept="image/*" id="photo"></label><span style="font-size:13px">The pictures are original placeholder drawings. A chosen photo stays on your device.</span></div>
+<main class="stage"></main>
+<section class="feedback"></section>
+<div data-only="schedule">
+<h2 style="margin:0 16px 8px;font-size:16px">Where every existing control goes</h2>
+<div class="wrap-table"><table class="keep"></table></div>
+</div>
+<dialog id="colour"><form method="dialog"><h3 style="margin:0"></h3><div class="sws"></div><label class="whole" hidden><input type="checkbox"> Apply to the whole Finish Group</label><p><button class="btn" value="cancel">Cancel</button></p></form></dialog>
+<dialog id="ask"><form method="dialog"><p></p><button class="btn" value="yes">Yes</button><button class="btn" value="no">Cancel</button></form></dialog>
+<script>/*SHELL*/
+const SHOTS = /*SHOTS*/{};
+/*SCREENS*/
+initShell();
+</script>
+</body>
+</html>

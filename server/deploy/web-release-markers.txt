@@ -133,3 +133,7 @@ dataset-storage
 
 # VISION camera follows the race by itself (rc.45)
 vision:raceState
+
+# Brand identity and race day cards (rc.47)
+commissaire.raceCards.v1
+logo-transparent.png
