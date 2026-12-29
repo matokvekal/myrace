@@ -8,7 +8,7 @@ function ArcadeTopbar() {
   return (
     <div className={styles.topbar}>
       <Link to="/" className={styles.lockup} aria-label="Commissaire home">
-        <BrandLogo kind="lockup" on="dark" height={40} />
+        <BrandLogo kind="icon" on="dark" height={48} />
         <span className={styles.wordmark}>
           <span className={styles.sub}>Race Control</span>
         </span>

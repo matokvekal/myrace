@@ -1,7 +1,8 @@
-/* One of the two files shows: color on light themes, reversed on dark / night. No effects on the logo. */
+/* One of the two full-logo files shows: transparent on light themes, on white for dark / night. No effects on the logo. */
 .brand { display: inline-flex; align-items: center; line-height: 0; }
 .light { display: block; }
-.dark { display: none; }
+/* The white background gets a little margin so the artwork does not touch its edge. */
+.dark { display: none; box-sizing: border-box; padding: 4px; background: #fff; border-radius: 6px; }
 :global([data-theme="dark"]) .light, :global([data-theme="night"]) .light { display: none; }
 :global([data-theme="dark"]) .dark, :global([data-theme="night"]) .dark { display: block; }
 /* Always-dark surfaces, and the TV (dark unless its own outdoor theme is on). */

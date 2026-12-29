@@ -22,7 +22,7 @@ export function InstallPrompt() {
 
   return (
     <div className={styles.banner} role="dialog" aria-label="Install app">
-      <img src="/pwa-192.png" alt="" className={styles.icon} />
+      <img src="/pwa-192.png?v=2" alt="" className={styles.icon} />
 
       <div className={styles.text}>
         <div className={styles.title}>Install Commissaire</div>

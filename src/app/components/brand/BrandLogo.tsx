@@ -4,11 +4,11 @@ import styles from "./brandLogo.module.css";
 const BASE = `${import.meta.env.BASE_URL}brand/`;
 
 /**
- * The COMMISSAIRE logo files from public/brand — never redrawn or retyped.
- *  wordmark = the name with the podium C (use on its own); lockup = icon + name (C plain, podium once);
- *  icon = the finish arch (arch-color-simple at small sizes). `small` picks the no-numbers wordmark.
- * Light / reversed files swap with the theme (dark, night = reversed); `on="dark"` keeps reversed on always-dark
- * surfaces and `on="tv"` follows the TV's own light theme (outdoor).
+ * The approved COMMISSAIRE artwork from public/brand (raster, from the brand kit) — never redrawn or retyped.
+ *  full logo (wordmark / lockup): podium riders with the name, for places at least ~60 px high;
+ *  compact icon (kind "icon", or `small`): the podium without the name, for headers and other small places.
+ * The full logo has dark lettering: on dark / night themes and `on="dark"` the white-background file is shown.
+ * `on="tv"` follows the TV's own light theme (outdoor).
  */
 export type BrandLogoProps = {
   kind?: "wordmark" | "lockup" | "icon";
@@ -24,16 +24,19 @@ export type BrandLogoProps = {
 export default function BrandLogo({ kind = "wordmark", small = false, on = "auto", height = 40, alt = "COMMISSAIRE", className, decorative = false }: BrandLogoProps) {
   const label = decorative ? "" : alt;
   const style = { height, width: "auto" } as const;
-  if (kind === "icon") {
-    return <img className={className} src={`${BASE}${small ? "arch-color-simple" : "arch-color"}.svg`} alt={label} style={style} />;
-  }
-  const base = kind === "lockup" ? "lockup" : "wordmark";
-  const suffix = kind === "wordmark" && small ? "-no-numbers" : "";
   const mode = on === "dark" ? styles.forceDark : on === "tv" ? styles.tv : "";
+  const cls = `${styles.brand} ${mode} ${className ?? ""}`;
+  if (kind === "icon" || small) {
+    return (
+      <span className={cls} data-testid="brand-logo">
+        <img src={`${BASE}icon.png`} alt={label} style={style} />
+      </span>
+    );
+  }
   return (
-    <span className={`${styles.brand} ${mode} ${className ?? ""}`} data-testid="brand-logo">
-      <img className={styles.light} src={`${BASE}${base}-color${suffix}.svg`} alt={label} style={style} />
-      <img className={styles.dark} src={`${BASE}${base}-reversed${suffix}.svg`} alt="" aria-hidden="true" style={style} />
+    <span className={cls} data-testid="brand-logo">
+      <img className={styles.light} src={`${BASE}logo-transparent.png`} alt={label} style={style} />
+      <img className={styles.dark} src={`${BASE}logo-white.png`} alt="" aria-hidden="true" style={style} />
     </span>
   );
 }

@@ -1,12 +1,13 @@
 /**
- * The Modern TV logo, shown by the header and the bumpers: "04 — Beveled Shields" from the Stitch logo board, with only
- * its empty margins cropped. "05 — Interlocking Cubes" is kept as an alternative that a development build can preview.
+ * The Modern TV logo, shown by the header and the bumpers: the compact COMMISSAIRE icon (the name is printed beside it).
+ * "05 — Interlocking Cubes" is kept as an alternative that a development build can preview.
  */
 import { createContext, useContext } from "react";
-import shields from "@/assets/tv/logo-shields.svg";
 import cubes from "@/assets/tv/logo-cubes.svg";
 
 export type LogoId = "shields" | "cubes";
+/** "shields" is the default id; it now shows the approved compact icon. */
+const shields = `${import.meta.env.BASE_URL}brand/icon.png`;
 const TV_LOGOS: Record<LogoId, string> = { shields, cubes };
 export const LogoContext = createContext<LogoId>("shields");
 

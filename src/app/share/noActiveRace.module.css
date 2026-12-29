@@ -16,7 +16,7 @@
 .video { object-fit: cover; }
 .shade { background: rgba(5, 8, 12, 0.68); }
 .screen > :not(.video):not(.shade) { position: relative; }
-.brand { font-size: 5vh; font-weight: 800; letter-spacing: 0.3em; color: #ffd54a; }
+.brand { height: 18vh; width: auto; padding: 1vh; background: #fff; border-radius: 1vh; }
 .screen h1 { margin: 0; font-size: 8vh; }
 .screen p { margin: 0; font-size: 4vh; font-style: italic; color: #b8c4d0; }
 .button { text-shadow: none; font-size: 4vh; font-weight: 800; padding: 2vh 5vw; border: 0.5vh solid #fff; border-radius: 1.5vh; background: #ffd54a; color: #000; text-decoration: none; }

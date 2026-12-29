@@ -59,7 +59,7 @@ export function BroadcastHeader({
   return (
     <header className={styles.header} data-testid="tv-header">
       <div className={styles.brandBlock}>
-        <BrandLogo kind="lockup" on="tv" height="3.2em" />
+        <BrandLogo kind="lockup" on="tv" height="5em" />
       </div>
       {logo && <img className={styles.logo} src={logo} alt="" onError={() => setLogoFailed(true)} />}
       <div className={styles.titleBlock}>

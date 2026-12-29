@@ -33,7 +33,7 @@ export function NoActiveRace() {
     <div className={styles.screen} data-testid="tv-no-race" style={{ backgroundImage: `url(${BG}.jpg)` }}>
       {video && <video className={styles.video} src={video} muted loop autoPlay playsInline />}
       <div className={styles.shade} />
-      <div className={styles.brand}>COMMISSAIRE</div>
+      <img className={styles.brand} src={`${import.meta.env.BASE_URL}brand/logo-white.png`} alt="COMMISSAIRE" />
       <h1>No active race</h1>
       <p>See you at the next race!</p>
       <a className={styles.button} href={`${import.meta.env.BASE_URL}tv/index.html`} autoFocus>

@@ -185,7 +185,11 @@
   z-index: 2;
   width: clamp(230px, 30vw, 340px);
   height: auto;
-  /* brand arch: no tile, shadow or effect on the logo */
+  /* the full logo on its white background: no shadow or effect on the artwork */
+  box-sizing: border-box;
+  padding: 12px;
+  background: #fff;
+  border-radius: 16px;
   animation: bob 4.2s ease-in-out infinite, fadeUp var(--beat-4) ease backwards;
 }
 
@@ -568,6 +572,7 @@
 :global(html[data-design="modern"]) .termsAgree { color: var(--gx-cream); }
 :global(html[data-design="modern"]) .termsLink { color: var(--gx-amber); }
 :global(html[data-design="modern"]) .ctaHint { color: var(--gx-dim); }
+:global(html[data-design="modern"]) .cube { background: var(--m-surface); }
 :global(html[data-design="modern"]) .cubeShadow { background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), transparent); }
 :global(html[data-design="modern"]) .orbit { border: 2px dashed rgba(110, 194, 242, 0.22); }
 :global(html[data-design="modern"]) .orbit::before { background: radial-gradient(closest-side, rgba(110, 194, 242, 0.14), transparent 70%); }

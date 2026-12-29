@@ -6,7 +6,7 @@ import { hasAcceptedCurrentTerms, acceptCurrentTerms } from "./legal/termsAccept
 import "@/styles/arcade.css";
 import styles from "./landing.module.css";
 
-const cubeLogo = `${import.meta.env.BASE_URL}brand/arch-color.svg`;
+const cubeLogo = `${import.meta.env.BASE_URL}brand/logo-white.png`;
 const liveScreenshot = `${import.meta.env.BASE_URL}images/Capture.PNG`;
 
 const FEATURES = [

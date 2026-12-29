@@ -5,20 +5,23 @@
  * (/socket.io/*) are same-origin in production; caching them served one account's
  * /me, race list and snapshots to the next account on the same device (v2 bug,
  * fixed in v3). Only static, non-personal files are cached. */
-const CACHE_VERSION = 'commissire-v7';
+const CACHE_VERSION = 'commissire-v8';
+// Branding files keep their names between releases: fetched past the HTTP cache when a new worker installs.
+const BRANDING = [
+  '/favicon.ico',
+  '/favicon.ico?v=2',
+  '/favicon-32.png?v=2',
+  '/apple-touch-icon.png?v=2',
+  '/brand/icon.png',
+  '/brand/logo-transparent.png',
+  '/brand/logo-white.png',
+  '/pwa-192.png?v=2',
+  '/pwa-512.png?v=2',
+];
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/favicon.ico',
-  '/favicon.svg',
-  '/brand/wordmark-color.svg',
-  '/brand/wordmark-reversed.svg',
-  '/brand/lockup-color.svg',
-  '/brand/lockup-reversed.svg',
-  '/brand/arch-color.svg',
-  '/pwa-192.png',
-  '/pwa-512.png',
   // Offline OCR (Scan Start List) — vendored by `npm run ocr-assets`.
   // The two SIMD cores cover all current browsers; the plain-lstm fallback
   // for legacy devices is served same-origin and cached on first use.
@@ -36,7 +39,10 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_VERSION).then((cache) =>
       // Don't fail the whole install if one asset 404s.
-      Promise.allSettled(APP_SHELL.map((url) => cache.add(url)))
+      Promise.allSettled([
+        ...APP_SHELL.map((url) => cache.add(url)),
+        ...BRANDING.map(async (url) => cache.add(new Request(url, { cache: 'reload' }))),
+      ])
     )
   );
   // v3 activates at once (security fix): the v2 worker answered /api/* from its

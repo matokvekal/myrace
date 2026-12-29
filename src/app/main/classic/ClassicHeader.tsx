@@ -38,7 +38,7 @@ export default function ClassicHeader({ menu }: { menu: SideMenu }) {
           <Menu className={styles.navIcon} aria-hidden="true" />
         </Button>
         <div className={styles.head}>
-          <BrandLogo kind="wordmark" small height={22} />
+          <BrandLogo kind="icon" height={32} />
           <span className={styles.headSub}>focus the race not the paper</span>
         </div>
         <div className={styles.right}>
@@ -77,7 +77,7 @@ export default function ClassicHeader({ menu }: { menu: SideMenu }) {
         {/* 1 · Header */}
         <div className={styles.drawerHeader}>
           <div className={styles.drawerTitleContainer}>
-            <div className={styles.drawerTitle}><BrandLogo kind="wordmark" small height={22} /></div>
+            <div className={styles.drawerTitle}><BrandLogo kind="icon" height={32} /></div>
             <div className={styles.drawerSlogan}>focus the race not the paper</div>
           </div>
           <button

@@ -39,9 +39,9 @@ export function toCsv(doc: TableDoc): string {
 
 const esc = (v: string | number) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** The brand wordmark for printed pages (absolute URL: the print frame has no base). Nothing outside a browser. */
+/** The brand logo for printed pages (absolute URL: the print frame has no base). Nothing outside a browser. */
 const brandImg = () =>
-  typeof window === "undefined" ? "" : `<img src="${window.location.origin}${import.meta.env.BASE_URL}brand/wordmark-black.svg" alt="COMMISSAIRE" style="height:9mm;width:auto;margin:0 0 6px">`;
+  typeof window === "undefined" ? "" : `<img src="${window.location.origin}${import.meta.env.BASE_URL}brand/logo-white.png" alt="COMMISSAIRE" style="height:22mm;width:auto;margin:0 0 6px">`;
 
 export function toHtml(doc: TableDoc, rtl = false): string {
   const sections = doc.sections

@@ -8,7 +8,7 @@ export async function printRaceQr(raceUuid: string, name: string, date: string):
   if (!info.published) throw new Error("not_published");
   const qr = (await import("qrcode")).toDataURL(info.url, { margin: 2, width: 900, errorCorrectionLevel: "M" });
   const img = await qr;
-  const brandUrl = `${window.location.origin}${import.meta.env.BASE_URL}brand/wordmark-black.svg`;
+  const brandUrl = `${window.location.origin}${import.meta.env.BASE_URL}brand/logo-white.png`;
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
   frame.dataset.testid = "print-frame";

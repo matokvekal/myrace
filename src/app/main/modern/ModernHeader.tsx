@@ -43,7 +43,7 @@ export default function ModernHeader({ menu, raceCount, onCreateRace }: { menu: 
           <Menu aria-hidden="true" />
         </button>
         <div className={styles.brand}>
-          <BrandLogo kind="wordmark" small height={20} />
+          <BrandLogo kind="icon" height={30} />
           <span className={styles.sub}>{t("main.portalEvents", "Race Portal · {{count}} events", { count: raceCount })}</span>
         </div>
         {/* A trial judge can't create races (the server refuses too). */}

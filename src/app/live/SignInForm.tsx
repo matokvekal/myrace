@@ -221,7 +221,7 @@ export default function SignInForm({ next, reason = null, initialMode = "signin"
         <button className={styles.link} onClick={() => navigate("/main")}>← {t("live.back", "Back")}</button>
         <div className={`${styles.card} ${own.card}`}>
           <div style={{ display: "flex", justifyContent: "center", margin: "0 auto 8px" }}>
-            <BrandLogo kind="wordmark" height={44} />
+            <BrandLogo kind="wordmark" height={120} />
           </div>
           {mode !== "forgot" ? (
             <>
