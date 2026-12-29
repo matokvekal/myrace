@@ -463,3 +463,21 @@
 
 /* Previous / next race of the LIVE + UPCOMING row */
 .dashNav { display: flex; justify-content: flex-end; gap: 6px; padding: 0 16px 2px; }
+
+/* Classic + Dark: these surfaces were written light; without this the dark theme's light ink sits on them. */
+:global([data-theme="dark"]) .main[data-appearance="classic"] {
+  background: linear-gradient(180deg, var(--bg-body) 0%, var(--bg-card) 100%);
+}
+:global([data-theme="dark"]) .main[data-appearance="classic"] .toolbar {
+  background: var(--bg-body);
+  border-bottom-color: var(--border-card);
+}
+:global([data-theme="dark"]) .main[data-appearance="classic"] :is(.searchWrap, .iconBtn) {
+  background: var(--bg-card);
+  border-color: var(--border-card);
+  color: var(--text-primary);
+}
+:global([data-theme="dark"]) .main[data-appearance="classic"] .search {
+  background: transparent;
+  color: var(--text-primary);
+}

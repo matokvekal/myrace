@@ -151,3 +151,5 @@
   font-weight: 900;
   font-style: italic;
 }
+
+:global([data-theme="dark"]) .name { color: var(--text-primary); }
