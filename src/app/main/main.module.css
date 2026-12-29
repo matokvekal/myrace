@@ -486,3 +486,6 @@
 :global([data-theme="dark"]) .main[data-appearance="modern"] {
   background: var(--m-bg);
 }
+
+/* "Race day" cards sit in the page gutter. */
+.newCards { padding: 0 16px; }

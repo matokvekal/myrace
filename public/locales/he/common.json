@@ -968,5 +968,15 @@
   "collect.opt.maxWidth": "גודל תמונה",
   "collect.opt.quality": "איכות JPEG",
   "collect.opt.storageLimitMb": "מגבלת אחסון בטלפון",
-  "collect.opt.uploadKBps": "מהירות העלאה בזמן מירוץ"
+  "collect.opt.uploadKBps": "מהירות העלאה בזמן מירוץ",
+  "main.comingUp": "בקרוב",
+  "main.openRace": "פתיחת המרוץ",
+  "prefs.raceCards": "כרטיסי מרוץ",
+  "prefs.cardsNew": "חדש",
+  "prefs.cardsPrevious": "קודם",
+  "main.status.running": "בתהליך",
+  "main.status.notStarted": "טרם התחיל",
+  "main.status.unfinished": "לא הסתיים",
+  "main.status.finished": "הסתיים",
+  "main.status.final": "סופי"
 }

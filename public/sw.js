@@ -5,7 +5,7 @@
  * (/socket.io/*) are same-origin in production; caching them served one account's
  * /me, race list and snapshots to the next account on the same device (v2 bug,
  * fixed in v3). Only static, non-personal files are cached. */
-const CACHE_VERSION = 'commissire-v8';
+const CACHE_VERSION = 'commissire-v9';
 // Branding files keep their names between releases: fetched past the HTTP cache when a new worker installs.
 const BRANDING = [
   '/favicon.ico',
@@ -22,6 +22,10 @@ const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.json',
+  // Small copies of the gallery covers, so race cards show their pictures offline.
+  '/images/thumb/1.webp',
+  '/images/thumb/2.webp',
+  '/images/thumb/3.webp',
   // Offline OCR (Scan Start List) — vendored by `npm run ocr-assets`.
   // The two SIMD cores cover all current browsers; the plain-lstm fallback
   // for legacy devices is served same-origin and cached on first use.

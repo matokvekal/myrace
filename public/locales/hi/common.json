@@ -106,5 +106,15 @@
   "organizer.event.status": "वापस स्टार्ट पर",
   "raceReport.onCourse": "कोर्स पर",
   "raceReport.notStarted": "शुरू नहीं हुए",
-  "raceReport.total": "कुल"
+  "raceReport.total": "कुल",
+  "main.comingUp": "आगामी",
+  "main.openRace": "रेस खोलें",
+  "prefs.raceCards": "रेस कार्ड",
+  "prefs.cardsNew": "नया",
+  "prefs.cardsPrevious": "पिछला",
+  "main.status.running": "जारी",
+  "main.status.notStarted": "शुरू नहीं हुई",
+  "main.status.unfinished": "पूरी नहीं हुई",
+  "main.status.finished": "समाप्त",
+  "main.status.final": "अंतिम"
 }

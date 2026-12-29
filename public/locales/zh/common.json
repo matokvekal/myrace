@@ -106,5 +106,15 @@
   "organizer.event.status": "恢复出发",
   "raceReport.onCourse": "赛道上",
   "raceReport.notStarted": "未出发",
-  "raceReport.total": "总计"
+  "raceReport.total": "总计",
+  "main.comingUp": "即将开始",
+  "main.openRace": "打开比赛",
+  "prefs.raceCards": "比赛卡片",
+  "prefs.cardsNew": "新版",
+  "prefs.cardsPrevious": "旧版",
+  "main.status.running": "进行中",
+  "main.status.notStarted": "未开始",
+  "main.status.unfinished": "未完成",
+  "main.status.finished": "已结束",
+  "main.status.final": "最终"
 }

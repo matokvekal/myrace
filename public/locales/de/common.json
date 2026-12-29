@@ -106,5 +106,15 @@
   "organizer.event.status": "Wieder am Start",
   "raceReport.onCourse": "Auf der Strecke",
   "raceReport.notStarted": "Nicht gestartet",
-  "raceReport.total": "Gesamt"
+  "raceReport.total": "Gesamt",
+  "main.comingUp": "Demnächst",
+  "main.openRace": "Rennen öffnen",
+  "prefs.raceCards": "Rennkarten",
+  "prefs.cardsNew": "Neu",
+  "prefs.cardsPrevious": "Bisherige",
+  "main.status.running": "Läuft",
+  "main.status.notStarted": "Nicht gestartet",
+  "main.status.unfinished": "Nicht beendet",
+  "main.status.finished": "Beendet",
+  "main.status.final": "Endgültig"
 }

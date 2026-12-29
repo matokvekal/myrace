@@ -12,6 +12,9 @@ import { forgetOtherRace, listOtherRaces } from "../../share/otherRaces";
 import { useLiveAccount } from "../../live/useLiveAccount";
 import type { RaceListModel } from "../useRaceList";
 import ModernRaceCard from "./ModernRaceCard";
+import RaceDayCard from "../cards/RaceDayCard";
+import { RaceDayActive, RaceDayRows } from "../cards/RaceDayList";
+import { useRaceCards } from "@/stores/raceCardsStore";
 import styles from "./home.module.css";
 import "./fonts";
 
@@ -23,6 +26,7 @@ export default function ModernHome({ model }: { model: RaceListModel }) {
     handleToggleFavorite, handleDeleteRace, handleLoadDemo, loadingDemo,
   } = model;
   const { t } = useTranslation();
+  const newCards = useRaceCards((s) => s.design) === "new";
   // A trial judge can't create races (the server refuses too), so Modern doesn't offer it.
   const canCreate = !useLiveAccount().user?.trial;
   const [others, setOthers] = useState(listOtherRaces);
@@ -53,7 +57,9 @@ export default function ModernHome({ model }: { model: RaceListModel }) {
   // Only past races: they start right under the search row, with no empty panel above them.
   const onlyPast = dash.active.length === 0 && dash.finished.length > 0 && !isFiltering(dashFilter);
   const seeAll = <button type="button" className={styles.link} onClick={() => setShowAll(true)}>{t("main.seeAll", "See All")}</button>;
-  const card = (race: (typeof races)[number], variant: "card" | "row", removable = false) => (
+  const card = (race: (typeof races)[number], variant: "card" | "row", removable = false) => newCards ? (
+    <RaceDayCard key={race.uuid} race={race} riders={riderCounts[race.uuid] ?? 0} onToggleFavorite={handleToggleFavorite} onDelete={removable ? handleDeleteRace : undefined} />
+  ) : (
     <ModernRaceCard
       key={race.uuid}
       race={race}
@@ -142,7 +148,7 @@ export default function ModernHome({ model }: { model: RaceListModel }) {
           {allFiltered.length === 0 && (
             <p className={styles.none} dir="auto">{t("main.noResults", 'No races match "{{search}}"', { search })}</p>
           )}
-          <div className={styles.rows}>{allFiltered.map((r) => card(r, "row", true))}</div>
+          {newCards ? <RaceDayRows>{allFiltered.map((r) => card(r, "row", true))}</RaceDayRows> : <div className={styles.rows}>{allFiltered.map((r) => card(r, "row", true))}</div>}
         </section>
       ) : (
         <>
@@ -151,7 +157,7 @@ export default function ModernHome({ model }: { model: RaceListModel }) {
             <div className={styles.heading}>
               <h2>{t("main.myRaces", "My Races")} <span>{races.length}</span></h2>
               <div className={styles.headingActions}>
-                {live.length > 1 && (
+                {!newCards && live.length > 1 && (
                   <div className={styles.nav} data-testid="dash-nav" data-count={live.length}>
                     <button type="button" className={styles.tool} onClick={() => scrollLive(-1)} aria-label={t("main.prevRace", "Previous race")} data-testid="dash-prev"><ChevronLeft aria-hidden="true" /></button>
                     <button type="button" className={styles.tool} onClick={() => scrollLive(1)} aria-label={t("main.nextRace", "Next race")} data-testid="dash-next"><ChevronRight aria-hidden="true" /></button>
@@ -161,10 +167,16 @@ export default function ModernHome({ model }: { model: RaceListModel }) {
               </div>
             </div>
             <div className={styles.active} data-testid="dash-active">
-              {live.length > 0 && (
-                <div className={styles.liveRow} data-count={live.length} ref={liveRow}>{live.map((r) => card(r, "card"))}</div>
+              {newCards ? (
+                <RaceDayActive races={dash.active} riderCounts={riderCounts} onToggleFavorite={handleToggleFavorite} />
+              ) : (
+                <>
+                  {live.length > 0 && (
+                    <div className={styles.liveRow} data-count={live.length} ref={liveRow}>{live.map((r) => card(r, "card"))}</div>
+                  )}
+                  {upcoming.length > 0 && <div className={styles.grid}>{upcoming.map((r) => card(r, "card"))}</div>}
+                </>
               )}
-              {upcoming.length > 0 && <div className={styles.grid}>{upcoming.map((r) => card(r, "card"))}</div>}
             </div>
             {dash.active.length === 0 && isFiltering(dashFilter) && !onlyFinished && (
               <p className={styles.none} data-testid="dash-active-empty">{t("main.noMatch", "No races match the filter")}</p>
@@ -178,7 +190,11 @@ export default function ModernHome({ model }: { model: RaceListModel }) {
                 <h2>{t("main.finishedRaces", "Finished")} <span>{dash.finished.length}</span></h2>
                 {onlyPast && seeAll}
               </div>
-              <div className={styles.rows} data-testid="dash-finished">{dash.finished.slice(0, finishedShown).map((r) => card(r, "row"))}</div>
+              {newCards ? (
+                <RaceDayRows testId="dash-finished">{dash.finished.slice(0, finishedShown).map((r) => card(r, "row"))}</RaceDayRows>
+              ) : (
+                <div className={styles.rows} data-testid="dash-finished">{dash.finished.slice(0, finishedShown).map((r) => card(r, "row"))}</div>
+              )}
               {dash.finished.length > finishedShown && (
                 <button type="button" className={styles.secondary} onClick={showMoreFinished} data-testid="dash-finished-more">
                   {t("main.showMore", "Show more")} ({dash.finished.length - finishedShown})

@@ -13,6 +13,9 @@ import Button from "@/components/ui/Button";
 import { isFiltering } from "@/utils/raceDashboard";
 import { ArrowLeft, ArrowUpDown, ChevronLeft, ChevronRight, Download, Heart, ListFilter, Plus, Search } from "lucide-react";
 import type { RaceListModel } from "../useRaceList";
+import RaceDayCard from "../cards/RaceDayCard";
+import { RaceDayActive, RaceDayRows } from "../cards/RaceDayList";
+import { useRaceCards } from "@/stores/raceCardsStore";
 
 // Public races opened through share links in this browser (localStorage only, 0.3.4).
 const OtherBikeRaces = lazy(() => import("../../live/OtherBikeRaces"));
@@ -25,6 +28,7 @@ export default function ClassicHome({ model }: { model: RaceListModel }) {
     handleToggleFavorite, handleDeleteRace, handleLoadDemo, loadingDemo,
   } = model;
   const { t } = useTranslation();
+  const newCards = useRaceCards((s) => s.design) === "new";
   const activeRowRef = useRef<HTMLDivElement | null>(null);
   /** Previous / next race of the LIVE + UPCOMING row (one tile at a time, snapping). */
   const scrollActive = (dir: -1 | 1) => {
@@ -38,9 +42,12 @@ export default function ClassicHome({ model }: { model: RaceListModel }) {
 
   return (
     <>
-      <Suspense fallback={null}>
-        <OtherBikeRaces />
-      </Suspense>
+      {/* New cards keep the current race at the top, so followed public races move below (not on an empty device). */}
+      {(!newCards || isEmpty) && (
+        <Suspense fallback={null}>
+          <OtherBikeRaces />
+        </Suspense>
+      )}
 
       {isEmpty ? (
         <>
@@ -128,26 +135,34 @@ export default function ClassicHome({ model }: { model: RaceListModel }) {
                 {t("main.noResults", 'No races match "{{search}}"', { search })}
               </div>
             )}
-            {allFiltered.map((race) => (
-              <RaceCard
-                key={race.uuid}
-                id={race.id}
-                uuid={race.uuid}
-                name={race.name}
-                time={race.time}
-                date={race.date}
-                image={race.image}
-                location={race.location}
-                ridersCount={riderCounts[race.uuid] ?? 0}
-                status={race.status}
-                curentHeat={race.heat}
-                isFavorite={race.isFavorite}
-                onToggleFavorite={handleToggleFavorite}
-                viewOnly={race.viewOnly}
-                finalized={Boolean(race.finalized)}
-                onDelete={handleDeleteRace}
-              />
-            ))}
+            {newCards ? (
+              <RaceDayRows>
+                {allFiltered.map((race) => (
+                  <RaceDayCard key={race.uuid} race={race} riders={riderCounts[race.uuid] ?? 0} onToggleFavorite={handleToggleFavorite} onDelete={handleDeleteRace} />
+                ))}
+              </RaceDayRows>
+            ) : (
+              allFiltered.map((race) => (
+                <RaceCard
+                  key={race.uuid}
+                  id={race.id}
+                  uuid={race.uuid}
+                  name={race.name}
+                  time={race.time}
+                  date={race.date}
+                  image={race.image}
+                  location={race.location}
+                  ridersCount={riderCounts[race.uuid] ?? 0}
+                  status={race.status}
+                  curentHeat={race.heat}
+                  isFavorite={race.isFavorite}
+                  onToggleFavorite={handleToggleFavorite}
+                  viewOnly={race.viewOnly}
+                  finalized={Boolean(race.finalized)}
+                  onDelete={handleDeleteRace}
+                />
+              ))
+            )}
           </div>
         </div>
       ) : (
@@ -175,32 +190,40 @@ export default function ClassicHome({ model }: { model: RaceListModel }) {
               </div>
             </div>
 
-            {dash.active.length > 1 && (
-              <div className={styles.dashNav} data-testid="dash-nav">
-                <button type="button" className={styles.seeAllBtn} onClick={() => scrollActive(-1)} aria-label={t("main.prevRace", "Previous race")} data-testid="dash-prev"><ChevronLeft width={16} height={16} aria-hidden="true" /></button>
-                <button type="button" className={styles.seeAllBtn} onClick={() => scrollActive(1)} aria-label={t("main.nextRace", "Next race")} data-testid="dash-next"><ChevronRight width={16} height={16} aria-hidden="true" /></button>
+            {newCards ? (
+              <div className={styles.newCards} data-testid="dash-active">
+                <RaceDayActive races={dash.active} riderCounts={riderCounts} onToggleFavorite={handleToggleFavorite} />
               </div>
+            ) : (
+              <>
+                {dash.active.length > 1 && (
+                  <div className={styles.dashNav} data-testid="dash-nav">
+                    <button type="button" className={styles.seeAllBtn} onClick={() => scrollActive(-1)} aria-label={t("main.prevRace", "Previous race")} data-testid="dash-prev"><ChevronLeft width={16} height={16} aria-hidden="true" /></button>
+                    <button type="button" className={styles.seeAllBtn} onClick={() => scrollActive(1)} aria-label={t("main.nextRace", "Next race")} data-testid="dash-next"><ChevronRight width={16} height={16} aria-hidden="true" /></button>
+                  </div>
+                )}
+                <div className={styles.tileRow} data-testid="dash-active" ref={activeRowRef}>
+                  {dash.active.map((race) => (
+                    <RaceTile
+                      key={race.uuid}
+                      id={race.id}
+                      uuid={race.uuid}
+                      name={race.name}
+                      time={race.time}
+                      date={race.date}
+                      image={race.image}
+                      location={race.location}
+                      ridersCount={riderCounts[race.uuid] ?? 0}
+                      status={race.status}
+                      curentHeat={race.heat}
+                      isFavorite={race.isFavorite}
+                      finalized={Boolean(race.finalized)}
+                      onToggleFavorite={handleToggleFavorite}
+                    />
+                  ))}
+                </div>
+              </>
             )}
-            <div className={styles.tileRow} data-testid="dash-active" ref={activeRowRef}>
-              {dash.active.map((race) => (
-                <RaceTile
-                  key={race.uuid}
-                  id={race.id}
-                  uuid={race.uuid}
-                  name={race.name}
-                  time={race.time}
-                  date={race.date}
-                  image={race.image}
-                  location={race.location}
-                  ridersCount={riderCounts[race.uuid] ?? 0}
-                  status={race.status}
-                  curentHeat={race.heat}
-                  isFavorite={race.isFavorite}
-                  finalized={Boolean(race.finalized)}
-                  onToggleFavorite={handleToggleFavorite}
-                />
-              ))}
-            </div>
             {dash.active.length === 0 && (
               <div className={styles.noResults} data-testid="dash-active-empty">
                 {isFiltering(dashFilter) ? t("main.noMatch", "No races match the filter") : t("main.noActive", "No live or upcoming races")}
@@ -217,26 +240,36 @@ export default function ClassicHome({ model }: { model: RaceListModel }) {
                   <span className={styles.sectionCount}>{dash.finished.length}</span>
                 </div>
               </div>
-              <div className={styles.tileRow} data-testid="dash-finished">
-                {dash.finished.slice(0, finishedShown).map((race) => (
-                  <RaceTile
-                    key={race.uuid}
-                    id={race.id}
-                    uuid={race.uuid}
-                    name={race.name}
-                    time={race.time}
-                    date={race.date}
-                    image={race.image}
-                    location={race.location}
-                    ridersCount={riderCounts[race.uuid] ?? 0}
-                    status={race.status}
-                    curentHeat={race.heat}
-                    isFavorite={race.isFavorite}
-                    finalized={Boolean(race.finalized)}
-                    onToggleFavorite={handleToggleFavorite}
-                  />
-                ))}
-              </div>
+              {newCards ? (
+                <div className={styles.newCards}>
+                  <RaceDayRows testId="dash-finished">
+                    {dash.finished.slice(0, finishedShown).map((race) => (
+                      <RaceDayCard key={race.uuid} race={race} riders={riderCounts[race.uuid] ?? 0} onToggleFavorite={handleToggleFavorite} />
+                    ))}
+                  </RaceDayRows>
+                </div>
+              ) : (
+                <div className={styles.tileRow} data-testid="dash-finished">
+                  {dash.finished.slice(0, finishedShown).map((race) => (
+                    <RaceTile
+                      key={race.uuid}
+                      id={race.id}
+                      uuid={race.uuid}
+                      name={race.name}
+                      time={race.time}
+                      date={race.date}
+                      image={race.image}
+                      location={race.location}
+                      ridersCount={riderCounts[race.uuid] ?? 0}
+                      status={race.status}
+                      curentHeat={race.heat}
+                      isFavorite={race.isFavorite}
+                      finalized={Boolean(race.finalized)}
+                      onToggleFavorite={handleToggleFavorite}
+                    />
+                  ))}
+                </div>
+              )}
               {dash.finished.length > finishedShown && (
                 <button className={styles.seeAllBtn} style={{ margin: "6px 16px 0" }} onClick={showMoreFinished} data-testid="dash-finished-more">
                   {t("main.showMore", "Show more")} ({dash.finished.length - finishedShown})
@@ -266,6 +299,12 @@ export default function ClassicHome({ model }: { model: RaceListModel }) {
           </div>
 
         </div>
+      )}
+
+      {newCards && !isEmpty && (
+        <Suspense fallback={null}>
+          <OtherBikeRaces />
+        </Suspense>
       )}
     </>
   );

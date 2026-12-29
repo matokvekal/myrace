@@ -106,5 +106,15 @@
   "organizer.event.status": "De nuevo en salida",
   "raceReport.onCourse": "En carrera",
   "raceReport.notStarted": "Sin salir",
-  "raceReport.total": "Total"
+  "raceReport.total": "Total",
+  "main.comingUp": "Próximamente",
+  "main.openRace": "Abrir carrera",
+  "prefs.raceCards": "Tarjetas de carrera",
+  "prefs.cardsNew": "Nuevas",
+  "prefs.cardsPrevious": "Anteriores",
+  "main.status.running": "En curso",
+  "main.status.notStarted": "Sin empezar",
+  "main.status.unfinished": "Sin terminar",
+  "main.status.finished": "Terminada",
+  "main.status.final": "Final"
 }

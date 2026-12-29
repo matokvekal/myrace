@@ -10,6 +10,7 @@ import RiderFlag from "../../../race/components/riderFlag/RiderFlag";
 import { useTheme, type Theme } from "@/hooks/useTheme";
 import { useSkin, type Skin } from "@/hooks/useSkin";
 import { useAppearance, APPEARANCES } from "@/stores/appearanceStore";
+import { useRaceCards, RACE_CARD_DESIGNS } from "@/stores/raceCardsStore";
 import { useCheckInLayout, CHECKIN_LAYOUTS } from "@/stores/checkInLayoutStore";
 import { useLiveCardsStyle } from "@/stores/liveCardsStyleStore";
 import LiveCardsStylePicker, { useCardsStyleLabel } from "@/components/raceSetup/LiveCardsStylePicker";
@@ -37,6 +38,8 @@ export default function MenuPreferences({ menu, styles }: { menu: SideMenu; styl
   const raceSetupSummary = useRaceSetupSummary();
   const appearance = useAppearance((s) => s.appearance);
   const setAppearance = useAppearance((s) => s.setAppearance);
+  const cards = useRaceCards((s) => s.design);
+  const setCards = useRaceCards((s) => s.setDesign);
   const checkInLayout = useCheckInLayout((s) => s.layout);
   const setCheckInLayout = useCheckInLayout((s) => s.setLayout);
   const appearanceLabel = (a: string) => t(`prefs.design.${a}`, a === "modern" ? "Modern" : "Classic");
@@ -108,6 +111,14 @@ export default function MenuPreferences({ menu, styles }: { menu: SideMenu; styl
                       data-testid={`appearance-${a}`}
                     >
                       {appearanceLabel(a)}
+                    </button>
+                  ))}
+                </div>
+                <div className={styles.fieldLabel} id="prefs-cards-label">{t("prefs.raceCards", "Race cards")}</div>
+                <div className={styles.segmented} role="group" aria-labelledby="prefs-cards-label">
+                  {RACE_CARD_DESIGNS.map((d) => (
+                    <button key={d} type="button" className={styles.segment} aria-pressed={cards === d} onClick={() => setCards(d)} data-testid={`race-cards-${d}`}>
+                      {d === "new" ? t("prefs.cardsNew", "New") : t("prefs.cardsPrevious", "Previous")}
                     </button>
                   ))}
                 </div>

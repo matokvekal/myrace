@@ -106,5 +106,15 @@
   "organizer.event.status": "出走に復帰",
   "raceReport.onCourse": "コース上",
   "raceReport.notStarted": "未スタート",
-  "raceReport.total": "合計"
+  "raceReport.total": "合計",
+  "main.comingUp": "今後の予定",
+  "main.openRace": "レースを開く",
+  "prefs.raceCards": "レースカード",
+  "prefs.cardsNew": "新",
+  "prefs.cardsPrevious": "以前",
+  "main.status.running": "進行中",
+  "main.status.notStarted": "未開始",
+  "main.status.unfinished": "未完了",
+  "main.status.finished": "終了",
+  "main.status.final": "確定"
 }

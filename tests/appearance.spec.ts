@@ -166,7 +166,63 @@ test.describe("Appearance: Classic and Modern", () => {
     await expect(page.getByText("Downloaded Cup")).toHaveCount(0);
   });
 
-  test("empty states, a distinct status on each card, and no card stretched across a wide screen", async ({ page }) => {
+  test("previous cards: empty states, a distinct status on each card, and no card stretched across a wide screen", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto("/main");
+    await acceptTerms(page);
+    await page.evaluate(() => localStorage.setItem("commissaire.appearance.v1", JSON.stringify({ state: { appearance: "modern" }, version: 0 })));
+    await page.evaluate(() => localStorage.setItem("commissaire.raceCards.v1", JSON.stringify({ state: { design: "previous" }, version: 0 })));
+    await page.reload();
+    const empty = page.locator('[data-empty="organizer"]');
+    // One Create control only: the header's +.
+    await expect(page.getByRole("button", { name: /Create new race/ })).toHaveCount(1);
+    await expect(page.getByTestId("modern-add")).toBeVisible();
+    await expect(empty.getByRole("button", { name: /Try Demo Race/ })).toBeVisible();
+
+    const put = (id: number, status: string) =>
+      page.evaluate(
+        ({ id, status }) =>
+          new Promise<void>((resolve, reject) => {
+            const open = indexedDB.open("commissireDb");
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const db = open.result;
+              const tx = db.transaction("races", "readwrite");
+              tx.objectStore("races").put({ id, uuid: `state-${id}`, name: `Race ${id}`, date: "01/06/2099", time: "09:00", location: "Arad", status, heat: "1", type: "", owner: "", image: "", isActive: true, isFavorite: false, createdAt: new Date(), lastUpdateAt: new Date() });
+              tx.oncomplete = () => {
+                db.close();
+                resolve();
+              };
+            };
+          }),
+        { id, status },
+      );
+
+    // Only completed races: they are listed straight away, with no empty panel and no second Create button.
+    await put(1, "finished");
+    await page.reload();
+    await expect(page.locator('[data-race="state-1"] [data-status="finished"]')).toBeVisible();
+    await expect(page.getByTestId("dash-active-empty")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Create new race/ })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "See All" })).toBeVisible();
+    // Status filters live in the filter popup.
+    await expect(page.getByRole("button", { name: "Upcoming", exact: true })).toHaveCount(0);
+    await page.getByTestId("dash-filter-open").click();
+    await page.getByTestId("race-filter-finished").click();
+    await page.getByTestId("race-filter-close").click();
+    await expect(page.locator('[data-race="state-1"]')).toBeVisible();
+    await page.getByTestId("dash-filter-open").click();
+    await page.getByTestId("race-filter-clear").click();
+    await page.getByTestId("race-filter-close").click();
+
+    await put(2, "running");
+    await page.reload();
+    await expect(page.locator('[data-race="state-2"] [data-status="running"]')).toHaveCSS("background-color", "rgb(25, 227, 107)");
+    const width = await page.locator('[data-race="state-2"]').evaluate((e) => e.getBoundingClientRect().width);
+    expect(width).toBeLessThan(420);
+  });
+
+  test("race day cards: empty states, a distinct status on each card, and no card stretched across a wide screen", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto("/main");
     await acceptTerms(page);
@@ -216,9 +272,16 @@ test.describe("Appearance: Classic and Modern", () => {
 
     await put(2, "running");
     await page.reload();
-    await expect(page.locator('[data-race="state-2"] [data-status="running"]')).toHaveCSS("background-color", "rgb(25, 227, 107)");
+    await expect(page.locator('[data-race="state-2"] [data-status="running"]')).toHaveCSS("background-color", "rgb(0, 112, 58)");
     const width = await page.locator('[data-race="state-2"]').evaluate((e) => e.getBoundingClientRect().width);
-    expect(width).toBeLessThan(420);
+    expect(width).toBeLessThanOrEqual(1040); // the current race is one wide card, capped
+    await put(3, "upcoming");
+    await page.reload();
+    await expect(page.locator('[data-race="state-3"] [data-status="notStarted"]')).toHaveCSS("background-color", "rgb(228, 237, 251)");
+    expect(await page.locator('[data-race="state-3"]').evaluate((e) => e.getBoundingClientRect().width)).toBeLessThan(540);
+    // A click on the name opens the race.
+    await page.getByText("Race 3").click();
+    await expect(page).toHaveURL(/\/race\/state-3/);
   });
 
   test("if the Modern screens can't be downloaded, Classic stays and the choice is kept", async ({ page }) => {
