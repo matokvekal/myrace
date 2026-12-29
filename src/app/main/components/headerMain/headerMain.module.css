@@ -737,3 +737,10 @@
     transition: none;
   }
 }
+
+/* Preferences: a collapsible group; Race Setup sits above it, on its own. */
+.raceSetup { margin-top: 12px; margin-bottom: 2px; flex-shrink: 0; }
+.groupToggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; flex-shrink: 0; border-width: 0; background: none; font-family: inherit; text-align: start; color: inherit; cursor: pointer; }
+.groupToggle:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.groupChevron { width: 16px; height: 16px; transition: transform 0.15s; }
+.groupToggle[aria-expanded="true"] .groupChevron { transform: rotate(180deg); }

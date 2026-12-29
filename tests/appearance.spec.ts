@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { acceptTerms } from "./helpers";
+import { acceptTerms, openPrefsGroup } from "./helpers";
 
 /**
  * Classic | Modern appearance of My Races: one set of data and actions under two looks. Switching must not
@@ -32,6 +32,7 @@ const snapshot = (page: Page) =>
 
 async function switchTo(page: Page, design: "classic" | "modern") {
   await page.getByRole("button", { name: "Open menu" }).click();
+  await openPrefsGroup(page);
   if (!(await page.getByTestId(`appearance-${design}`).isVisible())) await page.getByTestId("prefs-appearance").click();
   await page.getByTestId(`appearance-${design}`).click();
   await expect(page.locator(`[data-appearance="${design}"]`)).toBeVisible();
@@ -114,6 +115,7 @@ test.describe("Appearance: Classic and Modern", () => {
     for (const name of ["My Races", "Home", "Contact & Support"]) await expect(menu.getByRole("button", { name, exact: true })).toBeVisible();
     await expect(menu.getByRole("link", { name: "Download start-list template" })).toBeVisible();
     await expect(menu.getByRole("link", { name: "info@commissaire.us" })).toBeVisible();
+    await openPrefsGroup(page);
     for (const prefs of ["prefs-appearance", "prefs-language", "prefs-timing"]) await expect(menu.getByTestId(prefs)).toBeVisible();
     await page.keyboard.press("Escape");
 
@@ -288,6 +290,7 @@ test.describe("Appearance: Classic and Modern", () => {
     await page.route(/\/main\/modern\/Modern(Home|Header)\.tsx/, (route) => route.abort());
     await demoOnMain(page);
     await page.getByRole("button", { name: "Open menu" }).click();
+    await openPrefsGroup(page);
     await page.getByTestId("prefs-appearance").click();
     await page.getByTestId("appearance-modern").click();
     await expect(page.locator('[data-appearance="classic"]')).toBeVisible();

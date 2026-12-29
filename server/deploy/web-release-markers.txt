@@ -149,3 +149,6 @@ loader-logo
 
 # Catalog grouping (TASK-044)
 commissaire.catalogView.v1
+
+# Collapsible Preferences (TASK-046)
+prefs-toggle

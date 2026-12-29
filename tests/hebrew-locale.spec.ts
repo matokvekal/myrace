@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { acceptTerms } from "./helpers";
+import { acceptTerms, openPrefsGroup } from "./helpers";
 
 /**
  * Story 1.5 — Hebrew locale baseline.
@@ -15,6 +15,7 @@ test.describe("Hebrew locale", () => {
     await page.reload();
 
     await page.getByRole("button", { name: "Open menu" }).click();
+    await openPrefsGroup(page);
     await page.getByTestId("prefs-language").click();
     await page.getByTestId("language-select").selectOption("he");
 
@@ -30,6 +31,7 @@ test.describe("Hebrew locale", () => {
 
     // Back to English restores today's markup (no dir attribute).
     await page.getByRole("button", { name: "Open menu" }).click();
+    await openPrefsGroup(page);
     await page.getByTestId("prefs-language").click();
     await page.getByTestId("language-select").selectOption("en");
     await expect(page.locator("html")).not.toHaveAttribute("dir", "rtl");

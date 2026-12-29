@@ -1,5 +1,5 @@
 import { test, expect, Page } from "@playwright/test";
-import { loadDemoRace, gotoRaceMode } from "./helpers";
+import { loadDemoRace, gotoRaceMode, openPrefsGroup } from "./helpers";
 
 // Screen 03: the Check-In layout preference, and both Modern layouts over the same riders, in a real browser.
 const setAppearance = (page: Page, appearance: "classic" | "modern") =>
@@ -8,6 +8,7 @@ const setAppearance = (page: Page, appearance: "classic" | "modern") =>
 const openPreferences = async (page: Page) => {
   await page.goto("/main");
   await page.getByRole("button", { name: /menu/i }).first().click();
+  await openPrefsGroup(page);
   await page.getByTestId("prefs-appearance").click();
 };
 

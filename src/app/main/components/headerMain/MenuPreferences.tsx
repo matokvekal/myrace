@@ -2,7 +2,7 @@
  * Preferences inside the side menu (appearance, LIVE cards style, language, race setup), one implementation for both appearances:
  * each passes its own CSS module as `styles`.
  */
-import React from "react";
+import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, Flag, Globe, LayoutGrid, Palette, Timer } from "lucide-react";
 import { SUPPORTED_LANGUAGES } from "../../../i18n/i18n";
@@ -30,11 +30,22 @@ const SKIN_OPTIONS: { value: Skin; label: string; bg: string; radius: string }[]
   { value: 'gaming',  label: 'Pro',     bg: 'linear-gradient(145deg, #1d3d78, #e0a92c)', radius: '1px' },
 ];
 
+const PREFS_OPEN_KEY = "commissaire.prefsOpen.v1";
+const readPrefsOpen = () => {
+  try { return localStorage.getItem(PREFS_OPEN_KEY) === "1"; } catch { return false; }
+};
+
 export default function MenuPreferences({ menu, styles }: { menu: SideMenu; styles: Record<string, string> }) {
   const { openSection, toggleSection } = menu;
   const { t, i18n } = useTranslation();
   const { theme, setTheme } = useTheme();
   const { skin, setSkin } = useSkin();
+  // The whole group is closed until asked for, and stays as the user left it.
+  const [expanded, setExpanded] = useState(readPrefsOpen);
+  const toggleGroup = () => {
+    setExpanded(!expanded);
+    try { localStorage.setItem(PREFS_OPEN_KEY, expanded ? "0" : "1"); } catch { /* blocked storage: not remembered */ }
+  };
   const raceSetupSummary = useRaceSetupSummary();
   const appearance = useAppearance((s) => s.appearance);
   const setAppearance = useAppearance((s) => s.setAppearance);
@@ -94,8 +105,18 @@ export default function MenuPreferences({ menu, styles }: { menu: SideMenu; styl
 
   return (
     <>
-          <div className={styles.groupLabel}>{t("nav.preferences", "Preferences")}</div>
-          <div className={styles.prefs}>
+          {/* Race settings are used on race day: always in reach, not part of Preferences. */}
+          <div className={`${styles.prefs} ${styles.raceSetup}`}>
+            {section('timing', <Timer />, t("prefs.timing", "Race Setup"), (
+              <RaceSetupSettings />
+            ))}
+          </div>
+
+          <button type="button" className={`${styles.groupLabel} ${styles.groupToggle}`} aria-expanded={expanded} onClick={toggleGroup} data-testid="prefs-toggle">
+            <span>{t("nav.preferences", "Preferences")}</span>
+            <ChevronDown className={styles.groupChevron} aria-hidden="true" />
+          </button>
+          {expanded && <div className={styles.prefs}>
             {section('appearance', <Palette />, t("prefs.appearance", "Appearance"), (
               <>
                 <div className={styles.fieldLabel} id="prefs-design-label">{t("prefs.designLabel", "Design")}</div>
@@ -210,11 +231,7 @@ export default function MenuPreferences({ menu, styles }: { menu: SideMenu; styl
                 </select>
               </div>
             ))}
-
-            {section('timing', <Timer />, t("prefs.timing", "Race Setup"), (
-              <RaceSetupSettings />
-            ))}
-          </div>
+          </div>}
     </>
   );
 }

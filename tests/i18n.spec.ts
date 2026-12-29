@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { acceptTerms, loadDemoRace, openTab } from "./helpers";
+import { acceptTerms, loadDemoRace, openTab, openPrefsGroup } from "./helpers";
 
 /**
  * Multi-language support (react-i18next). English lives inline as each
@@ -50,6 +50,7 @@ test.describe("i18n", () => {
     const menu = (name: string) => page.getByRole("button", { name, exact: true });
     await expect(menu("My Races")).toBeVisible();
 
+    await openPrefsGroup(page);
     await page.getByTestId("prefs-language").click();
     await page.getByTestId("language-select").selectOption("es");
 

@@ -1,5 +1,5 @@
 import { test, expect, Browser, Page } from "@playwright/test";
-import { openLiveDemo, racingCard as card, finishedCard, tapWithSettle as tap, acceptTerms } from "./helpers";
+import { openLiveDemo, racingCard as card, finishedCard, tapWithSettle as tap, acceptTerms, openPrefsGroup } from "./helpers";
 
 /**
  * LIVE Cards styles are presentation only. The same registration workflow is run in every style and the
@@ -173,6 +173,7 @@ test.describe("LIVE Cards styles", () => {
     await page.goto("/main");
     await acceptTerms(page);
     await page.getByRole("button", { name: "Open menu" }).click();
+    await openPrefsGroup(page);
     await page.getByTestId("prefs-liveCards").click();
     await page.getByTestId("cards-style-original").click();
     await expect(page.getByTestId("cards-style-original")).toHaveAttribute("aria-pressed", "true");

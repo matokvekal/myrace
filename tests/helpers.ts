@@ -252,3 +252,10 @@ export async function tapStart(page: Page) {
   );
   await start.click({ force: true });
 }
+
+/** Preferences is a collapsed group in the side menu (TASK-046): open it before using a setting inside. */
+export async function openPrefsGroup(page: Page): Promise<void> {
+  const toggle = page.getByTestId("prefs-toggle");
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+}
+

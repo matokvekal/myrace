@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { acceptTerms, gotoRaceMode, loadDemoRace, openRaceView, tapStart } from "./helpers";
+import { acceptTerms, gotoRaceMode, loadDemoRace, openRaceView, tapStart, openPrefsGroup } from "./helpers";
 
 /**
  * Screen 04: the three Modern START layouts show the same start groups with the same actions and rules; Classic is
@@ -68,15 +68,18 @@ test("START Layout is offered with Modern only, defaults to Metallic Plates and 
     await page.getByRole("button", { name: /menu/i }).first().click();
   };
   await openPreferences();
+  await openPrefsGroup(page);
   await expect(page.getByTestId("prefs-appearance")).toBeVisible();
   await expect(page.getByTestId("prefs-startLayout")).toHaveCount(0);
   await prefer(page, "modern");
   await openPreferences();
+  await openPrefsGroup(page);
   await page.getByTestId("prefs-startLayout").click();
   await expect(page.getByTestId("start-layout-option-plates")).toHaveAttribute("aria-pressed", "true");
   await page.getByTestId("start-layout-option-rail").click();
   await page.reload();
   await openPreferences();
+  await openPrefsGroup(page);
   await page.getByTestId("prefs-startLayout").click();
   await expect(page.getByTestId("start-layout-option-rail")).toHaveAttribute("aria-pressed", "true");
 });
