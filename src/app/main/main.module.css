@@ -481,3 +481,8 @@
   background: transparent;
   color: var(--text-primary);
 }
+
+/* Modern + Dark: the backdrop above (light) was winning over Modern's own dark page colour. */
+:global([data-theme="dark"]) .main[data-appearance="modern"] {
+  background: var(--m-bg);
+}
