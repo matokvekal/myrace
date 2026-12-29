@@ -843,107 +843,27 @@
 }
 
 /* ═══ Event presentation (view mode) ═══ */
-.evHero {
-  margin-bottom: 12px;
-  border: 1px solid var(--border-card, #d9e7fb);
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--surface-1, #fff);
-}
+.poster { position: relative; display: flex; align-items: flex-end; min-height: 420px; flex-shrink: 0; overflow: hidden; border-radius: 18px 18px 0 0; background: #0b1f3f; color: #fff; }
+.posterImage { position: absolute; inset: 0; background-size: cover; background-position: center; }
+/* The shade keeps the white type readable over any photograph. */
+.posterImage::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 44, 107, 0.1) 20%, rgba(6, 26, 66, 0.9) 62%, #061a42); }
+.posterText { position: relative; min-width: 0; width: 100%; padding: 20px; }
+.posterStatus { display: inline-block; padding: 2px 12px; border-radius: 999px; background: #fff; color: #0b1f3f; font-size: 12px; font-weight: 800; }
+.posterStatus[data-status="running"] { background: #007a35; color: #fff; }
+.posterStatus[data-status="unfinished"] { background: #ffd500; color: #1a1200; }
+.posterName { margin: 8px 0 4px; font-family: "Barlow Condensed", Heebo, sans-serif; font-size: clamp(34px, 11vw, 56px); font-weight: 800; line-height: 1.02; text-transform: uppercase; overflow-wrap: anywhere; color: #fff; }
+.posterKicker { font-size: 14px; font-weight: 600; }
+.posterWhen { display: flex; align-items: center; gap: 14px; margin-top: 14px; font-weight: 700; }
+.posterDay { padding-inline-end: 14px; border-inline-end: 3px solid #ffd500; font-family: "Barlow Condensed", Heebo, sans-serif; font-size: 56px; line-height: 1; }
+.posterLine { display: block; }
+.ribbon { height: 6px; flex-shrink: 0; margin-bottom: 12px; border-radius: 0 0 6px 6px; background: linear-gradient(90deg, #ffd500 0 33%, #0085cf 33% 66%, #e51b23 66%); }
+.posterLogos { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; margin-bottom: 12px; }
+.posterLogos img { max-width: 150px; height: 64px; object-fit: contain; padding: 6px; border-radius: 12px; border: 1px solid var(--border-card, #d9e7fb); background: #fff; }
 
-/* Short banner strip: imagery stays out of the way of the text */
-.evBanner {
-  height: 110px;
-  background-size: cover;
-  background-position: center;
-  background-color: #0b1f3f;
-}
-
-.evHead {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 0 16px 14px;
-  border-top: 4px solid #0b1f3f;
-  background: linear-gradient(180deg, #ffffff, #f7f9fc);
-}
-
-:global([data-theme="dark"]) .evHead {
-  background: linear-gradient(180deg, var(--surface-1), var(--surface-2));
-}
-
-.evLogo,
-.evFedLogo {
-  flex-shrink: 0;
-  width: 72px;
-  height: 72px;
-  margin-top: -36px; /* sits on the banner edge */
-  padding: 6px;
-  object-fit: contain;
-  border: 1px solid var(--border-card, #d9e7fb);
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 2px 8px rgba(11, 31, 63, 0.15);
-}
-
-.evFedLogo {
-  width: 60px;
-  height: 60px;
-  margin-top: 12px;
-  margin-inline-start: auto;
-  box-shadow: none;
-}
-
-.evTitleBlock {
-  flex: 1;
-  min-width: 0;
-  padding-top: 12px;
-}
-
-.evKicker {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #c8102e;
-}
-
-.evName {
-  margin: 2px 0 8px;
-  font-size: 24px;
-  line-height: 1.15;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: var(--text-primary, #0b1f3f);
-  overflow-wrap: anywhere;
-}
-
-/* Date / time / place: plain information, not actions — no fill, no pill shape. */
-.evChips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 14px;
-  row-gap: 4px;
-}
-
-.evChip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0;
-  background: none;
-  color: var(--text-secondary, #475569);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: default;
-  user-select: text;
-}
-
-.evChip svg {
-  flex-shrink: 0;
-  color: var(--text-muted, #94a3b8);
-}
+/* The actions, visibly apart from the poster and the details. */
+.manage { display: flex; flex-direction: column; margin-top: 16px; padding-top: 14px; border-top: 4px solid #0b1f3f; }
+.manageTitle { margin: 0 0 10px; font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-primary, #0b1f3f); }
+:global([data-theme="dark"]) .manage, :global([data-theme="night"]) .manage { border-top-color: var(--border-card, #2b3c60); }
 
 .evGrid {
   display: grid;
@@ -1028,23 +948,8 @@ a.evItemValue {
     grid-template-columns: 1fr;
   }
 
-  .evBanner {
-    height: 90px;
-  }
-
-  .evName {
-    font-size: 20px;
-  }
-
-  .evLogo {
-    width: 60px;
-    height: 60px;
-    margin-top: -30px;
-  }
-
-  .evFedLogo {
-    width: 48px;
-    height: 48px;
+  .poster {
+    min-height: 380px;
   }
 }
 
@@ -1124,6 +1029,10 @@ a.evItemValue {
     grid-column: 1 / -1;
   }
 }
+
+/* Narrow phones: the delete button moves under its explanation instead of being cut off. */
+.manage .dangerBody { flex-wrap: wrap; }
+.manage > * { flex-shrink: 0; margin-bottom: 10px; }
 
 /* ── modern-skin: generated by scripts/modern-skin.cjs, do not edit below ── */
 :global(html[data-design="modern"]) .section { background: var(--m-silver); border: 1px solid rgba(99, 166, 252, 0.16); border-radius: 14px; }
@@ -1207,16 +1116,19 @@ a.evItemValue {
 :global(html[data-design="modern"]) .certToken { color: #a8761a; background: var(--m-surface-2); }
 :global(html[data-design="modern"]) .certOk { background: var(--m-surface-2); color: #216c33; }
 :global(html[data-design="modern"]) .certBad { background: var(--m-surface-2); color: #b3261e; }
-:global(html[data-design="modern"]) .evHero { border: 1px solid var(--border-card, var(--m-line-soft)); background: var(--surface-1, var(--m-surface)); }
-:global(html[data-design="modern"]) .evBanner { background-color: #0b1f3f; }
-:global(html[data-design="modern"]) .evHead { border-top: 4px solid #0b1f3f; background: var(--m-silver); }
-:global(html[data-design="modern"][data-theme="dark"]) .evHead { background: linear-gradient(180deg, var(--surface-1), var(--surface-2)); }
-:global(html[data-design="modern"]) .evLogo,
-:global(html[data-design="modern"]) .evFedLogo { border: 1px solid var(--border-card, var(--m-line-soft)); background: var(--m-surface); }
-:global(html[data-design="modern"]) .evKicker { color: #c8102e; }
-:global(html[data-design="modern"]) .evName { color: var(--text-primary, var(--m-ink)); font-family: var(--m-head); letter-spacing: 0.01em; }
-:global(html[data-design="modern"]) .evChip { background: none; color: var(--text-secondary, var(--m-ink-2)); }
-:global(html[data-design="modern"]) .evChip svg { color: var(--text-muted, var(--m-ink-2)); }
+:global(html[data-design="modern"]) .poster { background: #0b1f3f; color: #fff; }
+:global(html[data-design="modern"]) .posterImage::after { background: linear-gradient(180deg, rgba(10, 44, 107, 0.1) 20%, rgba(6, 26, 66, 0.9) 62%, #061a42); }
+:global(html[data-design="modern"]) .posterStatus { background: var(--m-surface); color: var(--m-ink); }
+:global(html[data-design="modern"]) .posterStatus[data-status="running"] { background: #007a35; color: #fff; }
+:global(html[data-design="modern"]) .posterStatus[data-status="unfinished"] { background: #ffd500; color: #1a1200; }
+:global(html[data-design="modern"]) .posterName { color: #fff; }
+:global(html[data-design="modern"]) .posterDay { border-inline-end: 3px solid #ffd500; }
+:global(html[data-design="modern"]) .ribbon { background: linear-gradient(90deg, #ffd500 0 33%, #0085cf 33% 66%, #e51b23 66%); }
+:global(html[data-design="modern"]) .posterLogos img { border: 1px solid var(--border-card, var(--m-line-soft)); background: var(--m-surface); }
+:global(html[data-design="modern"]) .manage { border-top: 4px solid #0b1f3f; }
+:global(html[data-design="modern"]) .manageTitle { color: var(--text-primary, var(--m-ink)); }
+:global(html[data-design="modern"][data-theme="dark"]) .manage,
+:global(html[data-design="modern"][data-theme="night"]) .manage { border-top-color: var(--border-card, #2b3c60); }
 :global(html[data-design="modern"]) .evCard { border: 1px solid var(--border-card, var(--m-line-soft)); background: var(--surface-1, var(--m-surface)); border-radius: 14px; }
 :global(html[data-design="modern"]) .evCardTitle { border-bottom: 2px solid #c8102e; color: var(--text-primary, var(--m-ink)); }
 :global(html[data-design="modern"]) .evItemIcon { color: var(--m-accent); }

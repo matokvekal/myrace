@@ -40,6 +40,8 @@ import {
 import { toast } from "react-toastify";
 import { deletesForEveryone, isLiveRace, readLiveAccess } from "@/services/live/liveBridge";
 import { canManageSummary } from "../../../../shared/race/access";
+import { raceBadge } from "../../../main/modern/raceCardData";
+import { parseRaceDate } from "@/utils/raceDashboard";
 
 interface Props {
   race: RaceProps;
@@ -61,7 +63,7 @@ const formatEventDate = (d: string): string => {
 };
 
 const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [showDeleteRace, setShowDeleteRace] = useState(false);
   // The server only hides a FINISHED shared race (even for its creator), and only the
   // creator deletes an active one — everyone else just removes it from their list.
@@ -386,6 +388,12 @@ const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
     }
   };
 
+  // Cancel / Save sit at the top of the form, and Edit is at the bottom of the screen: bring the form into view.
+  const containerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (editMode) containerRef.current?.scrollIntoView?.({ block: "start" });
+  }, [editMode]);
+
   const openEdit = () => {
     const snapshot: EditForm = {
       name: race.name ?? "",
@@ -468,40 +476,47 @@ const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
     }
   };
 
-  return (
-    <div className={styles.container}>
-      {/* Edit / Save / Cancel bar — gone once the race is finalized: race
-          details are part of the signed record and the store rejects changes.
-          Server builds: the upload / sync / sharing panel sits behind one icon at the start
-          of this bar and opens in a modal (keeps Info clean). */}
-      <div className={styles.editBar}>
-        {serverConfigured && !race.viewOnly && race.uuid !== DEMO_RACE_UUID && !editMode && (
-          <Suspense fallback={null}>
-            <RaceServerButton raceUuid={race.uuid} raceName={race.name} />
-          </Suspense>
-        )}
-        {finalized ? (
-          <span className={styles.lockedNote} data-testid="info-locked-note">
-            <Lock size={13} /> Race details are locked
-          </span>
-        ) : !editMode ? (
-          <button className={styles.editBarBtn} onClick={openEdit}>
-            <Edit2 size={14} />
-            Edit Race Info
-          </button>
-        ) : (
-          <>
-            <button className={styles.cancelBarBtn} onClick={handleCancel}>
-              <X size={14} /> Cancel
-            </button>
-            <button className={styles.saveBarBtn} onClick={handleSave}>
-              <Check size={14} /> Save
-            </button>
-          </>
-        )}
-      </div>
+  const editing = editMode && !finalized;
+  const badge = raceBadge(race);
+  const day = parseRaceDate(race.date) ? new Date(parseRaceDate(race.date)) : null;
+  const place = race.location ? locationLabel(race.location, t) : "";
 
-      {editMode && !finalized ? (
+  // Edit / Save / Cancel — gone once the race is finalized: race details are part of the signed record and the store
+  // rejects changes. Server builds: the upload / sync / sharing panel sits behind one icon at the start of this bar.
+  const editBar = (
+    <div className={styles.editBar}>
+      {serverConfigured && !race.viewOnly && race.uuid !== DEMO_RACE_UUID && !editMode && (
+        <Suspense fallback={null}>
+          <RaceServerButton raceUuid={race.uuid} raceName={race.name} />
+        </Suspense>
+      )}
+      {finalized ? (
+        <span className={styles.lockedNote} data-testid="info-locked-note">
+          <Lock size={13} /> Race details are locked
+        </span>
+      ) : !editMode ? (
+        <button className={styles.editBarBtn} onClick={openEdit}>
+          <Edit2 size={14} />
+          Edit Race Info
+        </button>
+      ) : (
+        <>
+          <button className={styles.cancelBarBtn} onClick={handleCancel}>
+            <X size={14} /> Cancel
+          </button>
+          <button className={styles.saveBarBtn} onClick={handleSave}>
+            <Check size={14} /> Save
+          </button>
+        </>
+      )}
+    </div>
+  );
+
+  return (
+    <div className={styles.container} ref={containerRef} data-editing={editing || editingRules || undefined}>
+      {editing && editBar}
+
+      {editing ? (
         /* ── EDIT FORM ── */
         <>
           <div className={styles.section}>
@@ -595,41 +610,45 @@ const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
       ) : (
         /* ── VIEW MODE: event presentation ── */
         <>
-          <section className={styles.evHero}>
-            <div className={styles.evBanner} style={{ backgroundImage: `url("${resolveRaceImage(race.image)}")` }} role="img" aria-label="Event banner" />
-            <div className={styles.evHead}>
-              {race.logo && <img className={styles.evLogo} src={race.logo} alt="Event logo" />}
-              <div className={styles.evTitleBlock}>
-                <div className={styles.evKicker}>
-                  {[race.raceType ?? "MTB", race.type, race.level].filter(Boolean).join(" · ")}
-                </div>
-                <h2 className={styles.evName} dir="auto">{race.name}</h2>
-                <div className={styles.evChips}>
-                  {race.date && <span className={styles.evChip}><Calendar size={14} /> {formatEventDate(race.date)}</span>}
-                  {race.time && <span className={styles.evChip}><Clock size={14} /> {race.time}</span>}
-                  {race.location && <span className={styles.evChip} dir="auto"><MapPin size={14} /> {locationLabel(race.location, t)}</span>}
-                </div>
+          <section className={styles.poster} data-testid="info-poster">
+            <div className={styles.posterImage} style={{ backgroundImage: `url("${resolveRaceImage(race.image)}")` }} role="img" aria-label="Event banner" />
+            <div className={styles.posterText}>
+              <span className={styles.posterStatus} data-status={badge.status} data-testid="info-status">{t(`main.status.${badge.status}`, badge.label)}</span>
+              <h2 className={styles.posterName} dir="auto">{race.name}</h2>
+              <div className={styles.posterKicker} dir="auto">{[...new Set([race.raceType ?? "MTB", race.type, race.level].filter(Boolean))].join(" · ")}</div>
+              <div className={styles.posterWhen}>
+                {day && <b className={styles.posterDay}>{day.getDate()}</b>}
+                <span>
+                  <span className={styles.posterLine}>{[day?.toLocaleDateString(i18n?.language, { month: "long", year: "numeric" }), race.time].filter(Boolean).join(", ")}</span>
+                  {place && <span className={styles.posterLine} dir="auto">{place}</span>}
+                </span>
               </div>
-              {race.federationLogo && <img className={styles.evFedLogo} src={race.federationLogo} alt="Organizer logo" />}
             </div>
           </section>
+          <div className={styles.ribbon} aria-hidden="true" />
+          {(race.logo || race.federationLogo) && (
+            <div className={styles.posterLogos}>
+              {race.logo && <img src={race.logo} alt="Event logo" />}
+              {race.federationLogo && <img src={race.federationLogo} alt="Organizer logo" />}
+            </div>
+          )}
 
           <div className={styles.evGrid}>
             <section className={styles.evCard}>
-              <h3 className={styles.evCardTitle}><Trophy size={15} /> Race details</h3>
-              <InfoItem icon={<Calendar size={15} />} label="Date" value={formatEventDate(race.date)} />
-              <InfoItem icon={<Clock size={15} />} label="Start" value={race.time} />
-              <InfoItem icon={<Route size={15} />} label="Distance" value={race.distance ? `${race.distance} km` : ""} />
-              <InfoItem icon={<Bike size={15} />} label="Discipline" value={race.raceType ?? "MTB"} />
-              <InfoItem icon={<Flag size={15} />} label="Type" value={race.type} />
-              <InfoItem icon={<Trophy size={15} />} label="Level" value={race.level} />
+              <h3 className={styles.evCardTitle}><Trophy size={15} /> {t("info.details", "Race details")}</h3>
+              <InfoItem icon={<Calendar size={15} />} label={t("info.date", "Date")} value={formatEventDate(race.date)} />
+              <InfoItem icon={<Clock size={15} />} label={t("info.start", "Start")} value={race.time} />
+              <InfoItem icon={<Route size={15} />} label={t("info.distance", "Distance")} value={race.distance ? `${race.distance} km` : ""} />
+              <InfoItem icon={<Bike size={15} />} label={t("info.discipline", "Discipline")} value={race.raceType ?? "MTB"} />
+              <InfoItem icon={<Flag size={15} />} label={t("info.type", "Type")} value={race.type} />
+              <InfoItem icon={<Trophy size={15} />} label={t("info.level", "Level")} value={race.level} />
             </section>
 
             <ElNinoLink race={race} canEdit={!race.viewOnly && !finalized} />
 
             <section className={styles.evCard}>
-              <h3 className={styles.evCardTitle}><MapPin size={15} /> Venue</h3>
-              <InfoItem icon={<MapPin size={15} />} label="Location" value={locationLabel(race.location, t)} />
+              <h3 className={styles.evCardTitle}><MapPin size={15} /> {t("info.venue", "Venue")}</h3>
+              <InfoItem icon={<MapPin size={15} />} label={t("info.location", "Location")} value={locationLabel(race.location, t)} />
               {knownLocation(race.location) && (
                 <a
                   className={styles.evLink}
@@ -637,30 +656,30 @@ const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <ExternalLink size={13} /> Open in map
+                  <ExternalLink size={13} /> {t("info.openMap", "Open in map")}
                 </a>
               )}
             </section>
 
             <section className={styles.evCard}>
-              <h3 className={styles.evCardTitle}><Building2 size={15} /> Organisation</h3>
-              <InfoItem icon={<Building2 size={15} />} label="Organiser" value={race.orgenizer} />
-              <InfoItem icon={<UserRound size={15} />} label="Race manager" value={race.manager} />
+              <h3 className={styles.evCardTitle}><Building2 size={15} /> {t("info.organisation", "Organisation")}</h3>
+              <InfoItem icon={<Building2 size={15} />} label={t("info.organiser", "Organiser")} value={race.orgenizer} />
+              <InfoItem icon={<UserRound size={15} />} label={t("info.manager", "Race manager")} value={race.manager} />
             </section>
 
             <section className={styles.evCard}>
-              <h3 className={styles.evCardTitle}><Phone size={15} /> Contact</h3>
+              <h3 className={styles.evCardTitle}><Phone size={15} /> {t("info.contact", "Contact")}</h3>
               <InfoItem
                 icon={<Phone size={15} />}
-                label="Phone"
+                label={t("info.phone", "Phone")}
                 value={race.phone}
                 href={race.phone ? `tel:${race.phone.replace(/[^\d+]/g, "")}` : undefined}
               />
-              <InfoItem icon={<Globe size={15} />} label="Website" value={race.site} href={safeHttpUrl(race.site) ?? undefined} external />
+              <InfoItem icon={<Globe size={15} />} label={t("info.website", "Website")} value={race.site} href={safeHttpUrl(race.site) ?? undefined} external />
             </section>
 
             <section className={styles.evCard}>
-              <h3 className={styles.evCardTitle}><ScrollText size={15} /> Rules / תקנון</h3>
+              <h3 className={styles.evCardTitle}><ScrollText size={15} /> {t("info.rules", "Rules / תקנון")}</h3>
               {editingRules ? (
                 <form
                   className={styles.rulesForm}
@@ -698,28 +717,30 @@ const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
                   {safeHttpUrl(race.takanon) ? (
                     <a href={safeHttpUrl(race.takanon)!} target="_blank" rel="noopener noreferrer" className={styles.takanonLink} data-testid="race-rules-link">
                       <ExternalLink size={14} />
-                      View Rules Document
+                      {t("info.viewRules", "View Rules Document")}
                     </a>
                   ) : (
-                    <div className={styles.takanonEmpty}>No rules document yet.</div>
+                    <div className={styles.takanonEmpty}>{t("info.noRules", "No rules document yet.")}</div>
                   )}
                   {!race.viewOnly && !finalized && (
                     <button type="button" className={styles.rulesAction} onClick={startEditRules} data-testid="race-rules-edit">
                       {safeHttpUrl(race.takanon) ? <Edit2 size={13} aria-hidden="true" /> : <Plus size={13} aria-hidden="true" />}
-                      {safeHttpUrl(race.takanon) ? "Edit link" : "Add link"}
+                      {safeHttpUrl(race.takanon) ? t("info.editLink", "Edit link") : t("info.addLink", "Add link")}
                     </button>
                   )}
                 </div>
               )}
             </section>
-
-            <section className={styles.evCard}>
-              <h3 className={styles.evCardTitle}><Flag size={15} /> Status</h3>
-              <div className={`${styles.statusBadge} ${styles[race.status ?? "upcoming"]}`}>
-                {race.status ?? "upcoming"}
-              </div>
-            </section>
           </div>
+        </>
+      )}
+
+      {/* Everything that acts on the race, kept apart from the presentation above. */}
+      <div className={styles.manage} data-testid="race-management">
+      {!editing && (
+        <>
+          <h3 className={styles.manageTitle}>{t("info.management", "Race management")}</h3>
+          {editBar}
         </>
       )}
 
@@ -965,6 +986,7 @@ const Info: React.FC<Props> = ({ race, onDeleteRace }) => {
           </div>
         )
       )}
+      </div>
 
       {showExportModal && (
         <ExportCategoriesModal

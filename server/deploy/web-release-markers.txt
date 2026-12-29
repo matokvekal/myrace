@@ -155,3 +155,9 @@ prefs-toggle
 
 # Private menu accent (TASK-047)
 private-tag
+
+# Swipe between race tabs (TASK-042)
+race-tab-content
+
+# Race INFO poster (TASK-042)
+race-management
