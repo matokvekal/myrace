@@ -280,7 +280,7 @@ function SpectatorRace({ token, adSource }: { token: string; adSource: ReturnTyp
     <MyRidersContext.Provider value={myRiders}>
     <div className={styles.page} data-testid="share-page">
       <header className={styles.header}>
-        <div className={styles.brand}><BrandLogo kind="icon" height={30} /></div>
+        <div className={styles.brand}><BrandLogo kind="wordmark" height={60} /></div>
         <h1 className={styles.raceName} dir="auto">{race.name}</h1>
         <div className={styles.meta}>
           {race.date && <span><Calendar size={14} /> {race.date}</span>}

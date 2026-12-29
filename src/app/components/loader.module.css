@@ -6,6 +6,8 @@
   min-height: 80px;
 }
 
+.screen { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 24px; min-height: 100dvh; }
+
 .spinner {
   width: 40px;
   height: 40px;
@@ -20,3 +22,7 @@
     transform: rotate(360deg);
   }
 }
+
+/* The approved full logo above the spinner; on white in dark themes (its lettering is navy). */
+.logo { width: min(240px, 60vw); height: auto; }
+:global([data-theme="dark"]) .logo, :global([data-theme="night"]) .logo { background: #fff; border-radius: 16px; padding: 8px; }

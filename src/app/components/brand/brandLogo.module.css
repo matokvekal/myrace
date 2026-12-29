@@ -2,7 +2,7 @@
 .brand { display: inline-flex; align-items: center; line-height: 0; }
 .light { display: block; }
 /* The white background gets a little margin so the artwork does not touch its edge. */
-.dark { display: none; box-sizing: border-box; padding: 4px; background: #fff; border-radius: 6px; }
+.dark { display: none; box-sizing: border-box; padding: 4px; background: #fff; border-radius: 12px; }
 :global([data-theme="dark"]) .light, :global([data-theme="night"]) .light { display: none; }
 :global([data-theme="dark"]) .dark, :global([data-theme="night"]) .dark { display: block; }
 /* Always-dark surfaces, and the TV (dark unless its own outdoor theme is on). */

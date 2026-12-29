@@ -97,7 +97,7 @@ export default function App() {
   return (
     <>
       <DesignLayer />
-      <Suspense fallback={<Loader />}>
+      <Suspense fallback={<Loader logo />}>
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/landing2" element={<LandingV2Page />} />

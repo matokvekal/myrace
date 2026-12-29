@@ -143,3 +143,6 @@ update.updatingSub
 
 # Race Setup timeline (TASK-041)
 setup-day-bar
+
+# Full logo (TASK-045)
+loader-logo

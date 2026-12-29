@@ -6,8 +6,10 @@ import styles from "./loader.module.css";
  * `@mui/material` + `@emotion` for a single spinner, which dominated the initial
  * bundle. Same look, no dependency.
  */
-const Loader: React.FC = () => (
-  <div className={styles.wrap}>
+/** `logo`: the whole-screen start-up loader; small in-page loaders stay a bare spinner. */
+const Loader: React.FC<{ logo?: boolean }> = ({ logo = false }) => (
+  <div className={logo ? styles.screen : styles.wrap}>
+    {logo && <img className={styles.logo} src={`${import.meta.env.BASE_URL}brand/logo-transparent.png`} alt="COMMISSAIRE" data-testid="loader-logo" />}
     <div className={styles.spinner} role="status" aria-label="Loading" />
   </div>
 );
