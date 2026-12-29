@@ -142,5 +142,6 @@
   "catalog.back": "Zurück",
   "catalog.prev": "Zurückblättern",
   "catalog.next": "Weiterblättern",
-  "catalog.noDate": "Ohne Datum"
+  "catalog.noDate": "Ohne Datum",
+  "menu.onlyYou": "Nur du"
 }

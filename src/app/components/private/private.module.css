@@ -1,0 +1,8 @@
+/* !important: these entries sit inside menus that have their own themes and LIVE card styles. */
+.accent { --pv-fg: #6d28d9; --pv-bg: #f0e9ff; background: var(--pv-bg) !important; color: var(--pv-fg) !important; border-inline-start: 4px solid var(--pv-fg) !important; }
+.accent strong, .accent > svg { color: var(--pv-fg) !important; }
+.tag { display: inline-flex; align-items: center; gap: 3px; margin-inline-start: auto; padding: 1px 7px; border: 1px solid currentColor; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap; color: var(--pv-fg); }
+.tag svg { width: 11px; height: 11px; }
+:global([data-theme="dark"]) .accent, :global([data-theme="night"]) .accent { --pv-fg: #cdb8ff; --pv-bg: #2c2154; }
+:global([data-theme="contrast"]) .accent { --pv-fg: #4a0f9e; --pv-bg: #ffffff; }
+.accent span[class] { opacity: 1; }

@@ -142,5 +142,6 @@
   "catalog.back": "वापस",
   "catalog.prev": "पीछे स्क्रॉल करें",
   "catalog.next": "आगे स्क्रॉल करें",
-  "catalog.noDate": "कोई तारीख नहीं"
+  "catalog.noDate": "कोई तारीख नहीं",
+  "menu.onlyYou": "केवल आप"
 }

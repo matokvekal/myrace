@@ -8,6 +8,7 @@ export function useEntry(localRaceUuid: string): PluginEntry | null {
   if (!allowed || !localRaceUuid || !readLinks()[localRaceUuid]) return null;
   return {
     id: "vision-collect",
+    private: true,
     name: "VISION COLLECT",
     description: "Collect training pictures of rider crossings",
     path: `/race/${localRaceUuid}/vision-collect`,

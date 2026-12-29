@@ -3,7 +3,7 @@
  * Each exports `useEntry(localRaceUuid)`: null when this user may not see it in this race. A future input source
  * (RFID and others) adds a folder here without changing those screens.
  */
-export interface PluginEntry { id: string; name: string; description: string; path: string }
+export interface PluginEntry { id: string; name: string; description: string; path: string; private?: boolean }
 
 const found = import.meta.glob<{ useEntry(localRaceUuid: string): PluginEntry | null }>("../../../plugins/*/menu.ts", { eager: true });
 const hooks = Object.values(found).map((m) => m.useEntry);

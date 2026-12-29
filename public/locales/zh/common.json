@@ -142,5 +142,6 @@
   "catalog.back": "返回",
   "catalog.prev": "向后滚动",
   "catalog.next": "向前滚动",
-  "catalog.noDate": "无日期"
+  "catalog.noDate": "无日期",
+  "menu.onlyYou": "仅你可见"
 }

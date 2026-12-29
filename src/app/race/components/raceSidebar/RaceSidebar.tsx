@@ -12,6 +12,7 @@ import StartLayoutPicker from "@/components/raceSetup/StartLayoutPicker";
 import { useAppearance } from "@/stores/appearanceStore";
 import { useRaceModeNav, type RaceMode } from "./useRaceModeNav";
 import { isJudgeOnly, readLiveAccess } from "@/services/live/liveBridge";
+import PrivateTag, { privateClass } from "../../../components/private/PrivateTag";
 import { useVisionAccess } from "../../../vision/useVisionAccess";
 import { HEALTH_TEXT } from "../../../vision/health";
 import styles from "./raceSidebar.module.css";
@@ -122,7 +123,7 @@ const RaceSidebar: React.FC<{
               <button
                 key={it.key}
                 type="button"
-                className={`${styles.navItem} ${active ? styles.navItemActive : ""}`}
+                className={`${styles.navItem} ${active ? styles.navItemActive : ""} ${it.key === "vision" ? privateClass : ""}`}
                 aria-current={active ? "page" : undefined}
                 data-testid={`race-nav-${it.key}`}
                 onClick={() => {
@@ -132,6 +133,7 @@ const RaceSidebar: React.FC<{
               >
                 <span className={`${styles.navIcon} ${styles[`icon_${it.key}`]}`}>{it.icon}</span>
                 <span>{it.label}</span>{(it as { badge?: React.ReactNode }).badge}
+                {it.key === "vision" && <PrivateTag />}
               </button>
             );
           })}

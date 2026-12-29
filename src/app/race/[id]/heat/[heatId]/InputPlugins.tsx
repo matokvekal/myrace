@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { useVoiceSettingsStore } from "@/stores/voiceSettingsStore";
 import { isIos, isStandalone } from "@/components/pwa/usePwaInstall";
 import { useNavigate, useInRouterContext } from "react-router-dom";
+import PrivateTag, { privateClass } from "../../../../components/private/PrivateTag";
 import { usePluginEntries } from "../../../../plugins/menu";
 import { useVisionAccess } from "../../../../vision/useVisionAccess";
 import { useCameraModal } from "./CameraPlugin";
@@ -22,16 +23,17 @@ function MorePlugins({ raceUuid, onPick }: { raceUuid: string; onPick(): void })
   const navigate = useNavigate();
   const rows = [
     ...(vision.enabled && vision.serverUuid
-      ? [{ id: "vision", name: "VISION", description: "Camera number recognition", run: () => useCameraModal.getState().setOpen(true) }]
+      ? [{ id: "vision", name: "VISION", description: "Camera number recognition", private: true, run: () => useCameraModal.getState().setOpen(true) }]
       : []),
     ...entries.map((e) => ({ ...e, run: () => navigate(e.path) })),
   ];
   return (
     <>
       {rows.map((row) => (
-        <button key={row.id} type="button" data-lv="btn" className={styles.entry} data-testid={`plugin-${row.id}`} onClick={() => { onPick(); row.run(); }}>
+        <button key={row.id} type="button" data-lv="btn" className={`${styles.entry} ${row.private ? privateClass : ""}`} data-testid={`plugin-${row.id}`} onClick={() => { onPick(); row.run(); }}>
           <strong>{row.name}</strong>
           <span className={styles.sub}>{row.description}</span>
+          {row.private && <PrivateTag />}
         </button>
       ))}
     </>

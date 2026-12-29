@@ -142,5 +142,6 @@
   "catalog.back": "Volver",
   "catalog.prev": "Desplazar atrás",
   "catalog.next": "Desplazar adelante",
-  "catalog.noDate": "Sin fecha"
+  "catalog.noDate": "Sin fecha",
+  "menu.onlyYou": "Solo tú"
 }

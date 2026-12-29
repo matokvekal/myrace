@@ -142,5 +142,6 @@
   "catalog.back": "Retour",
   "catalog.prev": "Défiler en arrière",
   "catalog.next": "Défiler en avant",
-  "catalog.noDate": "Sans date"
+  "catalog.noDate": "Sans date",
+  "menu.onlyYou": "Vous seul"
 }

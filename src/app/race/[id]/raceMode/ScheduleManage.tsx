@@ -20,6 +20,7 @@ import { useModeItems } from "../../components/raceSidebar/RaceSidebar";
 import { useRaceModeNav } from "../../components/raceSidebar/useRaceModeNav";
 import { buildSchedule, DEFAULT_WAVE_GAP_MINUTES } from "../schedule/Schedule";
 import CheckInChanges from "./CheckInChanges";
+import PrivateTag, { privateClass } from "../../../components/private/PrivateTag";
 import { usePluginEntries } from "../../../plugins/menu";
 import { Link } from "react-router-dom";
 import ReadinessCheck from "./ReadinessCheck";
@@ -116,9 +117,10 @@ const ScheduleManage: React.FC<{ raceUuid: string; categories: CategoryProps[] }
               </button>
             ))}
             {pluginEntries.map((e) => (
-              <Link key={e.id} to={e.path} role="menuitem" className={styles.item} data-testid={`schedule-manage-${e.id}`}>
+              <Link key={e.id} to={e.path} role="menuitem" className={`${styles.item} ${e.private ? privateClass : ""}`} data-testid={`schedule-manage-${e.id}`}>
                 <Plug aria-hidden="true" />
                 {e.name}
+                {e.private && <PrivateTag />}
               </Link>
             ))}
           </div>

@@ -152,3 +152,6 @@ commissaire.catalogView.v1
 
 # Collapsible Preferences (TASK-046)
 prefs-toggle
+
+# Private menu accent (TASK-047)
+private-tag

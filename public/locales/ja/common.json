@@ -142,5 +142,6 @@
   "catalog.back": "戻る",
   "catalog.prev": "前へスクロール",
   "catalog.next": "次へスクロール",
-  "catalog.noDate": "日付なし"
+  "catalog.noDate": "日付なし",
+  "menu.onlyYou": "あなただけ"
 }
