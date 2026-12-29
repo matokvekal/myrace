@@ -40,6 +40,10 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-035 | VISION Track B: product administration, licensing, UX and integration (requirements only) | HIGH | PENDING (needs owner approval after Track A review) |
 | TASK-037 | Share on an existing race sends the new graphical invitation by default (same race, data and registration link; no re-create/edit) | MEDIUM | PENDING (owner approval needed; wording says "ride" - confirm it means race) |
 | TASK-038 | VISION COLLECT: private collection of judged-crossing pictures for future training | HIGH | IN_PROGRESS (built and tested on the PC on `feature/vision-collect`; real-phone trial, release approval: owner) |
+| TASK-039 | Brand identity replacement from COMMISSAIRE-Apple-brand-kit (no deploy until approved) | HIGH | IN_PROGRESS (built on `feature/brand-identity`; owner review) |
+| TASK-040 | Race catalog cards redesign: 3 prototypes, then implementation only after approval | HIGH | IN_PROGRESS (prototypes) |
+| TASK-041 | Race setup Schedule tab redesign after the main-menu Schedule: 2 prototypes, approval first | HIGH | IN_PROGRESS (prototypes) |
+| TASK-042 | Design system review (brand palette as reference, contrast, outdoor use); no global theme change without approval | HIGH | IN_PROGRESS (part of the prototypes) |
 
 ---
 
@@ -892,3 +896,12 @@ dataset spec, field test. Do not deploy unfinished or unauthorised functionality
 history and minimum interval, tracking, visual signatures, multi-camera and temporal fusion, group crossings, separate identity /
 crossing / position confidence) and make today's dataset support it; keep raw, inferred and verified apart; never force an
 identification from OCR resemblance; no facial recognition; no fusion engine or training now. Done: `VISION-FUTURE-ARCHITECTURE.md`.
+
+## TASK-039 to TASK-042: brand and UI/UX upgrade (given 2026-12-29)
+
+Constraints for all: no database, API, business-logic, permission, timing, ranking, judging, VISION or VISION COLLECT changes; no new dependencies; one isolated commit and rollback per task; no production deployment or merge without the owner's approval. Two more requests precede the next release.
+**039:** use the kit assets unchanged (full logo, transparent logo, compact icon, favicon, PWA icons) on sign-in, headers, admin, public results, Race Board / TV Connect, splash, print and invitations; existing installs must update without reinstall or sign-in; report missing assets.
+**040:** larger, brighter cards with a landscape hero image (Wolt as UX reference, no Wolt branding), name/date/location/discipline/status hierarchy, all actions and permissions kept, mobile first; image strategy for Road, MTB/XC/XCO, Gravel, later disciplines and custom images, graceful fallback; no upload or database change; no third-party photos with unclear licensing, sponsor logos or watermarks.
+**041:** the Schedule tab inside Race setup (not the main-menu Schedule, which stays unchanged) takes its hierarchy, timeline, typography and grouping; every editing capability, validation and save behaviour kept.
+**042:** palette Navy #0A2C6B, Blue #0085CF, Red #E51B23, Yellow #FFD500, Green #009F45, kept distinct from operational colours; WCAG AA; light, dark and outdoor high contrast.
+**Workflow:** investigation, then standalone interactive HTML/CSS prototypes (phone and desktop) with the current design beside the alternatives; the owner may reject, combine or ask for changes; STOP until approved.
