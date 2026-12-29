@@ -116,5 +116,17 @@
   "main.status.notStarted": "未開始",
   "main.status.unfinished": "未完了",
   "main.status.finished": "終了",
-  "main.status.final": "確定"
+  "main.status.final": "確定",
+  "update.title": "新しいバージョンがあります",
+  "update.sub": "更新して最新の修正を適用します。",
+  "update.now": "今すぐ更新",
+  "update.updating": "更新中…",
+  "update.updatingSub": "アプリを開いたままにしてください。",
+  "update.failed": "更新に失敗しました",
+  "update.failedSub": "接続を確認して再試行してください。データは保持されています。",
+  "update.retry": "再試行",
+  "update.reload": "再読み込み",
+  "update.reloadTitle": "別のタブで更新されました",
+  "update.busy": "先にレースまたはカメラの作業を終了してください。",
+  "update.later": "後で"
 }

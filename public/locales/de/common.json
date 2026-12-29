@@ -116,5 +116,17 @@
   "main.status.notStarted": "Nicht gestartet",
   "main.status.unfinished": "Nicht beendet",
   "main.status.finished": "Beendet",
-  "main.status.final": "Endgültig"
+  "main.status.final": "Endgültig",
+  "update.title": "Neue Version verfügbar",
+  "update.sub": "Aktualisieren, um die neuesten Korrekturen zu erhalten.",
+  "update.now": "Jetzt aktualisieren",
+  "update.updating": "Wird aktualisiert…",
+  "update.updatingSub": "Lass die App geöffnet.",
+  "update.failed": "Aktualisierung fehlgeschlagen",
+  "update.failedSub": "Verbindung prüfen und erneut versuchen. Deine Daten sind sicher.",
+  "update.retry": "Erneut versuchen",
+  "update.reload": "Neu laden",
+  "update.reloadTitle": "In einem anderen Tab aktualisiert",
+  "update.busy": "Beende zuerst das Rennen oder die Kamerasitzung.",
+  "update.later": "Später"
 }

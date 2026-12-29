@@ -116,5 +116,17 @@
   "main.status.notStarted": "Sin empezar",
   "main.status.unfinished": "Sin terminar",
   "main.status.finished": "Terminada",
-  "main.status.final": "Final"
+  "main.status.final": "Final",
+  "update.title": "Nueva versión disponible",
+  "update.sub": "Actualiza para obtener las últimas correcciones.",
+  "update.now": "Actualizar ahora",
+  "update.updating": "Actualizando…",
+  "update.updatingSub": "Mantén la aplicación abierta.",
+  "update.failed": "La actualización falló",
+  "update.failedSub": "Revisa la conexión e inténtalo de nuevo. Tus datos están a salvo.",
+  "update.retry": "Reintentar",
+  "update.reload": "Recargar",
+  "update.reloadTitle": "Actualizada en otra pestaña",
+  "update.busy": "Termina primero la carrera o la sesión de cámara.",
+  "update.later": "Más tarde"
 }

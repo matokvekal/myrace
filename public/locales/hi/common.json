@@ -116,5 +116,17 @@
   "main.status.notStarted": "शुरू नहीं हुई",
   "main.status.unfinished": "पूरी नहीं हुई",
   "main.status.finished": "समाप्त",
-  "main.status.final": "अंतिम"
+  "main.status.final": "अंतिम",
+  "update.title": "नया संस्करण उपलब्ध है",
+  "update.sub": "नवीनतम सुधार पाने के लिए अपडेट करें।",
+  "update.now": "अभी अपडेट करें",
+  "update.updating": "अपडेट हो रहा है…",
+  "update.updatingSub": "ऐप खुला रखें।",
+  "update.failed": "अपडेट विफल रहा",
+  "update.failedSub": "कनेक्शन जाँचें और फिर कोशिश करें। आपका डेटा सुरक्षित है।",
+  "update.retry": "फिर कोशिश करें",
+  "update.reload": "रीलोड करें",
+  "update.reloadTitle": "दूसरे टैब में अपडेट हुआ",
+  "update.busy": "पहले रेस या कैमरा सत्र पूरा करें।",
+  "update.later": "बाद में"
 }

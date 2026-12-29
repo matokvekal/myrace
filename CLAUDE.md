@@ -782,6 +782,10 @@ still open).
   served same-origin GETs cache-first, so a phone replayed a previous account's `/me` (wrong email
   shown), race list and snapshots. v3 calls `skipWaiting()` on install (security), and `activate`
   copies only static entries out of old caches before deleting them. Bump `CACHE_VERSION` on change.
+- Updates (TASK-043): a new worker WAITS for `SKIP_WAITING` (it skips by itself only over a v1/v2 cache). Never make
+  `skipWaiting()` unconditional again: "Update now" then does nothing. `*.json` outside `assets/` is network-first
+  (3 s, then cache), else translations stay stale. The banner (`components/pwa`) never reloads by itself and waits on
+  Live, VISION screens and a running wave.
 - Server: every `/api` response is `Cache-Control: no-store` + `Vary: Authorization` (`app.ts`).
 - Client: `api()` fetches with `cache: "no-store"`; `purgeApiCache()` (Cache Storage) runs at
   start-up `/me`, sign-in, sign-out and before every `syncMyRaces`.

@@ -137,3 +137,6 @@ vision:raceState
 # Brand identity and race day cards (rc.47)
 commissaire.raceCards.v1
 logo-transparent.png
+
+# Update now works (TASK-043)
+update.updatingSub

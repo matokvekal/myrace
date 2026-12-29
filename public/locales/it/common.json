@@ -116,5 +116,17 @@
   "main.status.notStarted": "Non iniziata",
   "main.status.unfinished": "Non conclusa",
   "main.status.finished": "Conclusa",
-  "main.status.final": "Definitivo"
+  "main.status.final": "Definitivo",
+  "update.title": "Nuova versione disponibile",
+  "update.sub": "Aggiorna per avere le ultime correzioni.",
+  "update.now": "Aggiorna ora",
+  "update.updating": "Aggiornamento…",
+  "update.updatingSub": "Tieni aperta l’app.",
+  "update.failed": "Aggiornamento non riuscito",
+  "update.failedSub": "Controlla la connessione e riprova. I tuoi dati sono al sicuro.",
+  "update.retry": "Riprova",
+  "update.reload": "Ricarica",
+  "update.reloadTitle": "Aggiornata in un’altra scheda",
+  "update.busy": "Termina prima la gara o la sessione della fotocamera.",
+  "update.later": "Più tardi"
 }

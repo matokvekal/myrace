@@ -116,5 +116,17 @@
   "main.status.notStarted": "Non commencée",
   "main.status.unfinished": "Non terminée",
   "main.status.finished": "Terminée",
-  "main.status.final": "Définitif"
+  "main.status.final": "Définitif",
+  "update.title": "Nouvelle version disponible",
+  "update.sub": "Mettez à jour pour obtenir les derniers correctifs.",
+  "update.now": "Mettre à jour",
+  "update.updating": "Mise à jour…",
+  "update.updatingSub": "Gardez l’application ouverte.",
+  "update.failed": "La mise à jour a échoué",
+  "update.failedSub": "Vérifiez la connexion et réessayez. Vos données sont conservées.",
+  "update.retry": "Réessayer",
+  "update.reload": "Recharger",
+  "update.reloadTitle": "Mise à jour dans un autre onglet",
+  "update.busy": "Terminez d’abord la course ou la session caméra.",
+  "update.later": "Plus tard"
 }

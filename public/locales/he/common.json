@@ -978,5 +978,17 @@
   "main.status.notStarted": "טרם התחיל",
   "main.status.unfinished": "לא הסתיים",
   "main.status.finished": "הסתיים",
-  "main.status.final": "סופי"
+  "main.status.final": "סופי",
+  "update.title": "גרסה חדשה זמינה",
+  "update.sub": "עדכנו כדי לקבל את התיקונים האחרונים.",
+  "update.now": "עדכון",
+  "update.updating": "מעדכן…",
+  "update.updatingSub": "השאירו את האפליקציה פתוחה.",
+  "update.failed": "העדכון נכשל",
+  "update.failedSub": "בדקו את החיבור ונסו שוב. הנתונים שלכם שמורים.",
+  "update.retry": "נסו שוב",
+  "update.reload": "טעינה מחדש",
+  "update.reloadTitle": "עודכן בלשונית אחרת",
+  "update.busy": "סיימו קודם את המרוץ או את צילום המצלמה.",
+  "update.later": "אחר כך"
 }
