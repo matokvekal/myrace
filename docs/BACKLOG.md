@@ -42,8 +42,8 @@ Current progress: [CURRENT_STATE.md](CURRENT_STATE.md). Older single-task note: 
 | TASK-038 | VISION COLLECT: private collection of judged-crossing pictures for future training | HIGH | IN_PROGRESS (built and tested on the PC on `feature/vision-collect`; real-phone trial, release approval: owner) |
 | TASK-039 | Brand identity replacement from COMMISSAIRE-Apple-brand-kit (no deploy until approved) | HIGH | DONE (rc.47) |
 | TASK-040 | Race catalog cards redesign: 3 prototypes, then implementation only after approval | HIGH | DONE (rc.47, "Race day, refined") |
-| TASK-041 | Race setup Schedule tab redesign after the main-menu Schedule: 2 prototypes, approval first | HIGH | PENDING (waiting for the owner to approve a Schedule design) |
-| TASK-042 | Design system review (brand palette as reference, contrast, outdoor use); no global theme change without approval | HIGH | IN_PROGRESS (part of the prototypes) |
+| TASK-041 | Race setup Schedule tab redesign after the main-menu Schedule: 2 prototypes, approval first | HIGH | DONE (rc.48; real-phone check by the owner) |
+| TASK-042 | Design system review (brand palette as reference, contrast, outdoor use); no global theme change without approval | HIGH | DONE (rc.48; real-phone check by the owner) |
 
 ---
 
@@ -947,3 +947,7 @@ tests → rollback notes. No deployment without explicit approval. One reversibl
 - Operational buttons (Finish, Export, Edit, Race Log, Reports, others) at the bottom, visually separate, same
   permissions and confirmations. Mobile first, desktop, Light/Dark/High Contrast, sunlight, RTL/LTR, offline images.
   No API or database change. Own reversible commit; approval before implementation.
+
+## 1.2.1-rc.48 (2026-12-29): TASK-041 to TASK-047 approved and implemented
+Owner approved implementation and production deployment of the eight items. This supersedes the "prototypes first /
+waiting for approval" notes in the task sections above. Details: docs/CURRENT_STATE.md.

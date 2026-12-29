@@ -1,11 +1,13 @@
 # Commissaire — Current State (resume here)
 
-**Updated:** 2026-12-12 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
+**Updated:** 2026-12-29 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
-## Next release (2026-12-29): waiting for the owner's design approval. Do not deploy
-- Branch `feature/brand-identity`: update-button fix `a73d4e2` (SW v10, local only, full regression still to run).
-- Prototypes: `docs/design/2026-12-29-review/` (Schedule, Info A/B/C + tab swipe, logo, catalog/menus). TASK-041..047.
+## 1.2.1-rc.48 (2026-12-29, web only): approved by the owner for production
+- TASK-041..047 implemented on `feature/brand-identity`, one commit each; server and shared code unchanged.
+- Regression: typecheck, lint 0 errors; unit 1385/1385 (one timer-after-teardown error from CheckInModern.test.tsx,
+  unchanged code, passes alone); server 391/391; browser 191 passed, 15 skipped.
+- Deployment status: see the GitHub release v1.2.1-rc.48 and the production `sw.js` (`commissire-v10` = deployed).
 
 ## 1.2.1-rc.47 DEPLOYED (web only, verified 2026-12-29): development stopped, waiting for owner feedback
 - Production web = rc.47 (`0d62a6b`, SW `commissire-v9`); API unchanged at `c2b71ad`. All 515 files match the package.
