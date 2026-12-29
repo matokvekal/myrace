@@ -128,5 +128,19 @@
   "update.reload": "Neu laden",
   "update.reloadTitle": "In einem anderen Tab aktualisiert",
   "update.busy": "Beende zuerst das Rennen oder die Kamerasitzung.",
-  "update.later": "Später"
+  "update.later": "Später",
+  "catalog.display": "Ansicht",
+  "catalog.all": "Alle Rennen",
+  "catalog.year": "Nach Jahr",
+  "catalog.month": "Nach Monat",
+  "catalog.discipline": "Nach Disziplin",
+  "catalog.name": "Nach Rennname",
+  "catalog.sort": "Sortierung",
+  "catalog.newest": "Neueste zuerst",
+  "catalog.oldest": "Älteste zuerst",
+  "catalog.reset": "Zurücksetzen",
+  "catalog.back": "Zurück",
+  "catalog.prev": "Zurückblättern",
+  "catalog.next": "Weiterblättern",
+  "catalog.noDate": "Ohne Datum"
 }

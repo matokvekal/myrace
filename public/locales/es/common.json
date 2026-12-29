@@ -128,5 +128,19 @@
   "update.reload": "Recargar",
   "update.reloadTitle": "Actualizada en otra pestaña",
   "update.busy": "Termina primero la carrera o la sesión de cámara.",
-  "update.later": "Más tarde"
+  "update.later": "Más tarde",
+  "catalog.display": "Vista",
+  "catalog.all": "Todas las carreras",
+  "catalog.year": "Por año",
+  "catalog.month": "Por mes",
+  "catalog.discipline": "Por disciplina",
+  "catalog.name": "Por nombre",
+  "catalog.sort": "Orden",
+  "catalog.newest": "Más recientes primero",
+  "catalog.oldest": "Más antiguas primero",
+  "catalog.reset": "Restablecer",
+  "catalog.back": "Volver",
+  "catalog.prev": "Desplazar atrás",
+  "catalog.next": "Desplazar adelante",
+  "catalog.noDate": "Sin fecha"
 }

@@ -990,5 +990,19 @@
   "update.reload": "טעינה מחדש",
   "update.reloadTitle": "עודכן בלשונית אחרת",
   "update.busy": "סיימו קודם את המרוץ או את צילום המצלמה.",
-  "update.later": "אחר כך"
+  "update.later": "אחר כך",
+  "catalog.display": "תצוגה",
+  "catalog.all": "כל המרוצים",
+  "catalog.year": "לפי שנה",
+  "catalog.month": "לפי חודש",
+  "catalog.discipline": "לפי ענף",
+  "catalog.name": "לפי שם מרוץ",
+  "catalog.sort": "מיון",
+  "catalog.newest": "החדשים קודם",
+  "catalog.oldest": "הישנים קודם",
+  "catalog.reset": "איפוס לברירת מחדל",
+  "catalog.back": "חזרה",
+  "catalog.prev": "גלילה אחורה",
+  "catalog.next": "גלילה קדימה",
+  "catalog.noDate": "ללא תאריך"
 }

@@ -128,5 +128,19 @@
   "update.reload": "रीलोड करें",
   "update.reloadTitle": "दूसरे टैब में अपडेट हुआ",
   "update.busy": "पहले रेस या कैमरा सत्र पूरा करें।",
-  "update.later": "बाद में"
+  "update.later": "बाद में",
+  "catalog.display": "दृश्य",
+  "catalog.all": "सभी रेस",
+  "catalog.year": "वर्ष के अनुसार",
+  "catalog.month": "महीने के अनुसार",
+  "catalog.discipline": "अनुशासन के अनुसार",
+  "catalog.name": "रेस नाम के अनुसार",
+  "catalog.sort": "क्रम",
+  "catalog.newest": "नवीनतम पहले",
+  "catalog.oldest": "पुराने पहले",
+  "catalog.reset": "डिफ़ॉल्ट पर लौटाएँ",
+  "catalog.back": "वापस",
+  "catalog.prev": "पीछे स्क्रॉल करें",
+  "catalog.next": "आगे स्क्रॉल करें",
+  "catalog.noDate": "कोई तारीख नहीं"
 }

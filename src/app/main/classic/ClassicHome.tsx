@@ -16,6 +16,9 @@ import type { RaceListModel } from "../useRaceList";
 import RaceDayCard from "../cards/RaceDayCard";
 import { RaceDayActive, RaceDayRows } from "../cards/RaceDayList";
 import { useRaceCards } from "@/stores/raceCardsStore";
+import { useCatalogView } from "@/stores/catalogViewStore";
+import CatalogGroups from "../cards/CatalogGroups";
+import { sortRaces } from "../cards/groupRaces";
 
 // Public races opened through share links in this browser (localStorage only, 0.3.4).
 const OtherBikeRaces = lazy(() => import("../../live/OtherBikeRaces"));
@@ -29,6 +32,10 @@ export default function ClassicHome({ model }: { model: RaceListModel }) {
   } = model;
   const { t } = useTranslation();
   const newCards = useRaceCards((s) => s.design) === "new";
+  const { mode, sort } = useCatalogView();
+  const grouped = mode !== "all";
+  const active = sort === "oldest" ? sortRaces(dash.active, sort) : dash.active;
+  const finished = sort === "oldest" ? sortRaces(dash.finished, sort) : dash.finished;
   const activeRowRef = useRef<HTMLDivElement | null>(null);
   /** Previous / next race of the LIVE + UPCOMING row (one tile at a time, snapping). */
   const scrollActive = (dir: -1 | 1) => {
@@ -190,9 +197,13 @@ export default function ClassicHome({ model }: { model: RaceListModel }) {
               </div>
             </div>
 
-            {newCards ? (
+            {grouped ? (
               <div className={styles.newCards} data-testid="dash-active">
-                <RaceDayActive races={dash.active} riderCounts={riderCounts} onToggleFavorite={handleToggleFavorite} />
+                <CatalogGroups races={[...dash.active, ...dash.finished]} mode={mode} sort={sort} riderCounts={riderCounts} onToggleFavorite={handleToggleFavorite} />
+              </div>
+            ) : newCards ? (
+              <div className={styles.newCards} data-testid="dash-active">
+                <RaceDayActive races={active} riderCounts={riderCounts} onToggleFavorite={handleToggleFavorite} />
               </div>
             ) : (
               <>
@@ -203,7 +214,7 @@ export default function ClassicHome({ model }: { model: RaceListModel }) {
                   </div>
                 )}
                 <div className={styles.tileRow} data-testid="dash-active" ref={activeRowRef}>
-                  {dash.active.map((race) => (
+                  {active.map((race) => (
                     <RaceTile
                       key={race.uuid}
                       id={race.id}
@@ -224,7 +235,7 @@ export default function ClassicHome({ model }: { model: RaceListModel }) {
                 </div>
               </>
             )}
-            {dash.active.length === 0 && (
+            {!grouped && dash.active.length === 0 && (
               <div className={styles.noResults} data-testid="dash-active-empty">
                 {isFiltering(dashFilter) ? t("main.noMatch", "No races match the filter") : t("main.noActive", "No live or upcoming races")}
               </div>
@@ -232,7 +243,7 @@ export default function ClassicHome({ model }: { model: RaceListModel }) {
           </div>
 
           {/* Finished: newest first, a page at a time */}
-          {dash.finished.length > 0 && (
+          {!grouped && dash.finished.length > 0 && (
             <div className={styles.section} data-testid="dash-finished-section">
               <div className={styles.sectionHeader}>
                 <div className={styles.sectionLeft}>
@@ -243,14 +254,14 @@ export default function ClassicHome({ model }: { model: RaceListModel }) {
               {newCards ? (
                 <div className={styles.newCards}>
                   <RaceDayRows testId="dash-finished">
-                    {dash.finished.slice(0, finishedShown).map((race) => (
+                    {finished.slice(0, finishedShown).map((race) => (
                       <RaceDayCard key={race.uuid} race={race} riders={riderCounts[race.uuid] ?? 0} onToggleFavorite={handleToggleFavorite} />
                     ))}
                   </RaceDayRows>
                 </div>
               ) : (
                 <div className={styles.tileRow} data-testid="dash-finished">
-                  {dash.finished.slice(0, finishedShown).map((race) => (
+                  {finished.slice(0, finishedShown).map((race) => (
                     <RaceTile
                       key={race.uuid}
                       id={race.id}

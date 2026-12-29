@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { useEffect, Suspense, lazy } from "react";
 import { useModernViews } from "./useModernViews";
 import styles from "./main.module.css";
 import tokens from "./modern/tokens.module.css";
@@ -8,6 +8,8 @@ import CreateRaceGate from "./components/createRaceGate/CreateRaceGate";
 import RaceFilterModal from "./components/raceFilter/RaceFilterModal";
 import DownloadRace from "./components/downloadRace/DownloadRace";
 import ClassicHome from "./classic/ClassicHome";
+import { useCatalogView } from "@/stores/catalogViewStore";
+import { useLiveAccount } from "../live/useLiveAccount";
 import { useRaceList } from "./useRaceList";
 import { useAppearance } from "@/stores/appearanceStore";
 
@@ -25,6 +27,10 @@ const MainPage = () => {
   const { views, failed } = useModernViews(wanted);
   // Modern that can't be downloaded (first visit without a connection) leaves Classic on screen.
   const modern = wanted && !failed;
+  // The saved layout belongs to the signed-in account.
+  const userId = useLiveAccount().user?.id;
+  const loadView = useCatalogView((s) => s.load);
+  useEffect(() => loadView(userId), [userId, loadView]);
   const { addNewRace, setAddNewRace, gate, setGate, syncThenCreate, showFilter, setShowFilter, showDownload, setShowDownload } = model;
 
   if (addNewRace) {

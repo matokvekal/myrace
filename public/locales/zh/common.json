@@ -128,5 +128,19 @@
   "update.reload": "重新加载",
   "update.reloadTitle": "已在另一个标签页更新",
   "update.busy": "请先结束比赛或相机会话。",
-  "update.later": "稍后"
+  "update.later": "稍后",
+  "catalog.display": "显示",
+  "catalog.all": "全部比赛",
+  "catalog.year": "按年",
+  "catalog.month": "按月",
+  "catalog.discipline": "按项目",
+  "catalog.name": "按赛事名称",
+  "catalog.sort": "排序",
+  "catalog.newest": "最新优先",
+  "catalog.oldest": "最早优先",
+  "catalog.reset": "恢复默认",
+  "catalog.back": "返回",
+  "catalog.prev": "向后滚动",
+  "catalog.next": "向前滚动",
+  "catalog.noDate": "无日期"
 }

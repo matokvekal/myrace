@@ -146,3 +146,6 @@ setup-day-bar
 
 # Full logo (TASK-045)
 loader-logo
+
+# Catalog grouping (TASK-044)
+commissaire.catalogView.v1

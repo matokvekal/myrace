@@ -128,5 +128,19 @@
   "update.reload": "Ricarica",
   "update.reloadTitle": "Aggiornata in un’altra scheda",
   "update.busy": "Termina prima la gara o la sessione della fotocamera.",
-  "update.later": "Più tardi"
+  "update.later": "Più tardi",
+  "catalog.display": "Visualizzazione",
+  "catalog.all": "Tutte le gare",
+  "catalog.year": "Per anno",
+  "catalog.month": "Per mese",
+  "catalog.discipline": "Per disciplina",
+  "catalog.name": "Per nome gara",
+  "catalog.sort": "Ordine",
+  "catalog.newest": "Prima le più recenti",
+  "catalog.oldest": "Prima le più vecchie",
+  "catalog.reset": "Ripristina",
+  "catalog.back": "Indietro",
+  "catalog.prev": "Scorri indietro",
+  "catalog.next": "Scorri avanti",
+  "catalog.noDate": "Senza data"
 }

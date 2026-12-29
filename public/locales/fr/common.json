@@ -128,5 +128,19 @@
   "update.reload": "Recharger",
   "update.reloadTitle": "Mise à jour dans un autre onglet",
   "update.busy": "Terminez d’abord la course ou la session caméra.",
-  "update.later": "Plus tard"
+  "update.later": "Plus tard",
+  "catalog.display": "Affichage",
+  "catalog.all": "Toutes les courses",
+  "catalog.year": "Par année",
+  "catalog.month": "Par mois",
+  "catalog.discipline": "Par discipline",
+  "catalog.name": "Par nom de course",
+  "catalog.sort": "Tri",
+  "catalog.newest": "Plus récentes d’abord",
+  "catalog.oldest": "Plus anciennes d’abord",
+  "catalog.reset": "Réinitialiser",
+  "catalog.back": "Retour",
+  "catalog.prev": "Défiler en arrière",
+  "catalog.next": "Défiler en avant",
+  "catalog.noDate": "Sans date"
 }

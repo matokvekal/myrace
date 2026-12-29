@@ -128,5 +128,19 @@
   "update.reload": "再読み込み",
   "update.reloadTitle": "別のタブで更新されました",
   "update.busy": "先にレースまたはカメラの作業を終了してください。",
-  "update.later": "後で"
+  "update.later": "後で",
+  "catalog.display": "表示",
+  "catalog.all": "すべてのレース",
+  "catalog.year": "年別",
+  "catalog.month": "月別",
+  "catalog.discipline": "種目別",
+  "catalog.name": "レース名別",
+  "catalog.sort": "並び順",
+  "catalog.newest": "新しい順",
+  "catalog.oldest": "古い順",
+  "catalog.reset": "初期設定に戻す",
+  "catalog.back": "戻る",
+  "catalog.prev": "前へスクロール",
+  "catalog.next": "次へスクロール",
+  "catalog.noDate": "日付なし"
 }
