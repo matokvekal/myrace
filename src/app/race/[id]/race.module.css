@@ -222,3 +222,13 @@
   color: #c9a24a;
   flex-shrink: 0;
 }
+
+/* Swipe between tabs (TASK-042): the whole area below the tabs takes the gesture; the new tab slides in. */
+.tabContent { min-height: 60vh; touch-action: pan-y pinch-zoom; }
+.tabContent[data-slide="next"] { animation: tab-next 0.18s ease-out; }
+.tabContent[data-slide="prev"] { animation: tab-prev 0.18s ease-out; }
+:global([dir="rtl"]) .tabContent[data-slide="next"] { animation-name: tab-prev; }
+:global([dir="rtl"]) .tabContent[data-slide="prev"] { animation-name: tab-next; }
+@keyframes tab-next { from { transform: translateX(28px); opacity: 0.4; } }
+@keyframes tab-prev { from { transform: translateX(-28px); opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .tabContent[data-slide] { animation: none; } }

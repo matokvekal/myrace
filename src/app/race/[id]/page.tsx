@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useMemo, Suspense, lazy } from "react";
+import React, { useRef, useState, useEffect, useMemo, Suspense, lazy } from "react";
 import { Lock } from "lucide-react";
 import styles from "./race.module.css";
+import useTabSwipe from "./useTabSwipe";
 import tokens from "../../main/modern/tokens.module.css";
 import modernStyles from "./modern/racePage.module.css";
 import ModernRaceHeader from "./modern/ModernRaceHeader";
@@ -161,9 +162,6 @@ const Race: React.FC = () => {
     if (finalized && ridersEdit) setRidersEdit(false);
   }, [finalized, ridersEdit]);
 
-  if (loading) return <div className={styles.loading}>Loading race...</div>;
-  if (!race) return <div className={styles.loading}>Race not found.</div>;
-
   // Shared race: only the screens this member may view.
   const visibleTabs: readonly Tab[] = (finalized ? FINALIZED_TABS : TABS).filter(
     (tab) => canViewScreen(raceUuid, tab)
@@ -171,6 +169,21 @@ const Race: React.FC = () => {
   const activeTabSafe = (
     visibleTabs.includes(activeTab as Tab) ? activeTab : visibleTabs[0]
   ) as Tab;
+
+  const swipe = useTabSwipe(visibleTabs, activeTabSafe, setActiveTab);
+  // On a narrow screen the chosen tab is kept in view in the tab row (sideways only; the page does not jump).
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = tabsRef.current;
+    const chosen = row?.querySelector('[aria-pressed="true"]');
+    if (!row || !chosen || row.scrollWidth <= row.clientWidth) return;
+    const to = chosen.getBoundingClientRect();
+    const from = row.getBoundingClientRect();
+    row.scrollLeft += to.left + to.width / 2 - (from.left + from.width / 2);
+  }, [activeTabSafe]);
+
+  if (loading) return <div className={styles.loading}>Loading race...</div>;
+  if (!race) return <div className={styles.loading}>Race not found.</div>;
 
   return (
     <div
@@ -226,7 +239,7 @@ const Race: React.FC = () => {
           )
         ) : (
           <>
-            <div className={styles.tabs} role="group" aria-label="Create sections" data-part="tabs">
+            <div ref={tabsRef} className={styles.tabs} role="group" aria-label="Create sections" data-part="tabs">
               {visibleTabs.map((tab) => (
                 <button
                   key={tab}
@@ -261,7 +274,7 @@ const Race: React.FC = () => {
                 {!race.viewOnly && !finalized && <ShareRace raceUuid={raceUuid} raceName={race.name} />}
               </Suspense>
             )}
-            <div className={styles.tabContent}>
+            <div className={styles.tabContent} {...swipe.handlers} data-slide={swipe.slide} data-editing={ridersEdit || undefined} data-testid="race-tab-content">
               {activeTabSafe === "schedule" && (
                 <Schedule raceUuid={raceUuid} categories={filteredCategories} />
               )}

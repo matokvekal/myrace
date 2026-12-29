@@ -507,7 +507,7 @@ const Categories: React.FC<CategoriesProps> = ({ raceUuid }) => {
 
       {/* New Category: the same compact form as Edit */}
       {creating && (
-        <div className={styles.catForm} data-testid="new-category-form">
+        <div className={styles.catForm} data-testid="new-category-form" data-editing>
           <div className={styles.formLine}>
             {colorCell("new", newCategoryForm.color, false, (code) => setNewCategoryForm({ ...newCategoryForm, color: code }))}
             <input
@@ -590,7 +590,7 @@ const Categories: React.FC<CategoriesProps> = ({ raceUuid }) => {
                 </div>
 
                 {isEditing && (
-                  <div className={`${styles.catForm} ${styles.catFormInline}`} data-testid="category-edit-form">
+                  <div className={`${styles.catForm} ${styles.catFormInline}`} data-testid="category-edit-form" data-editing>
                     {locks.reason && <div className={styles.lockNote} data-testid="category-lock-note">{locks.reason}</div>}
                     <div className={styles.formLine}>
                       {colorCell(-cat.id, editForm.color ?? null, locks.color, (code) => setEditForm({ ...editForm, color: code }))}

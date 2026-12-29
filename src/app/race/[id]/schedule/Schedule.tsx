@@ -602,7 +602,7 @@ const Schedule: React.FC<Props> = ({ raceUuid, categories }) => {
   // ── EDIT MODE: one compact section per wave ──
   if (editMode) {
     return (
-      <div className={styles.container}>
+      <div className={styles.container} data-editing>
         <div className={styles.wvHeader}>
           <span className={styles.wvTitle}>Schedule</span>
           <button type="button" className={styles.wvSecondary} onClick={addWave} data-testid="schedule-add-wave">
