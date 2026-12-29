@@ -140,3 +140,6 @@ logo-transparent.png
 
 # Update now works (TASK-043)
 update.updatingSub
+
+# Race Setup timeline (TASK-041)
+setup-day-bar

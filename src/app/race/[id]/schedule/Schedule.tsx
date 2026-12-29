@@ -19,8 +19,7 @@ import {
   ChevronsUp,
   Palette,
   Lock,
-  Users
-} from "lucide-react";
+  Users, Clock } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useDataStore } from "@/stores/appStore";
 import useCategoryStore from "@/stores/categoryStore";
@@ -576,6 +575,14 @@ const Schedule: React.FC<Props> = ({ raceUuid, categories }) => {
     </div>
   ) : null;
 
+  // Race Setup's timeline bar: the race date and its first start, as on the operational Schedule.
+  const dayBar = (
+    <div className={styles.dayBar} data-testid="setup-day-bar">
+      <span><Clock size={15} aria-hidden="true" /> {race?.time ?? ""}</span>
+      <span>{race?.date ?? ""}</span>
+    </div>
+  );
+
   // Nothing scheduled yet: just the Add Wave action (plus the riders hint for an empty race).
   if (!categories.length && !editMode) {
     return (
@@ -611,12 +618,16 @@ const Schedule: React.FC<Props> = ({ raceUuid, categories }) => {
 
         {waves.length === 0 && <div className={styles.emptyMessage}>No waves. Add one to start scheduling.</div>}
 
+        {waves.length > 0 && dayBar}
+
         {waves.map((wave) => {
           const waveLock = getWaveLock(wave.rows.map((r) => categories.find((c) => c.id === r.catId)?.status));
           const locked = waveLock !== null;
           const times = rowTimes(wave);
           return (
-            <section key={wave.id} className={styles.wv} data-wave-lock={waveLock ?? undefined}>
+            <div key={wave.id} className={styles.slot}>
+            <span className={styles.slotTime} aria-hidden="true">{Number.isFinite(times[0] ?? secOf(wave.base)) ? fmtSec(times[0] ?? secOf(wave.base)).slice(0, 5) : ""}</span>
+            <section className={styles.wv} data-wave-lock={waveLock ?? undefined}>
               <div className={styles.wvHead}>
                 <span className={styles.wvName}>Wave {wave.number}</span>
                 <label className={styles.wvBase}>
@@ -719,6 +730,7 @@ const Schedule: React.FC<Props> = ({ raceUuid, categories }) => {
                 </select>
               )}
             </section>
+            </div>
           );
         })}
 
@@ -774,6 +786,7 @@ const Schedule: React.FC<Props> = ({ raceUuid, categories }) => {
         </Button>
       </div>
 
+      {schedule.size > 0 && dayBar}
       {[...schedule.entries()].map(([waveNum, startMap]) => {
         const firstTime = [...startMap.keys()][0];
         const allWaveCats = [...startMap.values()].flat();
@@ -791,7 +804,9 @@ const Schedule: React.FC<Props> = ({ raceUuid, categories }) => {
         const waveIgnored = allWaveCats.length > 0 && allWaveCats.every((c) => c.ignored);
 
         return (
-          <div key={waveNum} className={`${styles.wave} ${waveIgnored ? styles.waveIgnored : ""}`} data-testid={`schedule-wave-${waveNum}`}>
+          <div key={waveNum} className={styles.slot}>
+          <span className={styles.slotTime} aria-hidden="true">{firstTime === "TBD" ? "" : firstTime.slice(0, 5)}</span>
+          <div className={`${styles.wave} ${waveIgnored ? styles.waveIgnored : ""}`} data-state={waveLock ?? "upcoming"} data-testid={`schedule-wave-${waveNum}`}>
             <div
               className={styles.waveHeader}
               data-wave-lock={waveLock ?? undefined}
@@ -1108,6 +1123,7 @@ const Schedule: React.FC<Props> = ({ raceUuid, categories }) => {
                 </div>
               );
             })}
+          </div>
           </div>
         );
       })}
