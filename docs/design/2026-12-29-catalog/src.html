@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>COMMISSAIRE catalog and menu prototype</title>
+<style>
+/*FONTS*/
+.app{--bg:#eef3fb;--card:#fff;--ink:#0a1f4d;--mute:#47597a;--line:#cdd9ee;--brand:#0a2c6b;--accent:#0070ad;--on:#fff;--go:#007a35;--soft:#e4edfb;--priv:#6d28d9;--priv-soft:#f0e9ff;--line-w:1px}
+.app[data-theme=dark]{--bg:#080b10;--card:#141d38;--ink:#f4f7ff;--mute:#b9c5e0;--line:#2e3d66;--brand:#101a33;--accent:#66c4f5;--on:#04101f;--go:#4ade80;--soft:#22305a;--priv:#cdb8ff;--priv-soft:#2c2154}
+.app[data-theme=contrast]{--bg:#fff;--card:#fff;--ink:#000;--mute:#111;--line:#000;--brand:#000;--accent:#003c8f;--on:#fff;--go:#005a2b;--soft:#fff;--priv:#4a0f9e;--priv-soft:#fff;--line-w:2px}
+*{box-sizing:border-box}
+body{margin:0;background:#20262f;color:#e9eef7;font:15px/1.4 Heebo,system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #ffb800;outline-offset:2px}
+.lab{display:flex;flex-wrap:wrap;gap:8px 16px;padding:12px 16px;align-items:center}
+.lab label{display:flex;gap:6px;align-items:center}
+.lab select{background:#2e3745;border:1px solid #56627a;border-radius:8px;padding:4px 8px}
+.lab a{color:#8fd0ff}
+.notes{padding:0 16px 8px;max-width:80ch;font-size:14px;color:#c3cde0}
+.app{position:relative;margin:0 auto 24px;width:390px;max-width:100%;height:780px;overflow:hidden;background:var(--bg);color:var(--ink);border-radius:18px;container-type:inline-size;display:flex;flex-direction:column}
+.app.wide{width:1100px}
+.top{background:var(--brand);color:#fff;display:flex;gap:8px;align-items:center;padding:10px 12px}
+.top img{height:72px;width:auto;background:#fff;border-radius:12px;padding:3px 8px}.top .sp{flex:1}
+.ib{min-width:44px;height:44px;border-radius:12px;border:var(--line-w) solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;padding:0 8px}
+.top .ib{background:transparent;color:#fff;border-color:#ffffff55}
+.ib[data-on]{background:var(--accent);color:var(--on)}
+.bar{display:flex;gap:8px;padding:10px 12px}
+.bar input{flex:1;min-width:0;height:44px;border-radius:12px;border:var(--line-w) solid var(--line);background:var(--card);padding:0 12px}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding-bottom:24px}
+h2,h3{font-family:'Barlow Condensed',Heebo,sans-serif;margin:0}
+.sec{display:flex;align-items:center;gap:8px;padding:14px 16px 8px}
+.sec h3{font-size:21px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sec .n{color:var(--mute);font-size:13px}
+.link{background:none;border:0;color:var(--accent);font-weight:700;min-height:44px;padding:0 4px}
+.card{background:var(--card);border:var(--line-w) solid var(--line);border-radius:16px;overflow:hidden;text-align:start;padding:0;display:block;min-width:0}
+.card img,.card .art{width:100%;display:block;object-fit:cover;background:var(--soft)}
+.card .art{display:grid;place-items:center;font:800 26px 'Barlow Condensed';color:var(--accent)}
+.body{display:flex;gap:10px;padding:10px}
+.cal{flex:none;width:56px;border:2px solid var(--brand);border-radius:10px;text-align:center;overflow:hidden;align-self:start;font-family:'Barlow Condensed',Heebo}
+.app[data-theme=dark] .cal{border-color:#dbe7ff}
+.cal span{display:block;background:var(--brand);color:#fff;font-weight:700;font-size:13px}
+.app[data-theme=dark] .cal span{background:#dbe7ff;color:#0a1f4d}
+.cal b{display:block;font-size:28px;line-height:1.05}.cal small{display:block;font-size:11px}
+.txt{min-width:0;flex:1}
+.nm{display:block;font:700 18px/1.15 'Barlow Condensed',Heebo;overflow-wrap:anywhere}
+.meta{display:block;color:var(--mute);font-size:13px}
+.tag{display:inline-block;background:var(--soft);border:var(--line-w) solid var(--line);border-radius:99px;padding:0 8px;font-size:12px;font-weight:700}
+.tag.live{background:var(--go);color:var(--on);border-color:var(--go)}
+.wrap{position:relative;min-width:0}
+.fav{position:absolute;inset-inline-end:8px;top:8px;width:44px;height:44px;border-radius:50%;border:var(--line-w) solid var(--line);background:var(--card);font-size:20px}
+.fav[aria-pressed=true]{color:#d9141f}
+.hero{margin:0 12px}.hero .card{width:100%;border-top:4px solid #ffd500}.top{border-bottom:3px solid #0085cf}.hero img,.hero .art{height:200px}
+.list{display:grid;gap:10px;padding:0 12px;grid-template-columns:minmax(0,1fr)}
+@container (min-width:700px){.list{grid-template-columns:repeat(3,minmax(0,1fr))}.hero .card{display:flex}.hero img,.hero .art{width:55%;height:230px}}
+.list .card{width:100%;display:flex;min-height:112px}.list img,.list .art{width:104px;height:auto;order:2;flex:none}.list .body{flex:1}
+.list .fav{inset-inline-end:auto;inset-inline-start:16px;top:auto;bottom:6px;width:36px;height:36px}
+.list .body{padding-bottom:30px}
+.group{content-visibility:auto;contain-intrinsic-size:auto 280px}
+.row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:12px;padding:2px 12px 10px;overscroll-behavior-x:contain;scrollbar-width:thin}
+.row>*{flex:0 0 232px;scroll-snap-align:start}
+.row .card{width:100%;height:100%}.row img,.row .art{height:112px}
+.more{border-style:dashed;text-align:center;font-weight:700;color:var(--accent)!important}
+.row>.more{flex-basis:120px}
+.arrow{display:none}
+@media (hover:hover){.arrow{display:grid}}
+.arrow{width:36px;height:36px;min-width:36px}
+.empty{padding:32px 24px;text-align:center;color:var(--mute)}
+.veil{position:absolute;inset:0;background:#0008;z-index:5}
+.sheet,.drawer{position:absolute;z-index:6;background:var(--card);color:var(--ink);overflow-y:auto}
+.sheet{inset-inline:0;bottom:0;max-height:88%;border-radius:18px 18px 0 0;padding:14px 16px;border-top:var(--line-w) solid var(--line)}
+@container (min-width:700px){.sheet{inset-inline:auto;inset-inline-end:16px;top:120px;bottom:auto;width:380px;border-radius:16px;border:var(--line-w) solid var(--line)}}
+.drawer{inset-block:0;inset-inline-start:0;width:min(320px,85%);padding:12px}
+.fl{display:block;margin:12px 0 4px;font-weight:700;font-size:13px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:44px;padding:0 12px;border-radius:10px;border:var(--line-w) solid var(--line);background:var(--card)}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:700}
+.mi{display:flex;gap:10px;align-items:center;width:100%;min-height:48px;background:none;border:0;border-bottom:var(--line-w) solid var(--line);text-align:start;padding:0 8px}
+.mi .t{flex:1}
+.mi .chev{transition:transform .15s}.mi[aria-expanded=true] .chev{transform:rotate(180deg)}
+.priv{background:var(--priv-soft);color:var(--priv);border:var(--line-w) solid var(--priv);border-inline-start-width:5px;border-radius:10px;margin:6px 0;font-weight:700}
+.priv .only{font-size:11px;border:1px solid currentColor;border-radius:99px;padding:0 8px;white-space:nowrap}
+.menus{display:grid;gap:12px;padding:12px}
+.menu{background:var(--card);border:var(--line-w) solid var(--line);border-radius:14px;padding:6px 10px}
+.menu h3{font-size:17px;padding:6px 8px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="lab">
+  <label>Account <select id="acct"><option value="owner">You (owner)</option><option value="judge">Regular user</option></select></label>
+  <label>Theme <select id="theme"><option value="light">Light</option><option value="dark">Dark</option><option value="contrast">High contrast</option></select></label>
+  <label>Language <select id="lang"><option value="en">English</option><option value="he">עברית</option></select></label>
+  <label>Screen <select id="screen"><option value="catalog">Race catalog</option><option value="menus">Race menus (private items)</option></select></label>
+  <label><input type="checkbox" id="wide"> Desktop</label>
+  <label><input type="checkbox" id="many"> 600 races</label>
+  <a href="schedule.html">Schedule redesign</a>
+</div>
+<p class="notes">Prototype with invented races. Display options are under the filter button. Preferences are under ☰. Nothing here touches the app or your data.</p>
+<div class="app" id="app"></div>
+<script>
+const IMG = /*IMG*/{};
+const LOGO = IMG.logo || '';
+const $ = (id) => document.getElementById(id);
+const S = {
+  en: { search:'Search races', my:'My races', filters:'Filter and display', view:'Display', all_:'All races', year:'By year', month:'By month', disc:'By discipline', name:'By race name', download:'Download a race', sort:'Sort', newest:'Newest first', oldest:'Oldest first', status:'Show', all:'All', upcoming:'Not started', finished:'Finished', reset:'Reset to default', done:'Done', seeAll:'See all', back:'Back', running:'RUNNING', none:'No races match', riders:'riders', fav:'Favorites', prefs:'Preferences', only:'Only you', prev:'Previous', next:'Next', menu:['My Races','Open Simulator','Broadcast Studio','Home','Download start-list template','Contact & Support'], app:'Install app', out:'Register / Login' },
+  he: { search:'חיפוש מרוצים', my:'המרוצים שלי', filters:'סינון ותצוגה', view:'תצוגה', all_:'כל המרוצים', year:'לפי שנה', month:'לפי חודש', disc:'לפי ענף', name:'לפי שם מרוץ', download:'הורדת מרוץ', sort:'מיון', newest:'החדשים קודם', oldest:'הישנים קודם', status:'הצג', all:'הכול', upcoming:'טרם התחיל', finished:'הסתיים', reset:'איפוס לברירת מחדל', done:'סיום', seeAll:'הצג הכול', back:'חזרה', running:'בתהליך', none:'אין מרוצים מתאימים', riders:'רוכבים', fav:'מועדפים', prefs:'העדפות', only:'רק לך', prev:'הקודם', next:'הבא', menu:['המרוצים שלי','פתח סימולטור','אולפן שידור','דף הבית','הורדת תבנית זינוק','יצירת קשר ותמיכה'], app:'התקנת האפליקציה', out:'הרשמה / כניסה' }
+};
+const NAMES = [['Judean Hills XCO Cup','גביע XCO הרי יהודה','MTB',1],['Upper Galilee XCO','XCO גליל עליון','MTB',2],['Arava Gravel 120','גרוויל הערבה 120','Gravel',3],['Sharon Road Race','מרוץ כביש השרון','Road',0],['Carmel Enduro','אנדורו כרמל','MTB',0],['Negev Road Classic','קלאסיקת הנגב','Road',0]];
+const PLACES = ['Ben Shemen','Rosh Pina','Sde Boker','Netanya','Haifa','Arad'];
+function races(many) {
+  const out = [{ id:'live', n:0, date:new Date(2026,11,29), live:true }];
+  const count = many ? 600 : 26;
+  for (let i = 0; i < count; i++) {
+    const n = (i * 5 + 1) % NAMES.length;
+    const date = i < 3 ? new Date(2027, i, 3 + i * 8) : new Date(2026, 11 - ((i - 2) % 12), 26 - (i * 3) % 24);
+    date.setFullYear(date.getFullYear() - (i < 3 ? 0 : Math.floor((i - 2) / (many ? 60 : 8))));
+    out.push({ id:'r' + i, n, date, live:false });
+  }
+  return out.map((r, i) => ({ ...r, riders: 16 + (i * 7) % 90, place: PLACES[r.n] }));
+}
+let DATA = races(false);
+const favs = new Set(['r1']);
+const DEF = { mode:'all', sort:'newest' };
+const mem = {};
+const store = { get(k) { try { return localStorage.getItem(k) ?? mem[k] ?? null; } catch { return mem[k] ?? null; } }, set(k, v) { mem[k] = v; try { localStorage.setItem(k, v); } catch {} } };
+const viewKey = () => 'proto.commissaire.catalogView.v1.' + $('acct').value;
+function loadView() {
+  let v = {};
+  try { v = JSON.parse(store.get(viewKey())) || {}; } catch {}
+  const pick = (k, ok) => (ok.includes(v[k]) ? v[k] : DEF[k]);
+  return { mode: pick('mode', ['all','year','month','disc','name']), sort: pick('sort', ['newest','oldest']) };
+}
+let V, q = '', status = 'all', favOnly = false, panel = null, open = null, prefsOpen = store.get('proto.commissaire.prefsOpen') === '1';
+const t = () => S[$('lang').value];
+const he = () => $('lang').value === 'he';
+const locale = () => (he() ? 'he-IL' : 'en-GB');
+const nameOf = (r) => NAMES[r.n][he() ? 1 : 0];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+function card(r) {
+  const img = NAMES[r.n][3] && IMG[NAMES[r.n][3]];
+  const month = r.date.toLocaleDateString(locale(), { month:'short' });
+  const st = r.live ? `<span class="tag live">${t().running}</span>` : `<span class="tag">${r.date > DATA[0].date ? t().upcoming : t().finished}</span>`;
+  return `<div class="wrap"><button class="card" type="button">${img ? `<img src="${img}" alt="" loading="lazy" decoding="async">` : `<span class="art" aria-hidden="true">${NAMES[r.n][2]}</span>`}
+    <span class="body"><span class="cal"><span>${month}</span><b>${r.date.getDate()}</b><small>${r.date.getFullYear()}</small></span>
+    <span class="txt">${st}<span class="nm" dir="auto">${esc(nameOf(r))}</span><span class="meta">${r.riders} ${t().riders}, ${NAMES[r.n][2]}</span><span class="meta">${r.place}</span></span></span></button>
+    <button class="fav" type="button" data-fav="${r.id}" aria-label="${t().fav}" aria-pressed="${favs.has(r.id)}">${favs.has(r.id) ? '♥' : '♡'}</button></div>`;
+}
+function filtered() {
+  const s = q.trim().toLowerCase(), now = DATA[0].date;
+  return DATA.filter((r) => (!s || `${nameOf(r)} ${r.place} ${r.date.getFullYear()}`.toLowerCase().includes(s)) && (!favOnly || favs.has(r.id))
+    && (status === 'all' || (status === 'upcoming' ? r.date > now : !r.live && r.date <= now)))
+    .sort((a, b) => (V.sort === 'newest' ? b.date - a.date : a.date - b.date));
+}
+function groups(list) {
+  const key = { year:(r) => String(r.date.getFullYear()), month:(r) => `${r.date.getFullYear()}-${String(r.date.getMonth() + 1).padStart(2, '0')}`, disc:(r) => NAMES[r.n][2], name:(r) => nameOf(r) }[V.mode];
+  const map = new Map();
+  for (const r of list) { const k = key(r); if (!map.has(k)) map.set(k, []); map.get(k).push(r); }
+  return [...map].map(([k, rs]) => ({ k, rs, title: V.mode === 'month' ? rs[0].date.toLocaleDateString(locale(), { month:'long', year:'numeric' }) : k }));
+}
+function catalog() {
+  const list = filtered(), live = list.filter((r) => r.live), rest = list.filter((r) => !r.live);
+  if (open) {
+    const g = groups(rest).find((x) => x.k === open);
+    if (g) return `<div class="sec"><button class="link" data-act="back">${t().back}</button><h3>${esc(g.title)}</h3><span class="n">${g.rs.length}</span></div><div class="list">${g.rs.map(card).join('')}</div>`;
+    open = null;
+  }
+  const hero = live.length ? `<div class="sec"><h3>${t().my}</h3></div><div class="hero">${live.map(card).join('')}</div>` : '';
+  if (!list.length) return `<p class="empty">${t().none}</p>`;
+  if (V.mode === 'all') return hero + `<div class="sec"><h3></h3><span class="n">${rest.length}</span></div><div class="list">${rest.slice(0, 40).map(card).join('')}</div>`;
+  return hero + groups(rest).map((g) => `<section class="group"><div class="sec"><h3 dir="auto">${esc(g.title)}</h3><span class="n">${g.rs.length}</span>
+    <button class="ib arrow" data-scroll="-1" aria-label="${t().prev}">${he() ? '›' : '‹'}</button><button class="ib arrow" data-scroll="1" aria-label="${t().next}">${he() ? '‹' : '›'}</button>
+    <button class="link" data-open="${esc(g.k)}">${t().seeAll}</button></div>
+    <div class="row">${g.rs.slice(0, 12).map(card).join('')}${g.rs.length > 12 ? `<button class="card more" data-open="${esc(g.k)}">${t().seeAll} (${g.rs.length})</button>` : ''}</div></section>`).join('');
+}
+const seg = (name, value, opts) => `<span class="fl">${t()[name]}</span><div class="seg">${opts.map(([v, l]) => `<button type="button" data-set="${name}:${v}" aria-pressed="${value === v}">${l}</button>`).join('')}</div>`;
+function sheet() {
+  return `<div class="veil" data-act="close"></div><div class="sheet" role="dialog" aria-label="${t().filters}"><div class="sec" style="padding:0"><h3>${t().filters}</h3><button class="link" data-act="close">${t().done}</button></div>
+  ${seg('status', status, [['all', t().all], ['upcoming', t().upcoming], ['finished', t().finished]])}
+  <span class="fl">${t().view}</span><div class="seg">${['all','year','month','disc','name'].map((k) => `<button type="button" data-set="mode:${k}" aria-pressed="${V.mode === k}">${t()[k === 'all' ? 'all_' : k]}</button>`).join('')}</div>
+  ${seg('sort', V.sort, [['newest', t().newest], ['oldest', t().oldest]])}
+  <p><button class="link" data-act="reset">${t().reset}</button></p></div>`;
+}
+const privItem = (label) => ($('acct').value === 'owner' ? `<button class="mi priv" type="button"><span aria-hidden="true">🔒</span><span class="t" dir="ltr">${label}</span><span class="only">${t().only}</span></button>` : '');
+const item = (label) => `<button class="mi" type="button"><span class="t">${label}</span></button>`;
+function drawer() {
+  const rows = he() ? ['עיצוב','כרטיסי מרוץ','ערכת צבעים','סגנון כפתורים','סגנון כרטיסי LIVE','שפה','הגדרות מרוץ'] : ['Design','Race cards','Theme','Button style','LIVE Cards Style','Language','Race Setup'];
+  return `<div class="veil" data-act="close"></div><nav class="drawer" aria-label="Menu"><img src="${LOGO}" alt="COMMISSAIRE" height="90" style="background:#fff;border-radius:12px;padding:4px 8px">
+  ${t().menu.map(item).join('')}
+  <button class="mi" type="button" data-act="prefs" aria-expanded="${prefsOpen}"><span class="t"><b>${t().prefs}</b></span><span class="chev" aria-hidden="true">⌄</span></button>
+  ${prefsOpen ? `<div style="padding-inline-start:12px">${rows.map(item).join('')}</div>` : ''}
+  ${item(t().app)}${item(t().out)}</nav>`;
+}
+function menus() {
+  const box = (title, items) => `<div class="menu"><h3>${title}</h3>${items}</div>`;
+  return `<div class="menus">${box('Race menu', item('Race') + item('Create') + item('Results') + item('Team') + privItem('VISION'))}
+  ${box('LIVE: plug menu', item('Audio') + privItem('VISION') + privItem('VISION COLLECT'))}
+  ${box('Schedule: Manage', item('Riders') + item('Team') + item('Results') + item('Report') + privItem('VISION COLLECT'))}
+  ${$('acct').value === 'owner' ? '' : '<p class="empty">A regular user sees no private entries, exactly as today.</p>'}</div>`;
+}
+function draw(keep) {
+  const app = $('app'), top = keep ? app.querySelector('.scroll')?.scrollTop : 0;
+  const rows = keep ? [...app.querySelectorAll('.row')].map((r) => r.scrollLeft) : [];
+  app.dataset.theme = $('theme').value;
+  app.dir = he() ? 'rtl' : 'ltr';
+  app.classList.toggle('wide', $('wide').checked);
+  app.innerHTML = `<div class="top"><button class="ib" data-act="menu" aria-label="Menu">☰</button><img src="${LOGO}" alt="COMMISSAIRE"><span class="sp"></span></div>
+  ${$('screen').value === 'menus' ? `<div class="scroll">${menus()}</div>` : `<div class="bar"><input id="q" type="search" placeholder="${t().search}" aria-label="${t().search}" value="${esc(q)}">
+  <button class="ib" data-act="favs" aria-label="${t().fav}" ${favOnly ? 'data-on' : ''}>♥</button><button class="ib" data-act="filter" aria-label="${t().filters}" ${status !== 'all' || V.mode !== 'all' ? 'data-on' : ''}>⚙</button></div>
+  <div class="scroll">${catalog()}<p style="text-align:center"><button class="ib" style="display:inline-block" type="button">⭳ ${t().download}</button></p></div>`}
+  ${panel === 'filter' ? sheet() : panel === 'menu' ? drawer() : ''}`;
+  if (keep) { app.querySelector('.scroll').scrollTop = top; app.querySelectorAll('.row').forEach((r, i) => (r.scrollLeft = rows[i] || 0)); }
+}
+$('app').addEventListener('input', (e) => {
+  if (e.target.id !== 'q') return;
+  q = e.target.value; open = null; draw(true);
+  const i = $('q'); i.focus(); i.setSelectionRange(q.length, q.length);
+});
+$('app').addEventListener('click', (e) => {
+  const b = e.target.closest('button,.veil');
+  if (!b) return;
+  const d = b.dataset;
+  if (d.scroll) { b.closest('.group').querySelector('.row').scrollBy({ left: Number(d.scroll) * (he() ? -1 : 1) * 484, behavior: 'smooth' }); return; }
+  if (d.open !== undefined) { open = d.open; draw(); return; }
+  if (d.fav) favs.has(d.fav) ? favs.delete(d.fav) : favs.add(d.fav);
+  else if (d.set) {
+    const [k, v] = d.set.split(':');
+    if (k === 'status') status = v; else { V[k] = v; open = null; store.set(viewKey(), JSON.stringify(V)); }
+  } else if (d.act === 'reset') { V = { ...DEF }; status = 'all'; store.set(viewKey(), JSON.stringify(V)); }
+  else if (d.act === 'prefs') { prefsOpen = !prefsOpen; store.set('proto.commissaire.prefsOpen', prefsOpen ? '1' : '0'); }
+  else if (d.act === 'favs') favOnly = !favOnly;
+  else if (d.act === 'filter' || d.act === 'menu') panel = d.act;
+  else if (d.act === 'close') panel = null;
+  else if (d.act === 'back') open = null;
+  else return;
+  draw(true);
+});
+for (const id of ['theme','lang','wide','screen']) $(id).addEventListener('change', () => draw(true));
+$('acct').addEventListener('change', () => { V = loadView(); open = null; draw(); });
+$('many').addEventListener('change', () => { DATA = races($('many').checked); open = null; draw(); });
+V = loadView();
+draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Race Setup Schedule prototype</title>
+<style>
+/*FONTS*/
+.app{--bg:#f3f8fc;--card:#fff;--ink:#0b1f3f;--mute:#475569;--line:#d9e7fb;--head:#0b1f3f;--hour:#1d4ed8;--run:#15803d;--run-bg:#f0fdf4;--wait:#1d4ed8;--wait-bg:#f8fbff;--done:#64748b;--done-bg:#f1f5f9;--btn:#1d4ed8;--on:#fff;--danger:#b91c1c;--w:1px}
+.app[data-theme=dark]{--bg:#080d18;--card:#111b30;--ink:#f1f5fc;--mute:#b3c0d8;--line:#2b3c60;--head:#1a2846;--hour:#7db4ff;--run:#4ade80;--run-bg:#0f2a1f;--wait:#7db4ff;--wait-bg:#111e38;--done:#94a3b8;--done-bg:#151d2e;--btn:#7db4ff;--on:#06122a;--danger:#ff8a8a}
+.app[data-theme=contrast]{--bg:#fff;--card:#fff;--ink:#000;--mute:#000;--line:#000;--head:#000;--hour:#000;--run:#005a1f;--run-bg:#fff;--wait:#003c8f;--wait-bg:#fff;--done:#333;--done-bg:#fff;--btn:#003c8f;--danger:#8a0000;--w:2px}
+*{box-sizing:border-box}
+body{margin:0;background:#20262f;color:#e9eef7;font:15px/1.35 Heebo,system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button:disabled,select:disabled,input:disabled{opacity:.4;cursor:not-allowed}
+:focus-visible{outline:3px solid #ffb800;outline-offset:2px}
+.lab{display:flex;flex-wrap:wrap;gap:8px 16px;padding:12px 16px}
+.lab select{background:#2e3745;border:1px solid #56627a;border-radius:8px}
+.app{margin:0 auto 24px;width:390px;max-width:100%;height:780px;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);border-radius:18px;overflow:hidden;container-type:inline-size}
+.app.wide{width:900px}
+.title{display:flex;gap:10px;align-items:center;padding:10px 12px;background:var(--card);border-bottom:var(--w) solid var(--line);font-weight:700}
+.tabs{display:flex;background:var(--card);border-bottom:var(--w) solid var(--line)}
+.tabs span{flex:1;text-align:center;padding:10px 2px;font-size:12px;font-weight:800;text-transform:uppercase;color:var(--mute)}
+.tabs span.on{color:var(--ink);border-bottom:3px solid #d97706}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden}
+.tools{display:flex;gap:6px;padding:10px 12px;flex-wrap:wrap;position:sticky;top:0;background:var(--bg);z-index:2}
+.btn{min-height:40px;padding:0 12px;border-radius:10px;border:var(--w) solid var(--line);background:var(--card);font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.btn.primary{background:var(--btn);border-color:var(--btn);color:var(--on)}
+.btn.live{background:var(--run);border-color:var(--run);color:var(--on)}
+.btn.danger{color:var(--danger)}
+.btn.sm{min-height:36px;padding:0 9px;font-size:13px}
+.btn[aria-pressed=true]{background:var(--btn);color:var(--on)}
+.spacer{flex:1}
+.sheet{margin:0 8px 16px;border:var(--w) solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+.clock{background:var(--head);color:#fff;padding:9px 14px;font-weight:800;display:flex;justify-content:space-between}
+.axis{padding:8px 8px 14px 0}
+.slot{display:grid;grid-template-columns:54px minmax(0,1fr)}
+.time{position:relative;padding:2px 0 0 8px;font:800 15px 'Barlow Condensed',Heebo;color:var(--hour);border-top:var(--w) solid var(--line)}
+.tick{display:grid;grid-template-columns:54px 1fr;color:var(--mute);font-size:12px;height:26px}
+.tick span{padding-inline-start:8px}.tick i{border-top:var(--w) dashed var(--line);margin-top:8px}
+.wave{border:var(--w) solid var(--line);border-inline-start:6px solid var(--wait);border-radius:12px;background:var(--wait-bg);margin:0 0 6px;overflow:hidden}
+.wave[data-s=running]{border-inline-start-color:var(--run);background:var(--run-bg)}
+.wave[data-s=finished],.wave[data-ignored]{border-inline-start-color:var(--done);background:var(--done-bg)}
+.wave[data-ignored] .starts{opacity:.55}
+.whead{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:8px 10px;border-bottom:var(--w) solid var(--line)}
+.whead b{font:800 20px 'Barlow Condensed',Heebo}
+.dotw{width:14px;height:14px;border-radius:4px}
+.pill{border-radius:99px;padding:1px 9px;font-size:12px;font-weight:800;border:2px solid currentColor;white-space:nowrap}
+.pill.running{background:var(--run);color:var(--on);border-color:var(--run)}
+.pill.upcoming{color:var(--wait)}.pill.finished,.pill.ignored{color:var(--done)}
+.sub{color:var(--mute);font-size:13px}
+.shead{display:flex;gap:8px;align-items:baseline;padding:7px 10px 2px;font-weight:800;font-size:13px}
+.shead b{font:800 17px 'Barlow Condensed',Heebo}.shead .sub{margin-inline-start:auto}
+.cat{padding:2px 10px 6px}
+.cline{display:flex;gap:8px;align-items:center;width:100%;min-height:40px;background:none;border:0;padding:0;text-align:start}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;border:1px solid var(--ink)}
+.cline .nm{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.badge{background:var(--card);border:var(--w) solid var(--line);border-radius:99px;min-width:28px;text-align:center;font-size:12px;font-weight:800}
+.ctools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-inline-start:20px;font-size:13px}
+.laps{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.ctools select,.wave select,.wave input{min-height:36px;border-radius:8px;border:var(--w) solid var(--line);background:var(--card)}
+.bar{display:flex;gap:3px;padding:6px 0 0 20px}.bar i{flex:1;height:5px;border-radius:3px;background:var(--line)}.bar i.d{background:#d9a300}
+.rider{display:flex;gap:6px;align-items:center;padding:4px 0 4px 20px;border-top:var(--w) solid var(--line);font-size:13px}
+.rider .nm{flex:1;min-width:0}
+.acts{display:flex;gap:8px;padding:8px 10px;flex-wrap:wrap}
+.edit{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:6px 10px;border-bottom:var(--w) solid var(--line);align-items:center}
+.edit .ec{display:flex;gap:6px;align-items:center;flex-wrap:wrap;grid-column:1/-1;padding-inline-start:20px}
+.edit input[type=number]{width:74px}
+.note{padding:10px;color:var(--mute)}
+.pad{padding:0 12px 12px}
+@container (min-width:700px){.starts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+</style>
+</head>
+<body>
+<div class="lab">
+  <label>Theme <select id="theme"><option value="light">Light</option><option value="dark">Dark</option><option value="contrast">High contrast</option></select></label>
+  <label>Language <select id="lang"><option value="en">English</option><option value="he">עברית</option></select></label>
+  <label><input type="checkbox" id="wide"> Desktop</label>
+  <label><input type="checkbox" id="empty"> No waves yet</label>
+  <label><input type="checkbox" id="judge"> No schedule permission</label>
+</div>
+<div class="app" id="app"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const HE = {Schedule:'לוח זמנים',Categories:'קטגוריות',Riders:'רוכבים',Map:'מפה',Info:'מידע','Edit Schedule':'עריכת לוח זמנים','Edit Laps':'עריכת הקפות','Add Wave':'הוספת מקצה',Cancel:'ביטול',Save:'שמירה',Wave:'מקצה',Start:'זינוק',riders:'רוכבים',Running:'בתהליך','Not started':'טרם התחיל',Finished:'הסתיים',Ignored:'מושבת',laps:'הקפות','Finish Group':'קבוצת סיום',None:'ללא',Colour:'צבע',Live:'שידור חי','Ignore Wave':'השבתת מקצה','Restore Wave':'שחזור מקצה','Expand all':'פתח הכול','Collapse all':'סגור הכול','Add Category':'הוספת קטגוריה','All categories are scheduled':'כל הקטגוריות משובצות',Interval:'מרווח',Remove:'הסרה','Remove wave':'מחיקת מקצה','Reset all':'איפוס הכול','Finish groups':'קבוצות סיום','No waves. Add one to start scheduling.':'אין מקצים. הוסיפו מקצה כדי להתחיל.','Not scheduled':'לא משובצות'};
+const t = (s) => ($('lang').value === 'he' ? HE[s] || s : s);
+const COL = ['#e74c3c','#9b59b6','#2980b9','#e91e63','#27ae60','#f39c12','#00bcd4','#795548'];
+const NAMES = ['Ashworth Gareth','Bellandi Matteo','Brooks Tyler','Levi Noa','Mizrahi Dana'];
+let CATS, WAVES, UNASSIGNED, edit = null, editLaps = false, open = new Set();
+function fresh() {
+  CATS = [['Elite Men',7,6],['Elite Women',6,3],['Masters Men 19-29',5,2],['Masters Women 19-29',4,1],['Masters Men 30-49',5,0],['Masters Women 30-49',4,0],['Masters Men 50+',4,0],['Masters Women 50+',0,0],['Juniors',3,0]]
+    .map(([name, laps, done], i) => ({ id:i + 1, name, laps, done, colour: COL[i % 8], group: i === 4 || i === 5 ? 'A' : '', riders: NAMES.map((n, k) => ({ bib:(i + 1) * 10 + k, name:n, out:'' })) }));
+  const w = (n, base, status, colour, rows) => ({ n, base, status, colour, ignored:false, rows: rows.map(([id, gap]) => ({ id, gap })) });
+  WAVES = [w(1, 28800, 'running', '#16a34a', [[1,0],[2,900],[3,900],[4,0]]), w(2, 32400, 'upcoming', '#2563eb', [[5,0],[6,0],[7,900],[8,900]])];
+  UNASSIGNED = [9];
+}
+const cat = (id) => CATS.find((c) => c.id === id);
+const hm = (s) => `${String(Math.floor(s / 3600) % 24).padStart(2,'0')}:${String(Math.floor(s / 60) % 60).padStart(2,'0')}`;
+/* rows that start at the same second are one start group, as in the app */
+function starts(w) {
+  const out = []; let time = w.base;
+  w.rows.forEach((r, i) => { if (i > 0) time += r.gap; const last = out[out.length - 1]; if (last && last.time === time) last.rows.push({ r, i }); else out.push({ time, rows:[{ r, i }] }); });
+  return out;
+}
+const locked = (w) => w.status !== 'upcoming';
+const b = (act, arg, label, cls = 'btn', extra = '') => `<button type="button" class="${cls}" data-act="${act}" data-arg="${arg}" ${extra}>${label}</button>`;
+const count = (w) => w.rows.reduce((n, r) => n + cat(r.id).riders.length, 0);
+const badge = (w) => w.ignored ? `<span class="pill ignored">${t('Ignored')}</span>` : `<span class="pill ${w.status}">${t({ running:'Running', upcoming:'Not started', finished:'Finished' }[w.status])}</span>`;
+
+function viewCat(w, c, time) {
+  const may = !$('judge').checked, isOpen = open.has(c.id);
+  return `<div class="cat"><button type="button" class="cline" data-act="toggle" data-arg="${c.id}" aria-expanded="${isOpen}"><span class="dot" style="background:${c.colour}"></span><span class="nm" dir="auto">${c.name}</span><span class="badge">${c.riders.length}</span><span class="sub">${hm(time)}</span><span aria-hidden="true">${isOpen ? '▾' : '▸'}</span></button>
+  <div class="ctools"><span class="laps">${editLaps && may ? b('lap', c.id + ':-1', '−', 'btn sm') : ''}${c.laps} ${t('laps')}${editLaps && may ? b('lap', c.id + ':1', '+', 'btn sm') : ''}</span>
+  ${isOpen ? `<label>${t('Finish Group')} <select data-change="group" data-arg="${c.id}" ${!may || w.status !== 'upcoming' ? 'disabled' : ''}>${['','A','B','C'].map((v) => `<option value="${v}" ${v === c.group ? 'selected' : ''}>${v || t('None')}</option>`).join('')}</select></label>
+  ${b('colour', c.id, '🎨 ' + t('Colour'), 'btn sm', may && w.status !== 'finished' ? '' : 'disabled')}${b('goto', 'riders', '👥 ' + t('Riders'), 'btn sm')}` : c.group ? `<span class="badge">${t('Finish Group')} ${c.group}</span>` : ''}</div>
+  ${c.laps ? `<div class="bar" aria-hidden="true">${Array.from({ length:c.laps }, (_, i) => `<i class="${i < c.done ? 'd' : ''}"></i>`).join('')}</div>` : ''}
+  ${isOpen ? c.riders.map((r, k) => `<div class="rider"><span class="badge">${r.bib}</span><span class="nm">${r.name}</span>${['DNS','DNF','DSQ'].map((s) => b('out', `${c.id}:${k}:${s}`, s, 'btn sm', `aria-pressed="${r.out === s}" ${may ? '' : 'disabled'}`)).join('')}</div>`).join('') : ''}</div>`;
+}
+function viewWave(w) {
+  const may = !$('judge').checked;
+  return `<section class="wave" data-s="${w.status}" ${w.ignored ? 'data-ignored' : ''}><div class="whead"><span class="dotw" style="background:${w.colour}"></span><b>${t('Wave')} ${w.n} ${hm(w.base)}</b><span class="sub">${count(w)} ${t('riders')}, ⚑ 0/${count(w)}</span><span class="spacer"></span>${badge(w)}</div>
+  <div class="starts">${starts(w).map((s, i) => `<div><div class="shead">${t('Start').toUpperCase()} ${i + 1} <b>${hm(s.time)}</b><span class="sub">${s.rows.reduce((n, { r }) => n + cat(r.id).riders.length, 0)} ${t('riders')}</span></div>${s.rows.map(({ r }) => viewCat(w, cat(r.id), s.time)).join('')}</div>`).join('')}</div>
+  <div class="acts">${w.status === 'running' ? b('goto', 'live', '((•)) ' + t('Live'), 'btn sm live') : ''}${b('wcolour', w.n, '🎨 ' + t('Colour'), 'btn sm', may && w.status !== 'finished' ? '' : 'disabled')}${b('ignore', w.n, t(w.ignored ? 'Restore Wave' : 'Ignore Wave'), 'btn sm', may && w.status !== 'running' ? '' : 'disabled')}</div></section>`;
+}
+function editWave(w) {
+  const off = locked(w) ? 'disabled' : '';
+  return `<section class="wave" data-s="${w.status}"><div class="whead"><b>${t('Wave')} ${w.n}</b><label>${t('Start')} <input type="time" step="1" value="${hm(w.base)}:${String(w.base % 60).padStart(2,'0')}" data-change="base" data-arg="${w.n}" ${off}></label>${locked(w) ? `🔒 ${badge(w)}` : ''}<span class="spacer"></span>${b('del', w.n, '🗑', 'btn sm danger', `aria-label="${t('Remove wave')} ${w.n}" ${off}`)}</div>
+  ${starts(w).map((s, si) => `<div class="shead">${t('Start').toUpperCase()} ${si + 1} <b>${hm(s.time)}</b></div>${s.rows.map(({ r, i }) => { const c = cat(r.id); return `<div class="edit"><span><span class="dot" style="background:${c.colour};display:inline-block"></span> <span dir="auto">${c.name}</span></span><span class="sub">${hm(s.time)}</span>
+  <div class="ec">${i === 0 ? '' : `<label>${t('Interval')} <input type="number" min="0" step="5" value="${r.gap}" data-change="gap" data-arg="${w.n}:${i}" ${off}> s</label>`}${b('move', `${w.n}:${i}:-1`, '↑', 'btn sm', `aria-label="Up" ${off || (i === 0 ? 'disabled' : '')}`)}${b('move', `${w.n}:${i}:1`, '↓', 'btn sm', `aria-label="Down" ${off || (i === w.rows.length - 1 ? 'disabled' : '')}`)}
+  <select data-change="to" data-arg="${c.id}" aria-label="${t('Wave')} ${c.name}" ${off}>${WAVES.map((x) => `<option value="${x.n}" ${x === w ? 'selected' : ''} ${locked(x) && x !== w ? 'disabled' : ''}>${t('Wave')} ${x.n}</option>`).join('')}<option value="">${t('Remove')}</option></select></div></div>`; }).join('')}`).join('')}
+  ${w.rows.length ? '' : `<div class="note">${t('Add Category')}</div>`}
+  ${off ? '' : `<div class="acts"><select data-change="add" data-arg="${w.n}" ${UNASSIGNED.length ? '' : 'disabled'}><option value="">+ ${t(UNASSIGNED.length ? 'Add Category' : 'All categories are scheduled')}</option>${UNASSIGNED.map((id) => `<option value="${id}">${cat(id).name}</option>`).join('')}</select></div>`}</section>`;
+}
+function axis() {
+  if (!WAVES.length) return `<div class="note">${t('No waves. Add one to start scheduling.')}</div>`;
+  const sorted = [...WAVES].sort((a, b2) => a.base - b2.base);
+  return sorted.map((w, i) => {
+    const prevHour = i ? Math.floor(sorted[i - 1].base / 3600) : Math.floor(w.base / 3600) - 1;
+    const tick = i === 0 ? `<div class="tick"><span>${hm(prevHour * 3600 + 1800)}</span><i></i></div>` : '';
+    return `${tick}<div class="slot"><div class="time">${hm(w.base)}</div>${edit ? editWave(w) : viewWave(w)}</div>`;
+  }).join('');
+}
+function draw() {
+  const app = $('app'), top = app.querySelector('.scroll')?.scrollTop || 0, may = !$('judge').checked;
+  app.dataset.theme = $('theme').value; app.dir = $('lang').value === 'he' ? 'rtl' : 'ltr'; app.classList.toggle('wide', $('wide').checked);
+  const all = CATS.length && open.size === CATS.length;
+  const tools = !may ? '' : edit
+    ? `${b('addwave', '', '+ ' + t('Add Wave'))}<span class="spacer"></span>${b('cancel', '', t('Cancel'))}${b('save', '', t('Save'), 'btn primary')}`
+    : `${b('all', '', t(all ? 'Collapse all' : 'Expand all'))}${b('laps', '', t('Edit Laps'), 'btn', `aria-pressed="${editLaps}"`)}<span class="spacer"></span>${b('edit', '', '✎ ' + t('Edit Schedule'), 'btn primary')}`;
+  app.innerHTML = `<div class="title">☰ <span>Demo Race</span></div><div class="tabs">${['Schedule','Categories','Riders','Map','Info'].map((x, i) => `<span class="${i ? '' : 'on'}">${t(x)}</span>`).join('')}</div>
+  <div class="scroll"><div class="tools">${tools}</div><div class="sheet"><div class="clock"><span>🕖 07:13</span><span>29/12/2026</span></div><div class="axis">${axis()}</div></div>
+  ${UNASSIGNED.length && WAVES.length ? `<div class="pad sub">${t('Not scheduled')}: ${UNASSIGNED.map((id) => cat(id).name).join(', ')}</div>` : ''}
+  ${edit ? `<div class="pad">${t('Finish groups')} ${b('reset', '', t('Reset all'), 'btn sm')}</div>` : ''}</div>`;
+  app.querySelector('.scroll').scrollTop = top;
+}
+const wave = (n) => WAVES.find((w) => w.n === Number(n));
+function unschedule(id) { for (const w of WAVES) w.rows = w.rows.filter((r) => r.id !== id); UNASSIGNED = UNASSIGNED.filter((x) => x !== id); }
+$('app').addEventListener('click', (e) => {
+  const el = e.target.closest('button[data-act]'); if (!el) return;
+  const { act, arg } = el.dataset;
+  if (act === 'toggle') open.has(Number(arg)) ? open.delete(Number(arg)) : open.add(Number(arg));
+  if (act === 'all') open = new Set(open.size === CATS.length ? [] : CATS.map((c) => c.id));
+  if (act === 'laps') editLaps = !editLaps;
+  if (act === 'lap') { const [id, d] = arg.split(':').map(Number); const c = cat(id); c.laps = Math.max(c.done, c.laps + d); }
+  if (act === 'out') { const [id, k, s] = arg.split(':'); const r = cat(Number(id)).riders[k]; r.out = r.out === s ? '' : s; }
+  if (act === 'colour') { const c = cat(Number(arg)); c.colour = COL[(COL.indexOf(c.colour) + 1) % 8]; }
+  if (act === 'wcolour') { const w = wave(arg); w.colour = COL[(COL.indexOf(w.colour) + 1) % 8]; }
+  if (act === 'ignore') { const w = wave(arg); if (confirmInline(el)) w.ignored = !w.ignored; else return; }
+  if (act === 'edit') edit = JSON.stringify([WAVES, UNASSIGNED]);
+  if (act === 'cancel') { [WAVES, UNASSIGNED] = JSON.parse(edit); edit = null; }
+  if (act === 'save') edit = null;
+  if (act === 'addwave') { const n = Math.max(0, ...WAVES.map((w) => w.n)) + 1; const base = WAVES.length ? Math.max(...WAVES.map((w) => w.base)) + 5400 : 28800; WAVES.push({ n, base, status:'upcoming', colour:COL[n % 8], ignored:false, rows:[] }); }
+  if (act === 'del') { const w = wave(arg); UNASSIGNED.push(...w.rows.map((r) => r.id)); WAVES = WAVES.filter((x) => x !== w); }
+  if (act === 'move') { const [n, i, d] = arg.split(':').map(Number); const rows = wave(n).rows; [rows[i].id, rows[i + d].id] = [rows[i + d].id, rows[i].id]; }
+  if (act === 'reset') CATS.forEach((c) => (c.group = ''));
+  if (act === 'goto') return;
+  draw();
+});
+/* the app asks before ignoring a wave; the prototype asks with a second tap */
+function confirmInline(el) { if (el.dataset.sure) return true; el.dataset.sure = '1'; el.textContent = '✓ ?'; return false; }
+$('app').addEventListener('change', (e) => {
+  const { change, arg } = e.target.dataset, v = e.target.value; if (!change) return;
+  if (change === 'group') cat(Number(arg)).group = v;
+  if (change === 'base' && v) { const [h, m, s = 0] = v.split(':').map(Number); wave(arg).base = h * 3600 + m * 60 + s; }
+  if (change === 'gap') { const [n, i] = arg.split(':').map(Number); wave(n).rows[i].gap = Math.max(0, Number(v) || 0); }
+  if (change === 'to') { const id = Number(arg); unschedule(id); if (v) { const w = wave(v); w.rows.push({ id, gap: w.rows.length ? 30 : 0 }); } else UNASSIGNED.push(id); }
+  if (change === 'add' && v) { const id = Number(v), w = wave(arg); unschedule(id); w.rows.push({ id, gap: w.rows.length ? 30 : 0 }); }
+  draw();
+});
+for (const id of ['theme','lang','wide','judge']) $(id).addEventListener('change', draw);
+$('empty').addEventListener('change', () => { fresh(); if ($('empty').checked) { UNASSIGNED = CATS.map((c) => c.id); WAVES = []; } edit = null; open = new Set(); draw(); });
+fresh(); draw();
+</script>
+</body>
+</html>

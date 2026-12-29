@@ -905,3 +905,32 @@ Constraints for all: no database, API, business-logic, permission, timing, ranki
 **041:** the Schedule tab inside Race setup (not the main-menu Schedule, which stays unchanged) takes its hierarchy, timeline, typography and grouping; every editing capability, validation and save behaviour kept.
 **042:** palette Navy #0A2C6B, Blue #0085CF, Red #E51B23, Yellow #FFD500, Green #009F45, kept distinct from operational colours; WCAG AA; light, dark and outdoor high contrast.
 **Workflow:** investigation, then standalone interactive HTML/CSS prototypes (phone and desktop) with the current design beside the alternatives; the owner may reject, combine or ask for changes; STOP until approved.
+
+## TASK-043: PWA "Update now" does nothing (given 2026-12-29) — IN_PROGRESS, priority HIGH
+- Root cause reported 2026-12-29; code change waits for the owner's approval. Separate commit.
+- UX: click → "Updating…" spinner → new worker activates → automatic reload → banner gone; failure → clear error + retry.
+- Never delete IndexedDB/localStorage; keep sign-in and downloaded races; protect race sessions and unsynced camera
+  images; never interrupt VISION / VISION COLLECT. Test Chrome, Android PWA, iOS PWA, upgrade rc.46 → rc.47.
+- Found with it: unhashed static files (translations) are carried into each new cache and never refresh.
+
+## TASK-044: UI improvements — prototypes first, approval before implementation (given 2026-12-29) — IN_PROGRESS, priority MEDIUM
+- Owner-only / experimental menu items: accent colour + icon or label; same gating; readable in all themes.
+- Preferences collapsible (chevron), closed by default, state remembered; race controls never inside it.
+- Catalog grouping None | Year | Month | Discipline | Race name: vertical headings, one horizontal row each, newest
+  first (leftmost in English, mirrored in Hebrew), See All per group, swipe + desktop arrows, no tap on swipe,
+  no page overflow, light image loading; current race stays on top; search, filters, favourites, downloads, menu kept.
+- Display options only inside the filter popup: vertical (default, newest on top) | grouped; grouping and sort order;
+  apply at once; account-specific localStorage keys; survive reload/restart/update; Reset to Default; bad values ignored.
+- Include the pending Schedule redesign (TASK-041) in the review. No API, database, race logic, permission or camera
+  changes. Each change independently reversible. No deployment during the camera testing phase.
+
+## Next release plan (owner summary, 2026-12-29, baseline rc.47)
+Order: baseline check → PWA update bug → prototypes (Schedule first) → owner approval → local implementation →
+tests → rollback notes. No deployment without explicit approval. One reversible commit per task.
+- TASK-041 Schedule (HIGHEST): prototype ready, `docs/design/2026-12-29-schedule/`.
+- TASK-043 PWA update: root cause reported, fix not started.
+- TASK-045 Full approved logo (header, sign-in, welcome, loading screen; icon only for favicon / app icon):
+  mock-ups ready, `docs/design/2026-12-29-logo/`.
+- TASK-044 Catalog five display modes (All, year, month, discipline, race name), collapsible Preferences, private
+  item accent: prototype ready, `docs/design/2026-12-29-catalog/`.
+- Review page: `docs/design/2026-12-29-review/index.html`. Brand colours must not replace status / warning colours.
