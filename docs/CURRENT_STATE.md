@@ -3,6 +3,11 @@
 **Updated:** 2026-12-12 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## 1.2.1-rc.47 DEPLOYED (web only, verified 2026-12-29): development stopped, waiting for owner feedback
+- Production web = rc.47 (`0d62a6b`, SW `commissire-v9`); API unchanged at `c2b71ad`. All 515 files match the package.
+- Branch `feature/brand-identity` (pushed, not merged). Schedule redesign (TASK-041) still awaits approval.
+- Next: owner's real-phone camera test. No further changes without approval.
+
 ## 1.2.1-rc.46 release readiness (2026-12-25): ready, waiting for the owner's approval to publish
 - Deploy `releases/1.2.1-rc.46-final/` (commit `c2b71ad`). NOT the 2026-12-24 archives: they switch on Firebase analytics.
 - Server: typecheck, 50 test files including the database tests (throwaway local PostgreSQL 18 cluster; Docker cannot start).
