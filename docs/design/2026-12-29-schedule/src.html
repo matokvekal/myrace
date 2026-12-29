@@ -69,11 +69,26 @@ button:disabled,select:disabled,input:disabled{opacity:.4;cursor:not-allowed}
 .edit input[type=number]{width:74px}
 .note{padding:10px;color:var(--mute)}
 .pad{padding:0 12px 12px}
+/* Modern: the race-day look (metal headers, ribbon, condensed capitals) */
+.app[data-look=modern] .title{font:800 22px 'Barlow Condensed',Heebo;text-transform:uppercase}
+.app[data-look=modern] .tabs{margin:8px 10px 0;border:var(--w) solid var(--line);border-radius:14px;padding:4px}
+.app[data-look=modern] .tabs span{border:0;border-radius:10px;text-transform:none;font-size:13px}
+.app[data-look=modern] .tabs span.on{background:linear-gradient(135deg,#123f8c,#0a2c6b);color:#fff}
+.app[data-look=modern] .btn{border-radius:12px;box-shadow:0 3px 8px #0a1f4d1f}
+.app[data-look=modern] .btn.primary{background:linear-gradient(135deg,#1a56b8,#0a2c6b);border-color:#0a2c6b;color:#fff}
+.app[data-look=modern] .clock{background:linear-gradient(135deg,#f7f9fd,#d5dded);color:#0a1f4d;font-size:18px}
+.app[data-look=modern][data-theme=dark] .clock{background:linear-gradient(135deg,#223560,#101a33);color:#fff}
+.app[data-look=modern] .wave{border:2px solid #0a2c6b;border-radius:16px;box-shadow:0 8px 18px #0a1f4d26}
+.app[data-look=modern] .wave:before{content:'';display:block;height:5px;background:linear-gradient(90deg,#ffd500 0 33%,#0085cf 33% 66%,#e51b23 66%)}
+.app[data-look=modern] .wave[data-s=running]{--ink:#fff;--mute:#d4f5e0;--line:#ffffff40;--card:#063d22;background:linear-gradient(160deg,#0b6b3a,#04301b);border-color:#009f45;color:#fff}
+.app[data-look=modern] .wave[data-s=running] .pill.running{background:#19e36b;color:#052e16}
+.app[data-look=modern] .whead b,.app[data-look=modern] .shead b{text-transform:uppercase}
 @container (min-width:700px){.starts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 </style>
 </head>
 <body>
 <div class="lab">
+  <label>Appearance <select id="look"><option value="classic">Classic</option><option value="modern">Modern</option></select></label>
   <label>Theme <select id="theme"><option value="light">Light</option><option value="dark">Dark</option><option value="contrast">High contrast</option></select></label>
   <label>Language <select id="lang"><option value="en">English</option><option value="he">עברית</option></select></label>
   <label><input type="checkbox" id="wide"> Desktop</label>
@@ -143,7 +158,7 @@ function axis() {
 }
 function draw() {
   const app = $('app'), top = app.querySelector('.scroll')?.scrollTop || 0, may = !$('judge').checked;
-  app.dataset.theme = $('theme').value; app.dir = $('lang').value === 'he' ? 'rtl' : 'ltr'; app.classList.toggle('wide', $('wide').checked);
+  app.dataset.theme = $('theme').value; app.dataset.look = $('look').value; app.dir = $('lang').value === 'he' ? 'rtl' : 'ltr'; app.classList.toggle('wide', $('wide').checked);
   const all = CATS.length && open.size === CATS.length;
   const tools = !may ? '' : edit
     ? `${b('addwave', '', '+ ' + t('Add Wave'))}<span class="spacer"></span>${b('cancel', '', t('Cancel'))}${b('save', '', t('Save'), 'btn primary')}`
@@ -188,7 +203,7 @@ $('app').addEventListener('change', (e) => {
   if (change === 'add' && v) { const id = Number(v), w = wave(arg); unschedule(id); w.rows.push({ id, gap: w.rows.length ? 30 : 0 }); }
   draw();
 });
-for (const id of ['theme','lang','wide','judge']) $(id).addEventListener('change', draw);
+for (const id of ['look','theme','lang','wide','judge']) $(id).addEventListener('change', draw);
 $('empty').addEventListener('change', () => { fresh(); if ($('empty').checked) { UNASSIGNED = CATS.map((c) => c.id); WAVES = []; } edit = null; open = new Set(); draw(); });
 fresh(); draw();
 </script>

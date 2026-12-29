@@ -3,6 +3,10 @@
 **Updated:** 2026-12-12 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
+## Next release (2026-12-29): waiting for the owner's design approval. Do not deploy
+- Branch `feature/brand-identity`: update-button fix `a73d4e2` (SW v10, local only, full regression still to run).
+- Prototypes: `docs/design/2026-12-29-review/` (Schedule, Info A/B/C + tab swipe, logo, catalog/menus). TASK-041..047.
+
 ## 1.2.1-rc.47 DEPLOYED (web only, verified 2026-12-29): development stopped, waiting for owner feedback
 - Production web = rc.47 (`0d62a6b`, SW `commissire-v9`); API unchanged at `c2b71ad`. All 515 files match the package.
 - Branch `feature/brand-identity` (pushed, not merged). Schedule redesign (TASK-041) still awaits approval.

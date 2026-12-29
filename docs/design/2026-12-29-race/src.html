@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Race Info and tab swipe prototype</title>
+<style>
+/*FONTS*/
+.app{--bg:#f4f7fc;--card:#fff;--ink:#0a1f4d;--mute:#47597a;--line:#d5e0f1;--accent:#0070ad;--navy:#0a2c6b;--on:#fff;--w:1px;--head:'Barlow Condensed',Heebo,sans-serif}
+.app[data-theme=dark]{--bg:#080d18;--card:#111b30;--ink:#f4f7ff;--mute:#b6c3df;--line:#2b3c60;--accent:#66c4f5;--on:#04101f}
+.app[data-theme=contrast]{--bg:#fff;--card:#fff;--ink:#000;--mute:#000;--line:#000;--accent:#003c8f;--navy:#000;--w:2px}
+*{box-sizing:border-box}
+body{margin:0;background:#20262f;color:#e9eef7;font:15px/1.5 Heebo,system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #ffb800;outline-offset:2px}
+.lab{display:flex;flex-wrap:wrap;gap:8px 16px;padding:12px 16px}
+.lab select{background:#2e3745;border:1px solid #56627a;border-radius:8px}
+.app{margin:0 auto 24px;width:390px;max-width:100%;height:780px;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);border-radius:18px;overflow:hidden;container-type:inline-size}
+.app.wide{width:960px}
+.title{padding:10px 14px;background:var(--card);border-bottom:var(--w) solid var(--line);font-weight:800}
+.tabs{display:flex;overflow-x:auto;background:var(--card);border-bottom:var(--w) solid var(--line);scrollbar-width:none;flex:none}
+.tabs button{flex:1 0 auto;min-width:96px;min-height:46px;background:none;border:0;border-bottom:3px solid transparent;font-size:12px;font-weight:800;text-transform:uppercase;color:var(--mute)}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:#d97706}
+.app[data-look=modern] .tabs{margin:8px 10px 0;border:var(--w) solid var(--line);border-radius:14px;padding:4px}
+.app[data-look=modern] .tabs button{border:0;border-radius:10px;text-transform:none;font-size:14px}
+.app[data-look=modern] .tabs button[aria-selected=true]{background:linear-gradient(135deg,#123f8c,var(--navy));color:#fff}
+.page{flex:1;overflow-y:auto;overflow-x:hidden;touch-action:pan-y}
+.page.in-next{animation:n .18s ease-out}.page.in-prev{animation:p .18s ease-out}
+@keyframes n{from{transform:translateX(28px);opacity:.4}}@keyframes p{from{transform:translateX(-28px);opacity:.4}}
+@media (prefers-reduced-motion:reduce){.page{animation:none!important}}
+h1,h2,h3{font-family:var(--head);margin:0;line-height:1.05}
+h3{font-size:22px;margin-bottom:8px}
+.pad{padding:16px}
+.pill{display:inline-block;border-radius:99px;padding:2px 12px;font-size:12px;font-weight:800;background:#007a35;color:#fff}
+.ribbon{height:5px;background:linear-gradient(90deg,#ffd500 0 33%,#0085cf 33% 66%,#e51b23 66%)}
+.sec{padding:20px 20px 4px}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:var(--w) solid var(--line)}
+.kv span{color:var(--mute);font-size:13px}.kv b{text-align:end;min-width:0;overflow-wrap:anywhere}
+a{color:var(--accent);font-weight:700}
+/* A: poster */
+.a .hero{position:relative;min-height:430px;display:flex;align-items:flex-end;color:#fff;background:linear-gradient(180deg,#0a2c6b22 30%,#061a42f2),var(--img) center/cover}
+.a .hero div{padding:20px}.a h1{font-size:52px;text-transform:uppercase}
+.a .when{display:flex;gap:14px;align-items:center;margin-top:12px;font-weight:700}
+.a .when b{font:800 56px/1 var(--head);border-inline-end:3px solid #ffd500;padding-inline-end:14px}
+/* B: invitation */
+.b{padding:16px}
+.b .invite{background:var(--card);border:var(--w) solid var(--line);border-radius:22px;overflow:hidden;text-align:center;box-shadow:0 14px 34px #0a1f4d22}
+.b .photo{height:230px;background:var(--img) center/cover}
+.b .lead{font-style:italic;color:var(--mute);margin-top:18px}
+.b h1{font-size:44px;padding:4px 18px}
+.b .date{font:800 26px var(--head);margin:14px 0 2px;color:var(--accent)}
+.b .tear{margin:20px 0 0;border-top:3px dashed var(--line);position:relative}
+.b .tear:before,.b .tear:after{content:'';position:absolute;top:-13px;width:24px;height:24px;border-radius:50%;background:var(--bg)}
+.b .tear:before{left:-12px}.b .tear:after{right:-12px}
+.b .sec{text-align:center}.b .kv{display:block;border:0;padding:6px 0}.b .kv span{display:block}.b .kv b{text-align:center;font-size:17px}
+/* C: race magazine */
+.c .hero{height:260px;background:var(--img) center/cover}
+.c .name{background:linear-gradient(135deg,#123f8c,var(--navy));color:#fff;padding:18px 20px}
+.c h1{font-size:40px}
+.c .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line);border-block:var(--w) solid var(--line)}
+.c .stats div{background:var(--card);padding:14px 16px}.c .stats b{display:block;font:800 30px/1.1 var(--head)}.c .stats span{color:var(--mute);font-size:13px}
+.c .step{border-inline-start:4px solid #0085cf;padding-inline-start:14px;margin-bottom:6px}
+.c .strip{height:150px;margin:20px 20px 0;border-radius:16px;background:var(--img2) center/cover}
+.logos{display:flex;gap:10px;justify-content:center;padding-top:14px}
+.logos i{width:64px;height:40px;border:2px dashed var(--line);border-radius:8px;font:700 10px/36px Heebo;text-align:center;color:var(--mute)}
+.ops{margin:28px 0 0;padding:18px 16px 26px;background:var(--line);border-top:4px solid var(--navy)}
+.app[data-theme=contrast] .ops{background:#fff}
+.ops h3{font-size:15px;text-transform:uppercase}
+.btn{display:block;width:100%;min-height:48px;margin-top:8px;border-radius:12px;border:var(--w) solid var(--line);background:var(--card);font-weight:700}
+.btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.danger{color:#b91c1c;border-color:#b91c1c}.app[data-theme=dark] .btn.danger{color:#ff9a9a}
+@container (min-width:700px){.a .hero{min-height:480px}.cols{display:grid;grid-template-columns:1fr 1fr}.ops .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.b{max-width:720px;margin:auto}.c .stats{grid-template-columns:repeat(4,1fr)}}
+.row{background:var(--card);border:var(--w) solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
+.xscroll{overflow-x:auto;white-space:nowrap}.xscroll table{border-collapse:collapse}.xscroll td{border:var(--w) solid var(--line);padding:8px 16px}
+.map{height:320px;border-radius:14px;border:var(--w) solid var(--line);background:repeating-linear-gradient(45deg,var(--card) 0 18px,var(--line) 18px 20px);display:grid;place-items:center;font-weight:700;touch-action:none}
+input.f{width:100%;min-height:44px;border-radius:10px;border:var(--w) solid var(--line);background:var(--card);padding:0 10px;margin-bottom:8px}
+</style>
+</head>
+<body>
+<div class="lab">
+  <label>Info design <select id="alt"><option value="a">A. Poster</option><option value="b">B. Invitation</option><option value="c">C. Race magazine</option></select></label>
+  <label>Appearance <select id="look"><option value="classic">Classic</option><option value="modern">Modern</option></select></label>
+  <label>Theme <select id="theme"><option value="light">Light</option><option value="dark">Dark</option><option value="contrast">High contrast</option></select></label>
+  <label>Language <select id="lang"><option value="en">English</option><option value="he">עברית</option></select></label>
+  <label><input type="checkbox" id="wide"> Desktop</label>
+  <label><input type="checkbox" id="done"> Race finished</label>
+</div>
+<div class="app" id="app"></div>
+<script>
+const IMG = /*IMG*/{};
+const $ = (id) => document.getElementById(id);
+const HE = { Schedule:'לוח זמנים', Categories:'קטגוריות', Riders:'רוכבים', Map:'מפה', Info:'מידע', 'Judean Hills XCO Cup':'גביע XCO הרי יהודה', Running:'בתהליך', Finished:'הסתיים', 'Race details':'פרטי המרוץ', Venue:'מיקום', Organisation:'ארגון', Contact:'יצירת קשר', Rules:'תקנון', Date:'תאריך', Start:'זינוק', Distance:'מרחק', Discipline:'ענף', Type:'סוג', Level:'רמה', Location:'מיקום', Organiser:'מארגן', 'Race manager':'מנהל המרוץ', Phone:'טלפון', Website:'אתר', 'Open in map':'פתח במפה', 'Read the race rules':'לקריאת התקנון', 'Race management':'ניהול המרוץ', 'Edit Race Info':'עריכת פרטי המרוץ', 'Export to Excel':'ייצוא לאקסל', 'Import from Excel':'ייבוא מאקסל', 'Verify signature':'אימות חתימה', 'View Log':'יומן פעולות', 'Finish Race':'סיום מרוץ', 'Delete race':'מחיקת מרוץ', 'You are invited to race':'אתם מוזמנים להתחרות', Cancel:'ביטול', Save:'שמירה', 'Upload / share':'העלאה ושיתוף' };
+const t = (s) => ($('lang').value === 'he' ? HE[s] || s : s);
+const TABS = ['Schedule','Categories','Riders','Map','Info'];
+let tab = 'Info', editing = false, dir = '', values = { name:'Judean Hills XCO Cup' }, draft = {};
+const kv = (label, value) => `<div class="kv"><span>${t(label)}</span><b dir="auto">${value}</b></div>`;
+const sec = (title, body) => `<section class="sec"><h3>${t(title)}</h3>${body}</section>`;
+const DETAILS = () => kv('Date', '29 / 12 / 2026') + kv('Start', '08:00') + kv('Distance', '5 km') + kv('Discipline', 'MTB') + kv('Type', 'XCO') + kv('Level', 'All');
+const VENUE = () => kv('Location', 'Ben Shemen Forest') + `<p><a href="#">${t('Open in map')}</a></p><p><a href="#">El Niño GIS</a></p>`;
+const ORG = () => kv('Organiser', 'Jerusalem Cycling Club') + kv('Race manager', 'Noa Levi');
+const CONTACT = () => kv('Phone', '<a href="#">050-000-0000</a>') + kv('Website', '<a href="#">example.org</a>');
+const RULES = () => `<p><a href="#">${t('Read the race rules')}</a></p>`;
+const logos = '<div class="logos"><i>Event logo</i><i>Club logo</i></div>';
+const status = () => `<span class="pill">${t($('done').checked ? 'Finished' : 'Running')}</span>`;
+const name = () => values.name === 'Judean Hills XCO Cup' ? t(values.name) : values.name;
+function ops() {
+  const done = $('done').checked;
+  const b = (label, cls = '') => `<button type="button" class="btn ${cls}" data-act="${label === 'Edit Race Info' ? 'edit' : ''}">${t(label)}</button>`;
+  return `<div class="ops"><h3>${t('Race management')}</h3><div class="grid">${b('Upload / share')}${done ? '' : b('Edit Race Info')}${b('Export to Excel')}${done ? '' : b('Import from Excel')}${b('Verify signature')}${b('View Log')}${done ? '' : b('Finish Race', 'primary')}${b('Delete race', 'danger')}</div>${done ? '<p>🔒 Race certificate: closed by, closed at, results, signature.</p>' : ''}</div>`;
+}
+function info() {
+  if (editing) return `<div class="pad"><p>Edit mode stays exactly as it is today. Two fields stand in for it here.</p><input class="f" data-f="name" value="${draft.name ?? values.name}" aria-label="Name"><input class="f" data-f="loc" value="${draft.loc ?? 'Ben Shemen Forest'}" aria-label="Location"><button type="button" class="btn" data-act="cancel">${t('Cancel')}</button><button type="button" class="btn primary" data-act="save">${t('Save')}</button></div>`;
+  const kicker = 'MTB, XCO, All';
+  if ($('alt').value === 'a') return `<div class="a"><div class="hero"><div>${status()}<h1 dir="auto">${name()}</h1><div>${kicker}</div><div class="when"><b>29</b><span>December 2026, 08:00<br>Ben Shemen Forest</span></div></div></div><div class="ribbon"></div>${logos}<div class="cols">${sec('Race details', DETAILS())}${sec('Venue', VENUE())}${sec('Organisation', ORG())}${sec('Contact', CONTACT())}${sec('Rules', RULES())}</div></div>${ops()}`;
+  if ($('alt').value === 'b') return `<div class="b"><article class="invite"><div class="ribbon"></div><div class="photo" role="img" aria-label="Race"></div><p class="lead">${t('You are invited to race')}</p><h1 dir="auto">${name()}</h1><div>${kicker}</div><div class="date">29 December 2026 | 08:00</div><div>Ben Shemen Forest</div><p>${status()}</p>${logos}<div class="tear"></div><div class="cols">${sec('Race details', DETAILS())}<div>${sec('Venue', VENUE())}${sec('Organisation', ORG())}${sec('Contact', CONTACT())}${sec('Rules', RULES())}</div></div></article></div>${ops()}`;
+  const stat = (v, l) => `<div><b>${v}</b><span>${t(l)}</span></div>`;
+  return `<div class="c"><div class="hero" role="img" aria-label="Race"></div><div class="ribbon"></div><div class="name">${status()}<h1 dir="auto">${name()}</h1><div>${kicker}</div></div><div class="stats">${stat('29 Dec', 'Date')}${stat('08:00', 'Start')}${stat('5 km', 'Distance')}${stat('MTB', 'Discipline')}</div>${logos}<div class="cols">${sec('Venue', `<div class="step">${VENUE()}</div>`)}${sec('Race details', `<div class="step">${kv('Type', 'XCO') + kv('Level', 'All')}</div>`)}${sec('Organisation', `<div class="step">${ORG()}</div>`)}${sec('Contact', `<div class="step">${CONTACT()}${RULES()}</div>`)}</div><div class="strip" role="img" aria-label="Race"></div></div>${ops()}`;
+}
+const PAGES = {
+  Schedule: () => `<div class="pad">${['Wave 1, 08:00', 'Wave 2, 09:00'].map((x) => `<div class="row"><b>${x}</b><br>See the Schedule prototype.</div>`).join('')}</div>`,
+  Categories: () => `<div class="pad">${['Elite Men', 'Elite Women', 'Masters Men 30-49'].map((x) => `<div class="row">${x}</div>`).join('')}<p>This table scrolls sideways and keeps the swipe to itself:</p><div class="xscroll"><table><tr>${['Laps', 'Start', 'Riders', 'Finish group', 'Colour', 'Status'].map((x) => `<td>${x}</td>`).join('')}</tr></table></div></div>`,
+  Riders: () => `<div class="pad"><input class="f" placeholder="Search (swiping here does nothing)">${['Ashworth Gareth', 'Bellandi Matteo', 'Levi Noa'].map((x) => `<div class="row">${x}</div>`).join('')}</div>`,
+  Map: () => `<div class="pad"><div class="map">Map: dragging moves the map, not the tab</div><p>Swipe below the map to change tab.</p></div>`,
+  Info: info
+};
+const tabs = () => ($('done').checked ? ['Riders', 'Map', 'Info'] : TABS);
+function draw(keep) {
+  const app = $('app'), top = keep ? app.querySelector('.page')?.scrollTop || 0 : 0;
+  if (!tabs().includes(tab)) tab = 'Riders';
+  app.dataset.theme = $('theme').value; app.dataset.look = $('look').value; app.dir = $('lang').value === 'he' ? 'rtl' : 'ltr'; app.classList.toggle('wide', $('wide').checked);
+  app.style.setProperty('--img', `url(${IMG[1]})`); app.style.setProperty('--img2', `url(${IMG[3]})`);
+  app.innerHTML = `<div class="title">☰ <span dir="auto">${name()}</span></div><div class="tabs" role="tablist">${tabs().map((x) => `<button type="button" role="tab" aria-selected="${x === tab}" data-tab="${x}">${t(x)}</button>`).join('')}</div><div class="page ${dir}">${PAGES[tab]()}</div>`;
+  dir = '';
+  app.querySelector('.page').scrollTop = top;
+  const bar = app.querySelector('.tabs'), on = bar.querySelector('[aria-selected=true]');
+  bar.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - bar.getBoundingClientRect().left - bar.offsetWidth / 2;
+}
+function go(to) {
+  const list = tabs(), from = list.indexOf(tab), next = list.indexOf(to);
+  if (next < 0 || next === from) return;
+  dir = (next > from) !== ($('lang').value === 'he') ? 'in-next' : 'in-prev';
+  tab = to; draw();
+}
+/* Swipe: mostly horizontal, at least 60px, and never from a field, a map or a sideways scroller. Edit mode keeps the typed values. */
+let start = null;
+$('app').addEventListener('pointerdown', (e) => { start = e.target.closest('.page') && !e.target.closest('input,select,textarea,.map,.xscroll') ? { x: e.clientX, y: e.clientY } : null; });
+$('app').addEventListener('pointerup', (e) => {
+  if (!start) return;
+  const dx = e.clientX - start.x, dy = e.clientY - start.y; start = null;
+  if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  const step = (dx < 0 ? 1 : -1) * ($('lang').value === 'he' ? -1 : 1);
+  const list = tabs(); go(list[list.indexOf(tab) + step]);
+});
+$('app').addEventListener('pointercancel', () => (start = null));
+$('app').addEventListener('input', (e) => { if (e.target.dataset.f) draft[e.target.dataset.f] = e.target.value; });
+$('app').addEventListener('click', (e) => {
+  const el = e.target.closest('a,button'); if (!el) return;
+  if (el.tagName === 'A') { e.preventDefault(); return; }
+  if (el.dataset.tab) return go(el.dataset.tab);
+  if (el.dataset.act === 'edit') editing = true;
+  else if (el.dataset.act === 'cancel') { editing = false; draft = {}; }
+  else if (el.dataset.act === 'save') { editing = false; if (draft.name) values.name = draft.name; draft = {}; }
+  else return;
+  draw();
+});
+for (const id of ['alt','look','theme','lang','wide','done']) $(id).addEventListener('change', () => draw(true));
+draw();
+</script>
+</body>
+</html>

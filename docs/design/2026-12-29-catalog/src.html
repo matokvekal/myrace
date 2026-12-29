@@ -22,7 +22,7 @@ button{cursor:pointer}
 .app{position:relative;margin:0 auto 24px;width:390px;max-width:100%;height:780px;overflow:hidden;background:var(--bg);color:var(--ink);border-radius:18px;container-type:inline-size;display:flex;flex-direction:column}
 .app.wide{width:1100px}
 .top{background:var(--brand);color:#fff;display:flex;gap:8px;align-items:center;padding:10px 12px}
-.top img{height:72px;width:auto;background:#fff;border-radius:12px;padding:3px 8px}.top .sp{flex:1}
+.top img{height:80px;width:auto;background:#fff;border-radius:12px;padding:3px 8px}.top .sp{flex:1}
 .ib{min-width:44px;height:44px;border-radius:12px;border:var(--line-w) solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;padding:0 8px}
 .top .ib{background:transparent;color:#fff;border-color:#ffffff55}
 .ib[data-on]{background:var(--accent);color:var(--on)}
@@ -84,12 +84,21 @@ h2,h3{font-family:'Barlow Condensed',Heebo,sans-serif;margin:0}
 .menus{display:grid;gap:12px;padding:12px}
 .menu{background:var(--card);border:var(--line-w) solid var(--line);border-radius:14px;padding:6px 10px}
 .menu h3{font-size:17px;padding:6px 8px}
+/* Modern */
+.app[data-look=modern] .top{background:var(--card);color:var(--ink);border-bottom:var(--w) solid var(--line)}
+.app[data-look=modern] .top .ib{color:var(--ink);border-color:transparent}
+.app[data-look=modern] .sec h3{text-transform:uppercase}
+.app[data-look=modern] .card{border-radius:18px;box-shadow:0 8px 20px #0a1f4d26;border-top:4px solid #0085cf}
+.app[data-look=modern] .hero .card{border-top:6px solid #ffd500}
+.app[data-look=modern] .ib{border-radius:14px}
+.portal{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 <div class="lab">
   <label>Account <select id="acct"><option value="owner">You (owner)</option><option value="judge">Regular user</option></select></label>
+  <label>Appearance <select id="look"><option value="classic">Classic</option><option value="modern">Modern</option></select></label>
   <label>Theme <select id="theme"><option value="light">Light</option><option value="dark">Dark</option><option value="contrast">High contrast</option></select></label>
   <label>Language <select id="lang"><option value="en">English</option><option value="he">עברית</option></select></label>
   <label>Screen <select id="screen"><option value="catalog">Race catalog</option><option value="menus">Race menus (private items)</option></select></label>
@@ -185,9 +194,10 @@ function sheet() {
 const privItem = (label) => ($('acct').value === 'owner' ? `<button class="mi priv" type="button"><span aria-hidden="true">🔒</span><span class="t" dir="ltr">${label}</span><span class="only">${t().only}</span></button>` : '');
 const item = (label) => `<button class="mi" type="button"><span class="t">${label}</span></button>`;
 function drawer() {
-  const rows = he() ? ['עיצוב','כרטיסי מרוץ','ערכת צבעים','סגנון כפתורים','סגנון כרטיסי LIVE','שפה','הגדרות מרוץ'] : ['Design','Race cards','Theme','Button style','LIVE Cards Style','Language','Race Setup'];
+  const rows = he() ? ['עיצוב','כרטיסי מרוץ','ערכת צבעים','סגנון כפתורים','סגנון כרטיסי LIVE','שפה'] : ['Design','Race cards','Theme','Button style','LIVE Cards Style','Language'];
   return `<div class="veil" data-act="close"></div><nav class="drawer" aria-label="Menu"><img src="${LOGO}" alt="COMMISSAIRE" height="90" style="background:#fff;border-radius:12px;padding:4px 8px">
   ${t().menu.map(item).join('')}
+  ${item('⏱ ' + (he() ? 'הגדרות מרוץ (תזמון)' : 'Race Setup (timing)'))}
   <button class="mi" type="button" data-act="prefs" aria-expanded="${prefsOpen}"><span class="t"><b>${t().prefs}</b></span><span class="chev" aria-hidden="true">⌄</span></button>
   ${prefsOpen ? `<div style="padding-inline-start:12px">${rows.map(item).join('')}</div>` : ''}
   ${item(t().app)}${item(t().out)}</nav>`;
@@ -202,10 +212,10 @@ function menus() {
 function draw(keep) {
   const app = $('app'), top = keep ? app.querySelector('.scroll')?.scrollTop : 0;
   const rows = keep ? [...app.querySelectorAll('.row')].map((r) => r.scrollLeft) : [];
-  app.dataset.theme = $('theme').value;
+  app.dataset.theme = $('theme').value; app.dataset.look = $('look').value;
   app.dir = he() ? 'rtl' : 'ltr';
   app.classList.toggle('wide', $('wide').checked);
-  app.innerHTML = `<div class="top"><button class="ib" data-act="menu" aria-label="Menu">☰</button><img src="${LOGO}" alt="COMMISSAIRE"><span class="sp"></span></div>
+  app.innerHTML = `<div class="top"><button class="ib" data-act="menu" aria-label="Menu">☰</button><img src="${LOGO}" alt="COMMISSAIRE">${$('look').value === 'modern' ? '<span class="portal">Race portal</span>' : ''}<span class="sp"></span></div>
   ${$('screen').value === 'menus' ? `<div class="scroll">${menus()}</div>` : `<div class="bar"><input id="q" type="search" placeholder="${t().search}" aria-label="${t().search}" value="${esc(q)}">
   <button class="ib" data-act="favs" aria-label="${t().fav}" ${favOnly ? 'data-on' : ''}>♥</button><button class="ib" data-act="filter" aria-label="${t().filters}" ${status !== 'all' || V.mode !== 'all' ? 'data-on' : ''}>⚙</button></div>
   <div class="scroll">${catalog()}<p style="text-align:center"><button class="ib" style="display:inline-block" type="button">⭳ ${t().download}</button></p></div>`}
@@ -236,7 +246,7 @@ $('app').addEventListener('click', (e) => {
   else return;
   draw(true);
 });
-for (const id of ['theme','lang','wide','screen']) $(id).addEventListener('change', () => draw(true));
+for (const id of ['look','theme','lang','wide','screen']) $(id).addEventListener('change', () => draw(true));
 $('acct').addEventListener('change', () => { V = loadView(); open = null; draw(); });
 $('many').addEventListener('change', () => { DATA = races($('many').checked); open = null; draw(); });
 V = loadView();

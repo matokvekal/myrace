@@ -906,7 +906,7 @@ Constraints for all: no database, API, business-logic, permission, timing, ranki
 **042:** palette Navy #0A2C6B, Blue #0085CF, Red #E51B23, Yellow #FFD500, Green #009F45, kept distinct from operational colours; WCAG AA; light, dark and outdoor high contrast.
 **Workflow:** investigation, then standalone interactive HTML/CSS prototypes (phone and desktop) with the current design beside the alternatives; the owner may reject, combine or ask for changes; STOP until approved.
 
-## TASK-043: PWA "Update now" does nothing (given 2026-12-29) — IN_PROGRESS, priority HIGH
+## TASK-043: PWA "Update now" does nothing (given 2026-12-29) — DONE locally (a73d4e2), not deployed; Android/iOS to test, priority HIGH
 - Root cause reported 2026-12-29; code change waits for the owner's approval. Separate commit.
 - UX: click → "Updating…" spinner → new worker activates → automatic reload → banner gone; failure → clear error + retry.
 - Never delete IndexedDB/localStorage; keep sign-in and downloaded races; protect race sessions and unsynced camera
@@ -934,3 +934,16 @@ tests → rollback notes. No deployment without explicit approval. One reversibl
 - TASK-044 Catalog five display modes (All, year, month, discipline, race name), collapsible Preferences, private
   item accent: prototype ready, `docs/design/2026-12-29-catalog/`.
 - Review page: `docs/design/2026-12-29-review/index.html`. Brand colours must not replace status / warning colours.
+
+## TASK-046: Swipe between race setup tabs (given 2026-12-29) — PENDING approval, priority MEDIUM
+- Swipe left/right between Schedule, Categories, Riders, Map, Info and other tabs; headers stay clickable; indicator
+  follows and the tab bar scrolls to it; light transition; Hebrew RTL and English LTR; history behaviour unchanged.
+- No accidental switch while editing forms, scrolling tables, using the map or other horizontal controls; unsaved
+  changes kept; no new dependencies. Own reversible commit; approval before implementation.
+
+## TASK-047: Race INFO as an event page (given 2026-12-29) — three alternatives first, priority MEDIUM
+- View mode only: cinematic hero, name, date, place, discipline, status, organised sections (no technical tables),
+  brand colours subtly. Every existing field shown, nothing invented. Edit mode, validation, saving unchanged.
+- Operational buttons (Finish, Export, Edit, Race Log, Reports, others) at the bottom, visually separate, same
+  permissions and confirmations. Mobile first, desktop, Light/Dark/High Contrast, sunlight, RTL/LTR, offline images.
+  No API or database change. Own reversible commit; approval before implementation.
