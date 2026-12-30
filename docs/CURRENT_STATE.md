@@ -1,13 +1,17 @@
 # Commissaire — Current State (resume here)
 
-**Updated:** 2026-12-29 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
+**Updated:** 2026-12-30 · **Read with:** `AGENTS.md` (rules + procedures), `CLAUDE.md` (detailed feature notes),
 `docs/BACKLOG.md` (tasks)
 
-## 1.2.1-rc.48 (2026-12-29, web only): approved by the owner for production
-- TASK-041..047 implemented on `feature/brand-identity`, one commit each; server and shared code unchanged.
+## 1.2.1-rc.48 DEPLOYED (web only, verified 2026-12-30): development stopped, waiting for owner feedback
+- Production web = rc.48 (`c4d6851`, SW `commissire-v10`); API unchanged at `c2b71ad`. All 511 files match the package.
+- TASK-041..047 on `feature/brand-identity` (pushed, not merged), one commit each; server and shared code unchanged.
 - Regression: typecheck, lint 0 errors; unit 1385/1385 (one timer-after-teardown error from CheckInModern.test.tsx,
-  unchanged code, passes alone); server 391/391; browser 191 passed, 15 skipped.
-- Deployment status: see the GitHub release v1.2.1-rc.48 and the production `sw.js` (`commissire-v10` = deployed).
+  unchanged code, passes alone); server 391/391; browser 191 passed, 15 skipped; CI green.
+- Production smoke (signed out): phone sizes, themes, Hebrew RTL, offline reload, camera page. Not checked there:
+  signed-in flows, real iOS/Android installed PWA, real camera hardware.
+- Known, older than rc.48: Hebrew sign-in page has untranslated English text and the eye icon overlaps the password
+  placeholder; white box around the Google button in dark theme.
 
 ## 1.2.1-rc.47 DEPLOYED (web only, verified 2026-12-29): development stopped, waiting for owner feedback
 - Production web = rc.47 (`0d62a6b`, SW `commissire-v9`); API unchanged at `c2b71ad`. All 515 files match the package.
